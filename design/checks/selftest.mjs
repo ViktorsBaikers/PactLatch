@@ -37,7 +37,7 @@ function kit() {
       screen('D01-TWO', '/two', [state('D01-TWO', 'second')]),
     ],
     flows: [{ flow_id: 'F-01', ac: ['AC-081'], pairs: ['D01-ONE/first', 'D01-TWO/second'] }],
-    ac_index: { 'AC-001': ['D01-ONE/first', 'F-01'] },
+    ac_index: { 'AC-001': ['D01-ONE/first', 'D01-TWO', 'F-01'] },
   };
   const registry = {
     required_sources: ['IMPECCABLE.md', 'DESIGN.md', 'design/inventory.json', 'design/tokens.json', 'design/components/', 'design/evidence/audit.md'],
@@ -255,6 +255,9 @@ const cases = {
     has(r.violations, 'LINK_BROKEN', 'D01-ONE/first');
     has(r.violations, 'KIND_UNANSWERED', 'D01-TWO');
     has(r.violations, 'TRANSITION_MISSING', 'D01-ONE/first > D01-TWO/second');
+    k.inventory.ac_index['AC-001'].push('D01-GONE');
+    k.saveInventory();
+    has(k.run().violations, 'LINK_BROKEN', 'AC-001');
   },
   'ci-required: accepts a draft with evidence': () => {
     const result = aggregate(good());

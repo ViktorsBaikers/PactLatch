@@ -224,7 +224,7 @@ export function evaluate({ root, files, resultsDir }) {
   const flowIds = new Set(flows.map((f) => f.flow_id));
   for (const f of flows) for (const p of f.pairs ?? []) if (!pairs.has(p)) bad('LINK_BROKEN', f.flow_id, `flow step ${p} is not an applicable state`);
   for (const [ac, refs] of Object.entries(inv.ac_index ?? {})) {
-    for (const ref of refs) if (!pairs.has(ref) && !flowIds.has(ref)) bad('LINK_BROKEN', ac, `${ref} is neither a state nor a flow`);
+    for (const ref of refs) if (!pairs.has(ref) && !flowIds.has(ref) && !seen.has(ref)) bad('LINK_BROKEN', ac, `${ref} is not a state, a screen or a flow`);
   }
 
   const byId = new Map(screens.map((s) => [s.screen_id, s]));

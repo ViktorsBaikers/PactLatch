@@ -125,7 +125,7 @@ const good = () => ({
     coverage: {},
     digests: { report_digest: 'x' },
     bundleDigest: 'x',
-    acceptance: { decision: 'BLOCKED' },
+    acceptance: { decision: 'BLOCKED', code: 'HANDOFF_MISSING' },
   },
 });
 const rejected = (change, id) => {
@@ -262,6 +262,8 @@ const cases = {
   'ci-required: accepts a draft with evidence': () => {
     const result = aggregate(good());
     assert.equal(result.ok, true, JSON.stringify(result.checks));
+    assert.match(result.checks.find((c) => c.id === 'acceptance').reason, /not accepted/);
+    assert.match(result.checks.find((c) => c.id === 'coverage').reason, /not an acceptance/);
   },
   'ci-required: rejects cancelled, skipped, missing, empty and mismatched results': () => {
     rejected((x) => { x.needs.design.result = 'cancelled'; }, 'coverage');

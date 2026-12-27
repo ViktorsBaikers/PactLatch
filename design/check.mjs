@@ -375,6 +375,7 @@ const CHECKS = {
   },
   coverage: {
     job: 'design',
+    note: (e) => (e.manifest.verdict === 'COMPLETE' ? 'complete' : 'INCOMPLETE draft: allowed under this profile, not an acceptance'),
     test: (e) => {
       if (e.manifest?.source_sha !== e.sha || !e.coverage) return 'the coverage report is missing or belongs to another commit';
       if (!e.digests || e.digests.report_digest !== e.bundleDigest) return 'the report bundle read back from the run does not match its report_digest';
@@ -385,6 +386,7 @@ const CHECKS = {
   },
   acceptance: {
     job: 'design',
+    note: (e) => (e.acceptance.decision === 'PASS' ? 'owner approval verified' : `owner decision ${e.acceptance.decision} (${e.acceptance.code}): allowed under this profile, the design is not accepted`),
     test: (e) => {
       const decision = e.acceptance?.decision;
       if (!['PASS', 'BLOCKED'].includes(decision)) return `the acceptance verdict is ${decision ?? 'missing'}`;
@@ -401,14 +403,16 @@ export function aggregate({ policy, plan, needs, evidence }) {
     const result = needs?.[def.job]?.result ?? 'missing';
     const required = def.job === 'plan' || plan?.jobs?.[def.job]?.required === true;
     let reason = null;
+    let note = 'passed with evidence';
     if (!plan && def.job !== 'plan') reason = 'there is no plan for this commit, so nothing can be accepted or waived';
     else if (!required && result !== 'skipped') reason = `job ${def.job} is not planned for profile ${plan.profile} but ended as ${result}`;
     else if (required && result !== 'success') reason = `job ${def.job} ended as ${result}`;
     else if (required) {
       const verdict = def.test({ ...evidence, plan });
       if (verdict !== true) reason = verdict;
+      else if (def.note) note = def.note({ ...evidence, plan });
     }
-    return { id, ok: !reason, reason: reason ?? (required ? 'passed with evidence' : `not applicable: ${plan.jobs[def.job].reason}`) };
+    return { id, ok: !reason, reason: reason ?? (required ? note : `not applicable: ${plan.jobs[def.job].reason}`) };
   });
   return { ok: checks.length > 0 && checks.every((c) => c.ok), checks };
 }

@@ -1,0 +1,180 @@
+# Design checks: checker self-test, isolated preview build, frames, accessibility, coverage, manifest and stage B.
+# Called by ci.yml only. Nothing here deploys anything; the preview leaves the runner only as a short-lived artifact.
+name: design
+
+on:
+  workflow_call:
+    inputs:
+      profile:
+        type: string
+        required: true
+      shards:
+        type: string
+        required: true
+    secrets:
+      preview_key:
+        required: false
+
+permissions: {}
+
+jobs:
+  selftest:
+    name: selftest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: design/preview/.node-version
+          package-manager-cache: false
+      - name: Negative fixtures
+        env:
+          REPORT_DIR: ${{ runner.temp }}/selftest
+        run: node design/checks/selftest.mjs
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: check-selftest
+          path: ${{ runner.temp }}/selftest/selftest.json
+          if-no-files-found: error
+          retention-days: 30
+
+  preview:
+    name: preview ${{ matrix.shard }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(inputs.shards) }}
+    env:
+      PREVIEW_ACCESS: ${{ github.event.repository.private && 'repository-members' || (secrets.preview_key != '' && 'encrypted' || 'withheld') }}
+      SHARD_NUMBER: ${{ matrix.shard }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: design/preview/.node-version
+          cache: npm
+          cache-dependency-path: |
+            design/preview/package-lock.json
+            design/checks/package-lock.json
+      - name: Export the design sources
+        run: node design/check.mjs export "$RUNNER_TEMP/a"
+      - name: Build the preview from the exported sources only
+        working-directory: ${{ runner.temp }}/a/design/preview
+        env:
+          ASTRO_TELEMETRY_DISABLED: "1"
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund
+          npx astro build
+      - name: Install the browser
+        working-directory: design/checks
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Frames and accessibility
+        env:
+          ROOT: ${{ github.workspace }}
+          DIST: ${{ runner.temp }}/a/design/preview/dist
+          OUT: ${{ runner.temp }}/results
+          FRAMES: ${{ runner.temp }}/frames
+          SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+        run: node design/checks/capture.mjs
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: results-${{ matrix.shard }}
+          path: ${{ runner.temp }}/results
+          if-no-files-found: error
+          retention-days: 30
+      # Public repository: artifacts are readable by any signed-in GitHub user, so the bundle is
+      # encrypted with DESIGN_PREVIEW_KEY, or not published at all when that secret is not set.
+      - name: Pack the preview and frames for review
+        if: env.PREVIEW_ACCESS != 'withheld'
+        env:
+          PREVIEW_KEY: ${{ secrets.preview_key }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/review/in"
+          mv "$RUNNER_TEMP/frames" "$RUNNER_TEMP/review/in/frames"
+          if [ "$SHARD_NUMBER" = "1" ]; then
+            cp -R "$RUNNER_TEMP/a/design/preview/dist" "$RUNNER_TEMP/review/in/site"
+          fi
+          tar -C "$RUNNER_TEMP/review/in" -cf "$RUNNER_TEMP/review/review-$SHARD_NUMBER.tar" .
+          rm -rf "$RUNNER_TEMP/review/in"
+          if [ "$PREVIEW_ACCESS" = "encrypted" ]; then
+            gpg --batch --pinentry-mode loopback --passphrase-fd 3 --symmetric --cipher-algo AES256 \
+              --output "$RUNNER_TEMP/review/review-$SHARD_NUMBER.tar.gpg" "$RUNNER_TEMP/review/review-$SHARD_NUMBER.tar" 3<<<"$PREVIEW_KEY"
+            rm "$RUNNER_TEMP/review/review-$SHARD_NUMBER.tar"
+          fi
+      - if: env.PREVIEW_ACCESS != 'withheld'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: review-${{ matrix.shard }}
+          path: ${{ runner.temp }}/review
+          if-no-files-found: error
+          retention-days: 7
+
+  report:
+    name: report
+    needs: [selftest, preview]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    env:
+      PREVIEW_ACCESS: ${{ github.event.repository.private && 'repository-members' || (secrets.preview_key != '' && 'encrypted' || 'withheld') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: design/preview/.node-version
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: results-*
+          path: ${{ runner.temp }}/results
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: check-selftest
+          path: ${{ runner.temp }}/selftest
+      - name: Coverage, manifest and owner decision
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PROFILE: ${{ inputs.profile }}
+          SHARDS: ${{ inputs.shards }}
+          RESULTS_DIR: ${{ runner.temp }}/results
+          SELFTEST: ${{ runner.temp }}/selftest/selftest.json
+          REPORT_DIR: ${{ runner.temp }}/report
+        run: node design/check.mjs
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: design-report
+          path: ${{ runner.temp }}/report/bundle
+          if-no-files-found: error
+          retention-days: 90
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: design-digests
+          path: ${{ runner.temp }}/report/out
+          if-no-files-found: error
+          retention-days: 90

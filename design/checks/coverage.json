@@ -1,0 +1,1035 @@
+{
+ "schema_version": 1,
+ "basis": "Screens, routes, transitions and matrices required by PRD sections 4, 5, 7 and 8 and by IMPECCABLE.md. Kept apart from design/inventory.json on purpose: a screen, route or journey step added or removed there must be changed here in the same commit, or the check fails.",
+ "seeded": "2026-12-28 from the IA step; site_routes, matrices, standard_kinds, lifecycle and required_sources were written from the PRD text, the rest was copied once from the inventory and is locked from here on.",
+ "required_sources": ["IMPECCABLE.md", "PRODUCT.md", "DESIGN.md", "design/README.md", "design/inventory.json", "design/flows.md", "design/tokens.json", "design/components/", "design/preview/package-lock.json", "design/evidence/index.md", "design/evidence/critique.md", "design/evidence/audit.md"],
+ "review_notes": ["design/evidence/critique.md", "design/evidence/audit.md"],
+ "groups": ["D01", "D02", "D03", "D04", "D05", "D06", "D07", "D08"],
+ "sections": ["4", "5", "7", "8"],
+ "standard_kinds": ["empty", "loading", "partial", "stale", "forbidden", "error", "offline", "reopen"],
+ "matrices": {
+  "web": [
+   {
+    "width": [320, 390, 768, 1280, 1920],
+    "theme": ["light", "dark"],
+    "locale": ["en", "ru", "lv"]
+   }
+  ],
+  "host": [
+   {
+    "width": [320, 390, 768, 1280, 1920],
+    "theme": ["light", "dark"],
+    "locale": ["en", "ru", "lv"]
+   }
+  ],
+  "email": [
+   {
+    "rendering": ["html"],
+    "width": [320, 600],
+    "theme": ["light", "dark"],
+    "locale": ["en", "ru", "lv"]
+   },
+   {
+    "rendering": ["text"],
+    "width": [320, 600],
+    "locale": ["en", "ru", "lv"]
+   }
+  ],
+  "print": [
+   {
+    "paper": ["A4", "Letter"],
+    "locale": ["en", "ru", "lv"]
+   }
+  ],
+  "cli": [
+   {
+    "columns": [80, 120],
+    "color": ["color", "no-color"],
+    "locale": ["en", "ru", "lv"]
+   }
+  ],
+  "agent": [
+   {
+    "locale": ["en", "ru", "lv"]
+   }
+  ]
+ },
+ "site_routes": [
+  "/",
+  "/playground",
+  "/integrations",
+  "/integrations/{slug}",
+  "/docs",
+  "/quickstart",
+  "/api",
+  "/protocol",
+  "/verify",
+  "/benchmarks",
+  "/security",
+  "/privacy",
+  "/terms",
+  "/license",
+  "/self-host",
+  "/cloud",
+  "/releases",
+  "/status",
+  "/community"
+ ],
+ "hosts": ["CMS", "DRUPAL", "JOOMLA", "MAGENTO", "PRESTA", "PRIVATE", "SHOPIFY", "WHMCS", "WOO", "WP"],
+ "lifecycle": ["install", "configure", "permissions", "connection", "operation", "result", "recheck", "log", "update", "disable"],
+ "budgets": {
+  "D02-HOME/default": {
+   "initial_js_gzip_bytes": 153600
+  }
+ },
+ "flows": ["F-01", "F-02", "F-03", "F-04", "F-05", "F-06", "F-07", "F-08", "F-09", "F-10", "F-11", "F-12", "F-13", "F-14", "F-15", "F-16", "F-17", "F-18", "F-19", "F-20", "F-21", "F-22", "F-23", "F-24", "F-25", "F-26", "F-27", "F-28", "F-29", "F-30", "F-31", "F-32", "F-33", "F-34", "F-35", "F-36"],
+ "journeys": ["F-01", "F-02", "F-03", "F-04", "F-05", "F-06", "F-08", "F-09", "F-10", "F-11", "F-12"],
+ "ac": ["AC-001", "AC-002", "AC-003", "AC-004", "AC-005", "AC-006", "AC-007", "AC-008", "AC-009", "AC-010", "AC-011", "AC-012", "AC-013", "AC-014", "AC-015", "AC-017", "AC-018", "AC-019", "AC-020", "AC-021", "AC-022", "AC-024", "AC-025", "AC-026", "AC-027", "AC-028", "AC-030", "AC-031", "AC-032", "AC-033", "AC-034", "AC-035", "AC-036", "AC-037", "AC-038", "AC-039", "AC-040", "AC-041", "AC-042", "AC-043", "AC-044", "AC-045", "AC-047", "AC-048", "AC-051", "AC-053", "AC-054", "AC-055", "AC-056", "AC-057", "AC-058", "AC-059", "AC-060", "AC-061", "AC-062", "AC-063", "AC-064", "AC-065", "AC-066", "AC-067", "AC-068", "AC-069", "AC-070", "AC-072", "AC-073", "AC-074", "AC-075", "AC-076", "AC-077", "AC-078", "AC-081", "AC-082"],
+ "screens": {
+  "D01-APPROVE": {
+   "route": "/approve/{offer_id}",
+   "matrix": "web",
+   "prd": ["4.2", "4.3", "5.2", "8.2", "8.3"]
+  },
+  "D01-DIFF": {
+   "route": "/approve/{offer_id}/changes",
+   "matrix": "web",
+   "prd": ["4.3", "5.2", "8.2", "8.3"]
+  },
+  "D01-DENY": {
+   "route": "/approve/{offer_id}/denied",
+   "matrix": "web",
+   "prd": ["4.2", "4.3", "8.2"]
+  },
+  "D01-REQUEST-NEW": {
+   "route": "/approve/{offer_id}/request",
+   "matrix": "web",
+   "prd": ["4.3", "5.2", "8.2"]
+  },
+  "D01-RESULT": {
+   "route": "/operations/{operation_id}",
+   "matrix": "web",
+   "prd": ["4.3", "5.2", "5.4", "8.2"]
+  },
+  "D01-GROUP": {
+   "route": "/groups/{group_id}",
+   "matrix": "web",
+   "prd": ["4.3", "8.2"]
+  },
+  "D01-RECEIPT": {
+   "route": "/receipts/{receipt_id}",
+   "matrix": "web",
+   "prd": ["4.3", "5.2", "5.4", "8.2"]
+  },
+  "D01-HISTORY": {
+   "route": "/operations/{operation_id}/history",
+   "matrix": "web",
+   "prd": ["4.3", "5.2", "8.2"]
+  },
+  "D01-EVIDENCE": {
+   "route": "/operations/{operation_id}/evidence",
+   "matrix": "web",
+   "prd": ["4.3", "5.4", "8.2"]
+  },
+  "D01-DISPUTE": {
+   "route": "/operations/{operation_id}/dispute",
+   "matrix": "web",
+   "prd": ["4.3", "8.2"]
+  },
+  "D02-SHELL": {
+   "route": "(every site route)",
+   "matrix": "web",
+   "prd": ["8.1", "8.3"]
+  },
+  "D02-HOME": {
+   "route": "/",
+   "matrix": "web",
+   "prd": ["8.1", "8.3"]
+  },
+  "D02-PLAYGROUND": {
+   "route": "/playground",
+   "matrix": "web",
+   "prd": ["8.1", "8.3"]
+  },
+  "D02-SECURITY": {
+   "route": "/security",
+   "matrix": "web",
+   "prd": ["8.1", "9.1"]
+  },
+  "D02-PRIVACY": {
+   "route": "/privacy",
+   "matrix": "web",
+   "prd": ["8.1", "9.1"]
+  },
+  "D02-TERMS": {
+   "route": "/terms",
+   "matrix": "web",
+   "prd": ["8.1"]
+  },
+  "D02-LICENSE": {
+   "route": "/license",
+   "matrix": "web",
+   "prd": ["2.2", "8.1"]
+  },
+  "D02-SELFHOST": {
+   "route": "/self-host",
+   "matrix": "web",
+   "prd": ["8.1", "9.1"]
+  },
+  "D02-CLOUD": {
+   "route": "/cloud",
+   "matrix": "web",
+   "prd": ["3.1", "8.1", "8.2"]
+  },
+  "D02-RELEASES": {
+   "route": "/releases",
+   "matrix": "web",
+   "prd": ["8.1", "9.4", "12.3"]
+  },
+  "D02-STATUS": {
+   "route": "/status",
+   "matrix": "web",
+   "prd": ["8.1", "9.2"]
+  },
+  "D02-COMMUNITY": {
+   "route": "/community",
+   "matrix": "web",
+   "prd": ["8.1"]
+  },
+  "D02-OFFLINE": {
+   "route": "(offline fallback)",
+   "matrix": "web",
+   "prd": ["8.1", "8.3"]
+  },
+  "D02-404": {
+   "route": "(any unknown route)",
+   "matrix": "web",
+   "prd": ["8.1"]
+  },
+  "D02-5XX": {
+   "route": "(server failure)",
+   "matrix": "web",
+   "prd": ["8.1"]
+  },
+  "D03-DOCS": {
+   "route": "/docs, /docs/{path}",
+   "matrix": "web",
+   "prd": ["8.1", "8.3"]
+  },
+  "D03-QUICKSTART": {
+   "route": "/quickstart",
+   "matrix": "web",
+   "prd": ["8.1", "12.2"]
+  },
+  "D03-API": {
+   "route": "/api",
+   "matrix": "web",
+   "prd": ["5.2", "8.1"]
+  },
+  "D03-PROTOCOL": {
+   "route": "/protocol",
+   "matrix": "web",
+   "prd": ["4.1", "4.3", "5.4", "8.1"]
+  },
+  "D03-INTEGRATIONS": {
+   "route": "/integrations",
+   "matrix": "web",
+   "prd": ["7.2", "7.3", "8.1"]
+  },
+  "D03-INTEGRATION": {
+   "route": "/integrations/{slug}",
+   "matrix": "web",
+   "prd": ["7.2", "7.3", "8.1", "10.1"]
+  },
+  "D03-VERIFY": {
+   "route": "/verify",
+   "matrix": "web",
+   "prd": ["5.4", "8.1"]
+  },
+  "D03-BENCHMARKS": {
+   "route": "/benchmarks",
+   "matrix": "web",
+   "prd": ["8.1", "10.3"]
+  },
+  "D04-SIGNIN": {
+   "route": "/signin",
+   "matrix": "web",
+   "prd": ["4.2", "8.2"]
+  },
+  "D04-RECOVERY": {
+   "route": "/recover",
+   "matrix": "web",
+   "prd": ["4.2", "8.2"]
+  },
+  "D04-INVITE": {
+   "route": "/invite/{token}",
+   "matrix": "web",
+   "prd": ["8.2"]
+  },
+  "D04-ORG-SELECT": {
+   "route": "/orgs",
+   "matrix": "web",
+   "prd": ["8.2", "9.1"]
+  },
+  "D04-ORG-CREATE": {
+   "route": "/orgs/new",
+   "matrix": "web",
+   "prd": ["8.2"]
+  },
+  "D04-ONBOARD": {
+   "route": "/org/{org}/{env}/start",
+   "matrix": "web",
+   "prd": ["8.2", "12.2"]
+  },
+  "D04-SHELL": {
+   "route": "(every signed-in route)",
+   "matrix": "web",
+   "prd": ["8.2", "8.3", "9.1", "9.2"]
+  },
+  "D04-HOME": {
+   "route": "/me",
+   "matrix": "web",
+   "prd": ["8.2"]
+  },
+  "D04-AGENTS": {
+   "route": "/me/agents",
+   "matrix": "web",
+   "prd": ["4.2", "8.2"]
+  },
+  "D04-GRANT": {
+   "route": "/me/agents/{grant_id}",
+   "matrix": "web",
+   "prd": ["4.2", "5.2", "8.2"]
+  },
+  "D04-GRANT-NEW": {
+   "route": "/me/agents/link/{request_id}",
+   "matrix": "web",
+   "prd": ["4.2", "5.2", "8.2"]
+  },
+  "D04-REVOKE": {
+   "route": "/me/agents/{grant_id}/revoke",
+   "matrix": "web",
+   "prd": ["4.2", "5.2", "8.2"]
+  },
+  "D04-DEVICES": {
+   "route": "/me/devices",
+   "matrix": "web",
+   "prd": ["8.2"]
+  },
+  "D04-HISTORY": {
+   "route": "/me/history",
+   "matrix": "web",
+   "prd": ["8.2"]
+  },
+  "D04-SETTINGS": {
+   "route": "/me/settings",
+   "matrix": "web",
+   "prd": ["8.1", "8.2"]
+  },
+  "D05-ACTIONS": {
+   "route": "/org/{org}/{env}/actions",
+   "matrix": "web",
+   "prd": ["4.1", "5.1", "5.2"]
+  },
+  "D05-SERVICES": {
+   "route": "/org/{org}/{env}/services",
+   "matrix": "web",
+   "prd": ["7.1", "8.2"]
+  },
+  "D05-CONNECT": {
+   "route": "/org/{org}/{env}/services/new",
+   "matrix": "web",
+   "prd": ["7.1", "8.2"]
+  },
+  "D05-IMPORT": {
+   "route": "/org/{org}/{env}/services/new/import",
+   "matrix": "web",
+   "prd": ["5.1", "7.1"]
+  },
+  "D05-MAP": {
+   "route": "/org/{org}/{env}/services/{service}/mapping",
+   "matrix": "web",
+   "prd": ["7.1"]
+  },
+  "D05-TEST": {
+   "route": "/org/{org}/{env}/services/{service}/test",
+   "matrix": "web",
+   "prd": ["7.1", "12.2"]
+  },
+  "D05-MANIFEST": {
+   "route": "/org/{org}/{env}/services/{service}/manifests",
+   "matrix": "web",
+   "prd": ["5.1", "7.1", "7.3"]
+  },
+  "D05-WRITE": {
+   "route": "/org/{org}/{env}/services/{service}/write",
+   "matrix": "web",
+   "prd": ["4.1", "7.1"]
+  },
+  "D05-AGENT-APPS": {
+   "route": "/org/{org}/{env}/agents",
+   "matrix": "web",
+   "prd": ["4.2", "7.2"]
+  },
+  "D05-MEMBERS": {
+   "route": "/org/{org}/members",
+   "matrix": "web",
+   "prd": ["4.2", "8.2"]
+  },
+  "D05-ROLES": {
+   "route": "/org/{org}/roles",
+   "matrix": "web",
+   "prd": ["4.2", "9.1"]
+  },
+  "D05-POLICIES": {
+   "route": "/org/{org}/{env}/policies",
+   "matrix": "web",
+   "prd": ["4.2", "8.2"]
+  },
+  "D05-POLICY-EDIT": {
+   "route": "/org/{org}/{env}/policies/{policy}/draft",
+   "matrix": "web",
+   "prd": ["4.2", "8.2"]
+  },
+  "D05-POLICY-SIM": {
+   "route": "/org/{org}/{env}/policies/{policy}/simulate",
+   "matrix": "web",
+   "prd": ["8.2"]
+  },
+  "D05-POLICY-PUBLISH": {
+   "route": "/org/{org}/{env}/policies/{policy}/publish",
+   "matrix": "web",
+   "prd": ["3.1", "8.2"]
+  },
+  "D05-QUOTAS": {
+   "route": "/org/{org}/{env}/quotas",
+   "matrix": "web",
+   "prd": ["6.3", "8.2"]
+  },
+  "D05-CREDENTIALS": {
+   "route": "/org/{org}/{env}/credentials",
+   "matrix": "web",
+   "prd": ["8.2", "9.1"]
+  },
+  "D05-SIGNING-KEYS": {
+   "route": "/org/{org}/keys",
+   "matrix": "web",
+   "prd": ["5.4", "9.1"]
+  },
+  "D05-SUBSCRIPTIONS": {
+   "route": "/org/{org}/{env}/recipients",
+   "matrix": "web",
+   "prd": ["5.2", "5.4", "8.2"]
+  },
+  "D05-NOTIFY": {
+   "route": "/org/{org}/{env}/notifications",
+   "matrix": "web",
+   "prd": ["8.2"]
+  },
+  "D05-CONFIG-TRANSFER": {
+   "route": "/org/{org}/config",
+   "matrix": "web",
+   "prd": ["3.1", "8.2"]
+  },
+  "D05-PRODUCTION": {
+   "route": "/org/{org}/production",
+   "matrix": "web",
+   "prd": ["8.2", "9.1"]
+  },
+  "D05-AUDIT": {
+   "route": "/org/{org}/audit",
+   "matrix": "web",
+   "prd": ["5.3", "9.1"]
+  },
+  "D06-QUEUE": {
+   "route": "/org/{org}/{env}/ops",
+   "matrix": "web",
+   "prd": ["8.2"]
+  },
+  "D06-SEARCH": {
+   "route": "/org/{org}/{env}/ops/search",
+   "matrix": "web",
+   "prd": ["8.2"]
+  },
+  "D06-OPERATION": {
+   "route": "/org/{org}/{env}/ops/{operation_id}",
+   "matrix": "web",
+   "prd": ["4.3", "8.2", "9.1"]
+  },
+  "D06-RECONCILE": {
+   "route": "/org/{org}/{env}/ops/{operation_id}/reconcile",
+   "matrix": "web",
+   "prd": ["5.2", "5.4", "8.2"]
+  },
+  "D06-REDELIVER": {
+   "route": "/org/{org}/{env}/ops/{operation_id}/deliveries/{delivery_id}",
+   "matrix": "web",
+   "prd": ["4.3", "5.2", "5.4", "8.2"]
+  },
+  "D06-INVESTIGATE": {
+   "route": "/org/{org}/{env}/ops/{operation_id}/investigation",
+   "matrix": "web",
+   "prd": ["4.3", "8.2"]
+  },
+  "D06-DISPUTE": {
+   "route": "/org/{org}/{env}/disputes, /org/{org}/{env}/disputes/{dispute_id}",
+   "matrix": "web",
+   "prd": ["8.2"]
+  },
+  "D06-COMPENSATE": {
+   "route": "/org/{org}/{env}/ops/{operation_id}/compensation",
+   "matrix": "web",
+   "prd": ["4.3", "5.2", "8.2"]
+  },
+  "D06-EXPORT": {
+   "route": "/org/{org}/{env}/exports",
+   "matrix": "web",
+   "prd": ["5.2", "9.1"]
+  },
+  "D06-MONITOR": {
+   "route": "/org/{org}/{env}/monitor",
+   "matrix": "web",
+   "prd": ["9.2"]
+  },
+  "D06-CONTROLS": {
+   "route": "/org/{org}/{env}/controls",
+   "matrix": "web",
+   "prd": ["6.4", "9.2"]
+  },
+  "D06-RECOVERY": {
+   "route": "/org/{org}/{env}/recovery",
+   "matrix": "web",
+   "prd": ["9.2"]
+  },
+  "D06-RETENTION": {
+   "route": "/org/{org}/retention",
+   "matrix": "web",
+   "prd": ["9.1"]
+  },
+  "D06-SUPPORT-ACCESS": {
+   "route": "/org/{org}/support-access",
+   "matrix": "web",
+   "prd": ["8.2", "9.1"]
+  },
+  "D06-SUPPORT-SESSION": {
+   "route": "/platform/support/{org}",
+   "matrix": "web",
+   "prd": ["8.2", "9.1"]
+  },
+  "D06-CLOUD-ORGS": {
+   "route": "/platform/orgs",
+   "matrix": "web",
+   "prd": ["8.2"]
+  },
+  "D06-CLOUD-ORG": {
+   "route": "/platform/orgs/{org}",
+   "matrix": "web",
+   "prd": ["8.2", "9.1"]
+  },
+  "D07-EMBED-APPROVAL": {
+   "route": "(embedded in a host page)",
+   "matrix": "web",
+   "prd": ["7.2", "8.0", "8.2"]
+  },
+  "D07-EMBED-STATUS": {
+   "route": "(embedded in a host page)",
+   "matrix": "web",
+   "prd": ["4.3", "7.2"]
+  },
+  "D07-EMBED-RECEIPT": {
+   "route": "(embedded in a host page)",
+   "matrix": "web",
+   "prd": ["4.3", "5.4", "7.2"]
+  },
+  "D07-WP-SETUP": {
+   "route": "/wp-admin/admin.php?page=pactlatch (settings)",
+   "matrix": "host",
+   "prd": ["7.2", "8.2", "10.1"]
+  },
+  "D07-WP-OP": {
+   "route": "/wp-admin/admin.php?page=pactlatch (post panel)",
+   "matrix": "host",
+   "prd": ["7.2", "8.2", "10.1"]
+  },
+  "D07-WP-LOG": {
+   "route": "/wp-admin/admin.php?page=pactlatch (journal)",
+   "matrix": "host",
+   "prd": ["7.2", "8.2", "10.1"]
+  },
+  "D07-WP-LIFE": {
+   "route": "/wp-admin/admin.php?page=pactlatch (plugin management)",
+   "matrix": "host",
+   "prd": ["7.2", "8.2", "10.1"]
+  },
+  "D07-WOO-SETUP": {
+   "route": "/wp-admin/admin.php?page=wc-pactlatch (settings)",
+   "matrix": "host",
+   "prd": ["7.2", "8.2", "10.1"]
+  },
+  "D07-WOO-OP": {
+   "route": "/wp-admin/admin.php?page=wc-pactlatch (order panel)",
+   "matrix": "host",
+   "prd": ["7.2", "8.2", "10.1"]
+  },
+  "D07-WOO-LOG": {
+   "route": "/wp-admin/admin.php?page=wc-pactlatch (journal)",
+   "matrix": "host",
+   "prd": ["7.2", "8.2", "10.1"]
+  },
+  "D07-WOO-LIFE": {
+   "route": "/wp-admin/admin.php?page=wc-pactlatch (plugin management)",
+   "matrix": "host",
+   "prd": ["7.2", "8.2", "10.1"]
+  },
+  "D07-DRUPAL-SETUP": {
+   "route": "/admin/config/services/pactlatch (settings)",
+   "matrix": "host",
+   "prd": ["7.2", "8.2", "10.1"]
+  },
+  "D07-DRUPAL-OP": {
+   "route": "/admin/config/services/pactlatch (content item panel)",
+   "matrix": "host",
+   "prd": ["7.2", "8.2", "10.1"]
+  },
+  "D07-DRUPAL-LOG": {
+   "route": "/admin/config/services/pactlatch (journal)",
+   "matrix": "host",
+   "prd": ["7.2", "8.2", "10.1"]
+  },
+  "D07-DRUPAL-LIFE": {
+   "route": "/admin/config/services/pactlatch (plugin management)",
+   "matrix": "host",
+   "prd": ["7.2", "8.2", "10.1"]
+  },
+  "D07-JOOMLA-SETUP": {
+   "route": "/administrator/index.php?option=com_pactlatch (settings)",
+   "matrix": "host",
+   "prd": ["7.2", "8.2", "10.1"]
+  },
+  "D07-JOOMLA-OP": {
+   "route": "/administrator/index.php?option=com_pactlatch (article panel)",
+   "matrix": "host",
+   "prd": ["7.2", "8.2", "10.1"]
+  },
+  "D07-JOOMLA-LOG": {
+   "route": "/administrator/index.php?option=com_pactlatch (journal)",
+   "matrix": "host",
+   "prd": ["7.2", "8.2", "10.1"]
+  },
+  "D07-JOOMLA-LIFE": {
+   "route": "/administrator/index.php?option=com_pactlatch (plugin management)",
+   "matrix": "host",
+   "prd": ["7.2", "8.2", "10.1"]
+  },
+  "D07-WHMCS-SETUP": {
+   "route": "/admin/addonmodules.php?module=pactlatch (settings)",
+   "matrix": "host",
+   "prd": ["7.2", "8.2", "10.1"]
+  },
+  "D07-WHMCS-OP": {
+   "route": "/admin/addonmodules.php?module=pactlatch (invoice panel)",
+   "matrix": "host",
+   "prd": ["7.2", "8.2", "10.1"]
+  },
+  "D07-WHMCS-LOG": {
+   "route": "/admin/addonmodules.php?module=pactlatch (journal)",
+   "matrix": "host",
+   "prd": ["7.2", "8.2", "10.1"]
+  },
+  "D07-WHMCS-LIFE": {
+   "route": "/admin/addonmodules.php?module=pactlatch (plugin management)",
+   "matrix": "host",
+   "prd": ["7.2", "8.2", "10.1"]
+  },
+  "D07-MAGENTO-SETUP": {
+   "route": "/admin/pactlatch (settings)",
+   "matrix": "host",
+   "prd": ["7.2", "8.2", "10.1"]
+  },
+  "D07-MAGENTO-OP": {
+   "route": "/admin/pactlatch (order panel)",
+   "matrix": "host",
+   "prd": ["7.2", "8.2", "10.1"]
+  },
+  "D07-MAGENTO-LOG": {
+   "route": "/admin/pactlatch (journal)",
+   "matrix": "host",
+   "prd": ["7.2", "8.2", "10.1"]
+  },
+  "D07-MAGENTO-LIFE": {
+   "route": "/admin/pactlatch (plugin management)",
+   "matrix": "host",
+   "prd": ["7.2", "8.2", "10.1"]
+  },
+  "D07-PRESTA-SETUP": {
+   "route": "/admin/index.php?controller=AdminPactLatch (settings)",
+   "matrix": "host",
+   "prd": ["7.2", "8.2", "10.1"]
+  },
+  "D07-PRESTA-OP": {
+   "route": "/admin/index.php?controller=AdminPactLatch (order panel)",
+   "matrix": "host",
+   "prd": ["7.2", "8.2", "10.1"]
+  },
+  "D07-PRESTA-LOG": {
+   "route": "/admin/index.php?controller=AdminPactLatch (journal)",
+   "matrix": "host",
+   "prd": ["7.2", "8.2", "10.1"]
+  },
+  "D07-PRESTA-LIFE": {
+   "route": "/admin/index.php?controller=AdminPactLatch (plugin management)",
+   "matrix": "host",
+   "prd": ["7.2", "8.2", "10.1"]
+  },
+  "D07-SHOPIFY-SETUP": {
+   "route": "/admin/apps/pactlatch (settings)",
+   "matrix": "host",
+   "prd": ["7.2", "8.2", "10.1"]
+  },
+  "D07-SHOPIFY-OP": {
+   "route": "/admin/apps/pactlatch (order panel)",
+   "matrix": "host",
+   "prd": ["7.2", "8.2", "10.1"]
+  },
+  "D07-SHOPIFY-LOG": {
+   "route": "/admin/apps/pactlatch (journal)",
+   "matrix": "host",
+   "prd": ["7.2", "8.2", "10.1"]
+  },
+  "D07-SHOPIFY-LIFE": {
+   "route": "/admin/apps/pactlatch (plugin management)",
+   "matrix": "host",
+   "prd": ["7.2", "8.2", "10.1"]
+  },
+  "D07-CMS-SETUP": {
+   "route": "(host admin) (settings)",
+   "matrix": "host",
+   "prd": ["7.2", "8.2", "10.1"]
+  },
+  "D07-CMS-OP": {
+   "route": "(host admin) (object panel)",
+   "matrix": "host",
+   "prd": ["7.2", "8.2", "10.1"]
+  },
+  "D07-CMS-LOG": {
+   "route": "(host admin) (journal)",
+   "matrix": "host",
+   "prd": ["7.2", "8.2", "10.1"]
+  },
+  "D07-CMS-LIFE": {
+   "route": "(host admin) (plugin management)",
+   "matrix": "host",
+   "prd": ["7.2", "8.2", "10.1"]
+  },
+  "D07-PRIVATE-SETUP": {
+   "route": "(internal admin) (settings)",
+   "matrix": "host",
+   "prd": ["7.2", "7.3", "8.2"]
+  },
+  "D07-PRIVATE-OP": {
+   "route": "(internal admin) (inventory issue panel)",
+   "matrix": "host",
+   "prd": ["7.2", "7.3", "8.2"]
+  },
+  "D07-PRIVATE-LOG": {
+   "route": "(internal admin) (journal)",
+   "matrix": "host",
+   "prd": ["7.2", "7.3", "8.2"]
+  },
+  "D07-PRIVATE-LIFE": {
+   "route": "(internal admin) (plugin management)",
+   "matrix": "host",
+   "prd": ["7.2", "7.3", "8.2"]
+  },
+  "D07-EXT-BOOKING": {
+   "route": "(handoff from /approve/{offer_id})",
+   "matrix": "web",
+   "prd": ["4.1", "7.3", "8.0"]
+  },
+  "D07-EXT-CARRIER": {
+   "route": "(handoff from /approve/{offer_id})",
+   "matrix": "web",
+   "prd": ["4.1", "7.3", "8.0"]
+  },
+  "D07-EXT-META": {
+   "route": "(handoff from /approve/{offer_id})",
+   "matrix": "web",
+   "prd": ["4.1", "7.3", "8.0"]
+  },
+  "D07-EXT-GOOGLE": {
+   "route": "(handoff from /approve/{offer_id})",
+   "matrix": "web",
+   "prd": ["4.1", "7.3", "8.0"]
+  },
+  "D07-EXT-YOUTUBE": {
+   "route": "(handoff from /approve/{offer_id})",
+   "matrix": "web",
+   "prd": ["4.1", "7.3", "8.0"]
+  },
+  "D07-EXT-YANDEX": {
+   "route": "(handoff from /approve/{offer_id})",
+   "matrix": "web",
+   "prd": ["4.1", "7.3", "8.0"]
+  },
+  "D07-EXT-BILLING": {
+   "route": "(handoff from /approve/{offer_id})",
+   "matrix": "web",
+   "prd": ["4.1", "7.3", "8.0"]
+  },
+  "D07-EXT-COMMERCE": {
+   "route": "(handoff from /approve/{offer_id})",
+   "matrix": "web",
+   "prd": ["4.1", "7.3", "8.0"]
+  },
+  "D07-EXT-UNKNOWN": {
+   "route": "(handoff from /approve/{offer_id})",
+   "matrix": "web",
+   "prd": ["4.1", "7.3", "8.0"]
+  },
+  "D08-INBOX": {
+   "route": "/me/notifications",
+   "matrix": "web",
+   "prd": ["8.2"]
+  },
+  "D08-NOTIF-PREFS": {
+   "route": "/me/settings/notifications",
+   "matrix": "web",
+   "prd": ["8.2"]
+  },
+  "D08-LIVE-NOTICE": {
+   "route": "(inside any signed-in screen)",
+   "matrix": "web",
+   "prd": ["8.2", "8.3"]
+  },
+  "D08-LINK": {
+   "route": "/l/{token}",
+   "matrix": "web",
+   "prd": ["4.2", "8.2", "9.1"]
+  },
+  "D08-EMAIL-DECISION": {
+   "route": "(email)",
+   "matrix": "email",
+   "prd": ["4.2", "8.1", "8.2"]
+  },
+  "D08-EMAIL-RESULT": {
+   "route": "(email)",
+   "matrix": "email",
+   "prd": ["4.3", "8.2"]
+  },
+  "D08-EMAIL-GRANT": {
+   "route": "(email)",
+   "matrix": "email",
+   "prd": ["4.2", "8.2"]
+  },
+  "D08-EMAIL-ACCESS": {
+   "route": "(email)",
+   "matrix": "email",
+   "prd": ["8.2"]
+  },
+  "D08-EMAIL-ADMIN": {
+   "route": "(email)",
+   "matrix": "email",
+   "prd": ["8.2", "9.1"]
+  },
+  "D08-EMAIL-OPS": {
+   "route": "(email)",
+   "matrix": "email",
+   "prd": ["8.2", "9.2"]
+  },
+  "D08-EXPORT-RECEIPT": {
+   "route": "/receipts/{receipt_id}/export",
+   "matrix": "web",
+   "prd": ["5.2", "5.4"]
+  },
+  "D08-PRINT": {
+   "route": "/receipts/{receipt_id}/print",
+   "matrix": "print",
+   "prd": ["5.4", "8.2"]
+  },
+  "D08-AGENT-MSG": {
+   "route": "(agent channel)",
+   "matrix": "agent",
+   "prd": ["4.2", "4.3", "5.2", "7.2"]
+  },
+  "D08-CLI-INIT": {
+   "route": "pactlatch init --template commerce --local",
+   "matrix": "cli",
+   "prd": ["7.1"]
+  },
+  "D08-CLI-DOCTOR": {
+   "route": "pactlatch doctor",
+   "matrix": "cli",
+   "prd": ["7.1"]
+  },
+  "D08-CLI-DEMO": {
+   "route": "pactlatch demo run --scenario changed-fee",
+   "matrix": "cli",
+   "prd": ["7.1"]
+  },
+  "D08-CLI-CONNECTOR": {
+   "route": "pactlatch connector init|test",
+   "matrix": "cli",
+   "prd": ["7.1"]
+  },
+  "D08-CLI-VERIFY": {
+   "route": "pactlatch verify --receipt receipt.json --trust trust.json",
+   "matrix": "cli",
+   "prd": ["5.4", "7.1"]
+  },
+  "D08-CLI-EXPORT": {
+   "route": "pactlatch export --operation {operation_id} --redact",
+   "matrix": "cli",
+   "prd": ["7.1", "9.1"]
+  },
+  "D08-CLI-MIGRATE": {
+   "route": "pactlatch migrate inspect|plan|apply|verify",
+   "matrix": "cli",
+   "prd": ["9.3"]
+  },
+  "D08-CLI-COMMON": {
+   "route": "(all commands)",
+   "matrix": "cli",
+   "prd": ["7.1", "8.3"]
+  }
+ },
+ "pairs": ["D01-APPROVE/all-or-none-unavailable", "D01-APPROVE/already-decided", "D01-APPROVE/budget-exceeded", "D01-APPROVE/changed-fee", "D01-APPROVE/decision-conflict", "D01-APPROVE/expired", "D01-APPROVE/forbidden", "D01-APPROVE/new-revision", "D01-APPROVE/one-time", "D01-APPROVE/partial-consent", "D01-APPROVE/revised-while-reading", "D01-APPROVE/sent-unknown", "D01-APPROVE/submitting", "D01-DENY/denied", "D01-DENY/error", "D01-DENY/offline", "D01-DENY/reason", "D01-DENY/reopen", "D01-DIFF/all-changed", "D01-DIFF/fee-changed", "D01-DIFF/one-of-three", "D01-GROUP/all-or-none-rejected", "D01-GROUP/all-review", "D01-GROUP/completed", "D01-GROUP/partial-two-one", "D01-GROUP/pending-items", "D01-GROUP/two-done-one-disputed", "D01-RECEIPT/effect-match", "D01-RECEIPT/refusal", "D01-RECEIPT/review-no-effect", "D01-REQUEST-NEW/confirm", "D01-REQUEST-NEW/requested", "D01-RESULT/committed-match", "D01-RESULT/failed", "D01-RESULT/indeterminate", "D01-RESULT/investigating", "D01-RESULT/pending-verification", "D01-RESULT/review", "D01-RESULT/revoked-after-send", "D01-RESULT/revoked-before-send", "D02-HOME/receipt-changed", "D02-PLAYGROUND/flight-fee-changed", "D02-SHELL/language-missing", "D02-SHELL/search-empty", "D02-SHELL/search-open", "D02-SHELL/search-results", "D02-SHELL/search-unavailable", "D03-BENCHMARKS/blocked", "D03-BENCHMARKS/control-switched", "D03-BENCHMARKS/demo-labeled", "D03-BENCHMARKS/insufficient-data", "D03-BENCHMARKS/methodology", "D03-BENCHMARKS/raw", "D03-BENCHMARKS/report", "D03-BENCHMARKS/target-not-met", "D03-DOCS/article", "D03-DOCS/copied", "D03-DOCS/copy-failed", "D03-DOCS/missing-in-version", "D03-DOCS/old-version", "D03-DOCS/untranslated", "D03-INTEGRATION/download-unavailable", "D03-INTEGRATION/install", "D03-INTEGRATION/verified-local", "D03-INTEGRATIONS/filtered", "D03-QUICKSTART/result", "D03-QUICKSTART/routes", "D03-QUICKSTART/steps", "D03-QUICKSTART/troubleshoot", "D03-VERIFY/error", "D03-VERIFY/freshness-limited", "D03-VERIFY/idle", "D03-VERIFY/invalid", "D03-VERIFY/legacy-unsigned", "D03-VERIFY/offline", "D03-VERIFY/signature-pending", "D03-VERIFY/too-large", "D03-VERIFY/trust-set", "D03-VERIFY/unknown-issuer", "D03-VERIFY/valid", "D03-VERIFY/valid-archived-key", "D03-VERIFY/verifying", "D04-AGENTS/active", "D04-GRANT/active", "D04-GRANT/delegated", "D04-GRANT/paused", "D04-HOME/empty", "D04-INVITE/accepted", "D04-INVITE/expired", "D04-INVITE/forbidden", "D04-INVITE/revoked", "D04-INVITE/used", "D04-INVITE/valid", "D04-ONBOARD/reopen", "D04-ONBOARD/service", "D04-ORG-SELECT/empty", "D04-ORG-SELECT/list", "D04-ORG-SELECT/unavailable", "D04-RECOVERY/idp-managed", "D04-RECOVERY/request", "D04-REVOKE/confirm-agent", "D04-REVOKE/confirm-all", "D04-REVOKE/confirm-one", "D04-REVOKE/result", "D04-REVOKE/result-unknown", "D04-REVOKE/revoking", "D04-SIGNIN/default", "D04-SIGNIN/error", "D04-SIGNIN/idp-denied", "D04-SIGNIN/interrupted", "D04-SIGNIN/returned", "D04-SIGNIN/state-invalid", "D04-SIGNIN/to-idp", "D05-CONFIG-TRANSFER/exported", "D05-CONNECT/method", "D05-IMPORT/invalid", "D05-IMPORT/parsed", "D05-IMPORT/too-large", "D05-MAP/diff", "D05-MAP/fields", "D05-MAP/incomplete", "D05-MAP/stale", "D05-SUBSCRIPTIONS/test-failed", "D05-TEST/ack-pending", "D05-TEST/failed-contract", "D05-TEST/passed-ack", "D05-TEST/readback-mismatch", "D05-TEST/running", "D05-TEST/sandbox-unreachable", "D05-WRITE/forbidden", "D05-WRITE/locked-tests", "D06-INVESTIGATE/open", "D06-OPERATION/pending-verification", "D06-RECONCILE/confirm", "D06-RECONCILE/match", "D06-RECONCILE/source-unavailable", "D06-RECONCILE/stale", "D07-EMBED-APPROVAL/changed", "D07-EMBED-APPROVAL/returned-denied", "D07-EMBED-APPROVAL/summary", "D07-EMBED-STATUS/denied", "D07-WOO-LOG/entries", "D07-WOO-OP/committed", "D07-WOO-OP/draft", "D07-WOO-OP/fee-changed", "D07-WOO-OP/mismatch", "D07-WOO-OP/recheck", "D07-WOO-OP/signal", "D07-WOO-SETUP/check-failed", "D07-WOO-SETUP/check-ok", "D07-WOO-SETUP/connect", "D07-WOO-SETUP/forbidden", "D07-WOO-SETUP/installed", "D07-WOO-SETUP/permissions", "D07-WOO-SETUP/requirements-failed", "D07-WP-SETUP/network", "D07-WP-SETUP/site-scope", "D08-AGENT-MSG/denied", "D08-AGENT-MSG/indeterminate", "D08-AGENT-MSG/needs-decision", "D08-AGENT-MSG/revoked", "D08-CLI-VERIFY/archived-key", "D08-CLI-VERIFY/invalid", "D08-CLI-VERIFY/unknown-issuer", "D08-CLI-VERIFY/valid", "D08-EMAIL-ACCESS/invite", "D08-EMAIL-DECISION/one-time", "D08-EMAIL-GRANT/revoked", "D08-EMAIL-RESULT/denied", "D08-EXPORT-RECEIPT/ready", "D08-LINK/continue"],
+ "transitions": [
+  ["D01-APPROVE/all-or-none-unavailable", "D01-APPROVE/partial-consent"],
+  ["D01-APPROVE/already-decided", "D01-RESULT/committed-match"],
+  ["D01-APPROVE/budget-exceeded", "D01-APPROVE/submitting"],
+  ["D01-APPROVE/budget-exceeded", "D01-DENY/denied"],
+  ["D01-APPROVE/changed-fee", "D01-DENY/denied"],
+  ["D01-APPROVE/changed-fee", "D01-DIFF/fee-changed"],
+  ["D01-APPROVE/decision-conflict", "D01-APPROVE/new-revision"],
+  ["D01-APPROVE/expired", "D01-REQUEST-NEW/confirm"],
+  ["D01-APPROVE/new-revision", "D01-APPROVE/submitting"],
+  ["D01-APPROVE/new-revision", "D01-DENY/denied"],
+  ["D01-APPROVE/new-revision", "D01-DIFF/fee-changed"],
+  ["D01-APPROVE/new-revision", "D01-REQUEST-NEW/confirm"],
+  ["D01-APPROVE/one-time", "D01-APPROVE/expired"],
+  ["D01-APPROVE/one-time", "D01-APPROVE/revised-while-reading"],
+  ["D01-APPROVE/one-time", "D01-APPROVE/submitting"],
+  ["D01-APPROVE/one-time", "D01-DENY/denied"],
+  ["D01-APPROVE/one-time", "D01-REQUEST-NEW/confirm"],
+  ["D01-APPROVE/revised-while-reading", "D01-APPROVE/new-revision"],
+  ["D01-APPROVE/revised-while-reading", "D01-DENY/denied"],
+  ["D01-APPROVE/submitting", "D01-APPROVE/decision-conflict"],
+  ["D01-APPROVE/submitting", "D01-APPROVE/sent-unknown"],
+  ["D01-DENY/denied", "D01-DENY/reason"],
+  ["D01-DENY/denied", "D01-RECEIPT/refusal"],
+  ["D01-DENY/error", "D01-DENY/denied"],
+  ["D01-DENY/offline", "D01-DENY/denied"],
+  ["D01-DENY/reason", "D01-DENY/denied"],
+  ["D01-DENY/reopen", "D01-RECEIPT/refusal"],
+  ["D01-DIFF/all-changed", "D01-APPROVE/new-revision"],
+  ["D01-DIFF/fee-changed", "D01-APPROVE/new-revision"],
+  ["D01-DIFF/fee-changed", "D01-DENY/denied"],
+  ["D01-DIFF/one-of-three", "D01-APPROVE/new-revision"],
+  ["D01-DIFF/one-of-three", "D01-GROUP/partial-two-one"],
+  ["D01-GROUP/all-review", "D01-DIFF/all-changed"],
+  ["D01-GROUP/partial-two-one", "D01-DIFF/one-of-three"],
+  ["D01-GROUP/pending-items", "D01-GROUP/pending-items"],
+  ["D01-RECEIPT/effect-match", "D03-VERIFY/idle"],
+  ["D01-REQUEST-NEW/confirm", "D01-APPROVE/one-time"],
+  ["D01-REQUEST-NEW/confirm", "D01-REQUEST-NEW/requested"],
+  ["D01-REQUEST-NEW/requested", "D01-APPROVE/new-revision"],
+  ["D01-RESULT/indeterminate", "D01-RESULT/committed-match"],
+  ["D01-RESULT/indeterminate", "D01-RESULT/failed"],
+  ["D01-RESULT/indeterminate", "D01-RESULT/investigating"],
+  ["D01-RESULT/indeterminate", "D01-RESULT/pending-verification"],
+  ["D01-RESULT/investigating", "D01-RESULT/committed-match"],
+  ["D01-RESULT/pending-verification", "D01-RESULT/committed-match"],
+  ["D01-RESULT/pending-verification", "D01-RESULT/investigating"],
+  ["D01-RESULT/pending-verification", "D01-RESULT/pending-verification"],
+  ["D01-RESULT/review", "D01-APPROVE/changed-fee"],
+  ["D01-RESULT/review", "D01-RECEIPT/review-no-effect"],
+  ["D01-RESULT/revoked-after-send", "D01-RESULT/pending-verification"],
+  ["D02-HOME/receipt-changed", "D02-PLAYGROUND/flight-fee-changed"],
+  ["D02-SHELL/search-open", "D02-SHELL/search-results"],
+  ["D02-SHELL/search-results", "D03-DOCS/article"],
+  ["D03-BENCHMARKS/blocked", "D03-BENCHMARKS/methodology"],
+  ["D03-BENCHMARKS/control-switched", "D03-BENCHMARKS/report"],
+  ["D03-BENCHMARKS/demo-labeled", "D03-BENCHMARKS/control-switched"],
+  ["D03-BENCHMARKS/demo-labeled", "D03-BENCHMARKS/raw"],
+  ["D03-BENCHMARKS/insufficient-data", "D03-BENCHMARKS/raw"],
+  ["D03-BENCHMARKS/methodology", "D03-BENCHMARKS/demo-labeled"],
+  ["D03-BENCHMARKS/raw", "D03-BENCHMARKS/report"],
+  ["D03-BENCHMARKS/report", "D03-BENCHMARKS/control-switched"],
+  ["D03-BENCHMARKS/report", "D03-BENCHMARKS/raw"],
+  ["D03-BENCHMARKS/target-not-met", "D03-BENCHMARKS/raw"],
+  ["D03-DOCS/article", "D03-DOCS/copied"],
+  ["D03-DOCS/copied", "D03-DOCS/article"],
+  ["D03-DOCS/copy-failed", "D03-DOCS/article"],
+  ["D03-DOCS/missing-in-version", "D03-DOCS/article"],
+  ["D03-DOCS/old-version", "D03-DOCS/article"],
+  ["D03-INTEGRATION/download-unavailable", "D03-INTEGRATION/install"],
+  ["D03-INTEGRATION/verified-local", "D03-INTEGRATION/install"],
+  ["D03-QUICKSTART/routes", "D03-QUICKSTART/steps"],
+  ["D03-QUICKSTART/steps", "D03-QUICKSTART/result"],
+  ["D03-QUICKSTART/steps", "D03-QUICKSTART/troubleshoot"],
+  ["D03-QUICKSTART/troubleshoot", "D03-QUICKSTART/steps"],
+  ["D03-VERIFY/error", "D03-VERIFY/idle"],
+  ["D03-VERIFY/freshness-limited", "D03-VERIFY/idle"],
+  ["D03-VERIFY/idle", "D03-VERIFY/trust-set"],
+  ["D03-VERIFY/idle", "D03-VERIFY/verifying"],
+  ["D03-VERIFY/invalid", "D03-VERIFY/idle"],
+  ["D03-VERIFY/legacy-unsigned", "D03-VERIFY/idle"],
+  ["D03-VERIFY/offline", "D03-VERIFY/verifying"],
+  ["D03-VERIFY/signature-pending", "D03-VERIFY/idle"],
+  ["D03-VERIFY/too-large", "D03-VERIFY/idle"],
+  ["D03-VERIFY/trust-set", "D03-VERIFY/idle"],
+  ["D03-VERIFY/unknown-issuer", "D03-VERIFY/trust-set"],
+  ["D03-VERIFY/valid", "D03-VERIFY/idle"],
+  ["D03-VERIFY/valid-archived-key", "D03-VERIFY/idle"],
+  ["D03-VERIFY/verifying", "D03-VERIFY/invalid"],
+  ["D03-VERIFY/verifying", "D03-VERIFY/valid"],
+  ["D04-AGENTS/active", "D04-GRANT/active"],
+  ["D04-AGENTS/active", "D04-REVOKE/confirm-all"],
+  ["D04-GRANT/active", "D04-GRANT/paused"],
+  ["D04-GRANT/active", "D04-REVOKE/confirm-one"],
+  ["D04-GRANT/delegated", "D04-REVOKE/confirm-one"],
+  ["D04-GRANT/paused", "D04-GRANT/active"],
+  ["D04-GRANT/paused", "D04-REVOKE/confirm-one"],
+  ["D04-INVITE/accepted", "D04-ONBOARD/service"],
+  ["D04-ONBOARD/service", "D05-CONNECT/method"],
+  ["D04-ORG-SELECT/unavailable", "D04-ORG-SELECT/list"],
+  ["D04-REVOKE/confirm-agent", "D04-AGENTS/active"],
+  ["D04-REVOKE/confirm-agent", "D04-REVOKE/revoking"],
+  ["D04-REVOKE/confirm-all", "D04-AGENTS/active"],
+  ["D04-REVOKE/confirm-all", "D04-REVOKE/revoking"],
+  ["D04-REVOKE/confirm-one", "D04-GRANT/active"],
+  ["D04-REVOKE/confirm-one", "D04-REVOKE/revoking"],
+  ["D04-REVOKE/result", "D01-RESULT/revoked-after-send"],
+  ["D04-REVOKE/result", "D01-RESULT/revoked-before-send"],
+  ["D04-REVOKE/result-unknown", "D01-RESULT/revoked-after-send"],
+  ["D04-REVOKE/revoking", "D04-REVOKE/result"],
+  ["D04-REVOKE/revoking", "D04-REVOKE/result-unknown"],
+  ["D04-SIGNIN/returned", "D04-ORG-SELECT/list"],
+  ["D04-SIGNIN/to-idp", "D04-SIGNIN/idp-denied"],
+  ["D04-SIGNIN/to-idp", "D04-SIGNIN/interrupted"],
+  ["D04-SIGNIN/to-idp", "D04-SIGNIN/returned"],
+  ["D05-MAP/incomplete", "D05-MAP/fields"],
+  ["D05-TEST/readback-mismatch", "D05-MAP/fields"],
+  ["D05-TEST/running", "D05-TEST/ack-pending"],
+  ["D05-TEST/running", "D05-TEST/failed-contract"],
+  ["D05-TEST/running", "D05-TEST/passed-ack"],
+  ["D06-OPERATION/pending-verification", "D06-RECONCILE/confirm"],
+  ["D06-RECONCILE/source-unavailable", "D06-RECONCILE/confirm"],
+  ["D06-RECONCILE/stale", "D06-RECONCILE/confirm"],
+  ["D07-EMBED-APPROVAL/returned-denied", "D07-EMBED-STATUS/denied"],
+  ["D07-WOO-LOG/entries", "D07-WOO-OP/draft"],
+  ["D07-WOO-OP/committed", "D07-WOO-LOG/entries"],
+  ["D07-WOO-OP/fee-changed", "D07-EMBED-APPROVAL/changed"],
+  ["D07-WOO-OP/mismatch", "D07-EMBED-APPROVAL/changed"],
+  ["D07-WOO-OP/recheck", "D07-WOO-OP/committed"],
+  ["D07-WOO-OP/signal", "D07-WOO-OP/recheck"],
+  ["D07-WOO-SETUP/check-ok", "D07-WOO-OP/draft"],
+  ["D07-WOO-SETUP/connect", "D07-WOO-SETUP/permissions"],
+  ["D07-WOO-SETUP/installed", "D07-WOO-SETUP/connect"],
+  ["D07-WP-SETUP/network", "D07-WP-SETUP/site-scope"],
+  ["D08-AGENT-MSG/needs-decision", "D08-LINK/continue"],
+  ["D08-EMAIL-ACCESS/invite", "D04-INVITE/valid"],
+  ["D08-EMAIL-DECISION/one-time", "D08-LINK/continue"],
+  ["D08-EXPORT-RECEIPT/ready", "D03-VERIFY/idle"]
+ ]
+}

@@ -1,0 +1,23 @@
+{
+ "schema_version": 1,
+ "profile": "design-in-progress",
+ "profiles": {
+  "bootstrap": "Workflow rules and path boundaries only.",
+  "design-in-progress": "Incomplete drafts pass with an explicit list of gaps. Nothing is accepted.",
+  "design-accepted": "Every push needs a complete design check and a verified owner approval (stage B)."
+ },
+ "repository": "ViktorsBaikers/PactLatch",
+ "repository_id": 1514243566,
+ "approvers": ["ViktorsBaikers"],
+ "allowed_paths": [
+  ".github/workflows/ci.yml",
+  ".github/workflows/design.yml",
+  ".github/workflows/approve-design.yml",
+  ".gitignore",
+  "LICENSE",
+  "*.md",
+  ".impeccable/",
+  "design/"
+ ],
+ "required_checks": ["plan", "selftest", "preview", "coverage", "acceptance"]
+}

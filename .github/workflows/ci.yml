@@ -1,0 +1,117 @@
+# Every automated check of this repository runs here, on GitHub-hosted runners (PRD 9.4).
+# A green run on a draft means the draft checks passed. It never means the design is accepted.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: "candidate = full acceptance run for commit A. default = profile from design/checks/policy.json"
+        type: choice
+        options: [default, candidate]
+        default: default
+      expected_sha:
+        description: Full SHA that main must point to
+        type: string
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.event_name == 'push' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
+
+jobs:
+  plan:
+    name: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      profile: ${{ steps.plan.outputs.profile }}
+      design: ${{ steps.plan.outputs.design }}
+      shards: ${{ steps.plan.outputs.shards }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: design/preview/.node-version
+          package-manager-cache: false
+      - name: Workflow syntax
+        run: |
+          set -euo pipefail
+          curl -fsSL -o "$RUNNER_TEMP/actionlint.tar.gz" https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  $RUNNER_TEMP/actionlint.tar.gz" | sha256sum --check --quiet
+          tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint" -color
+      - name: Script syntax
+        run: |
+          set -euo pipefail
+          for file in design/check.mjs design/checks/*.mjs; do node --check "$file"; done
+      - name: Boundaries and plan
+        id: plan
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          INPUT_PROFILE: ${{ inputs.profile }}
+          INPUT_EXPECTED_SHA: ${{ inputs.expected_sha }}
+          REPORT_DIR: ${{ runner.temp }}/plan
+        run: node design/check.mjs plan
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-plan
+          path: ${{ runner.temp }}/plan/plan.json
+          if-no-files-found: error
+          retention-days: 30
+
+  design:
+    name: design
+    needs: plan
+    if: needs.plan.outputs.design == 'true'
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/design.yml
+    with:
+      profile: ${{ needs.plan.outputs.profile }}
+      shards: ${{ needs.plan.outputs.shards }}
+    secrets:
+      preview_key: ${{ secrets.DESIGN_PREVIEW_KEY }}
+
+  ci-required:
+    name: ci-required
+    needs: [plan, design]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: design/preview/.node-version
+          package-manager-cache: false
+      - name: Required checks
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          NEEDS: ${{ toJSON(needs) }}
+          REPORT_DIR: ${{ runner.temp }}/required
+        run: node design/check.mjs aggregate
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-required
+          path: ${{ runner.temp }}/required/ci-required.json
+          if-no-files-found: error
+          retention-days: 30

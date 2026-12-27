@@ -1,0 +1,61 @@
+---
+import Preview from '../layouts/Preview.astro';
+import inventory from '../../../inventory.json';
+
+const rendered = new Set(Object.keys(import.meta.glob('../states/*/*.astro')).map((file) => file.slice('../states/'.length, -'.astro'.length)));
+const groups = Object.entries(inventory.groups).map(([id, title]) => ({
+  id,
+  title,
+  screens: inventory.screens
+    .filter((screen) => screen.group === id)
+    .map((screen) => {
+      const states = screen.states.filter((state) => state.status !== 'not_applicable').map((state) => state.state_id);
+      return { id: screen.screen_id, title: screen.title, total: states.length, done: states.filter((state) => rendered.has(`${screen.screen_id}/${state}`)) };
+    }),
+}));
+const total = groups.reduce((sum, group) => sum + group.screens.reduce((n, screen) => n + screen.total, 0), 0);
+---
+
+<Preview pair="_preview/index" title="PactLatch design preview" locale="en">
+  <main>
+    <h1>PactLatch design preview</h1>
+    <p>Synthetic data only. This is a design prototype, not the product. {rendered.size} of {total} states are rendered.</p>
+    {
+      groups.map((group) => (
+        <section>
+          <h2>
+            {group.id} · {group.title}
+          </h2>
+          <ul>
+            {group.screens.map((screen) => (
+              <li>
+                <strong>{screen.id}</strong> {screen.title}: {screen.done.length} of {screen.total} rendered
+                {screen.done.length > 0 && (
+                  <ul>
+                    {screen.done.map((state) => (
+                      <li>
+                        <a href={`/s/${screen.id}/${state}/`}>{state}</a>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))
+    }
+  </main>
+</Preview>
+
+<style is:global>
+  :root {
+    color-scheme: light dark;
+  }
+  body {
+    margin: 1rem;
+    font-family: system-ui, sans-serif;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+</style>

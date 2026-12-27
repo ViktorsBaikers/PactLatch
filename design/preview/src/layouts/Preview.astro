@@ -1,0 +1,28 @@
+---
+interface Props {
+  pair: string;
+  title: string;
+  locale: string;
+}
+const { pair, title, locale } = Astro.props;
+---
+
+<!doctype html>
+<html lang={locale}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="pactlatch:pair" content={pair} />
+    <link rel="icon" href="data:," />
+    <title>{title}</title>
+    <script is:inline>
+      for (const [name, value] of new URLSearchParams(location.search)) {
+        if (['theme', 'rendering', 'columns', 'color', 'paper'].includes(name)) document.documentElement.dataset[name] = value;
+      }
+    </script>
+  </head>
+  <body>
+    <slot />
+  </body>
+</html>

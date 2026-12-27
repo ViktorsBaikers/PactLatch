@@ -1,0 +1,66 @@
+# The owner's decision on one exact design version (PRD 8.0, stage B). Manual only. It never changes Git.
+# Copy the five values from the summary of a complete candidate run of ci.
+name: Approve design
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: "source_sha: commit A that the candidate run checked"
+        type: string
+        required: true
+      design_digest:
+        description: design_digest from the summary of run A
+        type: string
+        required: true
+      report_digest:
+        description: report_digest from the summary of run A
+        type: string
+        required: true
+      run_id:
+        description: run_id of run A
+        type: string
+        required: true
+      run_attempt:
+        description: run_attempt of run A
+        type: string
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: approve-design
+  cancel-in-progress: false
+
+jobs:
+  approve:
+    name: approve
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: design/preview/.node-version
+          package-manager-cache: false
+      - name: Verify the version and record the decision
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          IN_SOURCE_SHA: ${{ inputs.source_sha }}
+          IN_DESIGN_DIGEST: ${{ inputs.design_digest }}
+          IN_REPORT_DIGEST: ${{ inputs.report_digest }}
+          IN_RUN_ID: ${{ inputs.run_id }}
+          IN_RUN_ATTEMPT: ${{ inputs.run_attempt }}
+          REPORT_DIR: ${{ runner.temp }}/approval
+        run: node design/check.mjs approve
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: design-approval
+          path: ${{ runner.temp }}/approval/approval.json
+          if-no-files-found: error
+          retention-days: 90

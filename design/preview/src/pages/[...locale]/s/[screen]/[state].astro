@@ -1,0 +1,19 @@
+---
+import Preview from '../../../../layouts/Preview.astro';
+
+export function getStaticPaths() {
+  return Object.keys(import.meta.glob('../../../../states/*/*.astro')).flatMap((file) => {
+    const [screen, name] = file.split('/').slice(-2);
+    const state = name.slice(0, -'.astro'.length);
+    return ['en', 'ru', 'lv'].map((locale) => ({ params: { locale: locale === 'en' ? undefined : locale, screen, state } }));
+  });
+}
+
+const states = import.meta.glob<{ default: (props: { locale: string }) => unknown }>('../../../../states/*/*.astro', { eager: true });
+const { locale = 'en', screen, state } = Astro.params;
+const State = states[`../../../../states/${screen}/${state}.astro`].default;
+---
+
+<Preview pair={`${screen}/${state}`} title={`${screen}/${state}`} locale={locale}>
+  <State locale={locale} />
+</Preview>

@@ -25,7 +25,7 @@
   "lifecycle": {"type": "array", "items": {"type": "string"}},
   "budgets": {"type": "object", "additionalProperties": {"type": "object", "required": ["initial_js_gzip_bytes"]}},
   "twins": {"type": "array", "items": {"type": "array", "minItems": 2, "items": {"type": "string"}}},
-  "concepts": {"type": "object", "required": ["ids", "scenes", "widths"]},
+  "concepts": {"type": "object", "required": ["ids", "scenes", "widths", "themes"]},
   "features": {
    "type": "object",
    "additionalProperties": {

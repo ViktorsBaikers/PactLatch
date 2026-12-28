@@ -68,19 +68,19 @@
    "path": "design/inventory.json",
    "at_base": "https://github.com/ViktorsBaikers/PactLatch/blob/53352b01395e609dc39bf3fc6cd2469640870306/design/inventory.json",
    "status": "preserved",
-   "now": "every screen, state, flow and AC link of the base is still there with the same meaning; 2.1 adds to it"
+   "now": "every screen, state, flow and AC link of the base is still there with the same meaning, or under the successor that id_map names; 2.1 adds to it"
   },
   {
    "path": "design/flows.md",
    "at_base": "https://github.com/ViktorsBaikers/PactLatch/blob/53352b01395e609dc39bf3fc6cd2469640870306/design/flows.md",
    "status": "preserved",
-   "now": "F-01 to F-36 unchanged; journeys and handoff paths added"
+   "now": "F-01 to F-36 keep their IDs, titles and steps; the steps of F-04 and F-17 on the replaced screens are written with their successors; journeys and handoff paths added"
   },
   {
    "path": "design/checks/coverage.json",
    "at_base": "https://github.com/ViktorsBaikers/PactLatch/blob/53352b01395e609dc39bf3fc6cd2469640870306/design/checks/coverage.json",
    "status": "preserved",
-   "now": "extended to schema 2; nothing required at the base was dropped"
+   "now": "extended to schema 2; nothing required at the base was dropped; the screens, pairs and transitions of the replaced screens are required under their successors"
   },
   {
    "path": "design/checks/policy.json",
@@ -179,6 +179,18 @@
    "date": "2026-12-28",
    "status": "preserved",
    "decision": "The three concepts of 1.4 (A Receipt, B Version comparison, C Read-back) are not the direction. The owner asked for three new concepts made with Hallmark."
+  },
+  {
+   "id": "OD-12",
+   "date": "2026-12-28",
+   "status": "preserved",
+   "decision": "Light and dark themes are both mandatory, and each of the three concepts is compared in both."
+  },
+  {
+   "id": "OD-13",
+   "date": "2026-12-28",
+   "status": "preserved",
+   "decision": "Agent routes: asked whether /agents or /me/agents is canonical, the owner answered that what is technically correct holds and left the reading to the migration. It is applied as the 2.1 tree whose paths match the PRD resources: /agents, /consent, /grants/{id}, /connections and /revocations/{id}. The 1.4 cabinet screens for one grant, for linking an agent and for revoking are replaced through id_map; the list of grants at /me/agents stays in the cabinet."
   }
  ],
  "concepts": [
@@ -204,12 +216,21 @@
  "retired_sources": ["IMPECCABLE.md"],
  "frozen": [".impeccable/"],
  "id_map": {
-  "rule": "Identity: every screen_id, state_id, flow_id and AC link of the base keeps its ID and its meaning. An entry is needed here only when an ID is renamed or replaced; CI rejects a lost path and an ID reused with another meaning.",
-  "screens": {},
-  "states": {},
+  "rule": "Identity: every screen_id, state_id, flow_id and AC link of the base keeps its ID and its meaning, or is listed here with its successor. A screen entry moves each state to the state of the same ID, kind and title in the successor; a state entry names a successor with another ID, reason or applicability. CI rejects a lost path, an ID reused with another meaning, an applicable state whose successor is not applicable and a replaced ID that is in the inventory again.",
+  "screens": {
+   "D04-GRANT": "D12-GRANT",
+   "D04-GRANT-NEW": "D12-CONSENT",
+   "D04-REVOKE": "D13-REVOKE"
+  },
+  "states": {
+   "D04-GRANT/partial": "D12-GRANT/partial",
+   "D04-GRANT-NEW/denied": "D12-CONSENT/denied",
+   "D04-GRANT-NEW/expired": "D12-CONSENT/expired",
+   "D04-GRANT-NEW/empty": "D12-CONSENT/empty"
+  },
   "flows": {}
  },
- "replaced": ["Brief: IMPECCABLE.md 1.4 by HALLMARK.md 2.1", "Spec: PRD 1.0 revision 1.4 by PRD 2.1 (200 criteria instead of 100)", "Design tooling: Impeccable by Hallmark 2.0.0, run on GitHub Actions only", "Product priority: the main object is the agent and its identity; the transaction demonstration of 1.4 stays and is reached through Try a transaction", "Concept comparison: home and approval by home, passport with the receiving side, and the flight review"],
+ "replaced": ["Brief: IMPECCABLE.md 1.4 by HALLMARK.md 2.1", "Spec: PRD 1.0 revision 1.4 by PRD 2.1 (200 criteria instead of 100)", "Design tooling: Impeccable by Hallmark 2.0.0, run on GitHub Actions only", "Product priority: the main object is the agent and its identity; the transaction demonstration of 1.4 stays and is reached through Try a transaction", "Concept comparison: home and approval by home, passport with the receiving side, and the flight review", "Cabinet screens D04-GRANT, D04-GRANT-NEW and D04-REVOKE by D12-GRANT, D12-CONSENT and D13-REVOKE (OD-13): 20 screen-specific states moved under the same state IDs, two joined an existing state of the same meaning, the standard kinds are those of the successor"],
  "added": {
   "groups": ["D09", "D10", "D11", "D12", "D13", "D14", "D15", "D16"],
   "screens": ["D09-AGENTS", "D09-NEW", "D09-CLAIM", "D09-IMPORT", "D09-RECOVERY", "D10-AGENT", "D10-PASSPORT", "D10-INSTANCES", "D10-VERSIONS", "D10-TRANSFER", "D10-PUBLISHERS", "D10-CARD", "D11-CONNECT", "D11-REGISTER", "D11-SIGNIN", "D11-LINK", "D11-SERVICE-ROLE", "D11-DEVICE", "D11-EMBED", "D12-CONSENT", "D12-GRANT", "D13-CONNECTIONS", "D13-ACTIVITY", "D13-REVOKE", "D13-REVOCATION", "D14-TRUST", "D14-POLICY", "D14-DIRECTORY", "D14-MODERATION", "D14-APPEAL", "D14-PACKET", "D15-ORG-AGENTS", "D15-ISSUERS", "D15-MIGRATION", "D15-PRIVACY", "D15-DIRECTORY-SYNC", "D16-AGENT-LOGIN", "D16-WIZARD", "D16-SANDBOX", "D16-PROFILES", "D16-SIMULATION", "D03-COMPATIBILITY", "D02-SUPPORT", "D02-REPORT-ABUSE", "D02-ACCESSIBILITY", "D02-SUBPROCESSORS", "D02-GOVERNANCE", "D02-SUPPORT-POLICY", "D06-REVOCATIONS", "D06-SUPPORT-CASE", "D06-COST", "D06-ENVIRONMENT", "D08-EMAIL-IDENTITY", "D08-CLI-REVOKE", "D08-AGENT-IDENTITY", "D07-EMBED-AGENT", "D07-WP-AGENTS", "D07-WOO-AGENTS", "D07-DRUPAL-AGENTS", "D07-JOOMLA-AGENTS", "D07-WHMCS-AGENTS", "D07-MAGENTO-AGENTS", "D07-PRESTA-AGENTS", "D07-SHOPIFY-AGENTS", "D07-CMS-AGENTS", "D07-PRIVATE-AGENTS"],

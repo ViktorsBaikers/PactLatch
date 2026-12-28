@@ -315,6 +315,25 @@ const cases = {
     has(r.gaps, 'DIRECTION_PENDING', 'concepts');
     has(r.gaps, 'A11Y', '_concepts/a-home');
   },
+  'draft: a concept needs a light and a dark frame at each width, and two identical frames are one theme': () => {
+    const k = kit();
+    k.registry.concepts = { ids: 1, scenes: ['home'], widths: [320, 1280], themes: ['light', 'dark'] };
+    k.write('design/checks/coverage.json', k.registry);
+    const both = [{ width: [320, 1280], theme: ['light', 'dark'], locale: ['en'] }];
+    const page = (matrix, hash) => {
+      k.write('design/preview/src/concepts/manifest.json', { ids: ['a'], scenes: { home: matrix }, compare: { home: matrix } });
+      for (const pair of ['_concepts/a-home', '_concepts/compare-home']) k.write(`${pair}.json`, { pair, captures: variantsOf(matrix).map((v) => ({ key: variantKey(v), sha256: hash(v), findings: [] })) }, k.resultsDir);
+      k.write('_hallmark/_concepts/a-home.json', { pair: '_concepts/a-home', revision: TOOL, stages: { page: { render: 'ran', findings: [] } } }, k.resultsDir);
+      return k.run();
+    };
+    const one = page(MATRIX, (v) => sha256(variantKey(v)));
+    has(one.gaps, 'CONCEPT_THEME_MISSING', 'home/320/dark');
+    has(one.gaps, 'CONCEPT_THEME_MISSING', 'home/1280/dark');
+    has(page(both, (v) => sha256(String(v.width))).gaps, 'CONCEPT_THEME_SAME', '_concepts/a-home');
+    const two = page(both, (v) => sha256(variantKey(v)));
+    assert.deepEqual(two.violations, []);
+    assert.equal(two.gaps.some((g) => g.code.startsWith('CONCEPT_THEME')), false);
+  },
   'draft: a status above what the run shows is rejected': () => {
     const k = kit();
     fs.rmSync(path.join(k.root, 'design/preview/src/states/D01-TWO/second.astro'));
@@ -505,6 +524,7 @@ const cases = {
     broken((x) => delete x.packages.K05, 'PACKAGE_SET', 'K05');
     broken((x) => delete x.group_routes.D16, 'GROUP_SET', 'D16');
     broken((x) => x.concepts.scenes.splice(1, 1), 'CONCEPT_SET', 'concepts');
+    broken((x) => x.concepts.themes.pop(), 'CONCEPT_SET', 'concepts');
   },
   'schemas: the real files validate and a wrong value is named': () => {
     const { inv, reg, m, policy, hallmark, schema } = real();
@@ -567,6 +587,30 @@ const cases = {
     has(migrationCheck(renamed), 'BASELINE_LOST', 'D02-COMMUNITY');
     renamed.m.id_map.screens['D02-COMMUNITY'] = 'D02-FORUM';
     assert.equal(migrationCheck(renamed).some((v) => v.id.startsWith('D02-COMMUNITY')), false);
+  },
+  'migration: a replaced screen lives on in its successor, in the inventory and in the registry, and its ID never comes back': () => {
+    const { inv, reg, m, policy, baseInv, baseReg } = real();
+    assert.deepEqual(m.id_map.screens, { 'D04-GRANT': 'D12-GRANT', 'D04-GRANT-NEW': 'D12-CONSENT', 'D04-REVOKE': 'D13-REVOKE' });
+    const broken = (change, code, id) => {
+      const copy = { m: structuredClone(m), inv: structuredClone(inv), reg: structuredClone(reg), baseInv, baseReg, policy };
+      change(copy);
+      has(migrationCheck(copy), code, id);
+    };
+    const screen = (x, id) => x.inv.screens.find((s) => s.screen_id === id);
+    const state = (x, id, st) => screen(x, id).states.find((t) => t.state_id === st);
+    const drop = (list, value) => list.splice(list.findIndex((v) => String(v) === value), 1);
+    broken((x) => { delete x.m.id_map.screens['D04-GRANT']; }, 'BASELINE_LOST', 'D04-GRANT');
+    broken((x) => { delete x.m.id_map.screens['D04-GRANT']; }, 'REGISTRY_WEAKENED', 'screens: D04-GRANT');
+    broken((x) => { screen(x, 'D12-GRANT').states = screen(x, 'D12-GRANT').states.filter((t) => t.state_id !== 'paused'); }, 'BASELINE_LOST', 'D04-GRANT/paused');
+    broken((x) => { state(x, 'D12-GRANT', 'paused').title = 'Something else'; }, 'ID_REUSED', 'D04-GRANT/paused');
+    broken((x) => { Object.assign(state(x, 'D12-CONSENT', 'denied'), { status: 'not_applicable', reason: 'static' }); }, 'BASELINE_LOST', 'D04-GRANT-NEW/denied');
+    broken((x) => { drop(x.inv.flows.find((f) => f.flow_id === 'F-04').pairs, 'D13-REVOKE/result'); }, 'BASELINE_LOST', 'F-04');
+    broken((x) => { drop(x.inv.ac_index['AC-012'], 'D12-GRANT/budget-exhausted'); }, 'BASELINE_LOST', 'AC-012');
+    broken((x) => { delete x.reg.screens['D13-REVOKE']; }, 'REGISTRY_WEAKENED', 'screens: D04-REVOKE');
+    broken((x) => { x.reg.screens['D12-CONSENT'].matrix = 'email'; }, 'REGISTRY_WEAKENED', 'screens: D04-GRANT-NEW');
+    broken((x) => { drop(x.reg.pairs, 'D13-REVOKE/confirm-one'); }, 'REGISTRY_WEAKENED', 'pairs: D13-REVOKE/confirm-one');
+    broken((x) => { drop(x.reg.transitions, 'D12-GRANT/active,D12-GRANT/paused'); }, 'REGISTRY_WEAKENED', 'transitions: D12-GRANT/active > D12-GRANT/paused');
+    broken((x) => { x.inv.screens.push({ ...screen(x, 'D04-AGENTS'), screen_id: 'D04-GRANT' }); }, 'ID_REUSED', 'D04-GRANT');
   },
   'real inventory: D01 to D16 pass with every state pending; D09 and D16 are counted': () => {
     const k = realKit();

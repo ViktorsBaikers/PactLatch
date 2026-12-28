@@ -9,13 +9,13 @@ Package M00 of the PRD moved this folder from the 1.4 brief and its design tooli
 | Item | State |
 |---|---|
 | Base | Commit `53352b0`, [run 52227282778](https://github.com/ViktorsBaikers/PactLatch/actions/runs/52227282778): 161 screens, 36 flows, 1,816 pending states, 468 not applicable, 72 linked criteria, 52,893 frames in the full matrix |
-| Kept | Every screen, state, flow and criterion link of the base, under the same ID with the same meaning. `id_map` in the migration map is empty: nothing was renamed or replaced |
-| Added | 66 screens (845 states), 23 flows, groups D09 to D16, features K01 to K05, criteria AC-101 to AC-200, the release register |
-| Now | 227 screens, 2,661 applicable states, 611 not applicable, 59 flows, 152 criteria with something to look at, 77,988 state frames in the full matrix |
+| Kept | Every screen, state, flow and criterion link of the base, under the same ID with the same meaning, except the 3 screens that `id_map` in the migration map replaces: `D04-GRANT` by `D12-GRANT`, `D04-GRANT-NEW` by `D12-CONSENT`, `D04-REVOKE` by `D13-REVOKE`. Their states, flow steps, criterion links and registry entries are carried to the successors |
+| Added | 66 screens and, after the replacement, 825 more applicable states than the base, 23 flows, groups D09 to D16, features K01 to K05, criteria AC-101 to AC-200, the release register |
+| Now | 224 screens, 2,641 applicable states, 605 not applicable, 59 flows, 152 criteria with something to look at, 77,388 state frames in the full matrix |
 | History | The 1.4 concepts and the files of the earlier design tooling stay in Git at the base commit. The folder named under `frozen` in the migration map must stay byte for byte as it was. No active design input may name the earlier tooling; the migration map is the one place that does |
-| Checked in CI | A lost screen, state, flow step or criterion link; an ID reused with another route, title, kind or applicability; a registry that requires less than it did at the base; a changed historical file. The base commit is also restored into a temporary copy and must pass its own self-test |
+| Checked in CI | A lost screen, state, flow step or criterion link; an ID reused with another route, title, kind or applicability; a replaced ID that is in the inventory again, or whose successor is missing or not applicable; a registry that requires less than it did at the base; a changed historical file. The base commit is also restored into a temporary copy and must pass its own self-test |
 
-Owner decisions carried over without change:
+Owner decisions in force. OD-01 to OD-11 are carried over without change; OD-12 and OD-13 were made during the migration:
 
 | ID | Decision |
 |---|---|
@@ -30,6 +30,8 @@ Owner decisions carried over without change:
 | OD-09 | The owner reviews RU and LV copy as a native reader and signs it off. |
 | OD-10 | The preview bundle of a public repository is encrypted with the repository secret DESIGN_PREVIEW_KEY. |
 | OD-11 | The three concepts of 1.4 (A Receipt, B Version comparison, C Read-back) are not the direction. The owner asked for three new concepts made with Hallmark. |
+| OD-12 | Light and dark themes are both mandatory, and each of the three concepts is compared in both. |
+| OD-13 | Agent routes: asked whether /agents or /me/agents is canonical, the owner answered that what is technically correct holds and left the reading to the migration. It is applied as the 2.1 tree whose paths match the PRD resources: /agents, /consent, /grants/{id}, /connections and /revocations/{id}. The 1.4 cabinet screens for one grant, for linking an agent and for revoking are replaced through id_map; the list of grants at /me/agents stays in the cabinet. |
 
 Waiting for the owner:
 
@@ -45,9 +47,9 @@ Waiting for the owner:
 
 | Item | State |
 |---|---|
-| Concepts to compare | Three new ones made with Hallmark: A Editorial, B Comparison instrument, C Authored. Each shows the same three scenes: home, the agent passport with the receiving side's view, and the flight review from 199 to 206 EUR, at 390 and 1280 px, with the same data and tasks |
+| Concepts to compare | Three new ones made with Hallmark: A Editorial, B Comparison instrument, C Authored. Each shows the same three scenes: home, the agent passport with the receiving side's view, and the flight review from 199 to 206 EUR, at 390 and 1280 px, in light and dark (OD-12), with the same data and tasks |
 | Decision | **Pending.** The owner chooses after comparing code-based interactive prototypes |
-| In the tree at this commit | The sources under [`preview/src/concepts/`](preview/src/concepts/) are still the three concepts of the 1.4 round with the scenes `home` and `approval`. They are history, not candidates. CI captures them as `_concepts/…`, reports `DIRECTION_PENDING`, and reports `CONCEPT_SCENE_MISSING` for `passport` |
+| In the tree at this commit | The sources under [`preview/src/concepts/`](preview/src/concepts/) are still the three concepts of the 1.4 round with the scenes `home` and `approval`. They are history, not candidates. CI captures them as `_concepts/…`, reports `DIRECTION_PENDING`, and reports `CONCEPT_SCENE_MISSING` for `passport`. A scene without a light or a dark frame at a required width is `CONCEPT_THEME_MISSING`; a concept page whose light and dark frames are the same bytes is `CONCEPT_THEME_SAME` |
 | Isolation | Concepts are not inventory states. They are counted in no total and are removed when the owner has chosen; `DESIGN.md` is then written for the chosen direction, and it is the only file of that name |
 | Final approval of the whole system | Separate decision, through `design/handoff.json` (PRD 8.0) |
 
@@ -55,7 +57,7 @@ Waiting for the owner:
 
 | File | Content |
 |---|---|
-| [`inventory.json`](inventory.json) | 227 screens in D01 to D16, 2,661 applicable states, 611 states marked not applicable with a reason, 59 flows, the index from each criterion to its screens and flows, and the evidence type and lead package of all 200 criteria. The only source of the link between an ID and its state |
+| [`inventory.json`](inventory.json) | 224 screens in D01 to D16, 2,641 applicable states, 605 states marked not applicable with a reason, 59 flows, the index from each criterion to its screens and flows, and the evidence type and lead package of all 200 criteria. The only source of the link between an ID and its state |
 | [`flows.md`](flows.md) | F-01 to F-36 with alternatives, failures and recovery; the journeys `journey:J01` to `journey:J10` and `journey:R1` to `journey:R7`; the handoff paths `handoff:H1` to `handoff:H6` |
 | [`migration.json`](migration.json) | The base commit, what was kept, replaced and added, the owner decisions, the questions waiting for the owner |
 | `../PRODUCT.md` | Product context: audiences, vocabulary, trust boundaries, constraints |
@@ -75,7 +77,7 @@ How the inventory was produced: compact screen and flow definitions were written
 - D07 host states carry a `lifecycle` step. Each of the ten hosts covers all ten steps: install, configure, permissions, connection, operation, result, recheck, log, update, disable.
 - A state of one of the five 2.1 functions carries `feature` (K01 to K05) and, for a mandatory state, `feature_state`.
 - Flow IDs have a namespace: `F-01` to `F-36`, `journey:J01`, `journey:R1`, `handoff:H1`. Release items are `release:R01` to `release:R26`; `journey:R1` and `release:R01` are different things and are never written without the prefix.
-- An ID is never reused. A rename needs an entry in `migration.json` → `id_map`; without one CI reports the old ID as lost.
+- An ID is never reused. A rename or a replacement needs an entry in `migration.json` → `id_map`; without one CI reports the old ID as lost, and a replaced ID that comes back is rejected.
 
 ## Surface map
 
@@ -86,7 +88,7 @@ An asterisk marks a screen added in 2.1.
 | D01 Approval and receipt | 10 | 167 | 16 | 0 | `D01-APPROVE`, `D01-DIFF`, `D01-DENY`, `D01-REQUEST-NEW`, `D01-RESULT`, `D01-GROUP`, `D01-RECEIPT`, `D01-HISTORY`, `D01-EVIDENCE`, `D01-DISPUTE` |
 | D02 Public site and demo | 21 | 74 | 154 | 6 | `D02-SHELL`, `D02-HOME`, `D02-PLAYGROUND`, `D02-SECURITY`, `D02-PRIVACY`, `D02-TERMS`, `D02-LICENSE`, `D02-SELFHOST`, `D02-CLOUD`, `D02-RELEASES`, `D02-STATUS`, `D02-COMMUNITY`, `D02-OFFLINE`, `D02-404`, `D02-5XX`, `D02-SUPPORT`\*, `D02-REPORT-ABUSE`\*, `D02-ACCESSIBILITY`\*, `D02-SUBPROCESSORS`\*, `D02-GOVERNANCE`\*, `D02-SUPPORT-POLICY`\* |
 | D03 Documentation, catalogue and verification | 9 | 75 | 62 | 1 | `D03-DOCS`, `D03-QUICKSTART`, `D03-API`, `D03-PROTOCOL`, `D03-INTEGRATIONS`, `D03-INTEGRATION`, `D03-VERIFY`, `D03-BENCHMARKS`, `D03-COMPATIBILITY`\* |
-| D04 Sign-in and cabinet | 15 | 175 | 24 | 0 | `D04-SIGNIN`, `D04-RECOVERY`, `D04-INVITE`, `D04-ORG-SELECT`, `D04-ORG-CREATE`, `D04-ONBOARD`, `D04-SHELL`, `D04-HOME`, `D04-AGENTS`, `D04-GRANT`, `D04-GRANT-NEW`, `D04-REVOKE`, `D04-DEVICES`, `D04-HISTORY`, `D04-SETTINGS` |
+| D04 Sign-in and cabinet | 12 | 135 | 19 | 0 | `D04-SIGNIN`, `D04-RECOVERY`, `D04-INVITE`, `D04-ORG-SELECT`, `D04-ORG-CREATE`, `D04-ONBOARD`, `D04-SHELL`, `D04-HOME`, `D04-AGENTS`, `D04-DEVICES`, `D04-HISTORY`, `D04-SETTINGS` |
 | D05 Developer and administrator | 23 | 269 | 26 | 0 | `D05-ACTIONS`, `D05-SERVICES`, `D05-CONNECT`, `D05-IMPORT`, `D05-MAP`, `D05-TEST`, `D05-MANIFEST`, `D05-WRITE`, `D05-AGENT-APPS`, `D05-MEMBERS`, `D05-ROLES`, `D05-POLICIES`, `D05-POLICY-EDIT`, `D05-POLICY-SIM`, `D05-POLICY-PUBLISH`, `D05-QUOTAS`, `D05-CREDENTIALS`, `D05-SIGNING-KEYS`, `D05-SUBSCRIPTIONS`, `D05-NOTIFY`, `D05-CONFIG-TRANSFER`, `D05-PRODUCTION`, `D05-AUDIT` |
 | D06 Operations, support and cloud | 21 | 273 | 22 | 4 | `D06-QUEUE`, `D06-SEARCH`, `D06-OPERATION`, `D06-RECONCILE`, `D06-REDELIVER`, `D06-INVESTIGATE`, `D06-DISPUTE`, `D06-COMPENSATE`, `D06-EXPORT`, `D06-MONITOR`, `D06-CONTROLS`, `D06-RECOVERY`, `D06-RETENTION`, `D06-SUPPORT-ACCESS`, `D06-SUPPORT-SESSION`, `D06-CLOUD-ORGS`, `D06-CLOUD-ORG`, `D06-REVOCATIONS`\*, `D06-SUPPORT-CASE`\*, `D06-COST`\*, `D06-ENVIRONMENT`\* |
 | D07 Embedding and CMS | 63 | 916 | 87 | 11 | Unchanged from 1.4: `D07-EMBED-APPROVAL`, `-STATUS`, `-RECEIPT`; per host `D07-{HOST}-SETUP`, `-OP`, `-LOG`, `-LIFE` for `WP`, `WOO`, `DRUPAL`, `JOOMLA`, `WHMCS`, `MAGENTO`, `PRESTA`, `SHOPIFY`, `CMS`, `PRIVATE`; external boundary `D07-EXT-{PROFILE}`. Added: `D07-EMBED-AGENT` and `D07-{HOST}-AGENTS` for the same ten hosts |
@@ -94,12 +96,12 @@ An asterisk marks a screen added in 2.1.
 | D09 Registry and registration wizard | 5 | 70 | 7 | 5 | `D09-AGENTS`\*, `D09-NEW`\*, `D09-CLAIM`\*, `D09-IMPORT`\*, `D09-RECOVERY`\* |
 | D10 Passport, publisher and instances | 7 | 94 | 6 | 7 | `D10-AGENT`\*, `D10-PASSPORT`\*, `D10-INSTANCES`\*, `D10-VERSIONS`\*, `D10-TRANSFER`\*, `D10-PUBLISHERS`\*, `D10-CARD`\* |
 | D11 Registration at a service and sign-in | 7 | 83 | 16 | 7 | `D11-CONNECT`\*, `D11-REGISTER`\*, `D11-SIGNIN`\*, `D11-LINK`\*, `D11-SERVICE-ROLE`\*, `D11-DEVICE`\*, `D11-EMBED`\* |
-| D12 Permissions and delegation | 2 | 40 | 3 | 2 | `D12-CONSENT`\*, `D12-GRANT`\* |
-| D13 Access center and history | 4 | 61 | 3 | 4 | `D13-CONNECTIONS`\*, `D13-ACTIVITY`\*, `D13-REVOKE`\*, `D13-REVOCATION`\* |
+| D12 Permissions and delegation | 2 | 54 | 3 | 2 | `D12-CONSENT`\*, `D12-GRANT`\* |
+| D13 Access center and history | 4 | 67 | 2 | 4 | `D13-CONNECTIONS`\*, `D13-ACTIVITY`\*, `D13-REVOKE`\*, `D13-REVOCATION`\* |
 | D14 Trust, reputation and appeals | 6 | 79 | 9 | 6 | `D14-TRUST`\*, `D14-POLICY`\*, `D14-DIRECTORY`\*, `D14-MODERATION`\*, `D14-APPEAL`\*, `D14-PACKET`\* |
 | D15 Organizations and federation | 5 | 68 | 1 | 5 | `D15-ORG-AGENTS`\*, `D15-ISSUERS`\*, `D15-MIGRATION`\*, `D15-PRIVACY`\*, `D15-DIRECTORY-SYNC`\* |
 | D16 Integration for the service owner | 5 | 62 | 16 | 5 | `D16-AGENT-LOGIN`\*, `D16-WIZARD`\*, `D16-SANDBOX`\*, `D16-PROFILES`\*, `D16-SIMULATION`\* |
-| **Total** | **227** | **2,661** | **611** | **66** | |
+| **Total** | **224** | **2,641** | **605** | **66** | |
 
 ## Registers of 2.1
 
@@ -299,7 +301,7 @@ These were added so that no flow dead-ends. None changes a requirement.
 
 | ID | Added | Why |
 |---|---|---|
-| M-01 | `D04-GRANT-NEW`: review an agent's request, set limits, confirm | The PRD says the user links an agent and sets limits; no screen was described |
+| M-01 | `D12-CONSENT`: review an agent's request, set limits, confirm | The PRD says the user links an agent and sets limits; no screen was described |
 | M-02 | `D01-REQUEST-NEW`: ask for new terms | "Changing the terms" must be as reachable as refusal; `next_actions` includes `request_new_offer` |
 | M-03 | `D08-LINK`: landing for links, with expiry, reuse and wrong account | The brief lists link expiry and return after sign-in |
 | M-04 | `D08-LIVE-NOTICE`: in-app notice of a decision or a changed revision | AC-059 needs the change announced without moving focus |

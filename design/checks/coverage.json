@@ -111,7 +111,8 @@
  "concepts": {
   "ids": 3,
   "scenes": ["home", "passport", "approval"],
-  "widths": [390, 1280]
+  "widths": [390, 1280],
+  "themes": ["light", "dark"]
  },
  "features": {
   "K01": {
@@ -952,21 +953,6 @@
    "matrix": "web",
    "prd": ["4.2", "8.2"]
   },
-  "D04-GRANT": {
-   "route": "/me/agents/{grant_id}",
-   "matrix": "web",
-   "prd": ["4.2", "5.2", "8.2"]
-  },
-  "D04-GRANT-NEW": {
-   "route": "/me/agents/link/{request_id}",
-   "matrix": "web",
-   "prd": ["4.2", "5.2", "8.2"]
-  },
-  "D04-REVOKE": {
-   "route": "/me/agents/{grant_id}/revoke",
-   "matrix": "web",
-   "prd": ["4.2", "5.2", "8.2"]
-  },
   "D04-DEVICES": {
    "route": "/me/devices",
    "matrix": "web",
@@ -1645,12 +1631,12 @@
   "D12-CONSENT": {
    "route": "/consent",
    "matrix": "web",
-   "prd": ["4.2", "4.5", "4.7", "8.4"]
+   "prd": ["4.2", "4.5", "4.7", "5.2", "8.2", "8.4"]
   },
   "D12-GRANT": {
    "route": "/grants/{id}",
    "matrix": "web",
-   "prd": ["4.2", "4.7", "5.5", "5.7"]
+   "prd": ["4.2", "4.7", "5.2", "5.5", "5.7", "8.2"]
   },
   "D13-CONNECTIONS": {
    "route": "/connections",
@@ -1665,7 +1651,7 @@
   "D13-REVOKE": {
    "route": "/revocations/new",
    "matrix": "web",
-   "prd": ["4.7", "5.5", "8.2"]
+   "prd": ["4.2", "4.7", "5.2", "5.5", "8.2"]
   },
   "D13-REVOCATION": {
    "route": "/revocations/{id}",
@@ -1878,7 +1864,7 @@
    "prd": ["7.2", "7.4", "5.7"]
   }
  },
- "pairs": ["D01-APPROVE/all-or-none-unavailable", "D01-APPROVE/already-decided", "D01-APPROVE/budget-exceeded", "D01-APPROVE/changed-fee", "D01-APPROVE/decision-conflict", "D01-APPROVE/expired", "D01-APPROVE/forbidden", "D01-APPROVE/new-revision", "D01-APPROVE/one-time", "D01-APPROVE/partial-consent", "D01-APPROVE/revised-while-reading", "D01-APPROVE/sent-unknown", "D01-APPROVE/submitting", "D01-DENY/denied", "D01-DENY/error", "D01-DENY/offline", "D01-DENY/reason", "D01-DENY/reopen", "D01-DIFF/all-changed", "D01-DIFF/fee-changed", "D01-DIFF/one-of-three", "D01-GROUP/all-or-none-rejected", "D01-GROUP/all-review", "D01-GROUP/completed", "D01-GROUP/partial-two-one", "D01-GROUP/pending-items", "D01-GROUP/two-done-one-disputed", "D01-RECEIPT/effect-match", "D01-RECEIPT/refusal", "D01-RECEIPT/review-no-effect", "D01-REQUEST-NEW/confirm", "D01-REQUEST-NEW/requested", "D01-RESULT/committed-match", "D01-RESULT/failed", "D01-RESULT/indeterminate", "D01-RESULT/investigating", "D01-RESULT/pending-verification", "D01-RESULT/review", "D01-RESULT/revoked-after-send", "D01-RESULT/revoked-before-send", "D02-HOME/receipt-changed", "D02-PLAYGROUND/flight-fee-changed", "D02-SHELL/language-missing", "D02-SHELL/search-empty", "D02-SHELL/search-open", "D02-SHELL/search-results", "D02-SHELL/search-unavailable", "D03-BENCHMARKS/blocked", "D03-BENCHMARKS/control-switched", "D03-BENCHMARKS/demo-labeled", "D03-BENCHMARKS/insufficient-data", "D03-BENCHMARKS/methodology", "D03-BENCHMARKS/raw", "D03-BENCHMARKS/report", "D03-BENCHMARKS/target-not-met", "D03-DOCS/article", "D03-DOCS/copied", "D03-DOCS/copy-failed", "D03-DOCS/missing-in-version", "D03-DOCS/old-version", "D03-DOCS/untranslated", "D03-INTEGRATION/download-unavailable", "D03-INTEGRATION/install", "D03-INTEGRATION/verified-local", "D03-INTEGRATIONS/filtered", "D03-QUICKSTART/result", "D03-QUICKSTART/routes", "D03-QUICKSTART/steps", "D03-QUICKSTART/troubleshoot", "D03-VERIFY/error", "D03-VERIFY/freshness-limited", "D03-VERIFY/idle", "D03-VERIFY/invalid", "D03-VERIFY/legacy-unsigned", "D03-VERIFY/offline", "D03-VERIFY/signature-pending", "D03-VERIFY/too-large", "D03-VERIFY/trust-set", "D03-VERIFY/unknown-issuer", "D03-VERIFY/valid", "D03-VERIFY/valid-archived-key", "D03-VERIFY/verifying", "D04-AGENTS/active", "D04-GRANT/active", "D04-GRANT/delegated", "D04-GRANT/paused", "D04-HOME/empty", "D04-INVITE/accepted", "D04-INVITE/expired", "D04-INVITE/forbidden", "D04-INVITE/revoked", "D04-INVITE/used", "D04-INVITE/valid", "D04-ONBOARD/reopen", "D04-ONBOARD/service", "D04-ORG-SELECT/empty", "D04-ORG-SELECT/list", "D04-ORG-SELECT/unavailable", "D04-RECOVERY/idp-managed", "D04-RECOVERY/request", "D04-REVOKE/confirm-agent", "D04-REVOKE/confirm-all", "D04-REVOKE/confirm-one", "D04-REVOKE/result", "D04-REVOKE/result-unknown", "D04-REVOKE/revoking", "D04-SIGNIN/default", "D04-SIGNIN/error", "D04-SIGNIN/idp-denied", "D04-SIGNIN/interrupted", "D04-SIGNIN/returned", "D04-SIGNIN/state-invalid", "D04-SIGNIN/to-idp", "D05-CONFIG-TRANSFER/exported", "D05-CONNECT/method", "D05-IMPORT/invalid", "D05-IMPORT/parsed", "D05-IMPORT/too-large", "D05-MAP/diff", "D05-MAP/fields", "D05-MAP/incomplete", "D05-MAP/stale", "D05-SUBSCRIPTIONS/test-failed", "D05-TEST/ack-pending", "D05-TEST/failed-contract", "D05-TEST/passed-ack", "D05-TEST/readback-mismatch", "D05-TEST/running", "D05-TEST/sandbox-unreachable", "D05-WRITE/forbidden", "D05-WRITE/locked-tests", "D06-INVESTIGATE/open", "D06-OPERATION/pending-verification", "D06-RECONCILE/confirm", "D06-RECONCILE/match", "D06-RECONCILE/source-unavailable", "D06-RECONCILE/stale", "D07-EMBED-APPROVAL/changed", "D07-EMBED-APPROVAL/returned-denied", "D07-EMBED-APPROVAL/summary", "D07-EMBED-STATUS/denied", "D07-WOO-LOG/entries", "D07-WOO-OP/committed", "D07-WOO-OP/draft", "D07-WOO-OP/fee-changed", "D07-WOO-OP/mismatch", "D07-WOO-OP/recheck", "D07-WOO-OP/signal", "D07-WOO-SETUP/check-failed", "D07-WOO-SETUP/check-ok", "D07-WOO-SETUP/connect", "D07-WOO-SETUP/forbidden", "D07-WOO-SETUP/installed", "D07-WOO-SETUP/permissions", "D07-WOO-SETUP/requirements-failed", "D07-WP-SETUP/network", "D07-WP-SETUP/site-scope", "D08-AGENT-MSG/denied", "D08-AGENT-MSG/indeterminate", "D08-AGENT-MSG/needs-decision", "D08-AGENT-MSG/revoked", "D08-CLI-VERIFY/archived-key", "D08-CLI-VERIFY/invalid", "D08-CLI-VERIFY/unknown-issuer", "D08-CLI-VERIFY/valid", "D08-EMAIL-ACCESS/invite", "D08-EMAIL-DECISION/one-time", "D08-EMAIL-GRANT/revoked", "D08-EMAIL-RESULT/denied", "D08-EXPORT-RECEIPT/ready", "D08-LINK/continue", "D02-HOME/two-paths", "D09-AGENTS/first-run", "D09-NEW/owner-scope", "D09-NEW/instance-proof", "D09-NEW/owner-confirm", "D09-NEW/created", "D10-AGENT/no-access", "D10-PASSPORT/recipient-forum", "D11-CONNECT/discovered", "D11-REGISTER/review", "D11-REGISTER/registered", "D11-SIGNIN/first", "D11-SIGNIN/repeat", "D07-EMBED-AGENT/module-off", "D07-WP-AGENTS/member", "D07-WP-AGENTS/blocked", "D13-CONNECTIONS/by-agent", "D16-PROFILES/upgrade", "D16-PROFILES/upgraded", "D07-WOO-AGENTS/profile-switched", "D11-SIGNIN/existing-connection", "D12-CONSENT/requested-granted", "D12-CONSENT/partial-grant", "D13-ACTIVITY/basis", "D12-GRANT/hotel-limits", "D08-EMAIL-RESULT/review", "D06-OPERATION/indeterminate", "D06-REDELIVER/acknowledged", "D08-EMAIL-RESULT/committed", "D13-REVOKE/scope", "D13-REVOKE/preview", "D13-REVOKE/confirmed", "D13-REVOCATION/summary-1-of-3", "D13-REVOCATION/applied-not-verified", "D13-REVOCATION/summary-2-of-3", "D12-GRANT/revoked-stored-only", "D06-REVOCATIONS/overdue", "D06-REVOCATIONS/recovered", "D08-EMAIL-IDENTITY/revocation-progress", "D15-ORG-AGENTS/curator-leaving", "D15-ORG-AGENTS/orphaned", "D12-GRANT/orphaned", "D13-CONNECTIONS/difference", "D05-ROLES/same-decision", "D01-RESULT/stages", "D13-ACTIVITY/timeline", "D08-EMAIL-RESULT/indeterminate", "D05-TEST/last-unit", "D06-QUEUE/investigating", "D06-RECOVERY/reconciling", "D06-RECOVERY/reconciled", "D01-RESULT/sold-out", "D10-PASSPORT/owner-view", "D15-PRIVACY/export", "D15-MIGRATION/plan", "D15-MIGRATION/two-of-three", "D11-SIGNIN/reconnect", "D13-ACTIVITY/after-revocation", "D03-QUICKSTART/l1-forum", "D16-WIZARD/unknown-system", "D16-WIZARD/metadata", "D06-QUEUE/all", "D10-AGENT/overview", "D10-PASSPORT/recipient-hotel", "D15-ISSUERS/own", "D15-ISSUERS/add", "D11-LINK/handoff", "D11-LINK/confirm", "D15-ORG-AGENTS/list", "D11-SERVICE-ROLE/assigned", "D15-ORG-AGENTS/handover", "D10-VERSIONS/unverified", "D14-TRUST/facts", "D14-APPEAL/compose", "D14-APPEAL/accepted", "D14-APPEAL/recalculated", "D16-PROFILES/current", "D16-PROFILES/downgraded", "D07-WP-AGENTS/profile-switched", "D04-HOME/no-agents", "D12-CONSENT/hotel-limits", "D16-WIZARD/done", "D06-OPERATION/investigating", "D13-REVOCATION/overdue", "D06-REVOCATIONS/appeal-linked", "D08-EMAIL-IDENTITY/appeal-result", "D15-ISSUERS/local-mode", "D09-IMPORT/report", "D12-GRANT/project-scope", "D13-CONNECTIONS/by-site"],
+ "pairs": ["D01-APPROVE/all-or-none-unavailable", "D01-APPROVE/already-decided", "D01-APPROVE/budget-exceeded", "D01-APPROVE/changed-fee", "D01-APPROVE/decision-conflict", "D01-APPROVE/expired", "D01-APPROVE/forbidden", "D01-APPROVE/new-revision", "D01-APPROVE/one-time", "D01-APPROVE/partial-consent", "D01-APPROVE/revised-while-reading", "D01-APPROVE/sent-unknown", "D01-APPROVE/submitting", "D01-DENY/denied", "D01-DENY/error", "D01-DENY/offline", "D01-DENY/reason", "D01-DENY/reopen", "D01-DIFF/all-changed", "D01-DIFF/fee-changed", "D01-DIFF/one-of-three", "D01-GROUP/all-or-none-rejected", "D01-GROUP/all-review", "D01-GROUP/completed", "D01-GROUP/partial-two-one", "D01-GROUP/pending-items", "D01-GROUP/two-done-one-disputed", "D01-RECEIPT/effect-match", "D01-RECEIPT/refusal", "D01-RECEIPT/review-no-effect", "D01-REQUEST-NEW/confirm", "D01-REQUEST-NEW/requested", "D01-RESULT/committed-match", "D01-RESULT/failed", "D01-RESULT/indeterminate", "D01-RESULT/investigating", "D01-RESULT/pending-verification", "D01-RESULT/review", "D01-RESULT/revoked-after-send", "D01-RESULT/revoked-before-send", "D02-HOME/receipt-changed", "D02-PLAYGROUND/flight-fee-changed", "D02-SHELL/language-missing", "D02-SHELL/search-empty", "D02-SHELL/search-open", "D02-SHELL/search-results", "D02-SHELL/search-unavailable", "D03-BENCHMARKS/blocked", "D03-BENCHMARKS/control-switched", "D03-BENCHMARKS/demo-labeled", "D03-BENCHMARKS/insufficient-data", "D03-BENCHMARKS/methodology", "D03-BENCHMARKS/raw", "D03-BENCHMARKS/report", "D03-BENCHMARKS/target-not-met", "D03-DOCS/article", "D03-DOCS/copied", "D03-DOCS/copy-failed", "D03-DOCS/missing-in-version", "D03-DOCS/old-version", "D03-DOCS/untranslated", "D03-INTEGRATION/download-unavailable", "D03-INTEGRATION/install", "D03-INTEGRATION/verified-local", "D03-INTEGRATIONS/filtered", "D03-QUICKSTART/result", "D03-QUICKSTART/routes", "D03-QUICKSTART/steps", "D03-QUICKSTART/troubleshoot", "D03-VERIFY/error", "D03-VERIFY/freshness-limited", "D03-VERIFY/idle", "D03-VERIFY/invalid", "D03-VERIFY/legacy-unsigned", "D03-VERIFY/offline", "D03-VERIFY/signature-pending", "D03-VERIFY/too-large", "D03-VERIFY/trust-set", "D03-VERIFY/unknown-issuer", "D03-VERIFY/valid", "D03-VERIFY/valid-archived-key", "D03-VERIFY/verifying", "D04-AGENTS/active", "D12-GRANT/active", "D12-GRANT/delegated", "D12-GRANT/paused", "D04-HOME/empty", "D04-INVITE/accepted", "D04-INVITE/expired", "D04-INVITE/forbidden", "D04-INVITE/revoked", "D04-INVITE/used", "D04-INVITE/valid", "D04-ONBOARD/reopen", "D04-ONBOARD/service", "D04-ORG-SELECT/empty", "D04-ORG-SELECT/list", "D04-ORG-SELECT/unavailable", "D04-RECOVERY/idp-managed", "D04-RECOVERY/request", "D13-REVOKE/confirm-agent", "D13-REVOKE/confirm-all", "D13-REVOKE/confirm-one", "D13-REVOKE/result", "D13-REVOKE/result-unknown", "D13-REVOKE/revoking", "D04-SIGNIN/default", "D04-SIGNIN/error", "D04-SIGNIN/idp-denied", "D04-SIGNIN/interrupted", "D04-SIGNIN/returned", "D04-SIGNIN/state-invalid", "D04-SIGNIN/to-idp", "D05-CONFIG-TRANSFER/exported", "D05-CONNECT/method", "D05-IMPORT/invalid", "D05-IMPORT/parsed", "D05-IMPORT/too-large", "D05-MAP/diff", "D05-MAP/fields", "D05-MAP/incomplete", "D05-MAP/stale", "D05-SUBSCRIPTIONS/test-failed", "D05-TEST/ack-pending", "D05-TEST/failed-contract", "D05-TEST/passed-ack", "D05-TEST/readback-mismatch", "D05-TEST/running", "D05-TEST/sandbox-unreachable", "D05-WRITE/forbidden", "D05-WRITE/locked-tests", "D06-INVESTIGATE/open", "D06-OPERATION/pending-verification", "D06-RECONCILE/confirm", "D06-RECONCILE/match", "D06-RECONCILE/source-unavailable", "D06-RECONCILE/stale", "D07-EMBED-APPROVAL/changed", "D07-EMBED-APPROVAL/returned-denied", "D07-EMBED-APPROVAL/summary", "D07-EMBED-STATUS/denied", "D07-WOO-LOG/entries", "D07-WOO-OP/committed", "D07-WOO-OP/draft", "D07-WOO-OP/fee-changed", "D07-WOO-OP/mismatch", "D07-WOO-OP/recheck", "D07-WOO-OP/signal", "D07-WOO-SETUP/check-failed", "D07-WOO-SETUP/check-ok", "D07-WOO-SETUP/connect", "D07-WOO-SETUP/forbidden", "D07-WOO-SETUP/installed", "D07-WOO-SETUP/permissions", "D07-WOO-SETUP/requirements-failed", "D07-WP-SETUP/network", "D07-WP-SETUP/site-scope", "D08-AGENT-MSG/denied", "D08-AGENT-MSG/indeterminate", "D08-AGENT-MSG/needs-decision", "D08-AGENT-MSG/revoked", "D08-CLI-VERIFY/archived-key", "D08-CLI-VERIFY/invalid", "D08-CLI-VERIFY/unknown-issuer", "D08-CLI-VERIFY/valid", "D08-EMAIL-ACCESS/invite", "D08-EMAIL-DECISION/one-time", "D08-EMAIL-GRANT/revoked", "D08-EMAIL-RESULT/denied", "D08-EXPORT-RECEIPT/ready", "D08-LINK/continue", "D02-HOME/two-paths", "D09-AGENTS/first-run", "D09-NEW/owner-scope", "D09-NEW/instance-proof", "D09-NEW/owner-confirm", "D09-NEW/created", "D10-AGENT/no-access", "D10-PASSPORT/recipient-forum", "D11-CONNECT/discovered", "D11-REGISTER/review", "D11-REGISTER/registered", "D11-SIGNIN/first", "D11-SIGNIN/repeat", "D07-EMBED-AGENT/module-off", "D07-WP-AGENTS/member", "D07-WP-AGENTS/blocked", "D13-CONNECTIONS/by-agent", "D16-PROFILES/upgrade", "D16-PROFILES/upgraded", "D07-WOO-AGENTS/profile-switched", "D11-SIGNIN/existing-connection", "D12-CONSENT/requested-granted", "D12-CONSENT/partial-grant", "D13-ACTIVITY/basis", "D12-GRANT/hotel-limits", "D08-EMAIL-RESULT/review", "D06-OPERATION/indeterminate", "D06-REDELIVER/acknowledged", "D08-EMAIL-RESULT/committed", "D13-REVOKE/scope", "D13-REVOKE/preview", "D13-REVOKE/confirmed", "D13-REVOCATION/summary-1-of-3", "D13-REVOCATION/applied-not-verified", "D13-REVOCATION/summary-2-of-3", "D12-GRANT/revoked-stored-only", "D06-REVOCATIONS/overdue", "D06-REVOCATIONS/recovered", "D08-EMAIL-IDENTITY/revocation-progress", "D15-ORG-AGENTS/curator-leaving", "D15-ORG-AGENTS/orphaned", "D12-GRANT/orphaned", "D13-CONNECTIONS/difference", "D05-ROLES/same-decision", "D01-RESULT/stages", "D13-ACTIVITY/timeline", "D08-EMAIL-RESULT/indeterminate", "D05-TEST/last-unit", "D06-QUEUE/investigating", "D06-RECOVERY/reconciling", "D06-RECOVERY/reconciled", "D01-RESULT/sold-out", "D10-PASSPORT/owner-view", "D15-PRIVACY/export", "D15-MIGRATION/plan", "D15-MIGRATION/two-of-three", "D11-SIGNIN/reconnect", "D13-ACTIVITY/after-revocation", "D03-QUICKSTART/l1-forum", "D16-WIZARD/unknown-system", "D16-WIZARD/metadata", "D06-QUEUE/all", "D10-AGENT/overview", "D10-PASSPORT/recipient-hotel", "D15-ISSUERS/own", "D15-ISSUERS/add", "D11-LINK/handoff", "D11-LINK/confirm", "D15-ORG-AGENTS/list", "D11-SERVICE-ROLE/assigned", "D15-ORG-AGENTS/handover", "D10-VERSIONS/unverified", "D14-TRUST/facts", "D14-APPEAL/compose", "D14-APPEAL/accepted", "D14-APPEAL/recalculated", "D16-PROFILES/current", "D16-PROFILES/downgraded", "D07-WP-AGENTS/profile-switched", "D04-HOME/no-agents", "D12-CONSENT/hotel-limits", "D16-WIZARD/done", "D06-OPERATION/investigating", "D13-REVOCATION/overdue", "D06-REVOCATIONS/appeal-linked", "D08-EMAIL-IDENTITY/appeal-result", "D15-ISSUERS/local-mode", "D09-IMPORT/report", "D12-GRANT/project-scope", "D13-CONNECTIONS/by-site"],
  "transitions": [
   ["D01-APPROVE/all-or-none-unavailable", "D01-APPROVE/partial-consent"],
   ["D01-APPROVE/already-decided", "D01-RESULT/committed-match"],
@@ -1969,27 +1955,27 @@
   ["D03-VERIFY/valid-archived-key", "D03-VERIFY/idle"],
   ["D03-VERIFY/verifying", "D03-VERIFY/invalid"],
   ["D03-VERIFY/verifying", "D03-VERIFY/valid"],
-  ["D04-AGENTS/active", "D04-GRANT/active"],
-  ["D04-AGENTS/active", "D04-REVOKE/confirm-all"],
-  ["D04-GRANT/active", "D04-GRANT/paused"],
-  ["D04-GRANT/active", "D04-REVOKE/confirm-one"],
-  ["D04-GRANT/delegated", "D04-REVOKE/confirm-one"],
-  ["D04-GRANT/paused", "D04-GRANT/active"],
-  ["D04-GRANT/paused", "D04-REVOKE/confirm-one"],
+  ["D04-AGENTS/active", "D12-GRANT/active"],
+  ["D04-AGENTS/active", "D13-REVOKE/confirm-all"],
+  ["D12-GRANT/active", "D12-GRANT/paused"],
+  ["D12-GRANT/active", "D13-REVOKE/confirm-one"],
+  ["D12-GRANT/delegated", "D13-REVOKE/confirm-one"],
+  ["D12-GRANT/paused", "D12-GRANT/active"],
+  ["D12-GRANT/paused", "D13-REVOKE/confirm-one"],
   ["D04-INVITE/accepted", "D04-ONBOARD/service"],
   ["D04-ONBOARD/service", "D05-CONNECT/method"],
   ["D04-ORG-SELECT/unavailable", "D04-ORG-SELECT/list"],
-  ["D04-REVOKE/confirm-agent", "D04-AGENTS/active"],
-  ["D04-REVOKE/confirm-agent", "D04-REVOKE/revoking"],
-  ["D04-REVOKE/confirm-all", "D04-AGENTS/active"],
-  ["D04-REVOKE/confirm-all", "D04-REVOKE/revoking"],
-  ["D04-REVOKE/confirm-one", "D04-GRANT/active"],
-  ["D04-REVOKE/confirm-one", "D04-REVOKE/revoking"],
-  ["D04-REVOKE/result", "D01-RESULT/revoked-after-send"],
-  ["D04-REVOKE/result", "D01-RESULT/revoked-before-send"],
-  ["D04-REVOKE/result-unknown", "D01-RESULT/revoked-after-send"],
-  ["D04-REVOKE/revoking", "D04-REVOKE/result"],
-  ["D04-REVOKE/revoking", "D04-REVOKE/result-unknown"],
+  ["D13-REVOKE/confirm-agent", "D04-AGENTS/active"],
+  ["D13-REVOKE/confirm-agent", "D13-REVOKE/revoking"],
+  ["D13-REVOKE/confirm-all", "D04-AGENTS/active"],
+  ["D13-REVOKE/confirm-all", "D13-REVOKE/revoking"],
+  ["D13-REVOKE/confirm-one", "D12-GRANT/active"],
+  ["D13-REVOKE/confirm-one", "D13-REVOKE/revoking"],
+  ["D13-REVOKE/result", "D01-RESULT/revoked-after-send"],
+  ["D13-REVOKE/result", "D01-RESULT/revoked-before-send"],
+  ["D13-REVOKE/result-unknown", "D01-RESULT/revoked-after-send"],
+  ["D13-REVOKE/revoking", "D13-REVOKE/result"],
+  ["D13-REVOKE/revoking", "D13-REVOKE/result-unknown"],
   ["D04-SIGNIN/returned", "D04-ORG-SELECT/list"],
   ["D04-SIGNIN/to-idp", "D04-SIGNIN/idp-denied"],
   ["D04-SIGNIN/to-idp", "D04-SIGNIN/interrupted"],

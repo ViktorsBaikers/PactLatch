@@ -262,7 +262,7 @@ Recorded as constraints only; the visual world is not chosen here.
 
 ### Undecided
 
-- **Open:** the visual direction. Three new concepts (A Editorial, B Comparison instrument, C Authored) are compared on the same three scenes: home, the agent passport with the receiving side's view, and the flight review from 199 to 206 EUR, at 390 and 1280 px, with the same data and the same tasks. The choice belongs to the owner and is separate from final approval of the whole system. Until the choice there is no final design system. The three concepts of the 1.4 round are not candidates.
+- **Open:** the visual direction. Three new concepts (A Editorial, B Comparison instrument, C Authored) are compared on the same three scenes: home, the agent passport with the receiving side's view, and the flight review from 199 to 206 EUR, at 390 and 1280 px, in light and dark, with the same data and the same tasks. The choice belongs to the owner and is separate from final approval of the whole system. Until the choice there is no final design system. The three concepts of the 1.4 round are not candidates.
 - **Open:** legal entity and final legal texts for `/privacy`, `/terms`, `/security`; the owner verifies them before any public placement.
 - **Open:** domains. `pactlatch.com` is planned as primary but nothing is registered, so no email address on that domain exists.
 

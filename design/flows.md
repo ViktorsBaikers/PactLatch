@@ -4,7 +4,7 @@ Transitions between screens and systems, including refusal, errors and recovery.
 [`inventory.json`](inventory.json); each pair keeps its meaning across theme, language and width. Flows F-01 to F-12 are the eleven
 journeys of AC-081 (lost response and lost ACK are separate flows).
 
-Status: design in progress. No flow has been rendered or checked in CI yet. F-01 to F-36 are the flows of the 1.4 inventory and are unchanged. The journeys and handoff paths of 2.1 follow them.
+Status: design in progress. No flow has been rendered or checked in CI yet. F-01 to F-36 are the flows of the 1.4 inventory with the same IDs, titles and steps; the steps of F-04 and F-17 that stood on the three replaced cabinet screens are written with their successors in D12 and D13 (`migration.json` → `id_map`). The journeys and handoff paths of 2.1 follow them.
 
 ## Rules that hold in every flow
 
@@ -182,10 +182,10 @@ AC: AC-010, AC-061, AC-081
 | # | Who | What happens | Screen / state |
 |--:|---|---|---|
 | 1 | user | opens My agents | `D04-AGENTS/active` |
-| 2 | user | opens one grant | `D04-GRANT/active` |
-| 3 | user | chooses to revoke and sees what stops and what was sent | `D04-REVOKE/confirm-one` |
-| 4 | system | records the revocation | `D04-REVOKE/revoking` |
-| 5 | user | sees remaining budget, stopped operations and sent commands | `D04-REVOKE/result` |
+| 2 | user | opens one grant | `D12-GRANT/active` |
+| 3 | user | chooses to revoke and sees what stops and what was sent | `D13-REVOKE/confirm-one` |
+| 4 | system | records the revocation | `D13-REVOKE/revoking` |
+| 5 | user | sees remaining budget, stopped operations and sent commands | `D13-REVOKE/result` |
 | 6 | user | opens an operation stopped before admission | `D01-RESULT/revoked-before-send` |
 | 7 | user | opens a command that was already sent | `D01-RESULT/revoked-after-send` |
 | 8 | user | gets a confirmation | `D08-EMAIL-GRANT/revoked` |
@@ -194,11 +194,11 @@ Alternatives, failures and recovery:
 
 | When | Screen / state | Outcome |
 |---|---|---|
-| revoke every grant of one agent, or all access | `D04-REVOKE/confirm-agent`, `D04-REVOKE/confirm-all` | Same result screen |
-| some sent commands have no confirmed outcome | `D04-REVOKE/result-unknown`, `D01-RESULT/pending-verification` | Outcome is established by readback; nothing is cancelled automatically |
-| the grant has delegated children | `D04-GRANT/delegated` | Revoking the parent stops descendants |
+| revoke every grant of one agent, or all access | `D13-REVOKE/confirm-agent`, `D13-REVOKE/confirm-all` | Same result screen |
+| some sent commands have no confirmed outcome | `D13-REVOKE/result-unknown`, `D01-RESULT/pending-verification` | Outcome is established by readback; nothing is cancelled automatically |
+| the grant has delegated children | `D12-GRANT/delegated` | Revoking the parent stops descendants |
 | the agent keeps asking | `D08-AGENT-MSG/revoked` | Terminal answer |
-| pause instead of revoke | `D04-GRANT/paused` | Reversible |
+| pause instead of revoke | `D12-GRANT/paused` | Reversible |
 
 <a id="f-05"></a>
 
@@ -511,11 +511,11 @@ AC: AC-006, AC-012
 | # | Who | What happens | Screen / state |
 |--:|---|---|---|
 | 1 | agent | asks to be linked | `D08-AGENT-MSG/needs-decision` |
-| 2 | user | reviews who asks and for what | `D04-GRANT-NEW/review` |
-| 3 | user | sets limits | `D04-GRANT-NEW/limits` |
-| 4 | user | sees what policy reduced | `D04-GRANT-NEW/policy-narrowed` |
-| 5 | user | confirms the exact grant | `D04-GRANT-NEW/confirm` |
-| 6 | user | sees the grant | `D04-GRANT/active` |
+| 2 | user | reviews who asks and for what | `D12-CONSENT/review` |
+| 3 | user | sets limits | `D12-CONSENT/limits` |
+| 4 | user | sees what policy reduced | `D12-CONSENT/policy-narrowed` |
+| 5 | user | confirms the exact grant | `D12-CONSENT/confirm` |
+| 6 | user | sees the grant | `D12-GRANT/active` |
 | 7 | system | an order runs under the grant; the basis is in history | `D01-HISTORY/basis` |
 | 8 | user | is told the budget is nearly used | `D08-EMAIL-GRANT/budget-low` |
 | 9 | user | the next order needs a decision | `D01-APPROVE/budget-exceeded` |
@@ -524,11 +524,11 @@ Alternatives, failures and recovery:
 
 | When | Screen / state | Outcome |
 |---|---|---|
-| the person refuses the link | `D04-GRANT-NEW/denied` | Terminal answer to the agent |
-| the link request expires | `D04-GRANT-NEW/expired` | Nothing granted |
+| the person refuses the link | `D12-CONSENT/denied` | Terminal answer to the agent |
+| the link request expires | `D12-CONSENT/expired` | Nothing granted |
 | the agent asks beyond its scope | `D08-AGENT-MSG/out-of-scope` | Refused before any effect |
 | a standing grant is proposed at decision time | `D01-APPROVE/standing-grant` | Distinct from one-time |
-| organization suspends the agent | `D04-GRANT/org-suspended`, `D05-AGENT-APPS/suspended` | Stated as not the person's action |
+| organization suspends the agent | `D12-GRANT/org-suspended`, `D05-AGENT-APPS/suspended` | Stated as not the person's action |
 
 <a id="f-18"></a>
 
@@ -1077,7 +1077,7 @@ Alternatives, failures and recovery:
 | Screen / state | What the state shows |
 |---|---|
 | `D07-WOO-LIFE/disabled` | Disabled: history kept by default |
-| `D12-CONSENT/denied` | Denied: what still works without these rights; the refusal was not hidden |
+| `D12-CONSENT/denied` | Denied: what still works without these rights; the refusal was not hidden and the agent receives a terminal answer |
 
 <a id="journey-j03"></a>
 
@@ -1490,7 +1490,7 @@ Alternatives, failures and recovery:
 | Screen / state | What the state shows |
 |---|---|
 | `D12-GRANT/hotel-limits` | 299 EUR within the 300 EUR limit, yet free cancellation is gone: automatic execution is blocked; 301 EUR is blocked on its own |
-| `D12-CONSENT/denied` | Denied: what still works without these rights; the refusal was not hidden |
+| `D12-CONSENT/denied` | Denied: what still works without these rights; the refusal was not hidden and the agent receives a terminal answer |
 
 <a id="handoff-h3"></a>
 

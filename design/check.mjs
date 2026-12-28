@@ -198,8 +198,8 @@ export function specShape(reg) {
   });
   for (const [id, p] of Object.entries(packages)) for (const d of p.depends ?? []) if (!packages[d]) bad('PACKAGE_SET', id, `depends on ${d}, which is not a package`);
   for (const g of GROUPS.slice(8)) if (!reg.group_routes?.[g]?.length) bad('GROUP_SET', g, `${g} has no required route`);
-  if (reg.concepts?.ids !== 3 || !same(reg.concepts.scenes, ['home', 'passport', 'approval']) || !same(reg.concepts.widths, [390, 1280])) {
-    bad('CONCEPT_SET', 'concepts', 'the comparison needs three concepts on home, passport and approval at 390 and 1280 px');
+  if (reg.concepts?.ids !== 3 || !same(reg.concepts.scenes, ['home', 'passport', 'approval']) || !same(reg.concepts.widths, [390, 1280]) || !same(reg.concepts.themes, ['light', 'dark'])) {
+    bad('CONCEPT_SET', 'concepts', 'the comparison needs three concepts on home, passport and approval at 390 and 1280 px, in light and dark');
   }
   return out;
 }
@@ -224,6 +224,7 @@ export function migrationCheck({ m, baseInv, baseReg, inv, reg, policy }) {
   const ref = (id) => map.states[id] ?? map.flows[id] ?? id.split('/').map((part, i) => (i ? part : map.screens[part] ?? part)).join('/');
   const now = new Map(inv.screens.map((s) => [s.screen_id, s]));
   const stateAt = (pair) => now.get(pair.split('/')[0])?.states.find((t) => t.state_id === pair.split('/')[1]);
+  for (const old of [...Object.keys(map.screens).filter((id) => now.has(id)), ...Object.keys(map.states).filter(stateAt)]) bad('ID_REUSED', old, 'id_map names a successor and the ID is in the inventory again');
   for (const b of baseInv.screens) {
     const s = now.get(ref(b.screen_id));
     if (!s) {
@@ -235,7 +236,9 @@ export function migrationCheck({ m, baseInv, baseReg, inv, reg, policy }) {
       const pair = `${b.screen_id}/${t.state_id}`;
       const n = stateAt(map.states[pair] ?? `${s.screen_id}/${t.state_id}`);
       if (!n) bad('BASELINE_LOST', pair, 'a state of the base is gone and id_map names no successor');
-      else if (!map.states[pair] && (n.kind !== t.kind || n.title !== t.title || n.reason !== t.reason || (n.status === 'not_applicable') !== (t.status === 'not_applicable'))) {
+      else if (map.states[pair]) {
+        if (t.status !== 'not_applicable' && n.status === 'not_applicable') bad('BASELINE_LOST', pair, 'the successor named in id_map is not applicable');
+      } else if (n.kind !== t.kind || n.title !== t.title || n.reason !== t.reason || (n.status === 'not_applicable') !== (t.status === 'not_applicable')) {
         bad('ID_REUSED', pair, 'kind, title or applicability changed: the ID no longer means the same state');
       }
     }
@@ -255,11 +258,16 @@ export function migrationCheck({ m, baseInv, baseReg, inv, reg, policy }) {
   const kept = (key, have, want) => {
     for (const x of want) if (!have.includes(x)) bad('REGISTRY_WEAKENED', `${key}: ${x}`, 'the registry required this at the base commit and no longer does');
   };
-  for (const key of ['groups', 'sections', 'standard_kinds', 'site_routes', 'hosts', 'lifecycle', 'flows', 'journeys', 'pairs', 'review_notes']) kept(key, reg[key] ?? [], baseReg[key]);
+  for (const key of ['groups', 'sections', 'standard_kinds', 'site_routes', 'hosts', 'lifecycle', 'review_notes']) kept(key, reg[key] ?? [], baseReg[key]);
+  for (const key of ['flows', 'journeys', 'pairs']) kept(key, reg[key] ?? [], baseReg[key].map(ref));
   kept('required_sources', reg.required_sources ?? [], baseReg.required_sources.filter((x) => !(m.retired_sources ?? []).includes(x)));
-  kept('transitions', (reg.transitions ?? []).map((t) => t.join(' > ')), baseReg.transitions.map((t) => t.join(' > ')));
+  kept('transitions', (reg.transitions ?? []).map((t) => t.join(' > ')), baseReg.transitions.map((t) => t.map(ref).join(' > ')));
   kept('ac', Object.keys(reg.ac ?? {}).filter((ac) => ['screen', 'journey'].includes(reg.ac[ac][0])), baseReg.ac);
-  for (const [sid, want] of Object.entries(baseReg.screens)) if (reg.screens?.[sid]?.route !== want.route || reg.screens[sid].matrix !== want.matrix) bad('REGISTRY_WEAKENED', `screens: ${sid}`, 'the registry no longer requires this screen with its route and matrix');
+  for (const [sid, want] of Object.entries(baseReg.screens)) {
+    const s = reg.screens?.[ref(sid)];
+    // A replaced screen keeps its matrix; its route is the successor's.
+    if (!s || s.matrix !== want.matrix || (!map.screens[sid] && s.route !== want.route)) bad('REGISTRY_WEAKENED', `screens: ${sid}`, 'the registry no longer requires this screen with its route and matrix');
+  }
   for (const [name, want] of Object.entries(baseReg.matrices)) if (!same(reg.matrices?.[name], want)) bad('REGISTRY_WEAKENED', `matrices: ${name}`, 'the matrix of the base commit was changed');
   for (const [id, want] of Object.entries(baseReg.budgets ?? {})) if (!(reg.budgets?.[id]?.initial_js_gzip_bytes <= want.initial_js_gzip_bytes)) bad('REGISTRY_WEAKENED', `budgets: ${id}`, 'the budget of the base commit was dropped or raised');
   return out;
@@ -610,6 +618,12 @@ export function evaluate({ root, files, resultsDir }) {
     gap('DIRECTION_PENDING', 'concepts', 'concept explorations are still in the preview: the owner has not chosen a direction');
     const scenes = readOrNull(path.join(root, CONCEPTS))?.scenes ?? {};
     for (const scene of reg.concepts?.scenes ?? []) if (!scenes[scene]) gap('CONCEPT_SCENE_MISSING', scene, `the concept comparison has no ${scene} scene`);
+    for (const [scene, matrix] of Object.entries(scenes)) {
+      const shown = variantsOf(matrix);
+      for (const width of reg.concepts?.widths ?? []) for (const theme of reg.concepts?.themes ?? []) {
+        if (!shown.some((v) => v.width === width && v.theme === theme)) gap('CONCEPT_THEME_MISSING', `${scene}/${width}/${theme}`, `the ${scene} scene has no ${theme} frame at ${width} px`);
+      }
+    }
   }
   for (const t of concepts) {
     const result = readOrNull(path.join(resultsDir, `${t.pair}.json`));
@@ -619,6 +633,12 @@ export function evaluate({ root, files, resultsDir }) {
     }
     framed(t.pair, t.variants, result);
     detected(t.pair);
+    // A theme named in the matrix and never drawn gives the same frame twice.
+    const shot = new Map((result.captures ?? []).map((c) => [c.key, c.sha256]));
+    for (const v of t.sheet ? [] : t.variants) {
+      const light = shot.get(variantKey(v));
+      if (v.theme === 'light' && light && light === shot.get(variantKey({ ...v, theme: 'dark' }))) gap('CONCEPT_THEME_SAME', t.pair, `the light and dark frames of ${variantKey(v)} are the same bytes: the page has one theme`);
+    }
   }
   // Group indexes are built from the inventory; what the built page shows must be that set, and its links the rendered set.
   for (const g of reg.groups) {

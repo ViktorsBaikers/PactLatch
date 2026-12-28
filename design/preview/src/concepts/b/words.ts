@@ -12,6 +12,10 @@ const all = {
     ownerOnly: 'Only {owner} can pause or stop access.',
     terms: 'One flight, two revisions',
     license: 'License',
+    ended: 'Ended',
+    stops: 'Stops confirmed',
+    shortOwner: 'Owner',
+    shortSite: 'Site',
   },
   ru: {
     caption: 'Одно подключение, две стороны',
@@ -23,6 +27,10 @@ const all = {
     ownerOnly: 'Приостановить или остановить доступ может только {owner}.',
     terms: 'Один перелёт, две версии',
     license: 'Лицензия',
+    ended: 'Прекращено',
+    stops: 'Остановок подтверждено',
+    shortOwner: 'Владелец',
+    shortSite: 'Сайт',
   },
   lv: {
     caption: 'Viens savienojums, divas puses',
@@ -34,6 +42,10 @@ const all = {
     ownerOnly: 'Apturēt vai atsaukt piekļuvi var tikai {owner}.',
     terms: 'Viens lidojums, divas versijas',
     license: 'Licence',
+    ended: 'Izbeigts',
+    stops: 'Apturēšanas apstiprinātas',
+    shortOwner: 'Īpašnieks',
+    shortSite: 'Vietne',
   },
 };
 export const words = (locale: Locale) => all[locale];

@@ -1,7 +1,7 @@
-// One latch a service, held outside the islands so the hero's latches and the mass stop on one page never disagree.
+// Access for each service, held outside the islands so two controls on one page never disagree. Every concept reads it.
 import { useEffect, useSyncExternalStore } from 'react';
-import { SITE_IDS, type SiteId } from '../../shared/fixture';
-import { useAccess, type Access } from '../../shared/flow';
+import { SITE_IDS, type SiteId } from './fixture';
+import { useAccess, type Access } from './flow';
 
 export type Latch = 'on' | 'paused' | 'off';
 type Latches = Record<SiteId, Latch>;

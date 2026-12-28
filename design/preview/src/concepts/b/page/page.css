@@ -9,7 +9,7 @@
 @import url("./pass.css");
 
 /* Index hero: the head sits small above the instrument, which fills the rest of the first screen. */
-.hero { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-lg); min-height: calc(var(--screen, 100svh) - var(--nav-height)); padding-block: var(--space-lg) var(--space-xl); align-content: start; }
+.hero { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-lg); min-height: calc(var(--screen, 100svh) - var(--nav-height)); padding-block: var(--space-lg); align-content: start; }
 .hero__head { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap-columns); align-items: end; }
 .hero h1 { font-size: var(--text-display-s); }
 .hero__side { display: grid; gap: var(--space-md); }
@@ -23,13 +23,15 @@
 }
 @media (max-width: 40rem) { .hero__actions { display: grid; } }
 
-/* Below the hero every section is one statement and one instrument reading, divided by a hairline. */
+/* Below the hero every section is one statement and one instrument, each in its own form, divided by a hairline. */
 .sec { padding-block: var(--section-gap-s); border-top: var(--rule-hair) solid var(--color-rule); }
 
-/* Two ways in: the head is set once, then the row forks, amber for the person who runs an agent, cool for the site. */
-.fork { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap-columns); align-items: start; }
-.fork__cell { display: grid; gap: var(--space-sm); justify-items: start; padding-top: var(--space-md); border-top: 2px solid var(--color-person); }
-.fork__cell[data-of="site"] { border-top-color: var(--color-cool); }
+/* Two ways in: the head is set once, then the row forks into two fields, amber for the person who runs an agent, cool for the site. */
+.fork { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--gap-columns); align-items: start; }
+.fork__pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.fork__cell { display: grid; align-content: start; justify-items: start; gap: var(--space-sm); padding: var(--space-lg); border-top: 4px solid var(--color-person); background: var(--color-accent-soft); color: var(--color-ink); }
+.fork__cell[data-of="site"] { border-top-color: var(--color-cool); background: var(--color-cool-soft); }
+.fork__cell h3 { font-size: var(--text-2xl); }
 .fork__cell .btn { margin-top: var(--space-xs); }
 
 .band { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--gap-columns); align-items: center; }
@@ -58,4 +60,4 @@
   .band--flip .band__text { order: 0; }
   .colophon ul { justify-content: flex-start; }
 }
-@media (max-width: 40rem) { .fork__cell .btn, .band__text .btn, .open__side .btn { width: 100%; } }
+@media (max-width: 40rem) { .fork__pair { grid-template-columns: minmax(0, 1fr); } .fork__cell { padding: var(--space-md); } .fork__cell .btn, .band__text .btn, .open__side .btn { width: 100%; } }

@@ -22,11 +22,13 @@
 .stop__fig { display: grid; gap: var(--space-md); }
 .stop__acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm) var(--space-lg); }
 .stop__acts .tag { margin-inline-start: auto; }
-.stop__rows { border-top: var(--rule-line) solid var(--color-line); }
-.stop__rows li { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 3fr) minmax(0, 5fr); gap: var(--space-xs) var(--gap-columns); align-items: center; padding-block: var(--space-md); border-bottom: var(--rule-hair) solid var(--color-rule); }
-.stop__name { font-weight: var(--display-weight); font-size: var(--text-title); font-stretch: 100%; line-height: 1.1; }
-.stop__state { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs) var(--space-sm); }
-.stop__state .note { font-size: var(--text-sm); color: var(--color-muted); }
+.stop__rows { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: var(--gap-columns); border-top: var(--rule-line) solid var(--color-line); }
+.stop__rows li { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; row-gap: var(--space-xs); align-items: center; padding-block: var(--space-sm); border-bottom: var(--rule-hair) solid var(--color-rule); }
+/* In a row the latch stands beside its service; only on the line of the hero does it straddle. */
+.stop__rows .latch { margin: 0; justify-self: start; }
+.stop__who { display: grid; gap: var(--space-2xs); }
+.stop__name { font-weight: var(--display-weight); font-size: var(--text-lg); font-stretch: 100%; line-height: 1.1; white-space: nowrap; }
+.stop__who .note { font-size: var(--text-sm); color: var(--color-muted); }
 .stop__rows li[data-latch="off"]:not([data-wait]) .stop__link { text-decoration: line-through 2px; color: var(--color-muted); }
 /* The answer keeps its place, so nothing jumps when it arrives. */
 .stop__done { min-height: var(--space-2xl); font-weight: var(--label-weight); }
@@ -65,7 +67,7 @@
   .open__grid { padding-block: var(--space-2xl); }
 }
 @media (max-width: 40rem) {
-  .stop__rows li { grid-template-columns: minmax(0, 1fr) auto; }
-  .stop__state { grid-column: 1 / -1; }
+  .stop__rows { grid-template-columns: minmax(0, 1fr) auto; }
+  .stop__rows .latch { grid-column: 1 / -1; }
   .stop__acts .tag { margin-inline-start: 0; }
 }

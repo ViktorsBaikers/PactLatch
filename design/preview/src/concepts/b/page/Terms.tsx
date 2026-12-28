@@ -18,12 +18,9 @@ export default function Terms({ locale, note, short = false }: { locale: Locale;
   const who = (label: string, revision: number) => `${label}, ${c.labels.revision.toLocaleLowerCase(locale)} ${revision}`;
   const what = (time: string) => (short ? c.terms.total : `${c.terms.total}, ${time}`);
   return (
-    <figure className="pair" data-side="site" data-slot="terms" data-kind="product" data-alt={w.terms}>
+    <figure className="pair pair--even" data-side="site" data-slot="terms" data-kind="product" data-alt={w.terms}>
       <figcaption className="pair__top">
-        <span className="pair__title">
-          {w.terms}
-          <span className="chip">{c.sim}</span>
-        </span>
+        <span className="pair__title">{w.terms}</span>
       </figcaption>
       <div className="pair__readings">
         <Reading of="owner" who={who(c.labels.agreed, AGREED.revision)} value={money(AGREED.total, locale)} what={what(c.times.agreedAt)} />

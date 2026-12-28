@@ -3,6 +3,7 @@ import { Radio, RadioGroup } from 'react-aria-components';
 import { copy, say } from '../../shared/copy';
 import { SITES, agent, owner, type Locale } from '../../shared/fixture';
 import { useView, type View } from '../../shared/flow';
+import { accessOf, useLatches } from '../../shared/latches';
 import { explain, passport, siteOf, type Fact, type FactKey, type Line } from '../../shared/passport';
 import { words } from '../words';
 
@@ -25,13 +26,26 @@ export function Lines({ lines }: { lines: Line[] }) {
   );
 }
 
+// On a phone the option shows a short label on one line; its accessible name stays the full one.
+export function Opt({ value, full, short }: { value: View; full: string; short: string }) {
+  return (
+    <Radio className="seg__opt" value={value} aria-label={full}>
+      <span className="seg__full">{full}</span>
+      <span className="seg__short" aria-hidden="true">
+        {short}
+      </span>
+    </Radio>
+  );
+}
+
 export default function Pass({ locale, full = false }: { locale: Locale; full?: boolean }) {
   const c = copy(locale);
   const w = words(locale);
   const { value: view, go } = useView();
   const site = siteOf(view);
   const looking = view !== 'owner';
-  const fact = Object.fromEntries(passport(locale, site).map((f) => [f.key, f])) as Record<FactKey, Fact>;
+  const { latches } = useLatches();
+  const fact = Object.fromEntries(passport(locale, site, accessOf(latches[site])).map((f) => [f.key, f])) as Record<FactKey, Fact>;
   const plate: FactKey[] = ['role', 'status', 'rights'];
   const signs: FactKey[] = ['owner', 'publisher', 'version'];
   const kept: FactKey[] = ['owner', 'id', 'instances', 'connections'];
@@ -40,17 +54,9 @@ export default function Pass({ locale, full = false }: { locale: Locale; full?: 
       <figcaption className="sheet__top">
         <span className="sheet__sim">{c.sim}</span>
         <RadioGroup className="seg" aria-label={c.view.label} value={view} onChange={(next) => go(next as View)}>
-          <Radio className="seg__opt" value="owner">
-            {full ? say(c.view.you, {}) : c.view.owner}
-          </Radio>
-          <Radio className="seg__opt" value="forum">
-            {full ? SITES.forum.name : c.view.site}
-          </Radio>
-          {full && (
-            <Radio className="seg__opt" value="hotel">
-              {SITES.hotel.name}
-            </Radio>
-          )}
+          <Opt value="owner" full={full ? c.view.you : c.view.owner} short={w.short.owner} />
+          <Opt value="forum" full={full ? SITES.forum.name : c.view.site} short={full ? w.short.forum : w.short.site} />
+          {full && <Opt value="hotel" full={SITES.hotel.name} short={w.short.hotel} />}
         </RadioGroup>
       </figcaption>
       <div className="plate">
@@ -66,9 +72,7 @@ export default function Pass({ locale, full = false }: { locale: Locale; full?: 
           {plate.map((key) => (
             <div key={key} data-fact={key}>
               <dt>{fact[key].label}</dt>
-              <dd>
-                <Lines lines={fact[key].theirs} />
-              </dd>
+              <dd>{fact[key].theirs.length ? <Lines lines={fact[key].theirs} /> : c.signs.none}</dd>
             </div>
           ))}
         </dl>

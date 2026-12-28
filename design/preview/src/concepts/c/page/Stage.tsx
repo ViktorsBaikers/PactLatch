@@ -6,7 +6,8 @@ import { SITES, SITE_IDS, agent, type Locale } from '../../shared/fixture';
 import { useView, type View } from '../../shared/flow';
 import { explain, passport, right, siteOf, type Fact, type FactKey, type Line } from '../../shared/passport';
 import { words } from '../words';
-import { accessOf, useLatches } from './latches';
+import LatchSwitch, { shown } from './Latch';
+import { accessOf, useLatches } from '../../shared/latches';
 
 function Lines({ lines }: { lines: Line[] }) {
   return (
@@ -121,25 +122,19 @@ export default function Stage({ locale, full = false, children }: { locale: Loca
                   </p>
                 </div>
               );
+            const state = shown(latch, id);
             return (
-              <div key={id} className="svc" data-latch={latch} data-wait={(latch === 'off' && s.revoked === 'waiting') || undefined}>
-                {/* Ending access is final, so a lifted latch stays lifted and keeps the keyboard focus; Start over is the demonstration's way back. */}
-                <button type="button" role="switch" aria-checked={live} aria-disabled={!live || undefined} disabled={looking} className="latch" data-open={!live || undefined} data-foreign={looking || undefined} onClick={() => live && set(id, 'off')}>
-                  <span className="latch__bolt" aria-hidden="true" />
-                  <span>
-                    <span className="visually-hidden">{say(c.access.of, { site: s.name })}: </span>
-                    {latch === 'on' ? c.access.on : latch === 'paused' ? c.states.paused : c.access.off}
-                  </span>
-                </button>
+              <div key={id} className="svc" data-latch={latch} data-wait={state === 'wait' || undefined}>
+                <LatchSwitch id={id} latch={latch} locale={locale} foreign={looking} onMove={(next) => set(id, next)} />
                 <p className="svc__name">{s.name}</p>
                 <p className="svc__knows">{say(w.knows, { agent: agent.name })}</p>
                 <p className="svc__link code">{s.link}</p>
                 <p className="svc__role">
                   {live && c.roles[id]}
-                  <span className="tag" data-sign={latch === 'on' ? 'ok' : latch === 'paused' ? 'open' : 'off'}>
-                    {latch === 'on' ? c.states.active : latch === 'paused' ? c.states.paused : c.signs.none}
+                  <span className="tag" data-sign={state === 'on' ? 'ok' : state === 'off' ? 'off' : 'open'}>
+                    {{ on: c.states.active, paused: c.states.paused, off: c.signs.none, wait: c.states.waiting }[state]}
                   </span>
-                  {!live && <span className="note">{s.revoked === 'confirmed' ? c.access.confirmedAt : c.states.waiting}</span>}
+                  {state === 'off' && <span className="note">{c.access.confirmedAt}</span>}
                 </p>
                 {live && (
                   <>
@@ -157,26 +152,22 @@ export default function Stage({ locale, full = false, children }: { locale: Loca
                 )}
                 {full && (
                   <p className="svc__after" aria-live="polite">
-                    {latch === 'paused' ? say(c.access.paused, { site: s.name, link: s.link }) : latch === 'off' && s.revoked === 'confirmed' ? say(c.access.revoked, { link: s.link }) : ''}
+                    {state === 'paused' ? say(c.access.paused, { site: s.name, link: s.link }) : state === 'off' ? say(c.access.revoked, { link: s.link }) : ''}
                   </p>
                 )}
                 {stops && live && (
-                  <div className="svc__acts" role="group" aria-label={say(c.access.of, { site: s.name })}>
-                    <button type="button" className="act" onClick={() => set(id, latch === 'paused' ? 'on' : 'paused')}>
-                      {latch === 'paused' ? c.access.resume : c.access.pause}
-                    </button>
-                    <button
-                      type="button"
-                      className="act"
-                      onClick={(event) => {
-                        // The two buttons leave with the access, so focus moves to the latch that now shows the result.
-                        event.currentTarget.closest('.svc')?.querySelector<HTMLElement>('.latch')?.focus();
-                        set(id, 'off');
-                      }}
-                    >
-                      {c.access.revoke}
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    className="act"
+                    onClick={(event) => {
+                      // The button leaves with the access, so focus moves to the latch that now shows the result.
+                      event.currentTarget.closest('.svc')?.querySelector<HTMLElement>('.latch')?.focus();
+                      set(id, 'off');
+                    }}
+                  >
+                    {c.access.revoke}
+                    <span className="visually-hidden">: {s.name}</span>
+                  </button>
                 )}
               </div>
             );

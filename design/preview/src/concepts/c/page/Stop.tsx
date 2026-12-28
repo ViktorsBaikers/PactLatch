@@ -2,12 +2,13 @@
 import { copy } from '../../shared/copy';
 import { SITES, SITE_IDS, type Locale } from '../../shared/fixture';
 import { words } from '../words';
-import { useLatches } from './latches';
+import LatchSwitch, { shown } from './Latch';
+import { useLatches } from '../../shared/latches';
 
 export default function Stop({ locale }: { locale: Locale }) {
   const c = copy(locale);
   const w = words(locale);
-  const { latches, stopAll, reset, allOff, moved } = useLatches();
+  const { latches, set, stopAll, reset, allOff, moved } = useLatches();
   return (
     <figure className="stop__fig" data-slot="stop" data-kind="product" data-alt={w.stop}>
       <div className="stop__acts">
@@ -25,16 +26,15 @@ export default function Stop({ locale }: { locale: Locale }) {
         {SITE_IDS.map((id) => {
           const s = SITES[id];
           const latch = latches[id];
+          const state = shown(latch, id);
           return (
-            <li key={id} data-latch={latch} data-wait={(latch === 'off' && s.revoked === 'waiting') || undefined}>
-              <span className="stop__name">{s.name}</span>
-              <span className="stop__link code">{s.link}</span>
-              <span className="stop__state">
-                <span className="tag" data-sign={latch === 'on' ? 'ok' : latch === 'paused' ? 'open' : 'off'}>
-                  {latch === 'on' ? c.states.active : latch === 'paused' ? c.states.paused : c.signs.none}
-                </span>
-                {latch === 'off' && <span className="note">{s.revoked === 'confirmed' ? c.access.confirmedAt : c.states.waiting}</span>}
+            <li key={id} data-latch={latch} data-wait={state === 'wait' || undefined}>
+              <LatchSwitch id={id} latch={latch} locale={locale} onMove={(next) => set(id, next)} />
+              <span className="stop__who">
+                <span className="stop__name">{s.name}</span>
+                {latch === 'off' && <span className="note">{state === 'off' ? c.access.confirmedAt : c.states.waiting}</span>}
               </span>
+              <span className="stop__link code">{s.link}</span>
             </li>
           );
         })}

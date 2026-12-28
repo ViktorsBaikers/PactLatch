@@ -3,7 +3,7 @@
 .held__grid { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--space-2xl); align-items: end; padding-block: var(--space-xl) var(--space-2xl); }
 .held__text, .held__text > astro-slot { display: grid; gap: var(--space-lg); justify-items: start; }
 
-.tag { display: inline-flex; align-items: center; min-height: 28px; padding: 0 var(--space-sm); border: var(--rule-hair) solid currentColor; border-radius: var(--radius-pill); font-weight: var(--label-weight); font-size: var(--text-sm); line-height: 1.2; }
+.tag { display: inline-flex; align-items: center; min-height: 28px; padding: 0 var(--space-sm); border: var(--rule-hair) solid currentColor; border-radius: var(--radius-pill); font-weight: var(--label-weight); font-size: var(--text-sm); line-height: 1.2; white-space: nowrap; }
 .tag[data-sign="open"] { border-style: dashed; }
 .held .tag[data-sign="ok"] { border-color: var(--color-field-ink); background: var(--color-field-ink); color: var(--color-field); }
 .board .tag[data-sign="ok"] { border-color: var(--color-ink); background: var(--color-ink); color: var(--color-paper); }
@@ -18,8 +18,9 @@
 .rec__facts dt, .svc__knows { font-weight: var(--label-weight); font-size: var(--text-sm); line-height: 1.3; }
 .rec__facts dt { color: var(--color-field-muted); }
 .rec__facts dd { display: grid; gap: var(--space-2xs); justify-items: start; }
-.rec__facts > div:last-child { grid-column: 1 / -1; }
-.rec__facts > div:last-child dd { display: flex; flex-wrap: wrap; gap: var(--space-2xs) var(--space-lg); }
+/* After the identifier and the owner, each fact takes a whole row, so a sign never has to wrap. */
+.rec__facts > div:nth-child(n+3) { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2xs) var(--space-md); }
+.rec__facts > div:nth-child(n+3) dd { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: var(--space-2xs) var(--space-md); min-width: 0; }
 .rec .note { color: var(--color-field-muted); }
 
 /* The line is the border between the two grounds. Each latch is mounted on it. */
@@ -45,7 +46,12 @@
 button.latch { cursor: pointer; }
 button.latch:not([aria-disabled]):hover { border-color: var(--color-focus); }
 button.latch:not([aria-disabled]):active { background: var(--color-paper-3); color: var(--color-ink); }
-.latch[data-open] { border-color: var(--color-line); background: var(--color-paper); color: var(--color-ink); }
+/* Paused: the bolt is lifted and can be dropped back. */
+.latch[data-state="paused"], .latch[data-state="off"], .latch[data-state="wait"] { border-color: var(--color-line); background: var(--color-paper); color: var(--color-ink); }
+/* Ended and confirmed by the service: the bolt is gone. */
+.latch[data-state="off"] { background: var(--color-paper-3); }
+/* Asked for, not confirmed: the service is offline, so the outline is dashed and the bolt hangs halfway. */
+.latch[data-state="wait"] { border-style: dashed; }
 /* Seen from a service, the latch is not that service's to move. */
 .latch[data-foreign] { border-style: dashed; border-color: var(--color-ink); background: var(--color-paper-2); color: var(--color-ink); }
 button.latch:disabled, button.latch[aria-disabled="true"] { cursor: not-allowed; }
@@ -53,9 +59,11 @@ button.latch:disabled, button.latch[aria-disabled="true"] { cursor: not-allowed;
 .latch__bolt { position: relative; flex: none; width: 2.5rem; height: 1.5rem; }
 .latch__bolt::before, .latch__bolt::after { content: ""; position: absolute; inset-block: 0; margin-block: auto; background: currentColor; }
 .latch__bolt::before { left: 0; width: 0.75rem; height: 0.75rem; border-radius: 50%; }
-.latch__bolt::after { left: 0.375rem; width: 2rem; height: 0.375rem; border-radius: var(--radius-pill); transform-origin: 0 50%; transition: transform var(--dur-short) var(--ease-out); }
-.latch[data-open] .latch__bolt::after { transform: rotate(-38deg); }
-.svc__name { font-weight: var(--display-weight); font-size: var(--text-title); line-height: 1.1; font-stretch: 100%; letter-spacing: var(--tracking-display); }
+.latch__bolt::after { left: 0.375rem; width: 2rem; height: 0.375rem; border-radius: var(--radius-pill); transform-origin: 0 50%; transition: transform var(--dur-short) var(--ease-out), opacity var(--dur-short) var(--ease-out); }
+.latch[data-state="paused"] .latch__bolt::after { transform: rotate(-38deg); }
+.latch[data-state="wait"] .latch__bolt::after { transform: rotate(-19deg); }
+.latch[data-state="off"] .latch__bolt::after { transform: rotate(-38deg); opacity: 0; }
+.svc__name { font-weight: var(--display-weight); font-size: var(--text-title); line-height: 1.1; font-stretch: 100%; letter-spacing: var(--tracking-display); white-space: nowrap; }
 .svc__knows { color: var(--color-muted); }
 .svc__link { font-size: var(--text-2xl); line-height: 1.1; }
 .svc__role { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); }
@@ -73,5 +81,7 @@ button.latch:disabled, button.latch[aria-disabled="true"] { cursor: not-allowed;
 }
 @media (max-width: 40rem) {
   .board__grid { grid-template-columns: minmax(0, 1fr); }
+  .rec__facts { grid-template-columns: minmax(0, 1fr); }
+  .rec__facts > div { grid-column: 1 / -1; }
   .look { grid-auto-flow: row; }
 }

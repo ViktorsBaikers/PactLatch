@@ -12,7 +12,7 @@
   --font-outlier: "Martian Mono Variable", ui-monospace, monospace;
   --radius-card: 10px; --radius-pill: 6px; --radius-chip: 4px; --rule-hair: 1px; --shadow-card: none;
   --tracking-display: -0.03em; --display-weight: 500; --label-weight: 500; --nav-height: 56px;
-  --text-reading: clamp(1.75rem, 2.6vw + 0.5rem, 3rem);
+  --text-reading: clamp(2rem, 4vw + 0.75rem, 4.5rem); --text-count: clamp(4rem, 18cqi, 8rem);
   --color-paper: oklch(98% 0.006 85); --color-paper-2: oklch(95.5% 0.007 85); --color-paper-3: oklch(92.5% 0.009 85);
   --color-ink: oklch(19% 0.01 60); --color-ink-2: oklch(33% 0.012 60); --color-muted: oklch(45% 0.012 60);
   --color-rule: oklch(86% 0.009 85); --color-rule-2: oklch(72% 0.012 85);

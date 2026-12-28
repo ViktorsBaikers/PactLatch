@@ -121,6 +121,7 @@ export default function Approval({ locale }: { locale: Locale }) {
       {(step === 'approved' || step === 'declined') && (
         <>
           <p className="flow__lead">{c[step].body}</p>
+          <Terms locale={locale} note={step === 'approved' ? c.review.feeReason : c.notice.noCharge} short />
           <div className="flow__acts">
             <button type="button" className="btn" onClick={() => go('notice')}>
               {c.actions.reset}

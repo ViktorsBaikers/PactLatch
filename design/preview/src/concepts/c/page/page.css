@@ -1,8 +1,9 @@
 /* Hallmark · theme: custom · idea: "A line runs through every screen: the agent and its owner above it, each service below it, and one latch on the line for each service." · vibe: "passport red, bone paper, one working latch" · job: sign up
  * paper: bone oklch(95.5% 0.014 85) · field: passport red oklch(33% 0.115 18), the colour of the cover the owner's side is kept behind · accent: the field itself, no second hue · faces: Science Gothic at three widths (condensed for heads, wide for the agent's name, regular for reading) and Sometype Mono for identifiers only
- * hero: the head and the agent's record on the red field, the line under them, three services below the line, each with its latch · nav: edge-aligned on the field · footer: statement · imagery: the product built, no photographs · signature: the latch on the line, a working switch that ends one service's access
+ * hero: the head and the agent's record on the red field, the line under them, three services below the line, each with its latch · nav: edge-aligned on the field · footer: statement · imagery: the product built, no photographs · signature: the latch on the line, a working switch that pauses one service's access
  * axes: light/display-condensed/chromatic-red · posture: drenched, the red field carries the owner's side on every screen · modes: light+dark · contrast: pass · fold: pass · v2.0.0 */
 /* Hallmark · pre-emit critique: P4 H4 E5 S5 R3 V5 · weakest: R, four columns under the line become one long column on a phone, so each service there gets its own line and latch, and the three red bands (hero, the refused right, open source) are kept apart by paper sections */
+/* Hallmark · answered F7 · the pill is this concept's one control shape, taken from the latch on the line, so every control and tag echoes it while grounds, bands and figures stay square */
 @import url("./tokens.css");
 @import url("./base.css");
 @import url("./chrome.css");

@@ -1,10 +1,11 @@
 // The passport as a working screen. The plate's edge is the answer to one question: where the owner's information ends and the site's reading begins.
-import { Radio, RadioGroup } from 'react-aria-components';
+import { RadioGroup } from 'react-aria-components';
 import { copy, say } from '../../shared/copy';
 import { SITES, agent, owner, type Locale } from '../../shared/fixture';
-import { useAccess, useView, type View } from '../../shared/flow';
+import { useView, type View } from '../../shared/flow';
+import { accessOf, useLatches } from '../../shared/latches';
 import { explain, passport, right, siteOf, type Fact, type FactKey } from '../../shared/passport';
-import { Lines } from '../page/Pass';
+import { Lines, Opt } from '../page/Pass';
 import { Connections } from '../page/Stop';
 import { words } from '../words';
 
@@ -12,13 +13,12 @@ export default function Sheet({ locale }: { locale: Locale }) {
   const c = copy(locale);
   const w = words(locale);
   const { value: view, go } = useView();
-  const access = useAccess();
+  const store = useLatches();
   const site = siteOf(view);
   const s = SITES[site];
   const looking = view !== 'owner';
-  // Pause and revoke belong to the forum connection; only the mass stop reaches the hotel.
-  const reach = site === 'forum' || access.value === 'all' ? access.value : 'on';
-  const fact = Object.fromEntries(passport(locale, site, reach).map((f) => [f.key, f])) as Record<FactKey, Fact>;
+  const ended = store.latches[site] === 'off';
+  const fact = Object.fromEntries(passport(locale, site, accessOf(store.latches[site])).map((f) => [f.key, f])) as Record<FactKey, Fact>;
   const plate: FactKey[] = ['role', 'status', 'rights'];
   const signs: FactKey[] = ['owner', 'publisher', 'version'];
   const kept: FactKey[] = ['owner', 'id', 'instances'];
@@ -33,15 +33,9 @@ export default function Sheet({ locale }: { locale: Locale }) {
           </p>
         </div>
         <RadioGroup className="seg" aria-label={c.view.label} value={view} onChange={(next) => go(next as View)}>
-          <Radio className="seg__opt" value="owner">
-            {c.view.you}
-          </Radio>
-          <Radio className="seg__opt" value="forum">
-            {SITES.forum.name}
-          </Radio>
-          <Radio className="seg__opt" value="hotel">
-            {SITES.hotel.name}
-          </Radio>
+          <Opt value="owner" full={c.view.you} short={w.short.owner} />
+          <Opt value="forum" full={SITES.forum.name} short={w.short.forum} />
+          <Opt value="hotel" full={SITES.hotel.name} short={w.short.hotel} />
         </RadioGroup>
       </header>
       <p className="screen__say" aria-live="polite">
@@ -84,10 +78,10 @@ export default function Sheet({ locale }: { locale: Locale }) {
               {s.requested.map((id) => {
                 const granted = s.granted.includes(id);
                 return (
-                  <li key={id} data-granted={granted}>
+                  <li key={id} data-granted={granted && !ended}>
                     <span>{right(id, locale)}</span>
-                    <span className="stamp" data-sign={granted ? 'ok' : 'off'}>
-                      {granted ? c.grant.granted : c.grant.refused}
+                    <span className="stamp" data-sign={granted && !ended ? 'ok' : 'off'}>
+                      {!granted ? c.grant.refused : ended ? w.was : c.grant.granted}
                     </span>
                   </li>
                 );
@@ -112,8 +106,8 @@ export default function Sheet({ locale }: { locale: Locale }) {
       </div>
       <section className="screen__block" aria-labelledby="conns">
         <h2 id="conns">{c.fields.connections}</h2>
-        <Connections locale={locale} access={access} sites={looking ? [site] : undefined} detail locked={looking} />
-        {looking && <p className="blank">{c.ownOnly}</p>}
+        <Connections locale={locale} store={store} sites={looking ? [site] : undefined} detail locked={looking} />
+        {looking && <p className="screen__note">{say(w.others, { site: s.name })}</p>}
       </section>
     </>
   );

@@ -1,5 +1,4 @@
 // The price moved after approval. Above the line what the owner agreed to, below it what the airline asks now; the latch between them stays open until the owner decides.
-import { Fragment } from 'react';
 import { copy } from '../../shared/copy';
 import { AGREED, DELTA, NOW, TERMS, agent, airline, money, type Locale } from '../../shared/fixture';
 import { useStep } from '../../shared/flow';
@@ -62,7 +61,7 @@ export default function Deal({ locale }: { locale: Locale }) {
       <div className="board">
         <div className="container dec__grid">
           <figure className="sum dec__now" data-slot="now" data-kind="product" data-alt={w.nowAlt}>
-            <p className="latch" data-open={step !== 'approved' || undefined}>
+            <p className="latch latch--status" data-state={step === 'approved' ? 'on' : 'paused'}>
               <span className="latch__bolt" aria-hidden="true" />
               <span>{step === 'approved' ? w.latched : step === 'declined' ? w.refused : w.pending}</span>
             </p>
@@ -110,10 +109,10 @@ export default function Deal({ locale }: { locale: Locale }) {
                   <h2 id="unchanged">{c.labels.unchanged}</h2>
                   <dl className="facts">
                     {TERMS.filter((term) => !term.changed).map((term) => (
-                      <Fragment key={term.id}>
+                      <div key={term.id}>
                         <dt>{c.terms[term.id]}</dt>
                         <dd className="num">{term.agreed === undefined ? c.termValues[term.id as keyof typeof c.termValues] : money(term.agreed, locale)}</dd>
-                      </Fragment>
+                      </div>
                     ))}
                   </dl>
                 </section>
@@ -121,54 +120,66 @@ export default function Deal({ locale }: { locale: Locale }) {
             )}
             <section aria-labelledby="flight">
               <h2 id="flight">{c.labels.flight}</h2>
+              <p className="dec__lead">{c.flight.route}</p>
               <dl className="facts">
-                <dt>{c.labels.recipient}</dt>
-                <dd>
-                  {airline.name} <span className="code note">{airline.domain}</span>
-                </dd>
-                <dt>{c.labels.flight}</dt>
-                <dd>{c.flight.route}</dd>
-                <dt>{c.labels.departs}</dt>
-                <dd>{c.flight.departs}</dd>
-                <dt>{c.labels.arrives}</dt>
-                <dd>{c.flight.arrives}</dd>
+                <div>
+                  <dt>{c.labels.recipient}</dt>
+                  <dd>
+                    {airline.name} <span className="code note">{airline.domain}</span>
+                  </dd>
+                </div>
+                <div>
+                  <dt>{c.labels.departs}</dt>
+                  <dd>{c.flight.departs}</dd>
+                </div>
+                <div>
+                  <dt>{c.labels.arrives}</dt>
+                  <dd>{c.flight.arrives}</dd>
+                </div>
               </dl>
             </section>
             {step === 'review' && (
-              <>
-                <section aria-labelledby="agent">
-                  <h2 id="agent">{c.labels.agent}</h2>
-                  <dl className="facts">
-                    <dt>{c.labels.agent}</dt>
-                    <dd>
-                      {agent.name} <span className="note">{c.labels.actingFor}</span>
-                    </dd>
+              <section aria-labelledby="agent">
+                <h2 id="agent">{c.labels.agent}</h2>
+                <p className="dec__lead">
+                  {agent.name} <span className="note">{c.labels.actingFor}</span>
+                </p>
+                <dl className="facts">
+                  <div>
                     <dt>{c.labels.instance}</dt>
                     <dd>{c.instances[airline.instance as keyof typeof c.instances]}</dd>
+                  </div>
+                  <div>
                     <dt>{c.labels.knownAs}</dt>
                     <dd className="code">{airline.link}</dd>
+                  </div>
+                  <div>
                     <dt>{c.labels.authority}</dt>
                     <dd>{c.labels.authorityValue}</dd>
-                  </dl>
-                </section>
-                <section>
-                  <p>{c.review.ifApprove}</p>
-                  <p>{c.review.ifDecline}</p>
-                  <div className="acts">
-                    <button type="button" className="btn btn--primary" onClick={() => go('approved')}>
-                      {c.actions.approve}
-                    </button>
-                    <button type="button" className="btn" onClick={() => go('declined')}>
-                      {c.actions.decline}
-                    </button>
-                    <button type="button" className="who__reset" onClick={() => go('notice')}>
-                      {c.actions.back}
-                    </button>
                   </div>
-                </section>
-              </>
+                </dl>
+              </section>
             )}
           </div>
+          {step === 'review' && (
+            <div className="dec__choice">
+              <div className="choice">
+                <button type="button" className="btn btn--primary" onClick={() => go('approved')}>
+                  {c.actions.approve}
+                </button>
+                <p>{c.review.ifApprove}</p>
+              </div>
+              <div className="choice">
+                <button type="button" className="btn" onClick={() => go('declined')}>
+                  {c.actions.decline}
+                </button>
+                <p>{c.review.ifDecline}</p>
+              </div>
+              <button type="button" className="who__reset" onClick={() => go('notice')}>
+                {c.actions.back}
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </>

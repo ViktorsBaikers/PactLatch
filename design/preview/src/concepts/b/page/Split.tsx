@@ -1,4 +1,4 @@
-// The split row: a fact is set once where the two sides agree and forks into two named cells where they differ.
+// The split row: a fact is set once where the two sides agree and forks into two named fields where they differ.
 import type { ReactNode } from 'react';
 import type { Held, Line } from '../../shared/passport';
 
@@ -9,8 +9,6 @@ export interface Row {
   held: Held;
   mine: ReactNode;
   theirs?: ReactNode;
-  // The right side's name for this row, where rows have different right sides.
-  right?: string;
 }
 
 export function Lines({ lines }: { lines: Line[] }) {
@@ -32,7 +30,17 @@ export function Lines({ lines }: { lines: Line[] }) {
   );
 }
 
-export function Reading({ of, who, value, what }: { of: 'owner' | 'site'; who: string; value: string; what: string }) {
+// A value one side holds and the other is not given.
+export function Mask({ label }: { label: string }) {
+  return (
+    <>
+      <span className="mask" aria-hidden="true" />
+      <span className="visually-hidden">{label}</span>
+    </>
+  );
+}
+
+export function Reading({ of, who, value, what }: { of: 'owner' | 'site'; who: string; value: ReactNode; what: string }) {
   return (
     <p className="reading" data-of={of}>
       <span className="reading__who">{who}</span>
@@ -63,7 +71,7 @@ export function Split({ rows, left, right, says }: { rows: Row[]; left: string; 
                 {row.mine}
               </dd>
               <dd className="cell" data-of="site">
-                <span className="cell__who">{row.right ?? right}</span>
+                <span className="cell__who">{right}</span>
                 {row.theirs}
               </dd>
             </>

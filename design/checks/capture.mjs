@@ -1,11 +1,11 @@
 // Frames and accessibility results for every rendered state of the built preview. CI only.
 import fs from 'node:fs';
-import http from 'node:http';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { chromium } from 'playwright';
 import * as axe from '@axe-core/playwright';
-import { conceptTargets, sha256, variantKey, variantsOf, walk } from '../check.mjs';
+import { conceptTargets, sha256, spread, variantKey, variantsOf, walk } from '../check.mjs';
+import { serve } from './serve.mjs';
 
 const AxeBuilder = axe.AxeBuilder ?? axe.default;
 const { ROOT, DIST, OUT, FRAMES, SHARD = '1/1', GITHUB_SHA: sha = '' } = process.env;
@@ -13,47 +13,30 @@ const [shard, shards] = SHARD.split('/').map(Number);
 const reg = JSON.parse(fs.readFileSync(path.join(ROOT, 'design/checks/coverage.json'), 'utf8'));
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const PAPER = { A4: 794, Letter: 816 };
-const TYPES = {
-  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
-  '.txt': 'text/plain; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp',
-  '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.wasm': 'application/wasm',
-};
-
-const dist = path.resolve(DIST);
-const server = http.createServer((req, res) => {
-  let rel = '/\0';
-  try {
-    rel = decodeURIComponent(new URL(req.url, 'http://preview').pathname);
-  } catch {
-    // an undecodable path is answered as not found
-  }
-  const file = path.join(dist, rel, rel.endsWith('/') ? 'index.html' : '');
-  // path.join resolves "..", so anything that leaves the build folder fails the prefix test
-  if (rel.includes('\0') || !file.startsWith(dist + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
-    res.writeHead(404, { 'content-type': 'text/plain' }).end('not found');
-    return;
-  }
-  res.writeHead(200, { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream' });
-  fs.createReadStream(file).pipe(res);
-});
-await new Promise((ready) => server.listen(0, '127.0.0.1', ready));
-const origin = `http://127.0.0.1:${server.address().port}`;
+const { origin, close } = await serve(DIST);
+const started = Date.now();
 
 const rendered = walk(path.join(ROOT, 'design/preview/src/states')).filter((f) => f.endsWith('.astro')).map((f) => f.slice(0, -'.astro'.length)).sort();
-const targets = [
+const all = [
   { pair: '_preview/index', url: '/', variants: variantsOf([{ width: [320, 1280], theme: ['light', 'dark'] }]) },
+  ...reg.groups.map((g) => ({ pair: `_preview/g-${g}`, url: `/g/${g}/`, variants: variantsOf([{ width: [320, 1280] }]) })),
   ...rendered.map((pair) => ({ pair, url: `/s/${pair}/`, variants: variantsOf(reg.matrices[reg.screens[pair.split('/')[0]]?.matrix] ?? []) })),
   ...conceptTargets(ROOT),
-].filter((_, i) => i % shards === shard - 1);
+];
+// Shards are balanced by the number of frames, so one heavy group cannot push a single job past its limit.
+const place = spread(all, shards, (t) => t.variants.length);
+const targets = all.filter((t) => place.get(t.pair) === shard);
 
 fs.mkdirSync(OUT, { recursive: true });
 fs.mkdirSync(FRAMES, { recursive: true });
 const browser = await chromium.launch();
 let frames = 0;
+let bytes = 0;
 let broken = 0;
 for (const t of targets) {
   const captures = [];
   let initialJs = null;
+  let listed = null;
   for (const v of t.variants) {
     const key = variantKey(v);
     const findings = [];
@@ -91,8 +74,14 @@ for (const t of targets) {
         pair: document.querySelector('meta[name="pactlatch:pair"]')?.getAttribute('content') ?? null,
         lang: document.documentElement.lang,
         overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+        text: document.body.innerText.trim().length,
+        rows: [...document.querySelectorAll('[data-pair]')].map((x) => x.getAttribute('data-pair')),
+        links: [...document.querySelectorAll('a[href^="/s/"]')].map((x) => x.getAttribute('href').slice(3, -1)),
       }));
+      listed ??= { rows: seen.rows, links: seen.links };
       if (seen.pair !== t.pair) find('MARKER', `the page identifies itself as ${seen.pair}`);
+      if (new URL(page.url()).pathname !== `${locale}${t.url}`) find('MARKER', `the page ended at ${new URL(page.url()).pathname}`);
+      if (!seen.text && !t.sheet) find('EMPTY', 'the page shows no text');
       if (seen.lang !== (v.locale ?? 'en')) find('LANG', `the page language is "${seen.lang}"`);
       if (seen.overflow) find('OVERFLOW', 'content is wider than the viewport');
       const audit = new AxeBuilder({ page }).withTags(TAGS);
@@ -110,6 +99,7 @@ for (const t of targets) {
       fs.writeFileSync(path.join(FRAMES, frame), png);
       hash = sha256(png);
       frames += 1;
+      bytes += png.length;
     } catch (error) {
       find('LOAD', error.message);
     }
@@ -118,14 +108,16 @@ for (const t of targets) {
   }
   const file = path.join(OUT, `${t.pair}.json`);
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, `${JSON.stringify({ schema_version: 1, pair: t.pair, sha, captures, initial_js_gzip_bytes: initialJs }, null, 1)}\n`);
+  fs.writeFileSync(file, `${JSON.stringify({ schema_version: 1, pair: t.pair, sha, captures, initial_js_gzip_bytes: initialJs, ...(t.pair.startsWith('_preview/g-') ? listed : {}) }, null, 1)}\n`);
   const found = captures.flatMap((c) => c.findings.map((f) => `${t.pair} ${c.key}: ${f.code} ${f.detail}`));
   for (const line of found) console.log(line);
   // The index is part of this tooling, not a designed screen: a finding there is a broken pipeline.
   if (t.pair.startsWith('_preview/') && (found.length || !t.variants.length)) broken += 1;
 }
 await browser.close();
-server.close();
-fs.writeFileSync(path.join(OUT, `_shard-${shard}.json`), `${JSON.stringify({ schema_version: 1, sha, shard, shards, targets: targets.map((t) => t.pair), frames }, null, 1)}\n`);
-console.log(`shard ${shard}/${shards}: ${targets.length} target(s), ${frames} frame(s)`);
+close();
+const variants = targets.reduce((n, t) => n + t.variants.length, 0);
+const seconds = Math.round((Date.now() - started) / 1000);
+fs.writeFileSync(path.join(OUT, `_shard-${shard}.json`), `${JSON.stringify({ schema_version: 1, sha, shard, shards, targets: targets.map((t) => t.pair), variants, frames, bytes, seconds }, null, 1)}\n`);
+console.log(`shard ${shard}/${shards}: ${targets.length} target(s), ${frames} of ${variants} frame(s), ${bytes} bytes, ${seconds} s`);
 process.exit(broken || !targets.length ? 1 : 0);

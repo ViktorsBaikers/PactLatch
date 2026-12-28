@@ -1,0 +1,19 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "design/handoff.json",
+ "type": "object",
+ "required": ["schema_version", "source_sha", "design_digest", "run_id", "run_attempt", "report_digest", "approved_by", "approved_at", "approval_ref", "decision"],
+ "additionalProperties": false,
+ "properties": {
+  "schema_version": {"const": 1},
+  "source_sha": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+  "design_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+  "run_id": {"type": "integer"},
+  "run_attempt": {"type": "integer"},
+  "report_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+  "approved_by": {"type": "string", "minLength": 1},
+  "approved_at": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$"},
+  "approval_ref": {"type": "string", "pattern": "^https://github\\.com/[^/]+/[^/]+/actions/runs/[1-9][0-9]*/attempts/[1-9][0-9]*$"},
+  "decision": {"enum": ["approved", "rejected"]}
+ }
+}

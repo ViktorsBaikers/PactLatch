@@ -1,0 +1,22 @@
+{
+ "schema_version": 1,
+ "tool": {
+  "repository": "Nutlope/hallmark",
+  "revision": "04977e15f3dfd6ee4b74c887dac3eb52665d6c92",
+  "version": "2.0.0",
+  "scripts": "skills/hallmark/scripts"
+ },
+ "browser": {
+  "driver": "puppeteer-core",
+  "version": "26.3.0",
+  "chrome": "the Chromium build that the pinned playwright in design/checks/package-lock.json installs"
+ },
+ "genre": null,
+ "matrices": ["web", "host"],
+ "scopes": {"persuade": "page", "read": "page", "operate": "app"},
+ "concept_scopes": {"home": "page", "passport": "app", "approval": "app"},
+ "stages": {"page": ["hero", "page"], "app": ["page"]},
+ "requests": [
+  {"id": "themes", "op": "list"}
+ ]
+}

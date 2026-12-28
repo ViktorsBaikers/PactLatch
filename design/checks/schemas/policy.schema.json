@@ -1,0 +1,32 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "design/checks/policy.json",
+ "type": "object",
+ "required": ["schema_version", "rules_version", "profile", "profiles", "repository", "repository_id", "approvers", "allowed_paths", "after_acceptance_paths", "required_checks", "budget"],
+ "additionalProperties": false,
+ "properties": {
+  "schema_version": {"const": 2},
+  "rules_version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+-[A-Z0-9.]+$"},
+  "profile": {"enum": ["bootstrap", "design-in-progress"]},
+  "profiles": {"type": "object", "required": ["bootstrap", "design-in-progress", "design-accepted"]},
+  "repository": {"type": "string", "pattern": "^[^/]+/[^/]+$"},
+  "repository_id": {"type": "integer"},
+  "approvers": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
+  "allowed_paths": {"type": "array", "minItems": 1, "items": {"type": "string", "pattern": "^[^/*][^*]*$|^\\*\\.md$"}},
+  "after_acceptance_paths": {"type": "array", "items": {"type": "string", "pattern": "^(ci/|\\.devrites/)"}},
+  "required_checks": {"type": "array", "minItems": 1, "items": {"enum": ["plan", "selftest", "preview", "coverage", "acceptance", "migration", "hallmark"]}},
+  "budget": {
+   "type": "object",
+   "required": ["timeout_minutes", "headroom", "setup_seconds", "seconds_per_variant", "seconds_per_detector_run", "max_shards"],
+   "additionalProperties": false,
+   "properties": {
+    "timeout_minutes": {"type": "integer"},
+    "headroom": {"type": "number"},
+    "setup_seconds": {"type": "number"},
+    "seconds_per_variant": {"type": "number"},
+    "seconds_per_detector_run": {"type": "number"},
+    "max_shards": {"type": "integer"}
+   }
+  }
+ }
+}

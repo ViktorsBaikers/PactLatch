@@ -1,0 +1,79 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "design/checks/coverage.json",
+ "type": "object",
+ "required": ["schema_version", "spec", "basis", "seeded", "required_sources", "review_notes", "groups", "sections", "standard_kinds", "matrices", "site_routes", "group_routes", "hosts", "lifecycle", "budgets", "concepts", "features", "flows", "journeys", "journey_paths", "packages", "release", "ac", "screens", "pairs", "transitions"],
+ "additionalProperties": false,
+ "properties": {
+  "schema_version": {"const": 2},
+  "spec": {"type": "object", "required": ["prd", "brief"]},
+  "basis": {"type": "string", "minLength": 1},
+  "seeded": {"type": "string", "minLength": 1},
+  "required_sources": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
+  "review_notes": {"type": "array", "items": {"type": "string"}},
+  "groups": {"type": "array", "items": {"type": "string", "pattern": "^D[0-9]{2}$"}},
+  "sections": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+  "standard_kinds": {"type": "array", "minItems": 8, "items": {"type": "string"}},
+  "matrices": {
+   "type": "object",
+   "required": ["web", "host", "email", "print", "cli", "agent"],
+   "additionalProperties": {"type": "array", "minItems": 1, "items": {"type": "object", "additionalProperties": {"type": "array", "minItems": 1}}}
+  },
+  "site_routes": {"type": "array", "minItems": 1, "items": {"type": "string", "pattern": "^/"}},
+  "group_routes": {"type": "object", "additionalProperties": {"type": "array", "minItems": 1, "items": {"type": "string", "pattern": "^/"}}},
+  "hosts": {"type": "array", "items": {"type": "string"}},
+  "lifecycle": {"type": "array", "items": {"type": "string"}},
+  "budgets": {"type": "object", "additionalProperties": {"type": "object", "required": ["initial_js_gzip_bytes"]}},
+  "twins": {"type": "array", "items": {"type": "array", "minItems": 2, "items": {"type": "string"}}},
+  "concepts": {"type": "object", "required": ["ids", "scenes", "widths"]},
+  "features": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "object",
+    "required": ["ac", "groups", "states"],
+    "additionalProperties": false,
+    "properties": {
+     "ac": {"type": "array", "minItems": 3, "items": {"type": "string"}},
+     "groups": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+     "states": {"type": "array", "minItems": 1, "items": {"type": "string"}}
+    }
+   }
+  },
+  "flows": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+  "journeys": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+  "journey_paths": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "object",
+    "required": ["ac", "groups", "source"],
+    "additionalProperties": false,
+    "properties": {"ac": {"type": ["string", "null"]}, "groups": {"type": "array", "minItems": 1, "items": {"type": "string"}}, "source": {"type": "string"}}
+   }
+  },
+  "packages": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "object",
+    "required": ["depends", "ac"],
+    "additionalProperties": false,
+    "properties": {"depends": {"type": "array", "items": {"type": "string"}}, "ac": {"type": "string", "pattern": "^[0-9]+(-[0-9]+)?(,[0-9]+(-[0-9]+)?)*$"}}
+   }
+  },
+  "release": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "object",
+    "required": ["ac", "role", "packages", "prd"],
+    "additionalProperties": false,
+    "properties": {"ac": {"type": "string"}, "role": {"type": "string", "minLength": 1}, "packages": {"type": "array", "minItems": 1, "items": {"type": "string"}}, "prd": {"type": "array", "minItems": 1, "items": {"type": "string"}}}
+   }
+  },
+  "ac": {"type": "object", "additionalProperties": {"type": "array", "minItems": 2, "items": {"type": "string", "minLength": 1}}},
+  "screens": {
+   "type": "object",
+   "additionalProperties": {"type": "object", "required": ["route", "matrix", "prd"], "additionalProperties": false, "properties": {"route": {"type": "string"}, "matrix": {"type": "string"}, "prd": {"type": "array", "items": {"type": "string"}}}}
+  },
+  "pairs": {"type": "array", "items": {"type": "string"}},
+  "transitions": {"type": "array", "items": {"type": "array", "minItems": 2, "items": {"type": "string"}}}
+ }
+}

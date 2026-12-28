@@ -1,17 +1,28 @@
 // Negative fixtures for the checker itself (AC-085, PRD 9.4 "aggregator on negative examples"). CI only.
-// Every case builds a small synthetic design kit in a temp folder; none of it is PactLatch design.
+// Most cases build a small synthetic design kit in a temp folder; none of it is PactLatch design.
+// The migration cases (PRD 1.4, M00) read the real registries and the base commit, and change only copies.
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { aggregate, allowed, digestOf, evaluate, isDesign, lintWorkflow, variantKey, variantsOf, verifyHandoff, walk } from '../check.mjs';
+import {
+  aggregate, allowed, budgetOf, digestOf, evaluate, isDesign, lintWorkflow, migrationCheck, normativeOf, pathAllowed, retiredToolRefs, sha256, specShape, spread,
+  validate, variantKey, variantsOf, verifyHandoff, walk,
+} from '../check.mjs';
 
 const A = 'a'.repeat(40);
 const B = 'b'.repeat(40);
 const OTHER = 'd'.repeat(40);
 const STANDARD = ['empty', 'loading', 'partial', 'stale', 'forbidden', 'error', 'offline', 'reopen'];
 const MATRIX = [{ width: [320, 1280], theme: ['light'], locale: ['en'] }];
-const POLICY = { profile: 'design-in-progress', repository: 'example/kit', repository_id: 1, approvers: ['owner'], required_checks: ['plan', 'selftest', 'preview', 'coverage', 'acceptance'] };
+const POLICY = {
+  profile: 'design-in-progress', rules_version: '2.1-TEST', repository: 'example/kit', repository_id: 1, approvers: ['owner'],
+  allowed_paths: ['*.md', 'design/', '.hallmark/log.json'], after_acceptance_paths: ['ci/bridge', 'ci/jobs/', '.devrites/'],
+  required_checks: ['plan', 'selftest', 'preview', 'coverage', 'acceptance', 'migration', 'hallmark'],
+};
+const TOOL = 'c'.repeat(40);
+const HALLMARK = { tool: { revision: TOOL }, matrices: ['web'], scopes: {}, concept_scopes: {}, stages: { page: ['hero', 'page'], app: ['page'] } };
 const temp = (name) => fs.mkdtempSync(path.join(os.tmpdir(), `${name}-`));
 
 function kit() {
@@ -37,10 +48,11 @@ function kit() {
       screen('D01-TWO', '/two', [state('D01-TWO', 'second')]),
     ],
     flows: [{ flow_id: 'F-01', ac: ['AC-081'], pairs: ['D01-ONE/first', 'D01-TWO/second'] }],
-    ac_index: { 'AC-001': ['D01-ONE/first', 'D01-TWO', 'F-01'] },
+    ac_index: { 'AC-001': ['D01-ONE/first', 'D01-TWO', 'F-01'], 'AC-081': ['F-01'] },
+    ac_evidence: { 'AC-001': { type: 'screen', package: 'P01', consumers: [] }, 'AC-081': { type: 'journey', package: 'P00', consumers: [] } },
   };
   const registry = {
-    required_sources: ['IMPECCABLE.md', 'DESIGN.md', 'design/inventory.json', 'design/tokens.json', 'design/components/', 'design/evidence/audit.md'],
+    required_sources: ['HALLMARK.md', 'DESIGN.md', 'design/inventory.json', 'design/tokens.json', 'design/components/', 'design/evidence/audit.md'],
     review_notes: ['design/evidence/audit.md'],
     groups: ['D01'],
     sections: ['8'],
@@ -52,13 +64,15 @@ function kit() {
     budgets: {},
     flows: ['F-01'],
     journeys: ['F-01'],
-    ac: ['AC-001'],
+    ac: { 'AC-001': ['screen', 'P01'], 'AC-081': ['journey', 'P00'] },
     screens: { 'D01-ONE': { route: '/one', matrix: 'web', prd: ['8.2'] }, 'D01-TWO': { route: '/two', matrix: 'web', prd: ['8.2'] } },
     pairs: ['D01-ONE/first'],
     transitions: [['D01-ONE/first', 'D01-TWO/second']],
   };
-  write('IMPECCABLE.md', 'brief');
+  write('HALLMARK.md', 'brief');
+  write('PRD.md', 'specification');
   write('DESIGN.md', 'system');
+  write('design/checks/hallmark.json', HALLMARK);
   write('design/inventory.json', inventory);
   write('design/tokens.json', { ink: '#111111' });
   write('design/components/row.md', 'row');
@@ -66,11 +80,17 @@ function kit() {
   write('design/checks/coverage.json', registry);
   for (const pair of ['D01-ONE/first', 'D01-TWO/second']) {
     write(`design/preview/src/states/${pair}.astro`, '<p>state</p>');
-    const captures = variantsOf(MATRIX).map((v) => ({ key: variantKey(v), variant: v, frame: `${pair}/${variantKey(v)}.png`, sha256: 'f'.repeat(64), findings: [] }));
+    const captures = variantsOf(MATRIX).map((v) => ({ key: variantKey(v), variant: v, frame: `${pair}/${variantKey(v)}.png`, sha256: sha256(`${pair} ${variantKey(v)}`), findings: [] }));
     write(`${pair}.json`, { pair, captures, initial_js_gzip_bytes: 0 }, resultsDir);
+    write(`_hallmark/${pair}.json`, { pair, revision: TOOL, stages: { page: { render: 'ran', findings: [] } } }, resultsDir);
   }
-  const k = { root, resultsDir, write, inventory, registry };
-  k.run = () => evaluate({ root, files: walk(root), resultsDir });
+  const k = { root, resultsDir, write, inventory, registry, index: true };
+  // The group index is rebuilt from the kit as it stands, the way the preview build does; a case that tests the index turns this off.
+  k.run = () => {
+    const rows = inventory.screens.flatMap((s) => s.states.filter((t) => t.status !== 'not_applicable').map((t) => `${s.screen_id}/${t.state_id}`));
+    if (k.index) write('_preview/g-D01.json', { pair: '_preview/g-D01', rows, links: rows.filter((pair) => fs.existsSync(path.join(root, `design/preview/src/states/${pair}.astro`))) }, resultsDir);
+    return evaluate({ root, files: walk(root), resultsDir });
+  };
   k.saveInventory = () => write('design/inventory.json', inventory);
   k.result = (pair) => path.join(resultsDir, `${pair}.json`);
   return k;
@@ -80,8 +100,10 @@ function kit() {
 function approvedKit() {
   const k = kit();
   const digest = () => digestOf(k.root, walk(k.root).filter(isDesign)).digest;
+  const normative = () => normativeOf(k.root, walk(k.root), POLICY);
   const bundle = temp('bundle');
-  fs.writeFileSync(path.join(bundle, 'manifest.json'), JSON.stringify({ profile: 'candidate', verdict: 'COMPLETE', source_sha: A, run_id: 7, run_attempt: 1, design_digest: digest() }));
+  fs.writeFileSync(path.join(bundle, 'manifest.json'), JSON.stringify({ profile: 'candidate', verdict: 'COMPLETE', source_sha: A, run_id: 7, run_attempt: 1, design_digest: digest(), normative: normative() }));
+  k.digest = digest;
   const handoff = {
     schema_version: 1, source_sha: A, design_digest: digest(), run_id: 7, run_attempt: 1, report_digest: digestOf(bundle, walk(bundle)).digest,
     approved_by: 'owner', approved_at: '2026-01-01T00:00:00.000Z', approval_ref: 'https://github.com/example/kit/actions/runs/9/attempts/1', decision: 'approved',
@@ -107,7 +129,53 @@ function approvedKit() {
     policy: POLICY,
     designDigest: digest(),
     head,
+    normative: normative(),
   });
+  return k;
+}
+
+// The real project: registries from the working tree, their versions at the base commit from git.
+const ROOT = path.resolve(import.meta.dirname, '../..');
+const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 256 << 20 });
+const json = (file) => JSON.parse(fs.readFileSync(path.join(ROOT, file), 'utf8'));
+let project = null;
+function real() {
+  if (project) return project;
+  const m = json('design/migration.json');
+  project = {
+    m,
+    inv: json('design/inventory.json'),
+    reg: json('design/checks/coverage.json'),
+    policy: json('design/checks/policy.json'),
+    hallmark: json('design/checks/hallmark.json'),
+    baseInv: JSON.parse(git('show', `${m.base.sha}:design/inventory.json`)),
+    baseReg: JSON.parse(git('show', `${m.base.sha}:design/checks/coverage.json`)),
+    schema: (name) => json(`design/checks/schemas/${name}.schema.json`),
+  };
+  return project;
+}
+// A copy of the real registries in a temp folder, with nothing rendered, for cases that damage the inventory.
+function realKit() {
+  const { inv, reg, m, hallmark } = real();
+  const root = temp('real');
+  const resultsDir = temp('real-results');
+  const write = (file, content, base = root) => {
+    fs.mkdirSync(path.dirname(path.join(base, file)), { recursive: true });
+    fs.writeFileSync(path.join(base, file), JSON.stringify(content));
+  };
+  const k = { root, resultsDir, inventory: structuredClone(inv) };
+  k.saveInventory = () => write('design/inventory.json', k.inventory);
+  k.saveInventory();
+  write('design/checks/coverage.json', reg);
+  write('design/checks/hallmark.json', hallmark);
+  write('design/migration.json', m);
+  k.run = () => {
+    for (const g of reg.groups) {
+      const rows = k.inventory.screens.filter((s) => s.group === g).flatMap((s) => s.states.filter((t) => t.status !== 'not_applicable').map((t) => `${s.screen_id}/${t.state_id}`));
+      write(`_preview/g-${g}.json`, { pair: `_preview/g-${g}`, rows: [...new Set(rows)], links: [] }, resultsDir);
+    }
+    return evaluate({ root, files: walk(root), resultsDir });
+  };
   return k;
 }
 
@@ -121,7 +189,7 @@ const good = () => ({
   evidence: {
     sha: A,
     selftest: { ok: true, sha: A, passed: 3, failed: 0 },
-    manifest: { source_sha: A, verdict: 'INCOMPLETE', shards_expected: [1], shards_reported: [1] },
+    manifest: { source_sha: A, verdict: 'INCOMPLETE', shards_expected: [1], shards_reported: [1], migration: { checked: true, violations: 0 }, hallmark: { revision: TOOL, shards_reported: [1] } },
     coverage: {},
     digests: { report_digest: 'x' },
     bundleDigest: 'x',
@@ -240,6 +308,8 @@ const cases = {
       const captures = variantsOf(MATRIX).map((v, i) => ({ key: variantKey(v), sha256: 'f'.repeat(64), findings: i ? [] : [{ code: 'A11Y', detail: 'contrast' }] }));
       k.write(`${pair}.json`, { pair, captures }, k.resultsDir);
     }
+    has(k.run().violations, 'HALLMARK_MISSING', '_concepts/a-home');
+    k.write('_hallmark/_concepts/a-home.json', { pair: '_concepts/a-home', revision: TOOL, stages: { page: { render: 'ran', findings: [] } } }, k.resultsDir);
     const r = k.run();
     assert.deepEqual(r.violations, []);
     has(r.gaps, 'DIRECTION_PENDING', 'concepts');
@@ -294,6 +364,10 @@ const cases = {
     rejected((x) => { x.evidence.acceptance = null; }, 'acceptance');
     rejected((x) => { x.evidence.acceptance.decision = 'FAIL'; }, 'acceptance');
     rejected((x) => { x.plan.profile = 'design-accepted'; }, 'acceptance');
+    rejected((x) => { x.evidence.manifest.migration.violations = 1; }, 'migration');
+    rejected((x) => { x.evidence.manifest.migration.checked = false; }, 'migration');
+    rejected((x) => { delete x.evidence.manifest.hallmark; }, 'hallmark');
+    rejected((x) => { x.evidence.manifest.hallmark.shards_reported = []; }, 'hallmark');
     rejected((x) => { x.policy = { ...POLICY, required_checks: ['plan', 'unknown'] }; }, 'unknown');
     assert.equal(aggregate({ ...good(), policy: { ...POLICY, required_checks: [] } }).ok, false);
   },
@@ -320,6 +394,255 @@ const cases = {
     assert.equal(allowed(patterns, '.github/workflows/deploy.yml'), false);
     assert.equal(allowed(patterns, 'design/tokens.json'), true);
     assert.equal(allowed(patterns, 'PRODUCT.md'), true);
+  },
+  'path boundary: bridge and DevRites files open only with commit B; product code and local Hallmark state never': () => {
+    const before = ['PRODUCT.md'];
+    const after = [...before, 'design/handoff.json'];
+    for (const file of ['ci/bridge', 'ci/jobs/build.yml', '.devrites/work/x.md']) assert.deepEqual([pathAllowed(POLICY, before, file), pathAllowed(POLICY, after, file)], [false, true], file);
+    for (const file of ['server/main.rs', 'ci/other.sh', '.hallmark/salt', '.hallmark/shots/a.png']) assert.equal(pathAllowed(POLICY, after, file), false, file);
+    assert.equal(pathAllowed(POLICY, before, '.hallmark/log.json'), true);
+  },
+  'digest: the brief, the theme log and a token change it; handoff, PRD and retired or local tool files do not': () => {
+    const k = approvedKit();
+    const d0 = k.digest();
+    for (const file of ['design/handoff.json', 'PRD.md', 'IMPECCABLE.md', '.impeccable/config.json', '.hallmark/salt', 'design/checks/coverage.json', 'design/evidence/audit.md']) {
+      k.write(file, 'changed');
+      assert.equal(k.digest(), d0, `${file} must not change design_digest`);
+    }
+    let last = d0;
+    for (const file of ['HALLMARK.md', '.hallmark/log.json', '.hallmark/brand-spec.md', 'design/tokens.json', 'design/preview/src/theme.css']) {
+      k.write(file, 'changed');
+      assert.notEqual(k.digest(), last, `${file} must change design_digest`);
+      last = k.digest();
+    }
+  },
+  'normative: a changed PRD or rules version needs a new run A': async () => {
+    const k = approvedKit();
+    k.write('PRD.md', 'specification, next revision');
+    decided(await k.verify(), 'FAIL', 'NORMATIVE_CHANGED');
+  },
+  'false PASS: a static-only Hallmark result, a repeated frame, an empty shell and a stale index are rejected': () => {
+    const k = kit();
+    const first = JSON.parse(fs.readFileSync(k.result('D01-ONE/first'), 'utf8'));
+    k.write('_hallmark/D01-ONE/first.json', { pair: 'D01-ONE/first', revision: TOOL, stages: { page: { render: 'not run: no puppeteer-core found', findings: [] } } }, k.resultsDir);
+    k.write('D01-TWO/second.json', { ...first, pair: 'D01-TWO/second' }, k.resultsDir);
+    let r = k.run();
+    has(r.violations, 'HALLMARK_RENDER', 'D01-ONE/first');
+    has(r.violations, 'FRAME_DUPLICATE', 'D01-TWO/second');
+    assert.deepEqual([r.status['D01-ONE/first'], r.status['D01-TWO/second']], ['ready', 'ready']);
+    k.write('_hallmark/D01-ONE/first.json', { pair: 'D01-ONE/first', revision: 'e'.repeat(40), stages: { page: { render: 'ran', findings: [] } } }, k.resultsDir);
+    has(k.run().violations, 'HALLMARK_MISSING', 'D01-ONE/first');
+    first.captures[0].findings = [{ code: 'EMPTY', detail: 'the page shows no text' }];
+    first.captures.push({ key: '9999_light_en', sha256: 'f'.repeat(64), findings: [] });
+    fs.writeFileSync(k.result('D01-ONE/first'), JSON.stringify(first));
+    k.index = false;
+    k.write('_preview/g-D01.json', { pair: '_preview/g-D01', rows: ['D01-ONE/first'], links: ['D01-ONE/first', 'D01-TWO/second'] }, k.resultsDir);
+    r = k.run();
+    has(r.violations, 'EMPTY', 'D01-ONE/first');
+    has(r.violations, 'CAPTURE_UNEXPECTED', 'D01-ONE/first');
+    has(r.violations, 'INDEX_MISMATCH', '_preview/g-D01');
+    fs.rmSync(path.join(k.resultsDir, '_preview/g-D01.json'));
+    has(k.run().violations, 'REPORT_MISSING', '_preview/g-D01');
+  },
+  'Hallmark: Floor and Reflex findings are gaps, a judged finding is a note, a missing configuration is rejected': () => {
+    const k = kit();
+    k.inventory.screens[0].states[0].status = 'ready';
+    k.saveInventory();
+    const findings = [{ grade: 'FAIL', gate: '12', evidence: 'floor' }, { grade: 'REFLEX', gate: '40', evidence: 'reflex' }, { grade: 'WARN', gate: 'F3', evidence: 'judged' }];
+    k.write('_hallmark/D01-ONE/first.json', { pair: 'D01-ONE/first', revision: TOOL, stages: { page: { render: 'ran', findings } } }, k.resultsDir);
+    const r = k.run();
+    assert.deepEqual(r.violations, []);
+    has(r.gaps, 'HALLMARK_FLOOR', 'D01-ONE/first');
+    has(r.gaps, 'HALLMARK_REFLEX', 'D01-ONE/first');
+    has(r.notes, 'HALLMARK_WARN', 'D01-ONE/first');
+    assert.equal(r.status['D01-ONE/first'], 'ready');
+    fs.rmSync(path.join(k.root, 'design/checks/hallmark.json'));
+    has(k.run().violations, 'HALLMARK_CONFIG', 'design/checks/hallmark.json');
+  },
+  'inventory: an unknown group, criterion or feature state and a wrong evidence type are rejected': () => {
+    const k = kit();
+    k.inventory.screens.push({ ...k.inventory.screens[1], screen_id: 'D17-NEW', group: 'D17', route: '/new' }, { ...k.inventory.screens[1], screen_id: 'D00-NEW', group: 'D00', route: '/zero' });
+    k.inventory.screens[0].states[0].ac = ['AC-777'];
+    k.inventory.screens[0].states[0].feature = 'K09';
+    k.inventory.ac_evidence['AC-001'].type = 'backend';
+    k.inventory.flows.push(k.inventory.flows[0]);
+    k.saveInventory();
+    const r = k.run();
+    has(r.violations, 'SCREEN_ID', 'D17-NEW');
+    has(r.violations, 'SCREEN_ID', 'D00-NEW');
+    has(r.violations, 'GROUP_UNKNOWN', 'D17-NEW');
+    has(r.violations, 'AC_UNKNOWN', 'D01-ONE');
+    has(r.violations, 'FEATURE_UNKNOWN', 'D01-ONE/first');
+    has(r.violations, 'AC_EVIDENCE', 'AC-001');
+    has(r.violations, 'FLOW_DUPLICATE', 'flows');
+  },
+  '2.1 shape: the registry has exactly D01 to D16, 200 criteria, K01 to K05, J01 to J10, R1 to R7, release R01 to R26 and 30 packages': () => {
+    const { reg } = real();
+    assert.deepEqual(specShape(reg), []);
+    assert.deepEqual([reg.groups.length, Object.keys(reg.ac).length, Object.keys(reg.features).length, Object.keys(reg.release).length, Object.keys(reg.packages).length], [16, 200, 5, 26, 30]);
+    const broken = (change, code, id) => {
+      const copy = structuredClone(reg);
+      change(copy);
+      has(specShape(copy), code, id);
+    };
+    broken((x) => x.groups.push('D17'), 'GROUP_SET', 'D17');
+    broken((x) => x.groups.unshift('D00'), 'GROUP_SET', 'D00');
+    broken((x) => x.groups.splice(8, 1), 'GROUP_SET', 'D09');
+    broken((x) => x.groups.push('D16'), 'GROUP_SET', 'group');
+    broken((x) => delete x.ac['AC-200'], 'AC_SET', 'AC-200');
+    broken((x) => { x.ac['AC-201'] = ['screen', 'P16']; }, 'AC_SET', 'AC-201');
+    broken((x) => { x.ac['AC-150'][0] = 'vibes'; }, 'AC_EVIDENCE', 'AC-150');
+    broken((x) => { x.ac['AC-150'][1] = 'P99'; }, 'AC_EVIDENCE', 'AC-150');
+    broken((x) => delete x.features.K03, 'FEATURE_SET', 'K03');
+    broken((x) => { x.features.K06 = x.features.K05; }, 'FEATURE_SET', 'K06');
+    broken((x) => { x.features.K01.ac = ['AC-001']; }, 'FEATURE_SET', 'K01');
+    broken((x) => delete x.journey_paths['journey:J07'], 'JOURNEY_SET', 'journey:J07');
+    broken((x) => delete x.journey_paths['journey:R4'], 'JOURNEY_SET', 'journey:R4');
+    broken((x) => { x.journey_paths['journey:J01'].ac = 'AC-191'; }, 'JOURNEY_SET', 'journey:J01');
+    broken((x) => delete x.release['release:R26'], 'RELEASE_SET', 'release:R26');
+    broken((x) => { x.release['release:R01'].ac = 'AC-165'; }, 'RELEASE_SET', 'release:R01');
+    broken((x) => { x.release['release:R27'] = x.release['release:R26']; }, 'RELEASE_SET', 'release:R27');
+    broken((x) => delete x.packages.K05, 'PACKAGE_SET', 'K05');
+    broken((x) => delete x.group_routes.D16, 'GROUP_SET', 'D16');
+    broken((x) => x.concepts.scenes.splice(1, 1), 'CONCEPT_SET', 'concepts');
+  },
+  'schemas: the real files validate and a wrong value is named': () => {
+    const { inv, reg, m, policy, hallmark, schema } = real();
+    for (const [name, value] of Object.entries({ inventory: inv, coverage: reg, migration: m, policy, hallmark })) assert.deepEqual(validate(schema(name), value).slice(0, 5), [], name);
+    const wrong = (name, value, change, text) => {
+      const copy = structuredClone(value);
+      change(copy);
+      assert.ok(validate(schema(name), copy).some((e) => e.includes(text)), `${name}: expected an error about ${text}`);
+    };
+    wrong('inventory', inv, (x) => { x.screens[0].states[0].status = 'done'; }, 'status');
+    wrong('inventory', inv, (x) => { x.groups.D17 = 'Extra'; }, 'D17 is not allowed');
+    wrong('coverage', reg, (x) => delete x.release, 'release is missing');
+    wrong('policy', policy, (x) => { x.profile = 'design-accepted'; }, 'profile');
+    wrong('policy', policy, (x) => x.after_acceptance_paths.push('server/'), 'after_acceptance_paths');
+    wrong('hallmark', hallmark, (x) => x.requests.push({ id: 'x', op: 'exec' }), 'op');
+    wrong('hallmark', hallmark, (x) => x.requests.push({ id: 'x', op: 'deal', prompt: '--log /etc/passwd' }), 'prompt');
+    wrong('hallmark', hallmark, (x) => { x.tool.revision = 'main'; }, 'revision');
+    wrong('migration', m, (x) => { x.inputs[0].status = 'forgotten'; }, 'status');
+    const handoff = { schema_version: 1, source_sha: A, design_digest: 'a'.repeat(64), run_id: 7, run_attempt: 1, report_digest: 'b'.repeat(64), approved_by: 'owner', approved_at: '2026-01-01T00:00:00.000Z', approval_ref: 'https://github.com/example/kit/actions/runs/9/attempts/1', decision: 'approved' };
+    assert.deepEqual(validate(schema('handoff'), handoff), []);
+    assert.ok(validate(schema('handoff'), { ...handoff, note: 'approved by hand' }).length > 0);
+  },
+  'migration: 161 screens, 36 flows, 1 816 states, 468 not applicable and 72 linked criteria of the base are all still here': () => {
+    const { inv, reg, m, policy, baseInv, baseReg } = real();
+    assert.deepEqual(migrationCheck({ m, baseInv, baseReg, inv, reg, policy }), []);
+    assert.deepEqual([m.snapshot.screens, m.snapshot.flows, m.snapshot.states_pending, m.snapshot.states_not_applicable, m.snapshot.ac_linked], [161, 36, 1816, 468, 72]);
+    assert.equal(m.snapshot.inventory_sha256, sha256(git('show', `${m.base.sha}:design/inventory.json`)));
+    assert.equal(m.owner_decisions.every((d) => d.status === 'preserved'), true);
+  },
+  'migration: a lost path, a reused ID, a state turned not applicable, a dropped link and a weakened registry are rejected': () => {
+    const { inv, reg, m, policy, baseInv, baseReg } = real();
+    const broken = (change, code, id) => {
+      const copy = { m: structuredClone(m), inv: structuredClone(inv), reg: structuredClone(reg), baseInv, baseReg, policy };
+      change(copy);
+      has(migrationCheck(copy), code, id);
+    };
+    const screen = (x, id) => x.inv.screens.find((s) => s.screen_id === id);
+    broken((x) => { x.inv.screens = x.inv.screens.filter((s) => s.screen_id !== 'D01-APPROVE'); }, 'BASELINE_LOST', 'D01-APPROVE');
+    broken((x) => { screen(x, 'D01-APPROVE').route = '/agents'; }, 'ID_REUSED', 'D01-APPROVE');
+    broken((x) => { screen(x, 'D02-HOME').title = 'Agent registry'; }, 'ID_REUSED', 'D02-HOME');
+    broken((x) => { screen(x, 'D01-APPROVE').states.shift(); }, 'BASELINE_LOST', 'D01-APPROVE/one-time');
+    broken((x) => { Object.assign(screen(x, 'D01-APPROVE').states[0], { status: 'not_applicable', reason: 'static' }); }, 'ID_REUSED', 'D01-APPROVE/one-time');
+    broken((x) => { screen(x, 'D01-APPROVE').states[0].title = 'Passport'; }, 'ID_REUSED', 'D01-APPROVE/one-time');
+    broken((x) => { x.inv.flows = x.inv.flows.filter((f) => f.flow_id !== 'F-36'); }, 'BASELINE_LOST', 'F-36');
+    broken((x) => { x.inv.flows[0].pairs.shift(); }, 'BASELINE_LOST', 'F-01');
+    broken((x) => { x.inv.flows[0].title = 'Something else'; }, 'ID_REUSED', 'F-01');
+    broken((x) => { x.inv.ac_index['AC-001'].shift(); }, 'BASELINE_LOST', 'AC-001');
+    broken((x) => { x.reg.site_routes.shift(); }, 'REGISTRY_WEAKENED', 'site_routes: /');
+    broken((x) => { delete x.reg.screens['D01-APPROVE']; }, 'REGISTRY_WEAKENED', 'screens: D01-APPROVE');
+    broken((x) => { x.reg.matrices.web[0].width.pop(); }, 'REGISTRY_WEAKENED', 'matrices: web');
+    broken((x) => { x.reg.ac['AC-001'][0] = 'backend'; }, 'REGISTRY_WEAKENED', 'ac: AC-001');
+    broken((x) => { x.reg.required_sources = x.reg.required_sources.filter((f) => f !== 'DESIGN.md'); }, 'REGISTRY_WEAKENED', 'required_sources: DESIGN.md');
+    broken((x) => { x.m.snapshot.screens = 160; }, 'BASELINE_MISMATCH', 'screens');
+    broken((x) => { x.m.base.repository_id = 2; }, 'BASELINE_MISMATCH', 'base');
+    broken((x) => { x.baseInv = null; }, 'BASELINE_UNAVAILABLE', m.base.sha);
+    has(migrationCheck({ m: null, inv, reg, policy }), 'MIGRATION_MISSING', 'design/migration.json');
+    // A successor named in id_map is the only way to rename.
+    const renamed = { m: structuredClone(m), inv: structuredClone(inv), reg, baseInv, baseReg, policy };
+    screen(renamed, 'D02-COMMUNITY').screen_id = 'D02-FORUM';
+    has(migrationCheck(renamed), 'BASELINE_LOST', 'D02-COMMUNITY');
+    renamed.m.id_map.screens['D02-COMMUNITY'] = 'D02-FORUM';
+    assert.equal(migrationCheck(renamed).some((v) => v.id.startsWith('D02-COMMUNITY')), false);
+  },
+  'real inventory: D01 to D16 pass with every state pending; D09 and D16 are counted': () => {
+    const k = realKit();
+    const r = k.run();
+    assert.deepEqual(r.violations.slice(0, 5), []);
+    assert.deepEqual([r.totals.screens, r.totals.states, r.totals.verified], [k.inventory.screens.length, r.totals.pending, 0]);
+    assert.equal(Object.keys(r.groups).length, 16);
+    assert.ok(r.groups.D09.states > 0 && r.groups.D16.states > 0);
+    has(r.gaps, 'STATE_PENDING', 'D09-AGENTS/first-run');
+    has(r.gaps, 'STATE_PENDING', 'D16-WIZARD/goal');
+    has(r.gaps, 'SOURCE_MISSING', 'DESIGN.md');
+  },
+  'real inventory: a forgotten page, a false not-applicable, a link outside the index, a duplicate, a missing mandatory state and a wrong journey are rejected': () => {
+    const broken = (change, code, id) => {
+      const k = realKit();
+      change(k);
+      k.saveInventory();
+      has(k.run().violations, code, id);
+    };
+    const screen = (k, id) => k.inventory.screens.find((s) => s.screen_id === id);
+    const state = (k, pair) => screen(k, pair.split('/')[0]).states.find((t) => t.state_id === pair.split('/')[1]);
+    broken((k) => { k.inventory.screens = k.inventory.screens.filter((s) => s.screen_id !== 'D09-AGENTS'); }, 'SCREEN_MISSING', 'D09-AGENTS');
+    broken((k) => { k.inventory.screens = k.inventory.screens.filter((s) => s.screen_id !== 'D16-AGENT-LOGIN'); }, 'ROUTE_REQUIRED', '/developers/agent-login');
+    broken((k) => { screen(k, 'D10-PASSPORT').route = '/passport'; }, 'ROUTE_REQUIRED', '/agents/{id}/passport');
+    broken((k) => { Object.assign(state(k, 'D13-CONNECTIONS/filtered'), { status: 'not_applicable', reason: 'because' }); }, 'NA_REASON', 'D13-CONNECTIONS/filtered');
+    broken((k) => { Object.assign(state(k, 'D13-REVOCATION/summary-1-of-3'), { status: 'not_applicable', reason: 'static' }); }, 'STATE_MISSING', 'D13-REVOCATION/summary-1-of-3');
+    broken((k) => { k.inventory.ac_index['AC-190'].push('D99-NOWHERE/x'); }, 'LINK_BROKEN', 'AC-190');
+    broken((k) => { k.inventory.screens.push(screen(k, 'D12-CONSENT')); }, 'SCREEN_DUPLICATE', 'D12-CONSENT');
+    broken((k) => { screen(k, 'D12-GRANT').states.push(state(k, 'D12-GRANT/diverged')); }, 'STATE_DUPLICATE', 'D12-GRANT/diverged');
+    broken((k) => { for (const s of k.inventory.screens) for (const t of s.states) if (t.feature === 'K01' && t.feature_state === 'overdue') delete t.feature_state; }, 'FEATURE_STATE_MISSING', 'K01:overdue');
+    broken((k) => { for (const s of k.inventory.screens.filter((x) => x.group === 'D07')) for (const t of s.states) if (t.feature === 'K03') delete t.feature; }, 'FEATURE_ENTRY_MISSING', 'K03:D07');
+    broken((k) => { for (const s of k.inventory.screens) for (const t of s.states) if (t.feature === 'K04') t.ac = (t.ac ?? []).filter((ac) => ac !== 'AC-160'); }, 'FEATURE_AC', 'K04:AC-160');
+    broken((k) => { k.inventory.flows.find((f) => f.flow_id === 'journey:J05').path.reverse(); }, 'JOURNEY_PATH', 'journey:J05');
+    broken((k) => { k.inventory.flows = k.inventory.flows.filter((f) => f.flow_id !== 'journey:R3'); }, 'FLOW_MISSING', 'journey:R3');
+    broken((k) => { delete k.inventory.ac_index['AC-163']; }, 'AC_UNMAPPED', 'AC-163');
+    broken((k) => { k.inventory.ac_index['AC-199'] = ['D16-WIZARD/unknown-system']; }, 'AC_UNMAPPED', 'AC-199');
+    broken((k) => { k.inventory.ac_evidence['AC-176'].type = 'screen'; }, 'AC_EVIDENCE', 'AC-176');
+    broken((k) => { state(k, 'D09-AGENTS/list').status = 'verified'; }, 'STATUS_OVERCLAIMED', 'D09-AGENTS/list');
+    // Running the migration twice must not double anything.
+    broken((k) => { k.inventory.screens.push(...k.inventory.screens.filter((s) => s.group === 'D16')); }, 'SCREEN_DUPLICATE', 'D16-WIZARD');
+  },
+  'retired tooling: no active input of the real tree names it, and one that does is found': () => {
+    assert.deepEqual(retiredToolRefs(ROOT, git('ls-files', '-z').split('\0').filter(Boolean)), []);
+    const k = kit();
+    k.write('design/README.md', 'Run the Impeccable detector first.');
+    k.write('design/migration.json', 'Impeccable was replaced.');
+    assert.deepEqual(retiredToolRefs(k.root, walk(k.root)), ['design/README.md']);
+  },
+  'matrix: the split is deterministic and balanced, and the whole inventory fits one run': () => {
+    const items = Array.from({ length: 40 }, (_, i) => ({ pair: `p${String(i).padStart(2, '0')}`, w: [30, 30, 12, 6, 3][i % 5] }));
+    const place = spread(items, 4, (x) => x.w);
+    assert.deepEqual([...spread([...items].reverse(), 4, (x) => x.w)].sort(), [...place].sort());
+    const load = [1, 2, 3, 4].map((n) => items.filter((x) => place.get(x.pair) === n).reduce((sum, x) => sum + x.w, 0));
+    assert.ok(Math.max(...load) - Math.min(...load) <= 30, `unbalanced: ${load}`);
+    const { inv, reg, policy, hallmark, m } = real();
+    const b = budgetOf({ root: temp('empty'), files: [], reg, inv, policy, cfg: hallmark });
+    // 1 166 x 30 + 563 x 30 + 31 x 18 + 6 x 6 + 19 x 3 + 31 x 12 at the base, as PRD 1.4 states.
+    assert.equal(m.snapshot.variants, 52893);
+    assert.ok(b.full.variants > m.snapshot.variants && b.full.detector_runs > 0);
+    assert.ok(b.full.shards <= b.max_shards, `the whole inventory needs ${b.full.shards} shards`);
+    assert.ok(b.capacity_seconds <= policy.budget.timeout_minutes * 60 * 0.8);
+    assert.deepEqual([b.now.shards, b.now.detector_runs], [1, 0]);
+  },
+  'restore: the base commit restores into a temporary copy, byte for byte, and passes its own self-test': () => {
+    const { m } = real();
+    const dir = temp('base');
+    execFileSync('tar', ['-x', '-C', dir], { input: execFileSync('git', ['archive', '--format=tar', m.base.sha], { cwd: ROOT, maxBuffer: 256 << 20 }) });
+    assert.equal(sha256(fs.readFileSync(path.join(dir, 'design/inventory.json'))), m.snapshot.inventory_sha256);
+    assert.equal(sha256(fs.readFileSync(path.join(dir, 'design/checks/coverage.json'))), m.snapshot.coverage_sha256);
+    assert.equal(sha256(fs.readFileSync(path.join(dir, 'design/flows.md'))), m.snapshot.flows_sha256);
+    for (const prefix of m.frozen) for (const f of walk(path.join(dir, prefix))) assert.deepEqual(fs.readFileSync(path.join(ROOT, prefix, f)), fs.readFileSync(path.join(dir, prefix, f)), `${prefix}${f} changed`);
+    for (const c of m.concepts) assert.ok(walk(path.join(dir, `design/preview/src/concepts/${c.id.toLowerCase()}`)).length > 0, `concept ${c.id} is not in the base commit`);
+    const report = path.join(dir, '.report');
+    execFileSync(process.execPath, [path.join(dir, 'design/checks/selftest.mjs')], { env: { PATH: process.env.PATH, REPORT_DIR: report }, stdio: 'pipe' });
+    const old = JSON.parse(fs.readFileSync(path.join(report, 'selftest.json'), 'utf8'));
+    assert.deepEqual([old.ok, old.failed, old.passed > 20], [true, 0, true]);
   },
 };
 

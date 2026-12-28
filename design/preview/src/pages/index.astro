@@ -1,19 +1,16 @@
 ---
+import '../layouts/tooling.css';
 import Preview from '../layouts/Preview.astro';
 import inventory from '../../../inventory.json';
 
 const rendered = new Set(Object.keys(import.meta.glob('../states/*/*.astro')).map((file) => file.slice('../states/'.length, -'.astro'.length)));
-const groups = Object.entries(inventory.groups).map(([id, title]) => ({
-  id,
-  title,
-  screens: inventory.screens
+const groups = Object.entries(inventory.groups).map(([id, title]) => {
+  const pairs = inventory.screens
     .filter((screen) => screen.group === id)
-    .map((screen) => {
-      const states = screen.states.filter((state) => state.status !== 'not_applicable').map((state) => state.state_id);
-      return { id: screen.screen_id, title: screen.title, total: states.length, done: states.filter((state) => rendered.has(`${screen.screen_id}/${state}`)) };
-    }),
-}));
-const total = groups.reduce((sum, group) => sum + group.screens.reduce((n, screen) => n + screen.total, 0), 0);
+    .flatMap((screen) => screen.states.filter((state) => state.status !== 'not_applicable').map((state) => `${screen.screen_id}/${state.state_id}`));
+  return { id, title, screens: inventory.screens.filter((screen) => screen.group === id).length, total: pairs.length, done: pairs.filter((pair) => rendered.has(pair)).length };
+});
+const total = groups.reduce((sum, group) => sum + group.total, 0);
 ---
 
 <Preview pair="_preview/index" title="PactLatch design preview" locale="en">
@@ -23,45 +20,18 @@ const total = groups.reduce((sum, group) => sum + group.screens.reduce((n, scree
     <p>
       Visual direction, undecided. Three concepts side by side: <a href="/concepts/compare/home/">home</a>, <a href="/concepts/compare/approval/">approval</a>.
     </p>
-    {
-      groups.map((group) => (
-        <section>
-          <h2>
-            {group.id} · {group.title}
-          </h2>
-          <ul>
-            {group.screens.map((screen) => (
-              <li>
-                <strong>{screen.id}</strong> {screen.title}: {screen.done.length} of {screen.total} rendered
-                {screen.done.length > 0 && (
-                  <ul>
-                    {screen.done.map((state) => (
-                      <li>
-                        <a href={`/s/${screen.id}/${state}/`}>{state}</a>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))
-    }
+    <h2>Surface groups</h2>
+    <ul>
+      {
+        groups.map((group) => (
+          <li>
+            <a href={`/g/${group.id}/`}>
+              {group.id} · {group.title}
+            </a>
+            : {group.screens} screens, {group.done} of {group.total} states rendered
+          </li>
+        ))
+      }
+    </ul>
   </main>
 </Preview>
-
-<style is:global>
-  :root {
-    color-scheme: light dark;
-  }
-  body {
-    margin: 1rem;
-    font-family: system-ui, sans-serif;
-    line-height: 1.5;
-    overflow-wrap: anywhere;
-  }
-  a {
-    color: inherit;
-  }
-</style>

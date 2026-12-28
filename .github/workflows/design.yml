@@ -1,4 +1,5 @@
-# Design checks: checker self-test, isolated preview build, frames, accessibility, coverage, manifest and stage B.
+# Design checks: checker self-test with the migration scenarios, isolated preview build, frames, accessibility,
+# the pinned Hallmark detector, coverage, manifest and stage B.
 # Called by ci.yml only. Nothing here deploys anything; the preview leaves the runner only as a short-lived artifact.
 name: design
 
@@ -25,14 +26,16 @@ jobs:
     permissions:
       contents: read
     steps:
+      # Full history: the migration scenarios read the base commit and restore it into a temporary copy.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: design/preview/.node-version
           package-manager-cache: false
-      - name: Negative fixtures
+      - name: Negative fixtures and migration scenarios
         env:
           REPORT_DIR: ${{ runner.temp }}/selftest
         run: node design/checks/selftest.mjs
@@ -92,6 +95,30 @@ jobs:
           FRAMES: ${{ runner.temp }}/frames
           SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
         run: node design/checks/capture.mjs
+      # Hallmark runs here and nowhere else: the tool is fetched at the revision pinned in design/checks/hallmark.json.
+      - name: Pinned revision of the Hallmark tool
+        id: hallmark
+        run: |
+          set -euo pipefail
+          node -e 'const t = require("./design/checks/hallmark.json").tool; if (t.repository !== "Nutlope/hallmark" || t.revision.length !== 40 || /[^0-9a-f]/.test(t.revision)) process.exit(1); console.log("revision=" + t.revision)' >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Nutlope/hallmark
+          ref: ${{ steps.hallmark.outputs.revision }}
+          path: .hallmark-tool
+          persist-credentials: false
+      # The detector starts the pinned Chromium with its sandbox on; Ubuntu 24.04 denies that to a browser outside a package.
+      - name: Let the pinned Chromium use its sandbox
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Hallmark detector, first screen and full page
+        env:
+          ROOT: ${{ github.workspace }}
+          DIST: ${{ runner.temp }}/a/design/preview/dist
+          OUT: ${{ runner.temp }}/results
+          SHOTS: ${{ runner.temp }}/frames/_hallmark
+          TOOL: ${{ github.workspace }}/.hallmark-tool
+          SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+        run: node design/checks/hallmark.mjs
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

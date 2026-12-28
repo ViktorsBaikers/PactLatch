@@ -1,0 +1,13 @@
+/* Index pages of the preview tooling. Designed states never import this file. */
+:root {
+  color-scheme: light dark;
+}
+body {
+  margin: 1rem;
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+a {
+  color: inherit;
+}

@@ -1,0 +1,87 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "design/migration.json",
+ "type": "object",
+ "required": ["schema_version", "package", "from", "to", "base", "snapshot", "inputs", "owner_decisions", "concepts", "retired_sources", "frozen", "id_map", "replaced", "added", "needs_decision"],
+ "additionalProperties": false,
+ "properties": {
+  "schema_version": {"const": 1},
+  "package": {"const": "M00"},
+  "from": {"type": "object", "required": ["prd", "brief", "tool"]},
+  "to": {"type": "object", "required": ["prd", "brief", "tool"]},
+  "base": {
+   "type": "object",
+   "required": ["repository", "repository_id", "sha", "run"],
+   "properties": {
+    "repository": {"type": "string"},
+    "repository_id": {"type": "integer"},
+    "sha": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+    "run": {"type": "object", "required": ["id", "url", "meaning"]}
+   }
+  },
+  "snapshot": {
+   "type": "object",
+   "required": ["screens", "flows", "states_pending", "states_not_applicable", "ac_linked", "groups", "variants", "inventory_sha256", "coverage_sha256", "flows_sha256"],
+   "additionalProperties": false,
+   "properties": {
+    "screens": {"type": "integer"},
+    "flows": {"type": "integer"},
+    "states_pending": {"type": "integer"},
+    "states_not_applicable": {"type": "integer"},
+    "ac_linked": {"type": "integer"},
+    "groups": {"type": "integer"},
+    "variants": {"type": "integer"},
+    "inventory_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "coverage_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "flows_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+   }
+  },
+  "inputs": {
+   "type": "array",
+   "minItems": 1,
+   "items": {
+    "type": "object",
+    "required": ["path", "at_base", "status", "now"],
+    "additionalProperties": false,
+    "properties": {
+     "path": {"type": "string", "minLength": 1},
+     "at_base": {"type": "string", "minLength": 1},
+     "status": {"enum": ["preserved", "replaced", "added", "needs-decision", "historical"]},
+     "now": {"type": "string", "minLength": 1}
+    }
+   }
+  },
+  "owner_decisions": {
+   "type": "array",
+   "minItems": 1,
+   "items": {
+    "type": "object",
+    "required": ["id", "date", "status", "decision"],
+    "additionalProperties": false,
+    "properties": {
+     "id": {"type": "string", "pattern": "^OD-[0-9]{2}$"},
+     "date": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
+     "status": {"enum": ["preserved", "replaced"]},
+     "decision": {"type": "string", "minLength": 1}
+    }
+   }
+  },
+  "concepts": {"type": "array", "items": {"type": "object", "required": ["id", "name", "status", "source"], "properties": {"status": {"const": "historical"}}}},
+  "retired_sources": {"type": "array", "items": {"type": "string"}},
+  "frozen": {"type": "array", "items": {"type": "string", "pattern": "/$"}},
+  "id_map": {
+   "type": "object",
+   "required": ["rule", "screens", "states", "flows"],
+   "additionalProperties": false,
+   "properties": {
+    "rule": {"type": "string"},
+    "screens": {"type": "object", "additionalProperties": {"type": "string"}},
+    "states": {"type": "object", "additionalProperties": {"type": "string"}},
+    "flows": {"type": "object", "additionalProperties": {"type": "string"}}
+   }
+  },
+  "replaced": {"type": "array", "items": {"type": "string"}},
+  "added": {"type": "object", "required": ["groups", "screens", "flows", "registers"]},
+  "needs_decision": {"type": "array", "items": {"type": "object", "required": ["id", "owner", "question"]}}
+ }
+}

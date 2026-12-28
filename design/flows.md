@@ -4,7 +4,7 @@ Transitions between screens and systems, including refusal, errors and recovery.
 [`inventory.json`](inventory.json); each pair keeps its meaning across theme, language and width. Flows F-01 to F-12 are the eleven
 journeys of AC-081 (lost response and lost ACK are separate flows).
 
-Status: design in progress. No flow has been rendered or checked in CI yet.
+Status: design in progress. No flow has been rendered or checked in CI yet. F-01 to F-36 are the flows of the 1.4 inventory and are unchanged. The journeys and handoff paths of 2.1 follow them.
 
 ## Rules that hold in every flow
 
@@ -60,6 +60,29 @@ Status: design in progress. No flow has been rendered or checked in CI yet.
 | [F-34](#f-34) | Host: update, disable, uninstall; WHMCS and Shopify specifics | AC-004, AC-054, AC-056 |
 | [F-35](#f-35) | Site: not found, server error, offline, missing translation, no data | AC-069 |
 | [F-36](#f-36) | Import from the prototype | AC-070 |
+| [journey:J01](#journey-j01) | Sign in to an independent forum | AC-190 |
+| [journey:J02](#journey-j02) | WordPress, then WooCommerce | AC-191 |
+| [journey:J03](#journey-j03) | One line of three changed in an order | AC-192 |
+| [journey:J04](#journey-j04) | The site wrote the order and the answer was lost | AC-193 |
+| [journey:J05](#journey-j05) | One agent, three independent sites | AC-194 |
+| [journey:J06](#journey-j06) | A curator leaves an organization | AC-195 |
+| [journey:J07](#journey-j07) | Booking and ticket issue | AC-196 |
+| [journey:J08](#journey-j08) | Parallel sale of the last seat, and recovery | AC-197 |
+| [journey:J09](#journey-j09) | Leaving PactLatch | AC-198 |
+| [journey:J10](#journey-j10) | A system unknown in advance | AC-199 |
+| [journey:R1](#journey-r1) | Registry, ownership, WordPress site, repeat sign-in, block | AC-119, AC-148 |
+| [journey:R2](#journey-r2) | Two sites, two tenants, self-hosted and federated registries, then a move | AC-109, AC-113, AC-115 |
+| [journey:R3](#journey-r3) | Existing account, partial scope, safe read, revocation, network recovery | AC-121, AC-128, AC-130 |
+| [journey:R4](#journey-r4) | Service agent, preview, two requests for the last unit, reconciliation, curator change | AC-122, AC-157 |
+| [journey:R5](#journey-r5) | Linked trip, changed terms, new consent, lost answer, receipt, repeated ACK | AC-144 |
+| [journey:R6](#journey-r6) | Version, reputation and dispute, correction, backup restore | AC-135, AC-139 |
+| [journey:R7](#journey-r7) | L1 to L4 to L2 on one CMS and on an arbitrary API | AC-142 |
+| [handoff:H1](#handoff-h1) | First visit to a forum | AC-146 |
+| [handoff:H2](#handoff-h2) | Hotel | AC-146 |
+| [handoff:H3](#handoff-h3) | Connect an unfamiliar API | AC-146 |
+| [handoff:H4](#handoff-h4) | Revocation and dispute | AC-146 |
+| [handoff:H5](#handoff-h5) | Private system | AC-146 |
+| [handoff:H6](#handoff-h6) | Portability | AC-146 |
 
 ## Flows
 
@@ -986,6 +1009,556 @@ Alternatives, failures and recovery:
 | wrong environment | `D08-CLI-MIGRATE/wrong-environment` | Refused |
 | unmatched subjects | `D08-CLI-MIGRATE/quarantined` | Isolated with a report |
 | old open offers | `D01-APPROVE/expired`, `D01-REQUEST-NEW/confirm` | A new decision is needed |
+
+## Journeys and handoff paths of 2.1
+
+These sections are written from `inventory.json` → `flows`. The numbered steps are the `path` of the flow, in the order of groups that the registry fixes; the second table lists the other states of the flow: alternatives, failures and recovery. `journey:J01` to `journey:J10` are the acceptance journeys of the brief (AC-190 to AC-199). `journey:R1` to `journey:R7` are the end-to-end routes of PRD 10.4, and their group paths are a proposal until the owner confirms them. `handoff:H1` to `handoff:H6` are the control paths of the design handoff (AC-146). `journey:R1` is not `release:R01`: release items live in `checks/coverage.json`.
+
+<a id="journey-j01"></a>
+
+### journey:J01 · Sign in to an independent forum
+
+AC: AC-190
+
+Groups: D02 → D09 → D10 → D11 → D07 → D13
+
+| # | Group | What the state shows | Screen / state |
+|--:|---|---|---|
+| 1 | D02 | One identity for every AI agent. Two main actions: Register an agent and Add agent sign-in; Try a transaction is a separate link | `D02-HOME/two-paths` |
+| 2 | D09 | No agent yet: two plain actions, create an agent or connect an existing one | `D09-AGENTS/first-run` |
+| 3 | D09 | Personal or organization owner; an organization names an authorized curator | `D09-NEW/owner-scope` |
+| 4 | D09 | The installation proves control of its own key against a one-time challenge bound to instance and audience | `D09-NEW/instance-proof` |
+| 5 | D09 | The owner confirms the binding in a separate signed-in session; this is not the instance proof | `D09-NEW/owner-confirm` |
+| 6 | D09 | One active agent, proofs tied to the version; the next step is to choose a service, and zero connections is a valid result | `D09-NEW/created` |
+| 7 | D10 | Identity confirmed and no connection yet: confirmed identity is not permission to write | `D10-AGENT/no-access` |
+| 8 | D10 | What the forum sees: allowed fields, local role, status and its own reference member-42; no other connection, no global ID | `D10-PASSPORT/recipient-forum` |
+| 9 | D11 | Versions, sign-in methods, account model, limits and what needs a person, read from the service's published document | `D11-CONNECT/discovered` |
+| 10 | D11 | Verified domain, issuer, recipient and the kind of account that will be created; no human rights by default | `D11-REGISTER/review` |
+| 11 | D11 | One account of type agent with a local role; return to the site | `D11-REGISTER/registered` |
+| 12 | D11 | First entry after registration: the local member and its role | `D11-SIGNIN/first` |
+| 13 | D11 | Repeat entry finds the same member; no second registration | `D11-SIGNIN/repeat` |
+| 14 | D07 | The transaction module is off: registration, repeat sign-in and block still work | `D07-EMBED-AGENT/module-off` |
+| 15 | D07 | One local subject: the role given here, the rights it carries and the journal | `D07-WP-AGENTS/member` |
+| 16 | D07 | Blocked here only; the person's own account is untouched and a new registration does not go around the block | `D07-WP-AGENTS/blocked` |
+| 17 | D13 | Agent to sites: Atlas at the forum, the hotel and the shop | `D13-CONNECTIONS/by-agent` |
+
+Alternatives, failures and recovery:
+
+| Screen / state | What the state shows |
+|---|---|
+| `D11-REGISTER/duplicate-callback` | Two identical callbacks arrived: one local member exists |
+| `D11-REGISTER/blocked` | Blocked at this service: registering again does not go around the block |
+| `D11-SIGNIN/blocked` | Blocked at this service only; the block does not reach other services |
+
+<a id="journey-j02"></a>
+
+### journey:J02 · WordPress, then WooCommerce
+
+AC: AC-191
+
+Groups: D16 → D07 → D11 → D12 → D01 → D13
+
+| # | Group | What the state shows | Screen / state |
+|--:|---|---|---|
+| 1 | D16 | L1 to L4: what is kept, which rights are newly requested, client and transport support | `D16-PROFILES/upgrade` |
+| 2 | D16 | Extended: the local subject and audit are the same, the new rights were given explicitly | `D16-PROFILES/upgraded` |
+| 3 | D07 | Package installed and activated: the next step is the connection | `D07-WOO-SETUP/installed` |
+| 4 | D07 | A profile was added or removed: the local subject is the same | `D07-WOO-AGENTS/profile-switched` |
+| 5 | D11 | A connection already exists: it is reused only by the service's decision | `D11-SIGNIN/existing-connection` |
+| 6 | D12 | Forum asks for read, draft and publish; each right with purpose, resource, term and limit; nothing is preselected | `D12-CONSENT/requested-granted` |
+| 7 | D12 |  | `D12-CONSENT/partial` |
+| 8 | D01 | One-time permission, terms current: recipient and verified domain, person and agent, amount with all fees, deadline, consequences | `D01-APPROVE/one-time` |
+| 9 | D01 | Done and verified: effect confirmed, facts match, delivery acknowledged | `D01-RESULT/committed-match` |
+| 10 | D01 | Effect confirmed and matching: action, verification, delivery and group as separate sections | `D01-RECEIPT/effect-match` |
+| 11 | D13 | From a receipt to the exact instance, connection, authority, consent version, observations and ACK; no connection of another party | `D13-ACTIVITY/basis` |
+
+Alternatives, failures and recovery:
+
+| Screen / state | What the state shows |
+|---|---|
+| `D07-WOO-LIFE/disabled` | Disabled: history kept by default |
+| `D12-CONSENT/denied` | Denied: what still works without these rights; the refusal was not hidden |
+
+<a id="journey-j03"></a>
+
+### journey:J03 · One line of three changed in an order
+
+AC: AC-192
+
+Groups: D12 → D01 → D08
+
+| # | Group | What the state shows | Screen / state |
+|--:|---|---|---|
+| 1 | D12 | 299 EUR within the 300 EUR limit, yet free cancellation is gone: automatic execution is blocked; 301 EUR is blocked on its own | `D12-GRANT/hotel-limits` |
+| 2 | D01 | Fee changed after consent: agreed 199 EUR, now 206 EUR; old consent void; nothing charged | `D01-APPROVE/changed-fee` |
+| 3 | D01 | One fee changed: rows paired Agreed / Now, total 199 EUR to 206 EUR, reason per row | `D01-DIFF/fee-changed` |
+| 4 | D01 | Decision on the new revision, with its differences from the agreed one in view | `D01-APPROVE/new-revision` |
+| 5 | D01 | Partial mode: two items committed, one in review with its exact difference | `D01-GROUP/partial-two-one` |
+| 6 | D08 | Terms changed; nothing charged | `D08-EMAIL-RESULT/review` |
+
+Alternatives, failures and recovery:
+
+| Screen / state | What the state shows |
+|---|---|
+| `D01-DIFF/no-difference` | All required fields match |
+
+<a id="journey-j04"></a>
+
+### journey:J04 · The site wrote the order and the answer was lost
+
+AC: AC-193
+
+Groups: D01 → D06 → D08 → D03
+
+| # | Group | What the state shows | Screen / state |
+|--:|---|---|---|
+| 1 | D01 | Connection lost after the decision was sent: the outcome is read from the server, never assumed or resent | `D01-APPROVE/sent-unknown` |
+| 2 | D01 | The source did not answer after sending: the outcome is being established and nothing is repeated | `D01-RESULT/indeterminate` |
+| 3 | D06 | Outcome unknown after sending: budget stays reserved; first establish the outcome | `D06-OPERATION/indeterminate` |
+| 4 | D06 | A fresh readback confirms the effect | `D06-RECONCILE/match` |
+| 5 | D06 | Acknowledged with a matching digest | `D06-REDELIVER/acknowledged` |
+| 6 | D08 | Done and verified | `D08-EMAIL-RESULT/committed` |
+| 7 | D03 | Authentic: issuer, time, scope, effect, signature state, freshness limits, masked difference | `D03-VERIFY/valid` |
+
+Alternatives, failures and recovery:
+
+| Screen / state | What the state shows |
+|---|---|
+| `D06-RECONCILE/source-unavailable` | Source unavailable: unknown, which is neither zero stock nor failure |
+| `D06-INVESTIGATE/no-manual-success` | There is no manual success: an outcome needs evidence |
+
+<a id="journey-j05"></a>
+
+### journey:J05 · One agent, three independent sites
+
+AC: AC-194
+
+Groups: D13 → D12 → D06 → D08
+
+| # | Group | What the state shows | Screen / state |
+|--:|---|---|---|
+| 1 | D13 | Agent to sites: Atlas at the forum, the hotel and the shop | `D13-CONNECTIONS/by-agent` |
+| 2 | D13 | Session, grant, one connection, instance, agent or every agent: disconnecting at one site and global revocation differ in reach | `D13-REVOKE/scope` |
+| 3 | D13 | Before the decision: services affected, operations already completed and operations already sent | `D13-REVOKE/preview` |
+| 4 | D13 | New grants are stopped now; confirmation per service follows and is shown separately | `D13-REVOKE/confirmed` |
+| 5 | D13 | Atlas revoked at 10:00 UTC. Confirmed at 1 of 3 sites: the forum verified, the hotel only stored the notice, the shop is offline | `D13-REVOCATION/summary-1-of-3` |
+| 6 | D13 | The hotel applied the policy: the count of confirmations is still 1 | `D13-REVOCATION/applied-not-verified` |
+| 7 | D13 | After a separate check, 2 of 3 sites are verified; the shop is still waiting | `D13-REVOCATION/summary-2-of-3` |
+| 8 | D12 | Grant revoked: the site has stored the notice and has not confirmed that it applied it | `D12-GRANT/revoked-stored-only` |
+| 9 | D06 | Overdue targets: an unconfirmed end of access is never shown as finished | `D06-REVOCATIONS/overdue` |
+| 10 | D06 | After the directory came back: the highest revision is reconciled and the missing notices are sent again | `D06-REVOCATIONS/recovered` |
+| 11 | D08 | Revocation: confirmed at 1 of 3 sites, the same share as on screen; never "revoked everywhere" on an ACK | `D08-EMAIL-IDENTITY/revocation-progress` |
+
+Alternatives, failures and recovery:
+
+| Screen / state | What the state shows |
+|---|---|
+| `D13-REVOCATION/unreachable` | The site cannot be reached: the last observation is kept and the target stays visible |
+| `D13-REVOCATION/late-old-revision` | A late event of an older revision arrived: the counter did not change and access did not return |
+| `D13-REVOCATION/summary-3-of-3` | 3 of 3 with the time of each check, each confirmed under its own revision |
+| `D08-CLI-REVOKE/one-of-three` | Confirmed at 1 of 3 sites, with stored, applied and verified in words; the same with and without color |
+
+<a id="journey-j06"></a>
+
+### journey:J06 · A curator leaves an organization
+
+AC: AC-195
+
+Groups: D15 → D12 → D13 → D05
+
+| # | Group | What the state shows | Screen / state |
+|--:|---|---|---|
+| 1 | D15 | A curator is leaving: delegated rights that depend on them close, connections are recalculated, the reserve is notified | `D15-ORG-AGENTS/curator-leaving` |
+| 2 | D15 | Agents with no curator: new sensitive assignments are blocked, what keeps working is listed | `D15-ORG-AGENTS/orphaned` |
+| 3 | D12 | A corporate installation has no curator: sensitive rights are suspended until someone accepts | `D12-GRANT/orphaned` |
+| 4 | D13 | A row whose effective access differs from the grant, with a way to the comparison | `D13-CONNECTIONS/difference` |
+| 5 | D05 | Role by object by action by scope: the interface, the API and the log give the same decision and the same reason | `D05-ROLES/same-decision` |
+
+Alternatives, failures and recovery:
+
+| Screen / state | What the state shows |
+|---|---|
+| `D15-ORG-AGENTS/handover` | A new curator accepts: the old consent is not widened by the acceptance |
+| `D15-DIRECTORY-SYNC/deactivated` | A deactivated user: what was suspended and what continues |
+
+<a id="journey-j07"></a>
+
+### journey:J07 · Booking and ticket issue
+
+AC: AC-196
+
+Groups: D01 → D13 → D06 → D08
+
+| # | Group | What the state shows | Screen / state |
+|--:|---|---|---|
+| 1 | D01 | Decision on the new revision, with its differences from the agreed one in view | `D01-APPROVE/new-revision` |
+| 2 | D01 | Booking, payment, ticket issue, expiry, cancellation and refund as separate stages, each with its system of record | `D01-RESULT/stages` |
+| 3 | D13 | Actions with actor, connection, grant, decision, operation and receipt as local references | `D13-ACTIVITY/timeline` |
+| 4 | D06 | Readback not current yet | `D06-OPERATION/pending-verification` |
+| 5 | D08 | Outcome being established: nothing to repeat | `D08-EMAIL-RESULT/indeterminate` |
+
+Alternatives, failures and recovery:
+
+| Screen / state | What the state shows |
+|---|---|
+| `D01-RESULT/expired` | Expired before execution |
+| `D01-RESULT/cancelled` | Cancelled before sending |
+| `D14-PACKET/incomplete-observation` | Payment confirmed, ticket issue unknown: the signature is valid and the outcome is still unknown |
+
+<a id="journey-j08"></a>
+
+### journey:J08 · Parallel sale of the last seat, and recovery
+
+AC: AC-197
+
+Groups: D05 → D06 → D01 → D08
+
+| # | Group | What the state shows | Screen / state |
+|--:|---|---|---|
+| 1 | D05 | Private-service example: the last unit is issued once; the competing request gets sold_out | `D05-TEST/last-unit` |
+| 2 | D06 | Investigations | `D06-QUEUE/investigating` |
+| 3 | D06 | Comparing balances, receipt IDs, event offsets and indeterminate operations | `D06-RECOVERY/reconciling` |
+| 4 | D06 | Reconciled: no lost and no repeated effects | `D06-RECOVERY/reconciled` |
+| 5 | D01 | Stock is confirmed zero: no effect | `D01-RESULT/sold-out` |
+| 6 | D08 | Done and verified | `D08-EMAIL-RESULT/committed` |
+
+Alternatives, failures and recovery:
+
+| Screen / state | What the state shows |
+|---|---|
+| `D06-RECOVERY/discrepancies` | Discrepancies listed: affected operations stay blocked |
+| `D01-RESULT/indeterminate` | The source did not answer after sending: the outcome is being established and nothing is repeated |
+
+<a id="journey-j09"></a>
+
+### journey:J09 · Leaving PactLatch
+
+AC: AC-198
+
+Groups: D10 → D15 → D11 → D13
+
+| # | Group | What the state shows | Screen / state |
+|--:|---|---|---|
+| 1 | D10 | Owner side: agent, instance and the list of services | `D10-PASSPORT/owner-view` |
+| 2 | D15 | A masked export limited to the owner's scope | `D15-PRIVACY/export` |
+| 3 | D15 | The new issuer confirms owner and instance again; secrets, permissions and rating are not copied | `D15-MIGRATION/plan` |
+| 4 | D15 | 2 of 3 connections moved: one service is unavailable, the other two need nothing more | `D15-MIGRATION/two-of-three` |
+| 5 | D11 | Reconnected after a break: a new version of the connection, the same local subject | `D11-SIGNIN/reconnect` |
+| 6 | D13 | History stays readable after the connection ended, inside rights and retention | `D13-ACTIVITY/after-revocation` |
+
+Alternatives, failures and recovery:
+
+| Screen / state | What the state shows |
+|---|---|
+| `D15-MIGRATION/site-declined` | One service declined the move: the old connection there ended and no new one was made |
+| `D15-MIGRATION/resumed` | Resumed after a break: finished connections are not repeated |
+
+<a id="journey-j10"></a>
+
+### journey:J10 · A system unknown in advance
+
+AC: AC-199
+
+Groups: D03 → D16 → D05 → D06
+
+| # | Group | What the state shows | Screen / state |
+|--:|---|---|---|
+| 1 | D03 | Quickstart begins with L1 on a forum and the role of a separate agent; no organization is needed | `D03-QUICKSTART/l1-forum` |
+| 2 | D16 | A system unknown in advance: connected without a fork, with diagnostics and a private issuer | `D16-WIZARD/unknown-system` |
+| 3 | D16 | Published metadata is checked: origin, issuers, versions; a base path works without owning the domain root | `D16-WIZARD/metadata` |
+| 4 | D05 | Operations found: unknown fields and limits listed | `D05-IMPORT/parsed` |
+| 5 | D05 | Test operation verified by readback, receipt issued, ACK received | `D05-TEST/passed-ack` |
+| 6 | D06 | Operations with state, verification, delivery and group in separate columns | `D06-QUEUE/all` |
+
+Alternatives, failures and recovery:
+
+| Screen / state | What the state shows |
+|---|---|
+| `D03-COMPATIBILITY/no-readback` | A host with no readback: L4 is not announced |
+| `D16-WIZARD/metadata-failed` | Diagnostics tell metadata, trust, local role, expired decision and unavailable fact source apart |
+
+<a id="journey-r1"></a>
+
+### journey:R1 · Registry, ownership, WordPress site, repeat sign-in, block
+
+AC: AC-119, AC-148
+
+Groups: D09 → D10 → D11 → D07 → D13
+
+| # | Group | What the state shows | Screen / state |
+|--:|---|---|---|
+| 1 | D09 | Personal or organization owner; an organization names an authorized curator | `D09-NEW/owner-scope` |
+| 2 | D09 | One active agent, proofs tied to the version; the next step is to choose a service, and zero connections is a valid result | `D09-NEW/created` |
+| 3 | D10 | Four separate marks: owner verified, publisher domain verified, version not verified, no access; instances and services below | `D10-AGENT/overview` |
+| 4 | D11 | Verified domain, issuer, recipient and the kind of account that will be created; no human rights by default | `D11-REGISTER/review` |
+| 5 | D11 | One account of type agent with a local role; return to the site | `D11-REGISTER/registered` |
+| 6 | D11 | Repeat entry finds the same member; no second registration | `D11-SIGNIN/repeat` |
+| 7 | D07 | One local subject: the role given here, the rights it carries and the journal | `D07-WP-AGENTS/member` |
+| 8 | D07 | Blocked here only; the person's own account is untouched and a new registration does not go around the block | `D07-WP-AGENTS/blocked` |
+| 9 | D13 | Agent to sites: Atlas at the forum, the hotel and the shop | `D13-CONNECTIONS/by-agent` |
+
+Alternatives, failures and recovery:
+
+| Screen / state | What the state shows |
+|---|---|
+| `D11-REGISTER/duplicate-callback` | Two identical callbacks arrived: one local member exists |
+| `D11-SIGNIN/blocked` | Blocked at this service only; the block does not reach other services |
+
+<a id="journey-r2"></a>
+
+### journey:R2 · Two sites, two tenants, self-hosted and federated registries, then a move
+
+AC: AC-109, AC-113, AC-115
+
+Groups: D10 → D15 → D11 → D15
+
+| # | Group | What the state shows | Screen / state |
+|--:|---|---|---|
+| 1 | D10 | What the forum sees: allowed fields, local role, status and its own reference member-42; no other connection, no global ID | `D10-PASSPORT/recipient-forum` |
+| 2 | D10 | What the hotel sees: its own reference visitor-17; matching facts keep their place, the difference is explained in one sentence | `D10-PASSPORT/recipient-hotel` |
+| 3 | D15 | The own issuer: works with no call to a PactLatch domain | `D15-ISSUERS/own` |
+| 4 | D15 | Add a trusted issuer explicitly; trust is not transitive | `D15-ISSUERS/add` |
+| 5 | D11 | First entry after registration: the local member and its role | `D11-SIGNIN/first` |
+| 6 | D15 | 2 of 3 connections moved: one service is unavailable, the other two need nothing more | `D15-MIGRATION/two-of-three` |
+
+Alternatives, failures and recovery:
+
+| Screen / state | What the state shows |
+|---|---|
+| `D15-ISSUERS/unknown-request` | An unknown issuer asked for admission: refused, or sent to the administrator; never trusted automatically |
+| `D11-CONNECT/issuer-unknown` | The service does not trust this issuer: refusal, or a request for its administrator; trust is never imported from a URL the agent supplied |
+
+<a id="journey-r3"></a>
+
+### journey:R3 · Existing account, partial scope, safe read, revocation, network recovery
+
+AC: AC-121, AC-128, AC-130
+
+Groups: D11 → D12 → D13 → D06
+
+| # | Group | What the state shows | Screen / state |
+|--:|---|---|---|
+| 1 | D11 | The person signs in at the service itself: shown as a boundary and a return, never as a copy of the service's form | `D11-LINK/handoff` |
+| 2 | D11 | Exact link: acting user, agent and the specific rights, each named | `D11-LINK/confirm` |
+| 3 | D12 | Forum asks for read, draft and publish; each right with purpose, resource, term and limit; nothing is preselected | `D12-CONSENT/requested-granted` |
+| 4 | D12 |  | `D12-CONSENT/partial` |
+| 5 | D13 | Session, grant, one connection, instance, agent or every agent: disconnecting at one site and global revocation differ in reach | `D13-REVOKE/scope` |
+| 6 | D13 | New grants are stopped now; confirmation per service follows and is shown separately | `D13-REVOKE/confirmed` |
+| 7 | D13 | Atlas revoked at 10:00 UTC. Confirmed at 1 of 3 sites: the forum verified, the hotel only stored the notice, the shop is offline | `D13-REVOCATION/summary-1-of-3` |
+| 8 | D06 | After the directory came back: the highest revision is reconciled and the missing notices are sent again | `D06-REVOCATIONS/recovered` |
+
+Alternatives, failures and recovery:
+
+| Screen / state | What the state shows |
+|---|---|
+| `D13-REVOCATION/late-old-revision` | A late event of an older revision arrived: the counter did not change and access did not return |
+| `D13-REVOCATION/unreachable` | The site cannot be reached: the last observation is kept and the target stays visible |
+| `D13-CONNECTIONS/one-revoked` | One connection ended: the person's own sign-in and the other connections are intact |
+
+<a id="journey-r4"></a>
+
+### journey:R4 · Service agent, preview, two requests for the last unit, reconciliation, curator change
+
+AC: AC-122, AC-157
+
+Groups: D15 → D11 → D05 → D01 → D06 → D15
+
+| # | Group | What the state shows | Screen / state |
+|--:|---|---|---|
+| 1 | D15 | Service agents with role, environment, responsibility owner and basis of authority | `D15-ORG-AGENTS/list` |
+| 2 | D11 | Each instance has its own identity; the agent never appears as an employee and inherits nothing personal from its curator | `D11-SERVICE-ROLE/assigned` |
+| 3 | D05 | Private-service example: the last unit is issued once; the competing request gets sold_out | `D05-TEST/last-unit` |
+| 4 | D01 | Stock is confirmed zero: no effect | `D01-RESULT/sold-out` |
+| 5 | D06 | A fresh readback confirms the effect | `D06-RECONCILE/match` |
+| 6 | D15 | A curator is leaving: delegated rights that depend on them close, connections are recalculated, the reserve is notified | `D15-ORG-AGENTS/curator-leaving` |
+| 7 | D15 | A new curator accepts: the old consent is not widened by the acceptance | `D15-ORG-AGENTS/handover` |
+
+Alternatives, failures and recovery:
+
+| Screen / state | What the state shows |
+|---|---|
+| `D15-ORG-AGENTS/orphaned` | Agents with no curator: new sensitive assignments are blocked, what keeps working is listed |
+
+<a id="journey-r5"></a>
+
+### journey:R5 · Linked trip, changed terms, new consent, lost answer, receipt, repeated ACK
+
+AC: AC-144
+
+Groups: D12 → D01 → D06 → D08
+
+| # | Group | What the state shows | Screen / state |
+|--:|---|---|---|
+| 1 | D12 | 299 EUR within the 300 EUR limit, yet free cancellation is gone: automatic execution is blocked; 301 EUR is blocked on its own | `D12-GRANT/hotel-limits` |
+| 2 | D01 | Fee changed after consent: agreed 199 EUR, now 206 EUR; old consent void; nothing charged | `D01-APPROVE/changed-fee` |
+| 3 | D01 | One fee changed: rows paired Agreed / Now, total 199 EUR to 206 EUR, reason per row | `D01-DIFF/fee-changed` |
+| 4 | D01 | Decision on the new revision, with its differences from the agreed one in view | `D01-APPROVE/new-revision` |
+| 5 | D01 | Connection lost after the decision was sent: the outcome is read from the server, never assumed or resent | `D01-APPROVE/sent-unknown` |
+| 6 | D06 | A fresh readback confirms the effect | `D06-RECONCILE/match` |
+| 7 | D06 | Acknowledged with a matching digest | `D06-REDELIVER/acknowledged` |
+| 8 | D08 | Done and verified | `D08-EMAIL-RESULT/committed` |
+
+Alternatives, failures and recovery:
+
+| Screen / state | What the state shows |
+|---|---|
+| `D01-RESULT/indeterminate` | The source did not answer after sending: the outcome is being established and nothing is repeated |
+| `D01-RECEIPT/delivery-pending` | Delivery pending or retrying: the business outcome is unchanged |
+
+<a id="journey-r6"></a>
+
+### journey:R6 · Version, reputation and dispute, correction, backup restore
+
+AC: AC-135, AC-139
+
+Groups: D10 → D14 → D06
+
+| # | Group | What the state shows | Screen / state |
+|--:|---|---|---|
+| 1 | D10 | Publisher domain confirmed, version 2.1 not confirmed: two independent facts, no single green mark | `D10-VERSIONS/unverified` |
+| 2 | D14 | Origin card: self-declared, verified, expired, revoked and unknown are told apart in text | `D14-TRUST/facts` |
+| 3 | D14 | Which fact or decision is disputed and why; attach evidence | `D14-APPEAL/compose` |
+| 4 | D14 | The correction is accepted: basis, notice to affected parties, recalculation | `D14-APPEAL/accepted` |
+| 5 | D14 | History of recalculation: past decisions stay reproducible under the facts they had | `D14-APPEAL/recalculated` |
+| 6 | D06 | Reconciled: no lost and no repeated effects | `D06-RECOVERY/reconciled` |
+
+Alternatives, failures and recovery:
+
+| Screen / state | What the state shows |
+|---|---|
+| `D14-APPEAL/rejected` | Rejected with reasons; an independent appeal of this decision is offered |
+| `D14-MODERATION/own-case` | The reviewer is the applicant or the author of the disputed decision: deciding is unavailable and the case is handed on |
+
+<a id="journey-r7"></a>
+
+### journey:R7 · L1 to L4 to L2 on one CMS and on an arbitrary API
+
+AC: AC-142
+
+Groups: D16 → D07 → D13
+
+| # | Group | What the state shows | Screen / state |
+|--:|---|---|---|
+| 1 | D16 | Each profile as enabled, disabled or unavailable with the reason | `D16-PROFILES/current` |
+| 2 | D16 | Extended: the local subject and audit are the same, the new rights were given explicitly | `D16-PROFILES/upgraded` |
+| 3 | D16 | Limited to L2: the local subject is kept and switched-off functions are no longer announced | `D16-PROFILES/downgraded` |
+| 4 | D07 | A profile was added or removed: the local subject is the same | `D07-WP-AGENTS/profile-switched` |
+| 5 | D13 | Actions with actor, connection, grant, decision, operation and receipt as local references | `D13-ACTIVITY/timeline` |
+
+Alternatives, failures and recovery:
+
+| Screen / state | What the state shows |
+|---|---|
+| `D07-CMS-AGENTS/profile-switched` | A profile was added or removed: the local subject is the same |
+
+<a id="handoff-h1"></a>
+
+### handoff:H1 · First visit to a forum
+
+AC: AC-146
+
+Groups: D02 → D09 → D10 → D11 → D07 → D13
+
+| # | Group | What the state shows | Screen / state |
+|--:|---|---|---|
+| 1 | D02 | One identity for every AI agent. Two main actions: Register an agent and Add agent sign-in; Try a transaction is a separate link | `D02-HOME/two-paths` |
+| 2 | D09 | One active agent, proofs tied to the version; the next step is to choose a service, and zero connections is a valid result | `D09-NEW/created` |
+| 3 | D10 | What the forum sees: allowed fields, local role, status and its own reference member-42; no other connection, no global ID | `D10-PASSPORT/recipient-forum` |
+| 4 | D11 | One account of type agent with a local role; return to the site | `D11-REGISTER/registered` |
+| 5 | D07 | Blocked here only; the person's own account is untouched and a new registration does not go around the block | `D07-WP-AGENTS/blocked` |
+| 6 | D13 | Agent to sites: Atlas at the forum, the hotel and the shop | `D13-CONNECTIONS/by-agent` |
+
+<a id="handoff-h2"></a>
+
+### handoff:H2 · Hotel
+
+AC: AC-146
+
+Groups: D04 → D11 → D12 → D01 → D08 → D13
+
+| # | Group | What the state shows | Screen / state |
+|--:|---|---|---|
+| 1 | D04 | A person signs in and sees the empty registry of D09; an organization is optional | `D04-HOME/no-agents` |
+| 2 | D11 | Exact link: acting user, agent and the specific rights, each named | `D11-LINK/confirm` |
+| 3 | D12 | Booking up to 300 EUR and only with free cancellation: both limits must hold | `D12-CONSENT/hotel-limits` |
+| 4 | D01 | Decision on the new revision, with its differences from the agreed one in view | `D01-APPROVE/new-revision` |
+| 5 | D08 | Done and verified | `D08-EMAIL-RESULT/committed` |
+| 6 | D13 | From a receipt to the exact instance, connection, authority, consent version, observations and ACK; no connection of another party | `D13-ACTIVITY/basis` |
+
+Alternatives, failures and recovery:
+
+| Screen / state | What the state shows |
+|---|---|
+| `D12-GRANT/hotel-limits` | 299 EUR within the 300 EUR limit, yet free cancellation is gone: automatic execution is blocked; 301 EUR is blocked on its own |
+| `D12-CONSENT/denied` | Denied: what still works without these rights; the refusal was not hidden |
+
+<a id="handoff-h3"></a>
+
+### handoff:H3 · Connect an unfamiliar API
+
+AC: AC-146
+
+Groups: D03 → D16 → D05 → D06
+
+| # | Group | What the state shows | Screen / state |
+|--:|---|---|---|
+| 1 | D03 | Quickstart begins with L1 on a forum and the role of a separate agent; no organization is needed | `D03-QUICKSTART/l1-forum` |
+| 2 | D16 | L1 is working; people's regular sign-in, agent sign-in and acting subjects are shown apart | `D16-WIZARD/done` |
+| 3 | D16 | L1 to L4: what is kept, which rights are newly requested, client and transport support | `D16-PROFILES/upgrade` |
+| 4 | D05 | Test operation verified by readback, receipt issued, ACK received | `D05-TEST/passed-ack` |
+| 5 | D06 | Under investigation | `D06-OPERATION/investigating` |
+
+<a id="handoff-h4"></a>
+
+### handoff:H4 · Revocation and dispute
+
+AC: AC-146
+
+Groups: D13 → D14 → D06 → D08
+
+| # | Group | What the state shows | Screen / state |
+|--:|---|---|---|
+| 1 | D13 | 30 seconds without confirmation: overdue, the operator is notified, sensitive operations stay unavailable | `D13-REVOCATION/overdue` |
+| 2 | D14 | Which fact or decision is disputed and why; attach evidence | `D14-APPEAL/compose` |
+| 3 | D06 | A failure linked to an appeal | `D06-REVOCATIONS/appeal-linked` |
+| 4 | D08 | Result of an appeal | `D08-EMAIL-IDENTITY/appeal-result` |
+
+<a id="handoff-h5"></a>
+
+### handoff:H5 · Private system
+
+AC: AC-146
+
+Groups: D15 → D09 → D12 → D05 → D13
+
+| # | Group | What the state shows | Screen / state |
+|--:|---|---|---|
+| 1 | D15 | Closed circuit: local mode with its own trusted roots | `D15-ISSUERS/local-mode` |
+| 2 | D09 | Report per row: created, skipped as identical, failed with the reason | `D09-IMPORT/report` |
+| 3 | D12 | Limited to one corporate project and environment | `D12-GRANT/project-scope` |
+| 4 | D05 | Role by object by action by scope: the interface, the API and the log give the same decision and the same reason | `D05-ROLES/same-decision` |
+| 5 | D13 | Site to agents: which agents a service has admitted for this owner | `D13-CONNECTIONS/by-site` |
+
+Alternatives, failures and recovery:
+
+| Screen / state | What the state shows |
+|---|---|
+| `D15-ORG-AGENTS/handover` | A new curator accepts: the old consent is not widened by the acceptance |
+
+<a id="handoff-h6"></a>
+
+### handoff:H6 · Portability
+
+AC: AC-146
+
+Groups: D10 → D15 → D11 → D13
+
+| # | Group | What the state shows | Screen / state |
+|--:|---|---|---|
+| 1 | D10 | Owner side: agent, instance and the list of services | `D10-PASSPORT/owner-view` |
+| 2 | D15 | 2 of 3 connections moved: one service is unavailable, the other two need nothing more | `D15-MIGRATION/two-of-three` |
+| 3 | D11 | Reconnected after a break: a new version of the connection, the same local subject | `D11-SIGNIN/reconnect` |
+| 4 | D13 | History stays readable after the connection ended, inside rights and retention | `D13-ACTIVITY/after-revocation` |
 
 ## Appendix A · Where each operation state is shown
 

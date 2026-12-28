@@ -1,0 +1,50 @@
+---
+// Group index, built from design/inventory.json and from the state files that exist. CI compares what this page
+// shows with the inventory and with the rendered set, so a hand-edited or stale index fails.
+import '../../layouts/tooling.css';
+import Preview from '../../layouts/Preview.astro';
+import inventory from '../../../../inventory.json';
+
+export function getStaticPaths() {
+  return Object.keys(inventory.groups).map((group) => ({ params: { group } }));
+}
+
+const { group } = Astro.params;
+const title = (inventory.groups as Record<string, string>)[group];
+const rendered = new Set(Object.keys(import.meta.glob('../../states/*/*.astro')).map((file) => file.slice('../../states/'.length, -'.astro'.length)));
+const screens = inventory.screens
+  .filter((screen) => screen.group === group)
+  .map((screen) => ({ ...screen, states: screen.states.filter((state) => state.status !== 'not_applicable') }));
+---
+
+<Preview pair={`_preview/g-${group}`} title={`${group} · ${title}`} locale="en">
+  <main>
+    <p><a href="/">All groups</a></p>
+    <h1>{group} · {title}</h1>
+    <p>Synthetic data only. A state without a link is listed in the inventory and not rendered yet.</p>
+    {
+      screens.map((screen) => (
+        <section>
+          <h2>
+            {screen.screen_id} · {screen.title}
+          </h2>
+          <p>
+            {screen.route} · {screen.matrix}
+          </p>
+          <ul>
+            {screen.states.map((state) => {
+              const pair = `${screen.screen_id}/${state.state_id}`;
+              return (
+                <li data-pair={pair}>
+                  {rendered.has(pair) ? <a href={`/s/${pair}/`}>{state.state_id}</a> : <span>{state.state_id}</span>}
+                  {rendered.has(pair) ? ' · rendered · ' : ' · pending · '}
+                  {state.title}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))
+    }
+  </main>
+</Preview>

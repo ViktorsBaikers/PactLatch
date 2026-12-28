@@ -1,0 +1,246 @@
+{
+ "schema_version": 1,
+ "package": "M00",
+ "from": {
+  "prd": "1.4",
+  "brief": "IMPECCABLE.md 1.4",
+  "tool": "Impeccable"
+ },
+ "to": {
+  "prd": "2.1",
+  "brief": "HALLMARK.md 2.1",
+  "tool": "Hallmark 2.0.0"
+ },
+ "base": {
+  "repository": "ViktorsBaikers/PactLatch",
+  "repository_id": 1514243566,
+  "sha": "53352b01395e609dc39bf3fc6cd2469640870306",
+  "run": {
+   "id": 52227282778,
+   "url": "https://github.com/ViktorsBaikers/PactLatch/actions/runs/52227282778",
+   "meaning": "A successful draft run under the 1.4 matrix. It is kept for comparison and accepts nothing."
+  }
+ },
+ "snapshot": {
+  "screens": 161,
+  "flows": 36,
+  "states_pending": 1816,
+  "states_not_applicable": 468,
+  "ac_linked": 72,
+  "groups": 8,
+  "variants": 52893,
+  "inventory_sha256": "60b336b6d333cb97b939cf6810aecae7ab08cabde90eae025e4c79b934d9f976",
+  "coverage_sha256": "089e15fab90a4cb429afa07b497f5b5b4087f3d7654d65e4236cdf47189412ae",
+  "flows_sha256": "c41534da1599e78bc6e12791849685bf7dcfde0acad297c851f98b1ddf7749eb"
+ },
+ "inputs": [
+  {
+   "path": "PRD.md",
+   "at_base": "not in the repository (PRD 1.0 revision 1.4 was kept local)",
+   "status": "replaced",
+   "now": "PRD.md 2.1 in the root, named in report A"
+  },
+  {
+   "path": "IMPECCABLE.md",
+   "at_base": "not in the repository (design brief 1.4 was kept local)",
+   "status": "replaced",
+   "now": "HALLMARK.md 2.1 in the root, part of design_digest"
+  },
+  {
+   "path": "PRODUCT.md",
+   "at_base": "https://github.com/ViktorsBaikers/PactLatch/blob/53352b01395e609dc39bf3fc6cd2469640870306/PRODUCT.md",
+   "status": "replaced",
+   "now": "PRODUCT.md rewritten for 2.1; the owner decisions below are carried over unchanged"
+  },
+  {
+   "path": ".impeccable/",
+   "at_base": "https://github.com/ViktorsBaikers/PactLatch/tree/53352b01395e609dc39bf3fc6cd2469640870306/.impeccable",
+   "status": "historical",
+   "now": "kept byte for byte, outside design_digest and outside the preview build"
+  },
+  {
+   "path": "design/README.md",
+   "at_base": "https://github.com/ViktorsBaikers/PactLatch/blob/53352b01395e609dc39bf3fc6cd2469640870306/design/README.md",
+   "status": "replaced",
+   "now": "rewritten for 2.1"
+  },
+  {
+   "path": "design/inventory.json",
+   "at_base": "https://github.com/ViktorsBaikers/PactLatch/blob/53352b01395e609dc39bf3fc6cd2469640870306/design/inventory.json",
+   "status": "preserved",
+   "now": "every screen, state, flow and AC link of the base is still there with the same meaning; 2.1 adds to it"
+  },
+  {
+   "path": "design/flows.md",
+   "at_base": "https://github.com/ViktorsBaikers/PactLatch/blob/53352b01395e609dc39bf3fc6cd2469640870306/design/flows.md",
+   "status": "preserved",
+   "now": "F-01 to F-36 unchanged; journeys and handoff paths added"
+  },
+  {
+   "path": "design/checks/coverage.json",
+   "at_base": "https://github.com/ViktorsBaikers/PactLatch/blob/53352b01395e609dc39bf3fc6cd2469640870306/design/checks/coverage.json",
+   "status": "preserved",
+   "now": "extended to schema 2; nothing required at the base was dropped"
+  },
+  {
+   "path": "design/checks/policy.json",
+   "at_base": "https://github.com/ViktorsBaikers/PactLatch/blob/53352b01395e609dc39bf3fc6cd2469640870306/design/checks/policy.json",
+   "status": "preserved",
+   "now": "extended to schema 2; every required check of the base is still required"
+  },
+  {
+   "path": "design/check.mjs, design/checks/*.mjs",
+   "at_base": "https://github.com/ViktorsBaikers/PactLatch/tree/53352b01395e609dc39bf3fc6cd2469640870306/design/checks",
+   "status": "preserved",
+   "now": "extended; no check was removed or relaxed"
+  },
+  {
+   "path": ".github/workflows/{ci,design,approve-design}.yml",
+   "at_base": "https://github.com/ViktorsBaikers/PactLatch/tree/53352b01395e609dc39bf3fc6cd2469640870306/.github/workflows",
+   "status": "preserved",
+   "now": "same three workflows and the same manual interface (profile, expected_sha)"
+  },
+  {
+   "path": "design/preview/",
+   "at_base": "https://github.com/ViktorsBaikers/PactLatch/tree/53352b01395e609dc39bf3fc6cd2469640870306/design/preview",
+   "status": "preserved",
+   "now": "the state URL /s/{screen_id}/{state_id}/ is unchanged; group indexes added"
+  },
+  {
+   "path": "design/preview/src/concepts/",
+   "at_base": "https://github.com/ViktorsBaikers/PactLatch/tree/53352b01395e609dc39bf3fc6cd2469640870306/design/preview/src/concepts",
+   "status": "historical",
+   "now": "the three concepts of 1.4 stay reachable at the base commit; they are not inventory states and are not counted"
+  }
+ ],
+ "owner_decisions": [
+  {
+   "id": "OD-01",
+   "date": "2026-12-27",
+   "status": "preserved",
+   "decision": "Quality bar: exceptionally well-crafted, distinctive, trustworthy, technically sophisticated and human; a world-class open-source product designed as carefully as the best commercial software."
+  },
+  {
+   "id": "OD-02",
+   "date": "2026-12-27",
+   "status": "preserved",
+   "decision": "Priorities: clarity, precision, typography, visual hierarchy, usability and meaningful interactions."
+  },
+  {
+   "id": "OD-03",
+   "date": "2026-12-27",
+   "status": "preserved",
+   "decision": "Own recognizable identity. No generic SaaS templates, excessive cards, decorative gradients, unnecessary animations or stereotypical AI-generated interfaces."
+  },
+  {
+   "id": "OD-04",
+   "date": "2026-12-27",
+   "status": "preserved",
+   "decision": "Concepts are compared as code-based interactive prototypes; the owner personally chooses the visual direction after comparing several concepts."
+  },
+  {
+   "id": "OD-05",
+   "date": "2026-12-27",
+   "status": "preserved",
+   "decision": "The design preview uses the product UI stack (Astro, React islands, React Aria Components, CSS Modules, custom properties), is built only in GitHub Actions, is isolated from the product build and runs on synthetic data. Never Tailwind CSS or shadcn/ui."
+  },
+  {
+   "id": "OD-06",
+   "date": "2026-12-27",
+   "status": "preserved",
+   "decision": "Authorship: the publisher is shown as the PactLatch open-source project maintained by ViktorsBaikers. No company name or email address is invented."
+  },
+  {
+   "id": "OD-07",
+   "date": "2026-12-27",
+   "status": "preserved",
+   "decision": "Channels: community contact is GitHub Discussions and Issues; security disclosure is GitHub private vulnerability reporting."
+  },
+  {
+   "id": "OD-08",
+   "date": "2026-12-27",
+   "status": "preserved",
+   "decision": "Languages: EN copy uses US English spelling; dates are unambiguous with the year, time is 24-hour with an explicit zone; machine identifiers keep their PRD spelling."
+  },
+  {
+   "id": "OD-09",
+   "date": "2026-12-27",
+   "status": "preserved",
+   "decision": "The owner reviews RU and LV copy as a native reader and signs it off."
+  },
+  {
+   "id": "OD-10",
+   "date": "2026-12-28",
+   "status": "preserved",
+   "decision": "The preview bundle of a public repository is encrypted with the repository secret DESIGN_PREVIEW_KEY."
+  },
+  {
+   "id": "OD-11",
+   "date": "2026-12-28",
+   "status": "preserved",
+   "decision": "The three concepts of 1.4 (A Receipt, B Version comparison, C Read-back) are not the direction. The owner asked for three new concepts made with Hallmark."
+  }
+ ],
+ "concepts": [
+  {
+   "id": "A",
+   "name": "Receipt",
+   "status": "historical",
+   "source": "https://github.com/ViktorsBaikers/PactLatch/tree/53352b01395e609dc39bf3fc6cd2469640870306/design/preview/src/concepts/a"
+  },
+  {
+   "id": "B",
+   "name": "Version comparison",
+   "status": "historical",
+   "source": "https://github.com/ViktorsBaikers/PactLatch/tree/53352b01395e609dc39bf3fc6cd2469640870306/design/preview/src/concepts/b"
+  },
+  {
+   "id": "C",
+   "name": "Read-back",
+   "status": "historical",
+   "source": "https://github.com/ViktorsBaikers/PactLatch/tree/53352b01395e609dc39bf3fc6cd2469640870306/design/preview/src/concepts/c"
+  }
+ ],
+ "retired_sources": ["IMPECCABLE.md"],
+ "frozen": [".impeccable/"],
+ "id_map": {
+  "rule": "Identity: every screen_id, state_id, flow_id and AC link of the base keeps its ID and its meaning. An entry is needed here only when an ID is renamed or replaced; CI rejects a lost path and an ID reused with another meaning.",
+  "screens": {},
+  "states": {},
+  "flows": {}
+ },
+ "replaced": ["Brief: IMPECCABLE.md 1.4 by HALLMARK.md 2.1", "Spec: PRD 1.0 revision 1.4 by PRD 2.1 (200 criteria instead of 100)", "Design tooling: Impeccable by Hallmark 2.0.0, run on GitHub Actions only", "Product priority: the main object is the agent and its identity; the transaction demonstration of 1.4 stays and is reached through Try a transaction", "Concept comparison: home and approval by home, passport with the receiving side, and the flight review"],
+ "added": {
+  "groups": ["D09", "D10", "D11", "D12", "D13", "D14", "D15", "D16"],
+  "screens": ["D09-AGENTS", "D09-NEW", "D09-CLAIM", "D09-IMPORT", "D09-RECOVERY", "D10-AGENT", "D10-PASSPORT", "D10-INSTANCES", "D10-VERSIONS", "D10-TRANSFER", "D10-PUBLISHERS", "D10-CARD", "D11-CONNECT", "D11-REGISTER", "D11-SIGNIN", "D11-LINK", "D11-SERVICE-ROLE", "D11-DEVICE", "D11-EMBED", "D12-CONSENT", "D12-GRANT", "D13-CONNECTIONS", "D13-ACTIVITY", "D13-REVOKE", "D13-REVOCATION", "D14-TRUST", "D14-POLICY", "D14-DIRECTORY", "D14-MODERATION", "D14-APPEAL", "D14-PACKET", "D15-ORG-AGENTS", "D15-ISSUERS", "D15-MIGRATION", "D15-PRIVACY", "D15-DIRECTORY-SYNC", "D16-AGENT-LOGIN", "D16-WIZARD", "D16-SANDBOX", "D16-PROFILES", "D16-SIMULATION", "D03-COMPATIBILITY", "D02-SUPPORT", "D02-REPORT-ABUSE", "D02-ACCESSIBILITY", "D02-SUBPROCESSORS", "D02-GOVERNANCE", "D02-SUPPORT-POLICY", "D06-REVOCATIONS", "D06-SUPPORT-CASE", "D06-COST", "D06-ENVIRONMENT", "D08-EMAIL-IDENTITY", "D08-CLI-REVOKE", "D08-AGENT-IDENTITY", "D07-EMBED-AGENT", "D07-WP-AGENTS", "D07-WOO-AGENTS", "D07-DRUPAL-AGENTS", "D07-JOOMLA-AGENTS", "D07-WHMCS-AGENTS", "D07-MAGENTO-AGENTS", "D07-PRESTA-AGENTS", "D07-SHOPIFY-AGENTS", "D07-CMS-AGENTS", "D07-PRIVATE-AGENTS"],
+  "flows": ["journey:J01", "journey:J02", "journey:J03", "journey:J04", "journey:J05", "journey:J06", "journey:J07", "journey:J08", "journey:J09", "journey:J10", "journey:R1", "journey:R2", "journey:R3", "journey:R4", "journey:R5", "journey:R6", "journey:R7", "handoff:H1", "handoff:H2", "handoff:H3", "handoff:H4", "handoff:H5", "handoff:H6"],
+  "registers": ["ac_evidence for AC-001 to AC-200", "features K01 to K05", "journey:J01 to journey:J10", "journey:R1 to journey:R7", "handoff:H1 to handoff:H6", "release:R01 to release:R26", "packages M00, P00 to P16, I01 to I04, K01 to K05, O01 to O03"]
+ },
+ "needs_decision": [
+  {
+   "id": "ND-01",
+   "owner": "ViktorsBaikers",
+   "question": "Which of the three new concepts is the visual direction? DESIGN.md is written only after this choice."
+  },
+  {
+   "id": "ND-02",
+   "owner": "ViktorsBaikers",
+   "question": "RU and LV copy review by the owner."
+  },
+  {
+   "id": "ND-03",
+   "owner": "ViktorsBaikers",
+   "question": "Screens, states, routes, roles and permissions added for D09 to D16 are an information-architecture draft taken from HALLMARK.md and PRD 2.1. They need the owner's review before they are designed."
+  },
+  {
+   "id": "ND-04",
+   "owner": "ViktorsBaikers",
+   "question": "The group paths of journey:R1 to journey:R7 are a proposal: PRD 10.4 gives sequences, not groups."
+  },
+  {
+   "id": "ND-05",
+   "owner": "ViktorsBaikers",
+   "question": "Open questions Q-01 to Q-05 of the 1.4 index stay open."
+  }
+ ]
+}

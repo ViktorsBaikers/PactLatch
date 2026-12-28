@@ -1,8 +1,8 @@
 # Product
 
-<!-- impeccable:product-schema 1 -->
+Sources: `HALLMARK.md` (design brief 2.1, 28 Dec 2026) and `PRD.md` (specification 2.1 of product release 1.0). The PRD wins on authority, status meaning, API contract, product coverage and accessibility. Approved design wins on layout, interaction and wording inside those limits. Items marked **Owner decision** were confirmed by the owner on 27 Dec 2026 and carry over to 2.1 unchanged; `design/migration.json` lists them as OD-01 to OD-11. Items marked **Inferred** or **Open** are not yet confirmed.
 
-Sources: `IMPECCABLE.md` (design brief 1.4) and `PRD.md` (PRD 1.0, revision 1.4, 27 Dec 2026). The PRD wins on authority, status meaning, API contract, product coverage and accessibility. Approved design wins on layout, interaction and wording inside those limits. Items marked **Owner decision** were confirmed by the owner on 27 Dec 2026. Items marked **Inferred** or **Open** are not yet confirmed.
+The earlier brief, its design tooling and its three concepts are history. `design/migration.json` records them and the commit that holds them; they are not an input to the design.
 
 ## Platform
 
@@ -20,29 +20,47 @@ Non-browser channels that carry the same status meaning: HTML and plain-text ema
 
 | Audience | Situation and main question | Must get |
 |---|---|---|
+| Owner of an agent | Registers an agent and confirms an installation. "Whose agent is this, where is it active, and how do I stop it?" | Within five seconds: who owns the agent, where it is active and how to end access |
+| Agent developer | Proves where the agent comes from and connects a runtime | Publisher, version and installation told apart. Diagnostics without secrets |
+| Service owner | Adds "Register an AI agent" and "Sign in with AI agent" to a site | The minimal profile, the install method, the record of the first agent and a block button |
+| Holder of an ordinary account | Links an agent to themselves | Before the decision: the real rights, the data, the term, the recipient and what refusing means |
+| Organization administrator | Assigns a role and a trusted issuer | The limits of the environment, the responsible person, the basis of trust and what switching it off does |
 | Person who delegated an action (account owner) | An agent proposes a concrete action. "Whom, what and on which terms am I allowing?" | Recipient, amount, change and consequences visible within five seconds. Refusal as reachable as approval. Later: revoke, and verify the outcome without the original chat |
 | Second approver | A policy needs two different people. "What is still missing before this runs?" | Terms version, each participant's status, next step, deadline |
 | Developer of a service | Connecting their own API, CMS or private system. "How do I embed my operation and get confirmation?" | A path from an example to a verified result with ACK. Integration limits visible up front |
 | Administrator and auditor | Limiting risk for an organization. "Who may act, and within what limits?" | Scope, environment, policy changes, revocation, exportable evidence |
 | Operator and support | A disputed or stuck operation. "Was there a real effect, and what is safe to repeat?" | One history with fact source, discrepancies, delivery state and safe next actions |
 | Platform (cloud) operator | Running managed or self-hosted installs | Quotas, region, suspension, export, deletion, time-limited support access |
-| Site visitor | Evaluating the product. "How does this help me right now?" | Within a minute, a demo of changed terms and a receipt, with no sign-up and no real purchase |
+| Site visitor | Evaluating the product. "How does this help me right now?" | Within a minute, both paths: agent sign-in on its own, and the demo of changed terms with a receipt. No real account and no outside effect |
 | Agent or application (non-human caller) | Discovers operations and completes allowed ones | Its messages are shown to humans; its text is never authority |
 
-No single audience is ranked above the others in the sources. Two entry paths lead the site: **Try a transaction** and **Integrate**.
+No single audience is ranked above the others in the sources. Two entry paths lead the site: **Register an agent** and **Add agent sign-in**. Below them is a working example with a fictional agent and a "What the site sees" switch. A separate link, **Try a transaction**, opens the transaction demo of 1.4; its fee-rise scenario stays reachable within a minute.
 
 ## Product Purpose
 
-PactLatch lets a person control what an AI agent does. Before an action, the person sees the exact terms and consequences. After it, they can independently check what happened and find the confirmation without access to the earlier chat.
+PactLatch gives an AI agent a verifiable identity. The owner sees every connection, right, actual action and revocation. A site developer can accept a first agent without an order system. For actions with consequences the 1.4 promise stays in the product: before an action, the person sees the exact terms and consequences; after it, they can independently check what happened and find the confirmation without access to the earlier chat.
+
+Release 1.0 has four levels, each useful alone, and an observe mode (PRD 2.1):
+
+| Level | What it gives | Does not need |
+|---|---|---|
+| L1 Identity | A site accepts an agent by its passport and recognizes it on the next sign-in. One local profile, an agent mark, a block | A central console on each site, an order engine |
+| L2 Access | A link to a person or a corporate role, and revocation | An order catalogue |
+| L3 Actions | A limited mandate and approval of exact terms. A new price needs a new review; an approved action runs once | |
+| L4 Verification | Proof of the result, delivery, investigation and compensation | |
+| observe | Reading the facts of an operation that already exists. It gives no write rights | L3 |
 
 Mandatory goal (PRD): on every supported route a user can find out who acted and on what basis, what they agreed to, what actually changed and how that was verified. When the answer is unknown, the product says so.
 
-The main interface object is **one operation** with its history of terms, decision, actual result and delivery.
+The main interface object is **the agent**. From its card a person reaches a specific instance, service, permission, action and result. The way back starts from a receipt. One operation, with its history of terms, decision, actual result and delivery, stays the object of the approval and receipt surfaces. The first-run screen is useful to someone who has never made a purchase.
 
-Success for the design: every state shows consequences, the allowed action and the way back; the seven control scenarios below are understood correctly; the owner approves a specific version through the handoff in PRD 8.0.
+Success for the design: every state shows consequences, the allowed action and the way back; the control scenarios below and the journeys J01 to J10 are understood correctly; the owner approves a specific version through the handoff in PRD 8.0.
 
 ## Positioning
 
+- An agent has one identity. Each site that accepts it keeps its own local reference and sees only the fields it was allowed, the local role and the status. In private mode the receiving side does not see the agent's other connections.
+- Requested and granted rights are shown as two things. Domain, publisher, version and installation are independent facts and never merge into one trust mark.
+- A revocation is confirmed site by site. It is never called complete on an ACK alone.
 - Four independent axes are shown separately: operation state, fact verification, delivery, and multi-step group. A result is called success only when the target effect is confirmed and verification is `match`.
 - Consent binds to an exact offer revision. Any material change creates a new revision with an explicit diff and voids the earlier decision.
 - Receipts are signed, verifiable offline, and exist for refusals as well as for effects.
@@ -52,7 +70,11 @@ Success for the design: every state shows consequences, the allowed action and t
 
 ## Operating Context
 
-### Core path
+### Identity path
+
+Owner registers an agent → publisher and installation are confirmed → a service accepts the agent by its passport and creates one local member (L1) → the agent is linked to a person or a role with stated rights, data, term and recipient (L2) → the owner sees every connection in one access center → a revocation goes to each site, and each site's confirmation is counted separately.
+
+### Core path of an action
 
 Service publishes allowed actions → user links an agent and grants a scope → agent gets options → service forms a concrete offer → person reviews exact terms in a trusted surface and decides → service re-checks at the moment of change → product reads back the actual state, delivers the receipt and shows the outcome to every permitted participant. On change, a new decision is requested. Completed items are never repeated.
 
@@ -76,19 +98,46 @@ Service publishes allowed actions → user links an agent and grants a scope →
 |---|---|
 | D01 | Approval and receipt |
 | D02 | Public site and demo: `/`, `/playground`, `/security`, `/privacy`, `/terms`, `/license`, `/self-host`, `/cloud`, `/releases`, `/status`, `/community`, offline, 404, 5xx |
-| D03 | Docs, catalogue and verification: `/docs`, `/quickstart`, `/api`, `/protocol`, `/integrations`, `/integrations/{slug}`, `/verify`, `/benchmarks` |
+| D03 | Documentation, catalogue and verification: `/docs`, `/quickstart`, `/api`, `/protocol`, `/integrations`, `/integrations/{slug}`, `/verify`, `/benchmarks` |
 | D04 | Sign-in and user cabinet |
 | D05 | Developer and administrator |
 | D06 | Operations, support and cloud |
 | D07 | Embeds and CMS: WordPress multisite, WooCommerce, Drupal, Joomla, WHMCS, Magento / Adobe Commerce, PrestaShop, Shopify, arbitrary CMS, private system; plus PRD 7.3 platform profiles (Booking.com, carriers, Meta, Google, YouTube, Yandex, billing, e-commerce/CRM/helpdesk, unknown business) |
 | D08 | Notifications, HTML and plain-text email, exported and printed receipt, agent messages, CLI |
+| D09 | Registry and registration wizard: `/agents`, `/agents/new` |
+| D10 | Passport, publisher and instances: `/agents/{id}`, `/agents/{id}/passport`, `/agents/{id}/instances`, `/publishers` |
+| D11 | Registration at a service and sign-in: `/connect`, `/register-agent`, `/agent-sign-in`, `/device` |
+| D12 | Permissions and delegation: `/consent`, `/grants/{id}` |
+| D13 | Access center and history: `/connections`, `/activity`, `/revocations/{id}` |
+| D14 | Trust, reputation and appeals: `/trust`, `/directory`, `/appeals/{id}` |
+| D15 | Organizations and federation: `/organization/agents`, `/issuers`, `/migrations/{id}`, `/privacy/requests` |
+| D16 | Integration for the service owner: `/developers/agent-login` |
 
-Screen and state IDs stay stable across theme, language and width.
+Screen and state IDs stay stable across theme, language and width. D01 to D08 keep every screen and ID of the 1.4 inventory; D09 to D16 were added for 2.1.
+
+### Five functions added in 2.1
+
+Each has mandatory states in the inventory and entry points in several groups. Every scene names the party, the scope in force, the available action, the confirmation of its result, the age of the fact and the reason for any missing data.
+
+| Code | Criteria | Entry points | What it shows | Never |
+|---|---|---|---|---|
+| K01 | AC-149 to AC-151 | D13, then D12, D06, D08, D07 | The outcome of a revocation as a flat list by site: queued, stored, applying, applied, verified, overdue, unreachable, no verification, conflict | Announce a complete revocation on an ACK. Redelivery is separate from verification |
+| K02 | AC-152 to AC-154 | D16, then D05, D12 | A policy change replayed on depersonalized events: current and proposed version, the summary of changed decisions down to the reason | Change any access. The sentence that access has not changed is always visible; activation is a separate approval |
+| K03 | AC-155 to AC-157 | D13, then D12, D15, D07 | Three values side by side: what the owner allowed, what the site allows, what the agent can do now | Widen a right with one press from the report |
+| K04 | AC-158 to AC-160 | D01, then D14, D08, D03, D06 | An evidence package for a chosen recipient and purpose: the minimal fields, the recipient's view, export, offline verification, print | Show the history of other sites. A downloaded copy cannot be revoked, and the interface says so |
+| K05 | AC-161 to AC-163 | D03, then D16, D07, D02, D05 | The compatibility matrix by version, platform, database, action, model and level, with the real environment, date and limit in each row | Merge the test status with the partnership status |
 
 ### Control scenarios
 
 | Event | Person must understand | Never |
 |---|---|---|
+| Registration succeeded, no site is connected | An identity exists. The agent has no authority yet | Show access as granted |
+| A forum and a hotel accept the same passport | Each side has its own local reference | Show the lists of other sites or the owner's identifier |
+| Reading and publishing were requested, only reading is available | Part of the authority was granted | An active publish button |
+| The domain is confirmed, the version is unknown | The facts are independent | One green trust mark |
+| A revocation went to three sites, two answered | One service has not confirmed yet | Show completion everywhere |
+| Two identical registration callbacks | One local member was created | Create two accounts |
+| An installation is revoked during an outside request | A new action is forbidden; the earlier outcome is being established | Promise that what was already sent is cancelled |
 | Fee rose by 7 EUR before payment | New total 206 EUR, nothing charged, a new decision is needed | Pay under the old consent |
 | Same price, free cancellation gone | A material change of terms | A green match on price alone |
 | A difference is known and a required fact is missing | Verification is `unknown`; the known difference stays visible | Issue a final verification |
@@ -112,7 +161,9 @@ Machine identifiers are English, fixed by the PRD, and shown verbatim wherever a
 | Group status | `cancelled`, `partial`, `compensating`, `compensated`, `needs_attention`, `completed` |
 | Guarantee profile | `observe`, `assisted`, `remote`, `atomic` |
 | Receipt markers | `signature_pending`, `legacy_unsigned` |
-| Integration evidence level | owner template; verified locally; verified in official sandbox; verified on live integration. WHMCS is `contract-only` until a licensed stand exists |
+| Integration evidence level | `contract-only`, `reference`, `official-sandbox`, `live-verified`. The test status and the partnership status are independent. WHMCS is `contract-only` until a licensed stand exists |
+| Levels | L1 Identity, L2 Access, L3 Actions, L4 Verification, observe |
+| Agent identity objects | agent, instance (installation), publisher, passport, issuer, curator, local member |
 | Roles | owner, admin, developer, approver, operator, auditor, service principal |
 | Identity objects | organization, environment (test, live), service, user, agent application, grant, approver, recipient |
 | Install modes | Embedded, Sidecar/HTTP, Managed |
@@ -132,11 +183,18 @@ Confirmed human-facing strings:
 | EN | RU |
 |---|---|
 | Approve the terms. Verify the outcome. | Согласуйте условия. Проверьте результат. |
+| One identity for every AI agent. | not specified |
+| Register your agent. Connect to services you trust. Verify what happened. | not specified |
+| Register an agent | not specified |
+| Add agent sign-in | not specified |
+| Register an AI agent (on a service's site) | not specified |
+| Sign in with AI agent (on a service's site) | not specified |
 | Try a transaction | not specified |
-| Integrate | not specified |
 | Simulation (visible mark on every demo state) | not specified |
 | not specified | Согласовано / Сейчас |
 | not specified | Изучить изменения / Отказаться |
+| not specified | Запрошено / Выдано |
+| not specified | Что видит сайт |
 
 **Open:** human-facing labels for states and actions in EN and LV, the missing RU and EN counterparts above, the LV tagline, and whether "Simulation" is localized. These are drafted during design and approved by the owner.
 
@@ -193,21 +251,26 @@ Recorded as constraints only; the visual world is not chosen here.
 
 ### Design process constraints
 
-- The owner directs design manually. Automated checks, builds, the detector, rendering and browser runs happen only in GitHub Actions (PRD 9.4). Personal review uses the protected preview produced by CI.
+- The owner directs design. It is made with Hallmark, and Hallmark is never started by automation: no workflow generates or changes a design.
+- Automated checks, builds, Hallmark's detector (static and rendered), the separate first-screen and full-page stages, frames, browser runs and measurements happen only in GitHub Actions (PRD 9.4), from the tool revision pinned in `design/checks/hallmark.json`. Personal review uses the protected preview produced by CI.
+- A Floor finding is not allowed. Each Reflex finding needs a fix or a justified individual waiver with a visible effect. Finish findings are listed apart for a reviewer. A mandatory PRD requirement is never waived. A review by a fresh, independent eye is required, and its absence is shown.
+- Public pages are judged as pages, first screen first. Cabinet, registration, settings, CMS modules and console are working screens. The embedded button, the approval, the comparison row and the receipt are components. In email, CLI and export the channel's abilities come first.
 - Product code, API implementation and work with real external services are outside the design scope.
 - Handoff: commit A (design sources) → CI manifest with `design_digest` and `report_digest` → owner approval through the `Approve design` workflow → commit B changing only `design/handoff.json`. Design approval does not authorize publishing the product.
-- Deliverables: `PRODUCT.md`, `DESIGN.md`, `design/README.md`, `design/inventory.json`, `design/flows.md`, `design/tokens.json`, `design/components/`, `design/preview/`, `design/evidence/`, `design/handoff.json`.
+- Deliverables: `PRODUCT.md`, `DESIGN.md`, `design/README.md`, `design/inventory.json`, `design/flows.md`, `design/migration.json`, `design/tokens.json`, `design/components/`, `design/preview/`, `design/evidence/`, `design/handoff.json`. After the owner's choice the root holds exactly one `DESIGN.md`.
+- The canonical source of a state is `design/preview/src/states/{screen_id}/{state_id}.astro`. Each group D01 to D16 has its own index with direct links to its states, built from `design/inventory.json`.
 
 ### Undecided
 
-- **Open:** the visual direction. Three concepts (A Receipt, B Version comparison, C Free concept) are compared on one shared scene; the choice belongs to the owner and is separate from final approval of the whole system.
+- **Open:** the visual direction. Three new concepts (A Editorial, B Comparison instrument, C Authored) are compared on the same three scenes: home, the agent passport with the receiving side's view, and the flight review from 199 to 206 EUR, at 390 and 1280 px, with the same data and the same tasks. The choice belongs to the owner and is separate from final approval of the whole system. Until the choice there is no final design system. The three concepts of the 1.4 round are not candidates.
 - **Open:** legal entity and final legal texts for `/privacy`, `/terms`, `/security`; the owner verifies them before any public placement.
 - **Open:** domains. `pactlatch.com` is planned as primary but nothing is registered, so no email address on that domain exists.
 
 ## Brand Commitments
 
 - Name: **PactLatch**, from *pact* (agreed terms) and *latch* (the catch that fixes them before the action). Pronounced «Пактлэтч». CLI `pactlatch`, daemon `pactlatchd`.
-- Promise: **Approve the terms. Verify the outcome.** RU: **Согласуйте условия. Проверьте результат.**
+- Promise: **One identity for every AI agent.** Register your agent. Connect to services you trust. Verify what happened. For actions with consequences: **Approve the terms. Verify the outcome.** RU: **Согласуйте условия. Проверьте результат.**
+- Recognizable detail: one connection seen from two sides. The owner's side shows the agent, the instance and the list of services. The site's side shows only the allowed fields, the local role and the status. Switching the side changes the perspective and leaves matching facts in place; one short sentence explains a difference. The same device carries "Requested / Granted" and "Agreed / Now".
 - Character: calm, precise, humane. Hierarchy comes from the meaning of the operation, the amount, the difference and the decision.
 - Voice: states what is known and says "unknown" when it is unknown; names object, consequence and amount; no hype.
 - **Owner decision**, quality bar: the product feels exceptionally well-crafted, distinctive, trustworthy, technically sophisticated and human; a world-class open-source product designed as carefully as the best commercial software.
@@ -215,12 +278,14 @@ Recorded as constraints only; the visual world is not chosen here.
 - **Owner decision**, identity: its own recognizable identity. Avoid generic SaaS templates, excessive cards, decorative gradients, unnecessary animations and stereotypical AI-generated interfaces.
 - **Owner decision**, process: concepts are compared as code-based interactive prototypes; the owner personally chooses the visual direction after comparing multiple concepts.
 - **Owner decision:** publisher is shown as the PactLatch open-source project maintained by ViktorsBaikers. Community contact is GitHub Discussions and Issues; security disclosure is GitHub private vulnerability reporting. No company name or email address is invented.
-- Required original assets, none of which exist yet: SVG mark, wordmark, favicon, social card.
+- Required original assets, none of which exist yet: SVG mark, wordmark, favicon, social card. For fonts, illustrations and other assets the origin, the license and any required attribution are recorded. Visual material is by default the product's own drawn screens and example data.
 - Excluded: invented metrics, testimonials and customer logos; imitation of partnership; stock robots; decoration without content; unconfirmed speed promises; a "10× faster" banner; a random transaction counter; claims that external platforms are already connected; fictitious certification.
 
 ## Evidence on Hand
 
-- `IMPECCABLE.md` and `PRD.md` in the repository root. No other product material exists: no logo, fonts, screenshots, existing UI or design system.
+- `HALLMARK.md` and `PRD.md` are the sources. Until both are in the repository root, CI lists each as a missing source and a candidate run cannot pass. No other product material exists: no logo, fonts, screenshots or design system.
+- The 1.4 inventory, flows and concepts at commit `53352b0` are the migration baseline. They are compared against, not designed from.
+- Agreed fixtures of the brief: the Atlas revocation at 10:00 UTC confirmed on 1 of 3 sites, then 2 of 3, then 3 of 3, where a late event of an old revision does not change the count; a simulation on 100 synthetic requests (60 still allowed, 15 still denied, 10 move to extra consent, 5 to manual review, 10 lack facts; coverage 90 of 100); the forum where the draft right is gone and reading is what works; WordPress without purchases, then WooCommerce added and switched off again.
 - Shared comparison scene: flight approval, original total 199 EUR, fee up by 7 EUR, new total 206 EUR, old consent void, nothing charged, actions «Изучить изменения» and «Отказаться».
 - PRD example: `POST /v1/offers` for `trip-842.flight.1`, base 8 999 + fee 2 500 = 11 499 minor units, shown as 114,99 EUR; fee later 3 200, total 12 199, state `review`, `mismatch`, `effect: none`, `next_actions: request_new_offer, dismiss`.
 - Synthetic test vectors usable as fixtures (PRD 10.2): F1, F3, H (two nights at 10 900, tax 1 200 bp, fee 495, total 24 911; free-24h becomes non-refundable), R (GBP to EUR display at 1 174 100 / 1 000 000), M, D, J, C.

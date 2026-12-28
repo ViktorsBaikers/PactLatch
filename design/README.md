@@ -1,69 +1,158 @@
 # PactLatch · Design index
 
-Status: **design in progress, not accepted**. This folder holds the information architecture and user experience of every PactLatch surface, the isolated preview and the design checks. No state is rendered yet and no visual direction is selected: three concepts are built for comparison and none of them is accepted design. Check results are never written into this file: they live in the summary and artifacts of each `ci` run.
+Status: **design in progress, not accepted**. This folder holds the information architecture and user experience of every PactLatch surface, the isolated preview and the design checks, for specification 2.1 (`../PRD.md`) and design brief 2.1 (`../HALLMARK.md`). No state is rendered yet, no visual direction is selected and there is no `DESIGN.md`. Check results are never written into this file: they live in the summary and artifacts of each `ci` run.
+
+## Migration from 1.4 to 2.1
+
+Package M00 of the PRD moved this folder from the 1.4 brief and its design tooling to Hallmark and specification 2.1. [`migration.json`](migration.json) is the map; CI compares the tree with the base commit on every run.
+
+| Item | State |
+|---|---|
+| Base | Commit `53352b0`, [run 52227282778](https://github.com/ViktorsBaikers/PactLatch/actions/runs/52227282778): 161 screens, 36 flows, 1,816 pending states, 468 not applicable, 72 linked criteria, 52,893 frames in the full matrix |
+| Kept | Every screen, state, flow and criterion link of the base, under the same ID with the same meaning. `id_map` in the migration map is empty: nothing was renamed or replaced |
+| Added | 66 screens (847 states), 23 flows, groups D09 to D16, features K01 to K05, criteria AC-101 to AC-200, the release register |
+| Now | 227 screens, 2,663 applicable states, 612 not applicable, 59 flows, 152 criteria with something to look at, 78,048 state frames in the full matrix |
+| History | The 1.4 concepts and the files of the earlier design tooling stay in Git at the base commit. The folder named under `frozen` in the migration map must stay byte for byte as it was. No active design input may name the earlier tooling; the migration map is the one place that does |
+| Checked in CI | A lost screen, state, flow step or criterion link; an ID reused with another route, title, kind or applicability; a registry that requires less than it did at the base; a changed historical file. The base commit is also restored into a temporary copy and must pass its own self-test |
+
+Owner decisions carried over without change:
+
+| ID | Decision |
+|---|---|
+| OD-01 | Quality bar: exceptionally well-crafted, distinctive, trustworthy, technically sophisticated and human; a world-class open-source product designed as carefully as the best commercial software. |
+| OD-02 | Priorities: clarity, precision, typography, visual hierarchy, usability and meaningful interactions. |
+| OD-03 | Own recognizable identity. No generic SaaS templates, excessive cards, decorative gradients, unnecessary animations or stereotypical AI-generated interfaces. |
+| OD-04 | Concepts are compared as code-based interactive prototypes; the owner personally chooses the visual direction after comparing several concepts. |
+| OD-05 | The design preview uses the product UI stack (Astro, React islands, React Aria Components, CSS Modules, custom properties), is built only in GitHub Actions, is isolated from the product build and runs on synthetic data. Never Tailwind CSS or shadcn/ui. |
+| OD-06 | Authorship: the publisher is shown as the PactLatch open-source project maintained by ViktorsBaikers. No company name or email address is invented. |
+| OD-07 | Channels: community contact is GitHub Discussions and Issues; security disclosure is GitHub private vulnerability reporting. |
+| OD-08 | Languages: EN copy uses US English spelling; dates are unambiguous with the year, time is 24-hour with an explicit zone; machine identifiers keep their PRD spelling. |
+| OD-09 | The owner reviews RU and LV copy as a native reader and signs it off. |
+| OD-10 | The preview bundle of a public repository is encrypted with the repository secret DESIGN_PREVIEW_KEY. |
+| OD-11 | The three concepts of 1.4 (A Receipt, B Version comparison, C Read-back) are not the direction. The owner asked for three new concepts made with Hallmark. |
+
+Waiting for the owner:
+
+| ID | Question |
+|---|---|
+| ND-01 | Which of the three new concepts is the visual direction? DESIGN.md is written only after this choice. |
+| ND-02 | RU and LV copy review by the owner. |
+| ND-03 | Screens, states, routes, roles and permissions added for D09 to D16 are an information-architecture draft taken from HALLMARK.md and PRD 2.1. They need the owner's review before they are designed. |
+| ND-04 | The group paths of journey:R1 to journey:R7 are a proposal: PRD 10.4 gives sequences, not groups. |
+| ND-05 | Open questions Q-01 to Q-05 of the 1.4 index stay open. |
 
 ## Owner decision on the visual direction
 
 | Item | State |
 |---|---|
-| Concepts to compare | A Receipt, B Version comparison, C Read-back (the brief's free concept). Sources in [`preview/src/concepts/`](preview/src/concepts/) |
+| Concepts to compare | Three new ones made with Hallmark: A Editorial, B Comparison instrument, C Authored. Each shows the same three scenes: home, the agent passport with the receiving side's view, and the flight review from 199 to 206 EUR, at 390 and 1280 px, with the same data and tasks |
 | Decision | **Pending.** The owner chooses after comparing code-based interactive prototypes |
-| Variants by ID | None yet. The concepts are not inventory states: CI captures them as `_concepts/{a,b,c}-{home,approval}` and reports `DIRECTION_PENDING` while they exist |
+| In the tree at this commit | The sources under [`preview/src/concepts/`](preview/src/concepts/) are still the three concepts of the 1.4 round with the scenes `home` and `approval`. They are history, not candidates. CI captures them as `_concepts/…`, reports `DIRECTION_PENDING`, and reports `CONCEPT_SCENE_MISSING` for `passport` |
+| Isolation | Concepts are not inventory states. They are counted in no total and are removed when the owner has chosen; `DESIGN.md` is then written for the chosen direction, and it is the only file of that name |
 | Final approval of the whole system | Separate decision, through `design/handoff.json` (PRD 8.0) |
-
-### Concepts under comparison
-
-All three show the same synthetic operation from `preview/src/concepts/shared/`: a flight from Riga to Lisbon, agreed at 199.00 EUR, fee up by 7.00 EUR, now 206.00 EUR, earlier approval void, nothing charged. Each has a home page and an approval flow with four steps (`notice`, `review`, `approved`, `declined`), in EN, RU and LV, light and dark.
-
-| Concept | Idea | Type | Brief's question |
-|---|---|---|---|
-| A · Receipt | A carbonless form: the approval is the receipt, started early. The total sits between two latched brackets and every figure opens to show where it was read | Podkova, Golos Text, Martian Mono | Is the total easy to read, and can each figure be traced? |
-| B · Version comparison | Two editions of the same terms set in type. Every term is a pair; what changed sits on the one orange field | Sofia Sans, Sofia Sans Extra Condensed, JetBrains Mono | Is the difference clear when the price is the same and a rule changed? |
-| C · Read-back | What was agreed is one sentence; each observed fact is ruled to the words it concerns, and a fact that no longer agrees breaks its line | Literata, Onest, JetBrains Mono | Does it lead to an informed decision faster? |
-
-- Routes in the built preview: `/concepts/{a,b,c}/{home,approval}/`, the same under `/ru/` and `/lv/`. Query parameters: `theme=light|dark`, `step=` on approval, `demo=agreed|changed|declined` on home.
-- Side by side: `/concepts/compare/home/` and `/concepts/compare/approval/` put the three in frames of true width (`w=390` or `w=1280`).
-- CI frames: `frames/_concepts/{a,b,c}-{scene}/{width}_{theme}_{locale}_{state}.png` and the sheets `frames/_concepts/compare-{scene}/` in the `review-1` artifact. The matrix is `preview/src/concepts/manifest.json`.
-- Fonts are open (OFL-1.1), come from pinned `@fontsource-variable` packages and are bundled into the build; nothing is requested from outside.
-- Links to routes outside these two scenes lead nowhere on purpose.
-- RU and LV wording in `shared/copy.ts` is a draft for the owner's review.
-- C was the free concept. Its world came from a list of seven candidates ordered by resonance (transit line diagram, checklist read-back, chart course and fix, flight progress strips, go and no-go gauge, two-stave score, prompt book cue calling); the design skill's roll assigned the seventh. The direction contracts are in `../.impeccable/surfaces/design-preview-src-concepts.md`.
-- After the owner chooses, the other two concepts and this section are removed, and `DESIGN.md` is written for the chosen one.
 
 ## Files
 
 | File | Content |
 |---|---|
-| [`inventory.json`](inventory.json) | 161 screens, 1,816 applicable states, 468 states marked not applicable with a reason, 36 flows, and an index from each acceptance criterion to its screens |
-| [`flows.md`](flows.md) | 36 flows with alternatives, failures and recovery; a map from every operation state to the screens that show it |
+| [`inventory.json`](inventory.json) | 227 screens in D01 to D16, 2,663 applicable states, 612 states marked not applicable with a reason, 59 flows, the index from each criterion to its screens and flows, and the evidence type and lead package of all 200 criteria. The only source of the link between an ID and its state |
+| [`flows.md`](flows.md) | F-01 to F-36 with alternatives, failures and recovery; the journeys `journey:J01` to `journey:J10` and `journey:R1` to `journey:R7`; the handoff paths `handoff:H1` to `handoff:H6` |
+| [`migration.json`](migration.json) | The base commit, what was kept, replaced and added, the owner decisions, the questions waiting for the owner |
 | `../PRODUCT.md` | Product context: audiences, vocabulary, trust boundaries, constraints |
-| [`preview/`](preview/) | Isolated prototype on the product UI stack (Astro, React, React Aria Components): an index, the route that renders `src/states/{screen_id}/{state_id}.astro`, and the three concepts under `src/concepts/` |
-| [`check.mjs`](check.mjs), [`checks/`](checks/) | The design checker, its policy, the coverage registry, the capture script and the checker's own negative fixtures. They run in GitHub Actions only |
+| `../HALLMARK.md`, `../PRD.md` | Brief and specification. Not in the repository yet: CI lists each as a missing source, and a candidate run cannot pass without them |
+| [`preview/`](preview/) | Isolated prototype on the product UI stack (Astro, React, React Aria Components): an index, one index per group at `/g/{group}/` built from the inventory, the route that renders `src/states/{screen_id}/{state_id}.astro`, and the concepts under `src/concepts/` |
+| [`check.mjs`](check.mjs), [`checks/`](checks/) | The design checker, its policy, the coverage registry, the pinned Hallmark configuration and adapter, the capture script, the JSON schemas and the checker's own fixtures. They run in GitHub Actions only |
 | `tokens.json`, `components/`, `evidence/`, `handoff.json`, `../DESIGN.md` | Not created yet. CI lists each one as a missing source |
 
-How the inventory and the flows were produced: compact screen and flow definitions were written by hand and expanded with a throwaway script that stops on a duplicate ID or a reference to a state that does not exist. That is authoring, not verification. Verification is the `ci` workflow described below.
+How the inventory was produced: compact screen and flow definitions were written by hand and expanded with a throwaway script that keeps the 1.4 records byte for byte and stops on a duplicate ID or a reference to a state that does not exist. That is authoring, not verification. Verification is the `ci` workflow described below.
 
 ## Identifiers
 
-- `screen_id` is `D0n-NAME`; `n` is the surface group of the brief. `state_id` is lowercase kebab-case, unique inside its screen.
+- `screen_id` is `Dnn-NAME`; `nn` is the surface group, `01` to `16`. `state_id` is lowercase kebab-case, unique inside its screen.
 - The pair `screen_id/state_id` names one state. It does not change with theme, language or width; those are parameters of the preview.
 - Every pair has a planned preview path `s/{screen_id}/{state_id}/` and a planned result path `evidence/results/{screen_id}/{state_id}.json`. All pairs are `pending`.
 - A screen may list `variants`: route variants that share its states and differ in data (43 integration slugs, 20 documentation sections).
 - D07 host states carry a `lifecycle` step. Each of the ten hosts covers all ten steps: install, configure, permissions, connection, operation, result, recheck, log, update, disable.
+- A state of one of the five 2.1 functions carries `feature` (K01 to K05) and, for a mandatory state, `feature_state`.
+- Flow IDs have a namespace: `F-01` to `F-36`, `journey:J01`, `journey:R1`, `handoff:H1`. Release items are `release:R01` to `release:R26`; `journey:R1` and `release:R01` are different things and are never written without the prefix.
+- An ID is never reused. A rename needs an entry in `migration.json` → `id_map`; without one CI reports the old ID as lost.
 
 ## Surface map
 
-| Group | Screens | States | Not applicable | Screen IDs |
-|---|--:|--:|--:|---|
-| D01 Approval and receipt | 10 | 164 | 16 | `D01-APPROVE`, `D01-DIFF`, `D01-DENY`, `D01-REQUEST-NEW`, `D01-RESULT`, `D01-GROUP`, `D01-RECEIPT`, `D01-HISTORY`, `D01-EVIDENCE`, `D01-DISPUTE` |
-| D02 Public site and demo | 15 | 60 | 106 | `D02-SHELL`, `D02-HOME`, `D02-PLAYGROUND`, `D02-SECURITY`, `D02-PRIVACY`, `D02-TERMS`, `D02-LICENSE`, `D02-SELFHOST`, `D02-CLOUD`, `D02-RELEASES`, `D02-STATUS`, `D02-COMMUNITY`, `D02-OFFLINE`, `D02-404`, `D02-5XX` |
-| D03 Docs, catalogue, verification | 8 | 57 | 56 | `D03-DOCS`, `D03-QUICKSTART`, `D03-API`, `D03-PROTOCOL`, `D03-INTEGRATIONS`, `D03-INTEGRATION`, `D03-VERIFY`, `D03-BENCHMARKS` |
-| D04 Sign-in and cabinet | 15 | 174 | 24 | `D04-SIGNIN`, `D04-RECOVERY`, `D04-INVITE`, `D04-ORG-SELECT`, `D04-ORG-CREATE`, `D04-ONBOARD`, `D04-SHELL`, `D04-HOME`, `D04-AGENTS`, `D04-GRANT`, `D04-GRANT-NEW`, `D04-REVOKE`, `D04-DEVICES`, `D04-HISTORY`, `D04-SETTINGS` |
-| D05 Developer and administrator | 23 | 266 | 26 | `D05-ACTIONS`, `D05-SERVICES`, `D05-CONNECT`, `D05-IMPORT`, `D05-MAP`, `D05-TEST`, `D05-MANIFEST`, `D05-WRITE`, `D05-AGENT-APPS`, `D05-MEMBERS`, `D05-ROLES`, `D05-POLICIES`, `D05-POLICY-EDIT`, `D05-POLICY-SIM`, `D05-POLICY-PUBLISH`, `D05-QUOTAS`, `D05-CREDENTIALS`, `D05-SIGNING-KEYS`, `D05-SUBSCRIPTIONS`, `D05-NOTIFY`, `D05-CONFIG-TRANSFER`, `D05-PRODUCTION`, `D05-AUDIT` |
-| D06 Operations, support, cloud | 17 | 219 | 21 | `D06-QUEUE`, `D06-SEARCH`, `D06-OPERATION`, `D06-RECONCILE`, `D06-REDELIVER`, `D06-INVESTIGATE`, `D06-DISPUTE`, `D06-COMPENSATE`, `D06-EXPORT`, `D06-MONITOR`, `D06-CONTROLS`, `D06-RECOVERY`, `D06-RETENTION`, `D06-SUPPORT-ACCESS`, `D06-SUPPORT-SESSION`, `D06-CLOUD-ORGS`, `D06-CLOUD-ORG` |
-| D07 Embedding and CMS | 52 | 736 | 84 | `D07-EMBED-APPROVAL`, `D07-EMBED-STATUS`, `D07-EMBED-RECEIPT`; per host `D07-{HOST}-SETUP`, `-OP`, `-LOG`, `-LIFE` for `WP`, `WOO`, `DRUPAL`, `JOOMLA`, `WHMCS`, `MAGENTO`, `PRESTA`, `SHOPIFY`, `CMS`, `PRIVATE`; external boundary `D07-EXT-{PROFILE}` for `BOOKING`, `CARRIER`, `META`, `GOOGLE`, `YOUTUBE`, `YANDEX`, `BILLING`, `COMMERCE`, `UNKNOWN` |
-| D08 Notifications, export, terminal | 21 | 140 | 135 | `D08-INBOX`, `D08-NOTIF-PREFS`, `D08-LIVE-NOTICE`, `D08-LINK`, `D08-EMAIL-DECISION`, `D08-EMAIL-RESULT`, `D08-EMAIL-GRANT`, `D08-EMAIL-ACCESS`, `D08-EMAIL-ADMIN`, `D08-EMAIL-OPS`, `D08-EXPORT-RECEIPT`, `D08-PRINT`, `D08-AGENT-MSG`, `D08-CLI-INIT`, `D08-CLI-DOCTOR`, `D08-CLI-DEMO`, `D08-CLI-CONNECTOR`, `D08-CLI-VERIFY`, `D08-CLI-EXPORT`, `D08-CLI-MIGRATE`, `D08-CLI-COMMON` |
-| **Total** | **161** | **1,816** | **468** | |
+An asterisk marks a screen added in 2.1.
+
+| Group | Screens | States | Not applicable | Added | Screen IDs |
+|---|--:|--:|--:|--:|---|
+| D01 Approval and receipt | 10 | 167 | 16 | 0 | `D01-APPROVE`, `D01-DIFF`, `D01-DENY`, `D01-REQUEST-NEW`, `D01-RESULT`, `D01-GROUP`, `D01-RECEIPT`, `D01-HISTORY`, `D01-EVIDENCE`, `D01-DISPUTE` |
+| D02 Public site and demo | 21 | 74 | 154 | 6 | `D02-SHELL`, `D02-HOME`, `D02-PLAYGROUND`, `D02-SECURITY`, `D02-PRIVACY`, `D02-TERMS`, `D02-LICENSE`, `D02-SELFHOST`, `D02-CLOUD`, `D02-RELEASES`, `D02-STATUS`, `D02-COMMUNITY`, `D02-OFFLINE`, `D02-404`, `D02-5XX`, `D02-SUPPORT`\*, `D02-REPORT-ABUSE`\*, `D02-ACCESSIBILITY`\*, `D02-SUBPROCESSORS`\*, `D02-GOVERNANCE`\*, `D02-SUPPORT-POLICY`\* |
+| D03 Documentation, catalogue and verification | 9 | 75 | 63 | 1 | `D03-DOCS`, `D03-QUICKSTART`, `D03-API`, `D03-PROTOCOL`, `D03-INTEGRATIONS`, `D03-INTEGRATION`, `D03-VERIFY`, `D03-BENCHMARKS`, `D03-COMPATIBILITY`\* |
+| D04 Sign-in and cabinet | 15 | 175 | 24 | 0 | `D04-SIGNIN`, `D04-RECOVERY`, `D04-INVITE`, `D04-ORG-SELECT`, `D04-ORG-CREATE`, `D04-ONBOARD`, `D04-SHELL`, `D04-HOME`, `D04-AGENTS`, `D04-GRANT`, `D04-GRANT-NEW`, `D04-REVOKE`, `D04-DEVICES`, `D04-HISTORY`, `D04-SETTINGS` |
+| D05 Developer and administrator | 23 | 269 | 26 | 0 | `D05-ACTIONS`, `D05-SERVICES`, `D05-CONNECT`, `D05-IMPORT`, `D05-MAP`, `D05-TEST`, `D05-MANIFEST`, `D05-WRITE`, `D05-AGENT-APPS`, `D05-MEMBERS`, `D05-ROLES`, `D05-POLICIES`, `D05-POLICY-EDIT`, `D05-POLICY-SIM`, `D05-POLICY-PUBLISH`, `D05-QUOTAS`, `D05-CREDENTIALS`, `D05-SIGNING-KEYS`, `D05-SUBSCRIPTIONS`, `D05-NOTIFY`, `D05-CONFIG-TRANSFER`, `D05-PRODUCTION`, `D05-AUDIT` |
+| D06 Operations, support and cloud | 21 | 273 | 22 | 4 | `D06-QUEUE`, `D06-SEARCH`, `D06-OPERATION`, `D06-RECONCILE`, `D06-REDELIVER`, `D06-INVESTIGATE`, `D06-DISPUTE`, `D06-COMPENSATE`, `D06-EXPORT`, `D06-MONITOR`, `D06-CONTROLS`, `D06-RECOVERY`, `D06-RETENTION`, `D06-SUPPORT-ACCESS`, `D06-SUPPORT-SESSION`, `D06-CLOUD-ORGS`, `D06-CLOUD-ORG`, `D06-REVOCATIONS`\*, `D06-SUPPORT-CASE`\*, `D06-COST`\*, `D06-ENVIRONMENT`\* |
+| D07 Embedding and CMS | 63 | 916 | 87 | 11 | Unchanged from 1.4: `D07-EMBED-APPROVAL`, `-STATUS`, `-RECEIPT`; per host `D07-{HOST}-SETUP`, `-OP`, `-LOG`, `-LIFE` for `WP`, `WOO`, `DRUPAL`, `JOOMLA`, `WHMCS`, `MAGENTO`, `PRESTA`, `SHOPIFY`, `CMS`, `PRIVATE`; external boundary `D07-EXT-{PROFILE}`. Added: `D07-EMBED-AGENT` and `D07-{HOST}-AGENTS` for the same ten hosts |
+| D08 Notifications, export and terminal | 24 | 155 | 159 | 3 | `D08-INBOX`, `D08-NOTIF-PREFS`, `D08-LIVE-NOTICE`, `D08-LINK`, `D08-EMAIL-DECISION`, `D08-EMAIL-RESULT`, `D08-EMAIL-GRANT`, `D08-EMAIL-ACCESS`, `D08-EMAIL-ADMIN`, `D08-EMAIL-OPS`, `D08-EXPORT-RECEIPT`, `D08-PRINT`, `D08-AGENT-MSG`, `D08-CLI-INIT`, `D08-CLI-DOCTOR`, `D08-CLI-DEMO`, `D08-CLI-CONNECTOR`, `D08-CLI-VERIFY`, `D08-CLI-EXPORT`, `D08-CLI-MIGRATE`, `D08-CLI-COMMON`, `D08-EMAIL-IDENTITY`\*, `D08-CLI-REVOKE`\*, `D08-AGENT-IDENTITY`\* |
+| D09 Registry and registration wizard | 5 | 70 | 7 | 5 | `D09-AGENTS`\*, `D09-NEW`\*, `D09-CLAIM`\*, `D09-IMPORT`\*, `D09-RECOVERY`\* |
+| D10 Passport, publisher and instances | 7 | 94 | 6 | 7 | `D10-AGENT`\*, `D10-PASSPORT`\*, `D10-INSTANCES`\*, `D10-VERSIONS`\*, `D10-TRANSFER`\*, `D10-PUBLISHERS`\*, `D10-CARD`\* |
+| D11 Registration at a service and sign-in | 7 | 83 | 16 | 7 | `D11-CONNECT`\*, `D11-REGISTER`\*, `D11-SIGNIN`\*, `D11-LINK`\*, `D11-SERVICE-ROLE`\*, `D11-DEVICE`\*, `D11-EMBED`\* |
+| D12 Permissions and delegation | 2 | 40 | 3 | 2 | `D12-CONSENT`\*, `D12-GRANT`\* |
+| D13 Access center and history | 4 | 61 | 3 | 4 | `D13-CONNECTIONS`\*, `D13-ACTIVITY`\*, `D13-REVOKE`\*, `D13-REVOCATION`\* |
+| D14 Trust, reputation and appeals | 6 | 79 | 9 | 6 | `D14-TRUST`\*, `D14-POLICY`\*, `D14-DIRECTORY`\*, `D14-MODERATION`\*, `D14-APPEAL`\*, `D14-PACKET`\* |
+| D15 Organizations and federation | 5 | 69 | 1 | 5 | `D15-ORG-AGENTS`\*, `D15-ISSUERS`\*, `D15-MIGRATION`\*, `D15-PRIVACY`\*, `D15-DIRECTORY-SYNC`\* |
+| D16 Integration for the service owner | 5 | 63 | 16 | 5 | `D16-AGENT-LOGIN`\*, `D16-WIZARD`\*, `D16-SANDBOX`\*, `D16-PROFILES`\*, `D16-SIMULATION`\* |
+| **Total** | **227** | **2,663** | **612** | **66** | |
+
+## Registers of 2.1
+
+`checks/coverage.json` holds what the specification fixes, and CI rejects anything more or less: groups D01 to D16, criteria AC-001 to AC-200, features K01 to K05, journeys J01 to J10 and R1 to R7, release items `release:R01` to `release:R26` (AC-164 to AC-189) and the 30 packages with their dependencies.
+
+Criteria by evidence type. A backend or delivery criterion is counted in the register and gets no invented page:
+
+| Type | Criteria | Needs |
+|---|--:|---|
+| `screen` | 136 | At least one screen or state in `ac_index` |
+| `journey` | 13 | A flow in `ac_index` |
+| `backend` | 14 | Nothing in this folder; the product packages prove it |
+| `delivery` | 37 | Nothing in this folder; CI and release evidence prove it |
+
+Features. Each mandatory state exists as an inventory state, each entry group has a state of the feature, and each of its three criteria is carried by one of its states:
+
+| Feature | Criteria | Entry groups | Mandatory states |
+|---|---|---|---|
+| K01 | AC-149 to AC-151 | D13, D12, D06, D08, D07 | `queued`, `stored`, `applying`, `applied`, `verified`, `overdue`, `unreachable`, `unsupported`, `conflict` |
+| K02 | AC-152 to AC-154 | D16, D05, D12 | `empty-sample`, `import`, `schema-error`, `evaluating`, `stopped`, `partial-coverage`, `insufficient-data`, `ready`, `stale`, `deleted` |
+| K03 | AC-155 to AC-157 | D13, D12, D15, D07 | `aligned`, `site-broader`, `site-narrower`, `diverged`, `orphaned`, `unknown`, `stale` |
+| K04 | AC-158 to AC-160 | D01, D14, D08, D03, D06 | `excluded-field`, `no-rights`, `expired`, `original-unavailable`, `unknown-publisher`, `correction`, `incomplete-observation`, `dispute` |
+| K05 | AC-161 to AC-163 | D03, D16, D07, D02, D05 | `contract-only`, `reference`, `official-sandbox`, `live-verified`, `pending`, `fail`, `stale`, `unavailable`, `pass`, `unsupported-version` |
+
+Journeys and handoff paths. The order of groups is fixed in the registry and compared with the `path` of the flow:
+
+| ID | Title | AC | Groups |
+|---|---|---|---|
+| `journey:J01` | Sign in to an independent forum | AC-190 | D02 → D09 → D10 → D11 → D07 → D13 |
+| `journey:J02` | WordPress, then WooCommerce | AC-191 | D16 → D07 → D11 → D12 → D01 → D13 |
+| `journey:J03` | One line of three changed in an order | AC-192 | D12 → D01 → D08 |
+| `journey:J04` | The site wrote the order and the answer was lost | AC-193 | D01 → D06 → D08 → D03 |
+| `journey:J05` | One agent, three independent sites | AC-194 | D13 → D12 → D06 → D08 |
+| `journey:J06` | A curator leaves an organization | AC-195 | D15 → D12 → D13 → D05 |
+| `journey:J07` | Booking and ticket issue | AC-196 | D01 → D13 → D06 → D08 |
+| `journey:J08` | Parallel sale of the last seat, and recovery | AC-197 | D05 → D06 → D01 → D08 |
+| `journey:J09` | Leaving PactLatch | AC-198 | D10 → D15 → D11 → D13 |
+| `journey:J10` | A system unknown in advance | AC-199 | D03 → D16 → D05 → D06 |
+| `journey:R1` | Registry, ownership, WordPress site, repeat sign-in, block | AC-119, AC-148 | D09 → D10 → D11 → D07 → D13 |
+| `journey:R2` | Two sites, two tenants, self-hosted and federated registries, then a move | AC-109, AC-113, AC-115 | D10 → D15 → D11 → D15 |
+| `journey:R3` | Existing account, partial scope, safe read, revocation, network recovery | AC-121, AC-128, AC-130 | D11 → D12 → D13 → D06 |
+| `journey:R4` | Service agent, preview, two requests for the last unit, reconciliation, curator change | AC-122, AC-157 | D15 → D11 → D05 → D01 → D06 → D15 |
+| `journey:R5` | Linked trip, changed terms, new consent, lost answer, receipt, repeated ACK | AC-144 | D12 → D01 → D06 → D08 |
+| `journey:R6` | Version, reputation and dispute, correction, backup restore | AC-135, AC-139 | D10 → D14 → D06 |
+| `journey:R7` | L1 to L4 to L2 on one CMS and on an arbitrary API | AC-142 | D16 → D07 → D13 |
+| `handoff:H1` | First visit to a forum | AC-146 | D02 → D09 → D10 → D11 → D07 → D13 |
+| `handoff:H2` | Hotel | AC-146 | D04 → D11 → D12 → D01 → D08 → D13 |
+| `handoff:H3` | Connect an unfamiliar API | AC-146 | D03 → D16 → D05 → D06 |
+| `handoff:H4` | Revocation and dispute | AC-146 | D13 → D14 → D06 → D08 |
+| `handoff:H5` | Private system | AC-146 | D15 → D09 → D12 → D05 → D13 |
+| `handoff:H6` | Portability | AC-146 | D10 → D15 → D11 → D13 |
+
+The group paths of `journey:R1` to `journey:R7` are a proposal (ND-04): PRD 10.4 gives sequences, not groups.
 
 ## Routes
 
@@ -72,6 +161,7 @@ Site routes are the ones PRD 8.1 names. The PRD defines API resources but no app
 | Area | Pattern | Notes |
 |---|---|---|
 | Public site | `/`, `/playground`, `/docs`, `/quickstart`, `/api`, `/protocol`, `/integrations`, `/integrations/{slug}`, `/verify`, `/benchmarks`, `/security`, `/privacy`, `/terms`, `/license`, `/self-host`, `/cloud`, `/releases`, `/status`, `/community` | EN at the root, `/ru/…` and `/lv/…` prefixes. Works from a base path |
+| Public site, added in 2.1 | `/agents`, `/agent-sign-in`, `/developers/agent-login`, `/directory`, `/support`, `/support/cases/{id}`, `/report-abuse`, `/accessibility`, `/subprocessors`, `/governance`, `/releases/support-policy`, `/integrations/{slug}/compatibility` | Required by the registry in the same way |
 | Approval surface | `/approve/{offer_id}`, `/operations/{operation_id}`, `/groups/{group_id}`, `/receipts/{receipt_id}` | Trusted surface, signed in separately from the agent |
 | Personal cabinet | `/me`, `/me/agents`, `/me/history`, `/me/devices`, `/me/notifications`, `/me/settings` | For the person who delegated |
 | Console | `/org/{org}/{env}/…` | Organization and environment are in the path and named in text, so test and live never differ by color alone |
@@ -79,6 +169,19 @@ Site routes are the ones PRD 8.1 names. The PRD defines API resources but no app
 | Access | `/signin`, `/recover`, `/invite/{token}`, `/orgs`, `/l/{token}` | `/l/{token}` is the landing for every link sent in a message |
 | Hosts | The host's own admin pages | Host navigation is kept; only PactLatch's panels are designed |
 | Channels | Email, print, CLI, agent message | No route; identified by screen ID |
+
+Routes each new group must have, from the brief:
+
+| Group | Routes |
+|---|---|
+| D09 | `/agents`, `/agents/new` |
+| D10 | `/agents/{id}`, `/agents/{id}/passport`, `/agents/{id}/instances`, `/publishers` |
+| D11 | `/connect`, `/register-agent`, `/agent-sign-in`, `/device` |
+| D12 | `/consent`, `/grants/{id}` |
+| D13 | `/connections`, `/activity`, `/revocations/{id}` |
+| D14 | `/trust`, `/directory`, `/appeals/{id}` |
+| D15 | `/organization/agents`, `/issuers`, `/migrations/{id}`, `/privacy/requests` |
+| D16 | `/developers/agent-login` |
 
 ## Actors and permissions
 
@@ -109,6 +212,46 @@ PRD 4.2 requires an explicit role matrix and does not give one. The table is a d
 | `host.configure`, `host.operate` | host administrator; host user (own) for `host.operate` |
 
 Rules taken directly from the PRD: any explicit denial wins; a connection administrator does not inherit the right to purchase; the agent never holds `self.decide`; configuration, approval, sensitive reading, redelivery and export are separate rights.
+
+Actors added in 2.1:
+
+| Actor | Meaning |
+|---|---|
+| `publisher` | Publisher or developer of an agent: vouches for origin and version, holds no owner rights |
+| `service_owner` | Owner of a site, CMS or API that accepts agents |
+| `curator` | Curator answerable for a service agent inside an organization |
+| `moderator` | Reviewer of registrations, directory entries, complaints and appeals; never the applicant |
+| `recipient` | Recipient of a dispute packet or of a passport presentation |
+
+Permissions added in 2.1 for D09 to D16 and the five functions. They are a draft for the owner's review (ND-03):
+
+| Permission | Meaning | Held by |
+|---|---|---|
+| `agents.read` | See own agents, instances and versions | user, owner, admin, curator, auditor |
+| `agents.manage` | Register, suspend, revoke and recover own agents | user, owner, admin, curator |
+| `agents.transfer` | Start or answer an ownership transfer | user, owner |
+| `instances.manage` | Confirm, rotate, suspend and revoke an instance | user, owner, admin, curator |
+| `publishers.manage` | Verify a publisher domain and declare versions | publisher, owner, admin |
+| `connections.read` | See connections, effective rights and activity | user, owner, admin, curator, auditor |
+| `connections.revoke` | End a session, grant, connection, instance or agent | user, owner, admin, curator |
+| `consent.decide` | Decide what an agent may do and what is disclosed | user, approver |
+| `revocations.redeliver` | Redeliver a revocation notice without repeating any operation | owner, operator |
+| `trust.read` | See trust facts, their source and age | user, owner, admin, service_owner, auditor |
+| `trust.policies` | Edit and simulate admission rules | owner, admin, service_owner |
+| `appeals.file` | Dispute a fact or a decision | user, owner, publisher |
+| `appeals.decide` | Decide an appeal as someone other than the applicant | moderator |
+| `directory.moderate` | Moderate directory entries, complaints and registration limits | moderator |
+| `issuers.manage` | Manage the own issuer and trusted issuers | owner, admin |
+| `org_agents.manage` | Assign service roles and curators | owner, admin |
+| `migrations.manage` | Move a passport to another issuer | user, owner, admin |
+| `privacy.request` | Export, close the profile, request deletion | user, owner |
+| `site.agent_login` | Configure agent registration and sign-in for a service | service_owner, developer, admin, host_admin |
+| `registrations.moderate` | Approve, decline or block an agent at this service | service_owner, host_admin, moderator |
+| `packets.create` | Assemble and withdraw a dispute packet | user, owner, operator |
+| `support.cases` | Open and follow own support cases | user, owner, admin, developer |
+| `support.handle` | Handle a case inside the material the customer released | support |
+| `costs.read` | See cost, limits and budget thresholds | owner, admin, cloud_operator |
+| `infra.manage` | Switch, roll back and drain an environment | owner, cloud_operator |
 
 ## States and matrices
 
@@ -184,38 +327,58 @@ These were added so that no flow dead-ends. None changes a requirement.
 
 ## Acceptance criteria
 
-`inventory.json` → `ac_index` lists the pairs and flows for each criterion. Seventy-two criteria map to at least one screen or flow.
-
-| Criteria | Why they have no screen of their own |
-|---|---|
-| AC-016, AC-023, AC-029, AC-046, AC-049, AC-050, AC-052, AC-071 | Engine, storage or API behavior with no state a person sees beyond those already mapped |
-| AC-079, AC-080, AC-083, AC-084, AC-085, AC-086 | Apply to the design set as a whole: missing sources, coverage, handoff, order of work, negative CI fixtures, product conformity |
-| AC-087 to AC-100 | CI and release process |
-
-AC-081 is covered by flows F-01 to F-12. AC-082 is attached to every standard state.
+`inventory.json` → `ac_index` lists the pairs and flows for each criterion, and `ac_evidence` gives the evidence type, the lead package and the packages that consume it. 152 of the 200 criteria map to at least one screen or flow; every `screen` and `journey` criterion is among them. AC-081 is covered by flows F-01 to F-12. AC-082 is attached to every standard state. AC-190 to AC-199 are the journeys J01 to J10.
 
 ## CI and review
 
-All automated checks run in GitHub Actions (PRD 9.4). Nothing in this folder is meant to be run on a workstation.
+All automated checks, builds, renders and tests run in GitHub Actions (PRD 9.4). Nothing in this folder is meant to be run on a workstation, and that includes Hallmark's detector.
 
 | Workflow | When | What it does |
 |---|---|---|
-| `ci` (`.github/workflows/ci.yml`) | Every push to main; manually with `expected_sha` | `plan`: workflow syntax, pinned actions, path boundary, required-check baseline. `design`: see below. `ci-required`: the single result, from job results plus evidence read back from the run |
-| `design` (`design.yml`) | Called by `ci` | Checker self-test (AC-085 negative fixtures), preview build from the exported design sources only, frames and axe for every rendered state across its matrix, coverage against `checks/coverage.json`, manifest, stage B |
+| `ci` (`.github/workflows/ci.yml`) | Every push to main; manually with `expected_sha` | `plan`: workflow syntax, pinned actions, path boundary, schemas of the policy and of the Hallmark configuration, shard count from the budget. `design`: see below. `ci-required`: the single result, from job results plus evidence read back from the run |
+| `design` (`design.yml`) | Called by `ci` | Checker self-test with the migration scenarios, preview build from the exported design sources only, frames and axe for every rendered state across its matrix, the pinned Hallmark detector, coverage against `checks/coverage.json`, the migration comparison, manifest, resources, stage B |
 | `Approve design` (`approve-design.yml`) | Manually, by an authorized owner | Verifies run A and the five values, records the decision as an artifact. It does not change Git |
 
-Profiles (`checks/policy.json`, now `design-in-progress`):
+Required checks (`checks/policy.json`): `plan`, `selftest`, `preview`, `coverage`, `acceptance`, `migration`, `hallmark`. A check that is missing, skipped, cancelled or unknown fails `ci-required`.
 
-| Profile | Meaning |
+Profiles and stages:
+
+| Name | Meaning |
 |---|---|
 | `bootstrap` | Workflow rules and path boundaries only |
 | `design-in-progress` | An incomplete draft passes with an explicit list of gaps. The summary says "DRAFT, NOT ACCEPTED" |
 | `candidate` | Manual run of `ci` with profile `candidate`: any gap fails. A complete run is commit A |
-| `design-accepted` | Every push needs a complete check and a verified owner approval |
+| `design-accepted` | Never written in the policy. It is derived when `design/handoff.json` is tracked, and then every push needs a complete check and a verified owner approval. Bridge, job and DevRites paths open only at this stage |
 
-What a green `ci` means on a draft: the workflow rules hold, no product code is in the repository, the inventory agrees with the registry, every rendered state was captured, and no status claims more than the run shows. It does not mean the design is complete or accepted.
+What a green `ci` means on a draft: the workflow rules hold, no product code is in the repository, the inventory agrees with the registry and with the 2.1 shape, nothing of the base was lost, every rendered state was captured and read by the detector, and no status claims more than the run shows. It does not mean the design is complete or accepted.
 
-A state's real status comes from the run, not from the `status` field: `pending` (no file in `preview/src/states/`), `ready` (rendered), `verified` (every frame of its matrix exists and has no finding). A `status` above what the run shows fails the check.
+A state's real status comes from the run, not from the `status` field: `pending` (no file in `preview/src/states/`), `ready` (rendered), `verified` (every frame of its matrix exists with no finding, and the detector rendered it with no Floor or Reflex finding). A `status` above what the run shows fails the check.
+
+What the run compares, expected against actual:
+
+| Check | Rejected |
+|---|---|
+| Frames | A frame missing from the matrix of the registry, a frame outside it, a frame byte for byte equal to the frame of another state, a page with no text, a redirect, a missing shard |
+| Group indexes | An index at `/g/{group}/` that does not list exactly the applicable states of the inventory, or does not link exactly the rendered ones |
+| Inventory | A group outside D01 to D16, a screen or route the registry requires and the inventory lacks, a state marked not applicable without a known reason, a link outside the index, a duplicate ID, a missing mandatory feature state, a journey whose path leaves the fixed order of groups |
+| Normative inputs | `design_digest` covers `HALLMARK.md`, `PRODUCT.md`, `DESIGN.md`, the two tracked Hallmark files and `design/`. The manifest of run A also records the hash of `PRD.md` and the rules version; if either changes, a new run A is needed |
+
+### Hallmark, run only in CI
+
+| Item | How |
+|---|---|
+| Tool | The public repository named in [`checks/hallmark.json`](checks/hallmark.json), checked out at the pinned commit by a pinned action. The adapter refuses any other revision |
+| Detector | `sloplint` with its render tier, in the browser the frames use. A result where the render tier did not run is rejected: a static pass alone is not accepted |
+| Stages | Public pages (`page` scope): first screen (`hero`) and full page, reported apart. Working screens (`app` scope): full page |
+| Targets | Every rendered web and host state, and every concept page. Email, print, terminal and agent messages are outside the detector |
+| Findings | Floor and Reflex findings and waivers are gaps: a draft passes and lists them, a candidate fails. Other grades are notes for a reviewer in the summary |
+| Screenshots | Stored under `frames/_hallmark/` in the encrypted review bundle |
+| Theme operations | Only those declared under `requests` in the configuration, from a fixed list (`list`, `deal`, `check`, `validate`) with fixed arguments. Nothing generates or changes a design |
+| Local state | `.hallmark/brand-spec.md` and `.hallmark/log.json` may be tracked and are part of `design_digest`. The salt, screenshots and caches stay out of the repository |
+
+### Cost of the matrix
+
+The plan job computes the number of shards from `checks/policy.json` → `budget` (seconds per frame, seconds per detector run, setup, a 30-minute job limit with 20% headroom) and stops if the matrix would need more than 256 jobs. Each run publishes `resources.json` in the report: planned and actual frames, bytes, seconds and queue time per shard. A shard above its budget is a gap; a missing shard fails the run. The full matrix runs on every push; it is never reduced by what changed.
 
 Acceptance, in order:
 
@@ -225,13 +388,15 @@ Acceptance, in order:
 4. Commit B adds `design/handoff.json` with exactly the content of `approval.json` and changes nothing else.
 5. `ci` on B verifies the approval through the GitHub API and publishes `acceptance.json` (PASS, FAIL or BLOCKED) as an artifact. It is never committed.
 
-Preview access. The preview and the frames leave the runner only as artifacts `review-N`, deleted after 7 days. Nothing is deployed. In a private repository they are readable by repository members. In a public repository any signed-in GitHub user can download artifacts, so the bundle is encrypted with the repository secret `DESIGN_PREVIEW_KEY`; without that secret it is not published and the run reports interactive review as incomplete. To open an encrypted bundle: `gpg --decrypt review-1.tar.gpg | tar -x`, then serve the `site` folder with any static file server.
+Preview access. The preview and the frames leave the runner only as artifacts `review-N`, deleted after 7 days. Nothing is deployed. In a public repository any signed-in GitHub user can download artifacts, so the bundle is encrypted with the repository secret `DESIGN_PREVIEW_KEY`; without that secret it is not published and the run reports interactive review as incomplete. To open an encrypted bundle: `gpg --decrypt review-1.tar.gpg | tar -x`, then serve the `site` folder with any static file server.
 
-What the automated checks do not cover: keyboard order, focus return, screen reader output, 200% zoom, captions, copy quality in RU and LV. These need the owner's or a reviewer's notes in `evidence/`.
+What the automated checks do not cover: keyboard order, focus return, screen reader output, 200% zoom, captions, copy quality in RU and LV, and the judgment of a fresh, independent reviewer. These need the owner's or a reviewer's notes in `evidence/`.
 
 ## Not done in this step
 
-- No chosen visual direction, tokens, components or state mockups. The three concepts are explorations.
+- No chosen visual direction, tokens, components or state mockups.
+- The three new concepts with the `passport` scene are not in the repository.
 - No rendered state, so every pair is `pending`.
-- `IMPECCABLE.md` and `PRD.md` are not in the repository. `IMPECCABLE.md` is a required source of the design digest, so a candidate run stays blocked until the owner adds it.
+- `HALLMARK.md` and `PRD.md` are not in the repository. Both are required sources, so a candidate run stays blocked until the owner adds them.
+- The screens, states, routes and permissions of D09 to D16 are an information-architecture draft that the owner has not reviewed (ND-03).
 - Human-facing labels in EN, RU and LV are not written yet; state titles in the inventory describe what a state must convey, not its final copy.

@@ -13,15 +13,33 @@ const REGISTRY = 'design/checks/coverage.json';
 const HANDOFF = 'design/handoff.json';
 const STATES = 'design/preview/src/states/';
 const CONCEPTS = 'design/preview/src/concepts/manifest.json';
+const INVENTORY = 'design/inventory.json';
+const MIGRATION = 'design/migration.json';
+const HALLMARK = 'design/checks/hallmark.json';
+const SCHEMAS = 'design/checks/schemas/';
+const DESIGN_YML = '.github/workflows/design.yml';
 const CI = '.github/workflows/ci.yml';
 const APPROVE = '.github/workflows/approve-design.yml';
 const KINDS = ['normal', 'busy', 'empty', 'loading', 'partial', 'stale', 'forbidden', 'error', 'offline', 'reopen'];
 const RANK = { pending: 0, ready: 1, verified: 2 };
-const HARD = ['MARKER', 'LANG', 'LOAD', 'EXTERNAL_REQUEST'];
+const HARD = ['MARKER', 'LANG', 'LOAD', 'EXTERNAL_REQUEST', 'EMPTY'];
 const HANDOFF_FIELDS = ['schema_version', 'source_sha', 'design_digest', 'run_id', 'run_attempt', 'report_digest', 'approved_by', 'approved_at', 'approval_ref', 'decision'];
 const HEX40 = /^[0-9a-f]{40}$/;
 const HEX64 = /^[0-9a-f]{64}$/;
 const INT = /^[1-9][0-9]*$/;
+const SCHEMA_OF = { [INVENTORY]: 'inventory', [REGISTRY]: 'coverage', [POLICY]: 'policy', [MIGRATION]: 'migration', [HANDOFF]: 'handoff', [HALLMARK]: 'hallmark' };
+// The only Hallmark state that is a design input. Everything else under .hallmark/ is local tool state and stays out of the repository.
+const HALLMARK_INPUTS = ['.hallmark/brand-spec.md', '.hallmark/log.json'];
+// Fixed shape of PRD 2.1 and HALLMARK.md 2.1.
+const seq = (prefix, n, width, from = 1) => Array.from({ length: n }, (_, i) => `${prefix}${String(i + from).padStart(width, '0')}`);
+const GROUPS = seq('D', 16, 2);
+const CRITERIA = seq('AC-', 200, 3);
+const FEATURES = seq('K', 5, 2);
+const JOURNEYS = [...seq('journey:J', 10, 2), ...seq('journey:R', 7, 1)];
+const RELEASE = seq('release:R', 26, 2);
+const PACKAGES = ['M00', ...seq('P', 17, 2, 0), ...seq('I', 4, 2), ...FEATURES, ...seq('O', 3, 2)];
+const EVIDENCE = ['screen', 'journey', 'backend', 'delivery'];
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 export const sha256 = (data) => createHash('sha256').update(data).digest('hex');
 const byBytes = (a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b));
@@ -60,9 +78,13 @@ export function digestOf(root, files) {
 }
 
 const outsideDesign = (f) => f === HANDOFF || f === 'design/acceptance.json' || f === 'design/check.mjs' || f.startsWith('design/checks/') || f.startsWith('design/evidence/');
-export const isDesign = (f) => (['IMPECCABLE.md', 'PRODUCT.md', 'DESIGN.md'].includes(f) || f.startsWith('.impeccable/') || f.startsWith('design/')) && !outsideDesign(f);
+export const isDesign = (f) => (['HALLMARK.md', 'PRODUCT.md', 'DESIGN.md', ...HALLMARK_INPUTS].includes(f) || f.startsWith('design/')) && !outsideDesign(f);
 export const isTool = (f) => f === 'design/check.mjs' || f.startsWith('design/checks/') || f.startsWith('.github/workflows/');
 export const allowed = (patterns, file) => patterns.some((p) => p === file || (p.endsWith('/') && file.startsWith(p)) || (p === '*.md' && /^[^/]+\.md$/.test(file)));
+// Bridge, job and DevRites files open only once commit B is in the tree; the report job then verifies that B, and a false one fails the run.
+export const pathAllowed = (policy, files, file) => allowed(policy.allowed_paths, file) || (files.includes(HANDOFF) && allowed(policy.after_acceptance_paths ?? [], file));
+// Normative inputs outside design_digest: a change to either one needs a new run A.
+export const normativeOf = (root, files, policy) => ({ prd_sha256: files.includes('PRD.md') ? sha256(fs.readFileSync(path.join(root, 'PRD.md'))) : null, rules_version: policy.rules_version ?? null });
 
 export function variantsOf(matrix) {
   return matrix.flatMap((dims) => Object.entries(dims).reduce((acc, [key, values]) => acc.flatMap((v) => values.map((x) => ({ ...v, [key]: x }))), [{}]));
@@ -77,6 +99,201 @@ export function conceptTargets(root) {
     ...m.ids.map((id) => ({ pair: `_concepts/${id}-${scene}`, url: `/concepts/${id}/${scene}/`, variants: variantsOf(matrix) })),
     { pair: `_concepts/compare-${scene}`, url: `/concepts/compare/${scene}/`, variants: variantsOf(m.compare[scene]), sheet: true },
   ]);
+}
+
+// Pages the Hallmark detector reads: rendered web and host states, and concept pages.
+// Email, print, terminal and agent messages are outside its scope.
+export function hallmarkTargets({ root, files, reg, inv, cfg }) {
+  const modes = new Map((inv?.screens ?? []).map((s) => [s.screen_id, s.mode]));
+  const target = (pair, url, scope, source) => ({ pair, url, scope, stages: cfg.stages[scope], sources: [source] });
+  const states = files.filter((f) => f.startsWith(STATES) && f.endsWith('.astro')).map((f) => f.slice(STATES.length, -'.astro'.length)).sort(byBytes)
+    .filter((pair) => cfg.matrices.includes(reg.screens[pair.split('/')[0]]?.matrix))
+    .map((pair) => target(pair, `/s/${pair}/`, cfg.scopes[modes.get(pair.split('/')[0])] ?? 'app', `${STATES}${pair}.astro`));
+  const m = readOrNull(path.join(root, CONCEPTS));
+  const concepts = Object.keys(m?.scenes ?? {}).flatMap((scene) => m.ids.map((id) => target(`_concepts/${id}-${scene}`, `/concepts/${id}/${scene}/`, cfg.concept_scopes[scene] ?? 'app', `design/preview/src/concepts/${id}/`)));
+  return [...states, ...concepts];
+}
+
+// Deterministic split by weight: heaviest first, each to the lightest shard so far.
+export function spread(items, shards, weight) {
+  const load = Array(shards).fill(0);
+  const place = new Map();
+  for (const item of [...items].sort((a, b) => weight(b) - weight(a) || byBytes(a.pair, b.pair))) {
+    const i = load.indexOf(Math.min(...load));
+    load[i] += weight(item);
+    place.set(item.pair, i + 1);
+  }
+  return place;
+}
+
+// The subset of JSON Schema that design/checks/schemas uses: type, const, enum, pattern, minLength, minItems, items,
+// required, properties, patternProperties and additionalProperties.
+export function validate(schema, value, at = '$', out = []) {
+  const type = Array.isArray(value) ? 'array' : value === null ? 'null' : Number.isInteger(value) ? 'integer' : typeof value;
+  const types = [].concat(schema.type ?? []);
+  if (types.length && !types.includes(type) && !(type === 'integer' && types.includes('number'))) {
+    out.push(`${at}: expected ${types.join(' or ')}, found ${type}`);
+    return out;
+  }
+  if (schema.const !== undefined && value !== schema.const) out.push(`${at}: must be ${JSON.stringify(schema.const)}`);
+  if (schema.enum && !schema.enum.includes(value)) out.push(`${at}: ${JSON.stringify(value)} is not one of ${schema.enum.join(', ')}`);
+  if (type === 'string') {
+    if (schema.pattern && !new RegExp(schema.pattern).test(value)) out.push(`${at}: ${JSON.stringify(value.slice(0, 80))} does not match ${schema.pattern}`);
+    if (value.length < (schema.minLength ?? 0)) out.push(`${at}: is empty`);
+  }
+  if (type === 'array') {
+    if (value.length < (schema.minItems ?? 0)) out.push(`${at}: needs at least ${schema.minItems} item(s)`);
+    if (schema.items) value.forEach((item, i) => validate(schema.items, item, `${at}[${i}]`, out));
+  }
+  if (type === 'object') {
+    for (const key of schema.required ?? []) if (!(key in value)) out.push(`${at}: ${key} is missing`);
+    for (const [key, item] of Object.entries(value)) {
+      const rule = schema.properties?.[key] ?? Object.entries(schema.patternProperties ?? {}).find(([re]) => new RegExp(re).test(key))?.[1] ?? schema.additionalProperties;
+      if (rule === false) out.push(`${at}: ${key} is not allowed`);
+      else if (rule && rule !== true) validate(rule, item, `${at}.${key}`, out);
+    }
+  }
+  return out;
+}
+
+const acRange = (spec) => String(spec).split(',').flatMap((part) => {
+  const [a, b = a] = part.split('-').map(Number);
+  return seq('AC-', b - a + 1, 3, a);
+});
+
+// The registry against the fixed shape of the 2.1 specification: D01 to D16, 200 criteria, K01 to K05,
+// journeys J01 to J10 and R1 to R7, release items R01 to R26 and the 30 packages. Nothing more, nothing less.
+export function specShape(reg) {
+  const out = [];
+  const bad = (code, id, message) => out.push({ code, id, message });
+  const exact = (code, label, have, want) => {
+    for (const x of want) if (!have.includes(x)) bad(code, x, `${label} ${x} is required by the 2.1 specification and is missing from the registry`);
+    for (const x of have) if (!want.includes(x)) bad(code, x, `${label} ${x} is not part of the 2.1 specification`);
+    if (new Set(have).size !== have.length) bad(code, label, `the ${label} list names something twice`);
+  };
+  const packages = reg.packages ?? {};
+  const paths = reg.journey_paths ?? {};
+  exact('GROUP_SET', 'group', reg.groups ?? [], GROUPS);
+  exact('AC_SET', 'criterion', Object.keys(reg.ac ?? {}), CRITERIA);
+  exact('FEATURE_SET', 'feature', Object.keys(reg.features ?? {}), FEATURES);
+  exact('JOURNEY_SET', 'journey', Object.keys(paths).filter((id) => id.startsWith('journey:')), JOURNEYS);
+  exact('RELEASE_SET', 'release item', Object.keys(reg.release ?? {}), RELEASE);
+  exact('PACKAGE_SET', 'package', Object.keys(packages), PACKAGES);
+  const carried = new Set(Object.values(packages).flatMap((p) => acRange(p.ac)));
+  for (const [ac, [type, lead]] of Object.entries(reg.ac ?? {})) {
+    if (!EVIDENCE.includes(type)) bad('AC_EVIDENCE', ac, `evidence type ${type} is not one of ${EVIDENCE.join(', ')}`);
+    if (!packages[lead]) bad('AC_EVIDENCE', ac, `lead package ${lead} is not a package`);
+    if (!carried.has(ac)) bad('AC_EVIDENCE', ac, 'no package carries this criterion');
+  }
+  FEATURES.forEach((k, i) => {
+    const f = reg.features?.[k];
+    if (f && !(same(f.ac, CRITERIA.slice(148 + 3 * i, 151 + 3 * i)) && f.states?.length && f.groups?.length)) bad('FEATURE_SET', k, `${k} must carry AC-${149 + 3 * i} to AC-${151 + 3 * i} with its mandatory states and entry points`);
+  });
+  for (const [id, j] of Object.entries(paths)) if (!j.groups?.length || j.groups.some((g) => !GROUPS.includes(g))) bad('JOURNEY_SET', id, 'the group path is empty or names an unknown group');
+  seq('journey:J', 10, 2).forEach((id, i) => paths[id] && paths[id].ac !== CRITERIA[189 + i] && bad('JOURNEY_SET', id, `${id} must carry ${CRITERIA[189 + i]}`));
+  RELEASE.forEach((id, i) => {
+    const r = reg.release?.[id];
+    if (r && r.ac !== CRITERIA[163 + i]) bad('RELEASE_SET', id, `${id} must carry ${CRITERIA[163 + i]}`);
+    for (const p of r?.packages ?? []) if (!packages[p]) bad('RELEASE_SET', id, `package ${p} is not a package`);
+  });
+  for (const [id, p] of Object.entries(packages)) for (const d of p.depends ?? []) if (!packages[d]) bad('PACKAGE_SET', id, `depends on ${d}, which is not a package`);
+  for (const g of GROUPS.slice(8)) if (!reg.group_routes?.[g]?.length) bad('GROUP_SET', g, `${g} has no required route`);
+  if (reg.concepts?.ids !== 3 || !same(reg.concepts.scenes, ['home', 'passport', 'approval']) || !same(reg.concepts.widths, [390, 1280])) {
+    bad('CONCEPT_SET', 'concepts', 'the comparison needs three concepts on home, passport and approval at 390 and 1280 px');
+  }
+  return out;
+}
+
+// M00.1: every screen, state, flow and criterion link of the base commit keeps its ID and its meaning, or id_map names its successor.
+// Sets are compared, not totals; the registry may grow and may not drop anything it required at the base.
+export function migrationCheck({ m, baseInv, baseReg, inv, reg, policy }) {
+  const out = [];
+  const bad = (code, id, message) => out.push({ code, id, message });
+  if (!m) return [{ code: 'MIGRATION_MISSING', id: MIGRATION, message: 'the migration map is missing or unreadable' }];
+  if (m.base?.repository !== policy.repository || m.base.repository_id !== policy.repository_id || !HEX40.test(String(m.base.sha))) bad('BASELINE_MISMATCH', 'base', 'the base must name this repository and a full commit SHA');
+  if (!baseInv || !baseReg || !inv) {
+    bad('BASELINE_UNAVAILABLE', String(m.base?.sha), 'the inventory or the registry of the base commit cannot be read, so nothing can be compared');
+    return out;
+  }
+  const live = (x) => x.screens.flatMap((s) => s.states.filter((t) => t.status !== 'not_applicable')).length;
+  const total = (x) => x.screens.flatMap((s) => s.states).length;
+  const snapshot = { screens: baseInv.screens.length, flows: baseInv.flows.length, states_pending: live(baseInv), states_not_applicable: total(baseInv) - live(baseInv), ac_linked: Object.keys(baseInv.ac_index).length, groups: Object.keys(baseInv.groups).length };
+  for (const [key, value] of Object.entries(snapshot)) if (m.snapshot?.[key] !== value) bad('BASELINE_MISMATCH', key, `the migration map records ${m.snapshot?.[key]}, the base commit has ${value}`);
+
+  const map = { screens: {}, states: {}, flows: {}, ...m.id_map };
+  const ref = (id) => map.states[id] ?? map.flows[id] ?? id.split('/').map((part, i) => (i ? part : map.screens[part] ?? part)).join('/');
+  const now = new Map(inv.screens.map((s) => [s.screen_id, s]));
+  const stateAt = (pair) => now.get(pair.split('/')[0])?.states.find((t) => t.state_id === pair.split('/')[1]);
+  for (const b of baseInv.screens) {
+    const s = now.get(ref(b.screen_id));
+    if (!s) {
+      bad('BASELINE_LOST', b.screen_id, 'a screen of the base is gone and id_map names no successor');
+      continue;
+    }
+    if (!map.screens[b.screen_id]) for (const key of ['group', 'title', 'route', 'matrix', 'channel', 'app']) if (s[key] !== b[key]) bad('ID_REUSED', b.screen_id, `${key} changed from "${b[key]}" to "${s[key]}": the ID no longer means the same screen`);
+    for (const t of b.states) {
+      const pair = `${b.screen_id}/${t.state_id}`;
+      const n = stateAt(map.states[pair] ?? `${s.screen_id}/${t.state_id}`);
+      if (!n) bad('BASELINE_LOST', pair, 'a state of the base is gone and id_map names no successor');
+      else if (!map.states[pair] && (n.kind !== t.kind || n.title !== t.title || n.reason !== t.reason || (n.status === 'not_applicable') !== (t.status === 'not_applicable'))) {
+        bad('ID_REUSED', pair, 'kind, title or applicability changed: the ID no longer means the same state');
+      }
+    }
+  }
+  for (const b of baseInv.flows) {
+    const f = inv.flows.find((x) => x.flow_id === ref(b.flow_id));
+    if (!f) {
+      bad('BASELINE_LOST', b.flow_id, 'a flow of the base is gone and id_map names no successor');
+      continue;
+    }
+    if (!map.flows[b.flow_id] && f.title !== b.title) bad('ID_REUSED', b.flow_id, 'the title changed: the ID no longer means the same flow');
+    for (const p of b.pairs) if (!f.pairs.includes(ref(p))) bad('BASELINE_LOST', b.flow_id, `step ${p} was dropped from the flow`);
+    for (const ac of b.ac) if (!f.ac.includes(ac)) bad('BASELINE_LOST', b.flow_id, `${ac} was dropped from the flow`);
+  }
+  for (const [ac, refs] of Object.entries(baseInv.ac_index)) for (const r of refs) if (!(inv.ac_index?.[ac] ?? []).includes(ref(r))) bad('BASELINE_LOST', ac, `the link to ${r} was dropped`);
+
+  const kept = (key, have, want) => {
+    for (const x of want) if (!have.includes(x)) bad('REGISTRY_WEAKENED', `${key}: ${x}`, 'the registry required this at the base commit and no longer does');
+  };
+  for (const key of ['groups', 'sections', 'standard_kinds', 'site_routes', 'hosts', 'lifecycle', 'flows', 'journeys', 'pairs', 'review_notes']) kept(key, reg[key] ?? [], baseReg[key]);
+  kept('required_sources', reg.required_sources ?? [], baseReg.required_sources.filter((x) => !(m.retired_sources ?? []).includes(x)));
+  kept('transitions', (reg.transitions ?? []).map((t) => t.join(' > ')), baseReg.transitions.map((t) => t.join(' > ')));
+  kept('ac', Object.keys(reg.ac ?? {}).filter((ac) => ['screen', 'journey'].includes(reg.ac[ac][0])), baseReg.ac);
+  for (const [sid, want] of Object.entries(baseReg.screens)) if (reg.screens?.[sid]?.route !== want.route || reg.screens[sid].matrix !== want.matrix) bad('REGISTRY_WEAKENED', `screens: ${sid}`, 'the registry no longer requires this screen with its route and matrix');
+  for (const [name, want] of Object.entries(baseReg.matrices)) if (!same(reg.matrices?.[name], want)) bad('REGISTRY_WEAKENED', `matrices: ${name}`, 'the matrix of the base commit was changed');
+  for (const [id, want] of Object.entries(baseReg.budgets ?? {})) if (!(reg.budgets?.[id]?.initial_js_gzip_bytes <= want.initial_js_gzip_bytes)) bad('REGISTRY_WEAKENED', `budgets: ${id}`, 'the budget of the base commit was dropped or raised');
+  return out;
+}
+
+// Active design inputs that still name the replaced design tooling. The migration map records the replacement and is exempt.
+export function retiredToolRefs(root, files) {
+  return files.filter((f) => (isDesign(f) || f === REGISTRY) && f !== MIGRATION && /\.(md|json|astro|tsx?|css|mjs)$/.test(f))
+    .filter((f) => /impeccable/i.test(fs.readFileSync(path.join(root, f), 'utf8')));
+}
+
+// Planned cost of the visual matrix for this commit and for the whole inventory, from the measured rates in the policy.
+export function budgetOf({ root, files, reg, inv, policy, cfg }) {
+  const b = policy.budget;
+  const per = (sid) => variantsOf(reg.matrices[reg.screens[sid]?.matrix] ?? []).length;
+  const concepts = conceptTargets(root).reduce((n, t) => n + t.variants.length, 0);
+  const tooling = 4 + 2 * reg.groups.length + concepts;
+  const rendered = files.filter((f) => f.startsWith(STATES) && f.endsWith('.astro')).map((f) => f.slice(STATES.length).split('/')[0]);
+  const live = (inv?.screens ?? []).flatMap((s) => s.states.filter((t) => t.status !== 'not_applicable').map(() => s));
+  const runs = (s) => (cfg?.matrices.includes(s.matrix) ? cfg.stages[cfg.scopes[s.mode] ?? 'app'].length : 0);
+  const conceptRuns = cfg ? hallmarkTargets({ root, files: [], reg, inv, cfg }).reduce((n, t) => n + t.stages.length, 0) : 0;
+  const modes = new Map((inv?.screens ?? []).map((s) => [s.screen_id, s]));
+  const capacity = b.timeout_minutes * 60 * b.headroom - b.setup_seconds;
+  const cost = (variants, detector) => {
+    const seconds = Math.ceil(variants * b.seconds_per_variant + detector * b.seconds_per_detector_run);
+    const shards = Math.max(1, Math.ceil(seconds / capacity));
+    return { variants, detector_runs: detector, seconds, shards, runner_minutes: Math.ceil((seconds + shards * b.setup_seconds) / 60) };
+  };
+  return {
+    capacity_seconds: capacity,
+    max_shards: b.max_shards,
+    now: cost(rendered.reduce((n, sid) => n + per(sid), 0) + tooling, rendered.reduce((n, sid) => n + (modes.has(sid) ? runs(modes.get(sid)) : 0), 0) + conceptRuns),
+    full: cost(live.reduce((n, s) => n + per(s.screen_id), 0) + tooling, live.reduce((n, s) => n + runs(s), 0) + conceptRuns),
+  };
 }
 
 function git(root) {
@@ -96,6 +313,7 @@ function git(root) {
     changed: (a, b) => list(run('diff', '--name-only', '-z', a, b)),
     isAncestor: (a, b) => quiet(() => (run('merge-base', '--is-ancestor', a, b), true), false),
     show: (sha, file) => quiet(() => run('show', `${sha}:${file}`), null),
+    filesAt: (sha, prefix) => quiet(() => list(run('ls-tree', '-r', '--name-only', '-z', sha, '--', prefix)), []),
   };
 }
 
@@ -111,6 +329,7 @@ export function github(repo, token) {
     run: (id, attempt) => get(`/repos/${repo}/actions/runs/${id}/attempts/${attempt}`),
     mainHead: async () => (await get(`/repos/${repo}/git/ref/heads/main`))?.object?.sha ?? null,
     permission: async (user) => (await get(`/repos/${repo}/collaborators/${encodeURIComponent(user)}/permission`))?.permission ?? null,
+    jobs: async (id, attempt) => (await get(`/repos/${repo}/actions/runs/${id}/attempts/${attempt}/jobs?per_page=100`))?.jobs ?? [],
     successfulRuns: async () => (await get(`/repos/${repo}/actions/workflows/ci.yml/runs?branch=main&status=success&per_page=100`))?.workflow_runs ?? [],
     artifact: async (runId, name) => {
       const found = await get(`/repos/${repo}/actions/runs/${runId}/artifacts?per_page=100&name=${encodeURIComponent(name)}`);
@@ -134,6 +353,8 @@ export function github(repo, token) {
 export function evaluate({ root, files, resultsDir }) {
   const violations = [];
   const gaps = [];
+  const notes = [];
+  const frames = { expected: 0, actual: 0 };
   const bad = (code, id, message) => violations.push({ code, id, message });
   const gap = (code, id, message) => gaps.push({ code, id, message });
   const tracked = new Set(files);
@@ -155,6 +376,8 @@ export function evaluate({ root, files, resultsDir }) {
     return {
       violations,
       gaps,
+      notes,
+      frames,
       status,
       totals: { screens: screens.length, not_applicable: notApplicable, ...tally(ids) },
       groups: Object.fromEntries(reg.groups.map((g) => [g, tally(inGroup(g))])),
@@ -172,24 +395,26 @@ export function evaluate({ root, files, resultsDir }) {
     for (const g of reg.groups) if (!text.includes(g)) gap('REVIEW_MISSING', note, `${note} has no notes for ${g}`);
   }
 
-  if (!tracked.has('design/inventory.json')) return finish();
+  if (!tracked.has(INVENTORY)) return finish();
   let inv;
   try {
-    inv = readJson(path.join(root, 'design/inventory.json'));
+    inv = readJson(path.join(root, INVENTORY));
   } catch (error) {
-    bad('INVENTORY_INVALID', 'design/inventory.json', error.message);
+    bad('INVENTORY_INVALID', INVENTORY, error.message);
     return finish();
   }
   screens = Array.isArray(inv.screens) ? inv.screens : [];
-  if (!screens.length) bad('INVENTORY_INVALID', 'design/inventory.json', 'screens is empty');
+  if (!screens.length) bad('INVENTORY_INVALID', INVENTORY, 'screens is empty');
 
   const seen = new Set();
   for (const s of screens) {
     const sid = String(s.screen_id);
-    if (!/^D0[1-8]-[A-Z0-9]+(-[A-Z0-9]+)*$/.test(sid)) bad('SCREEN_ID', sid, 'screen_id must look like D0n-NAME');
+    if (!/^D(0[1-9]|1[0-6])-[A-Z0-9]+(-[A-Z0-9]+)*$/.test(sid)) bad('SCREEN_ID', sid, 'screen_id must look like Dnn-NAME with a group from D01 to D16');
     if (seen.has(sid)) bad('SCREEN_DUPLICATE', sid, 'screen_id is used twice');
     seen.add(sid);
     if (s.group !== sid.slice(0, 3)) bad('SCREEN_FIELD', sid, 'group does not match the screen_id prefix');
+    if (!reg.groups.includes(s.group)) bad('GROUP_UNKNOWN', sid, `group ${s.group} is not in the coverage registry`);
+    for (const ac of [...(s.ac ?? []), ...(Array.isArray(s.states) ? s.states : []).flatMap((st) => st.ac ?? [])]) if (!(ac in reg.ac)) bad('AC_UNKNOWN', sid, `${ac} is not a criterion of the registry`);
     for (const key of ['route', 'title']) if (typeof s[key] !== 'string' || !s[key]) bad('SCREEN_FIELD', sid, `${key} is missing`);
     for (const key of ['roles', 'prd', 'states']) if (!Array.isArray(s[key]) || !s[key].length) bad('SCREEN_FIELD', sid, `${key} is empty`);
     for (const key of ['permissions', 'ac']) if (!Array.isArray(s[key])) bad('SCREEN_FIELD', sid, `${key} is missing`);
@@ -215,6 +440,9 @@ export function evaluate({ root, files, resultsDir }) {
       if (!Array.isArray(st.actions)) bad('STATE_FIELD', id, 'actions is missing');
       if (st.preview !== `s/${id}/`) bad('STATE_FIELD', id, 'preview must be s/{screen_id}/{state_id}/');
       if (st.check !== `evidence/results/${id}.json`) bad('STATE_FIELD', id, 'check must be evidence/results/{screen_id}/{state_id}.json');
+      if (st.feature !== undefined && !(reg.features?.[st.feature] && (st.feature_state === undefined || reg.features[st.feature].states.includes(st.feature_state)))) {
+        bad('FEATURE_UNKNOWN', id, `${st.feature}:${st.feature_state ?? ''} is not a feature state of the registry`);
+      }
       applicable += 1;
       pairs.set(id, { screen: s, state: st });
     }
@@ -234,7 +462,11 @@ export function evaluate({ root, files, resultsDir }) {
   const flows = Array.isArray(inv.flows) ? inv.flows : [];
   const flowIds = new Set(flows.map((f) => f.flow_id));
   for (const f of flows) for (const p of f.pairs ?? []) if (!pairs.has(p)) bad('LINK_BROKEN', f.flow_id, `flow step ${p} is not an applicable state`);
+  if (flowIds.size !== flows.length) bad('FLOW_DUPLICATE', 'flows', 'a flow_id is used twice');
+  for (const f of flows) for (const ac of f.ac ?? []) if (!(ac in reg.ac)) bad('AC_UNKNOWN', String(f.flow_id), `${ac} is not a criterion of the registry`);
   for (const [ac, refs] of Object.entries(inv.ac_index ?? {})) {
+    if (!(ac in reg.ac)) bad('AC_UNKNOWN', ac, `${ac} is not a criterion of the registry`);
+    if (new Set(refs).size !== refs.length) bad('LINK_DUPLICATE', ac, 'the criterion lists the same reference twice');
     for (const ref of refs) if (!pairs.has(ref) && !flowIds.has(ref) && !seen.has(ref)) bad('LINK_BROKEN', ac, `${ref} is not a state, a screen or a flow`);
   }
 
@@ -255,7 +487,32 @@ export function evaluate({ root, files, resultsDir }) {
   for (const [from, to] of reg.transitions) if (!edges.has(`${from} > ${to}`)) bad('TRANSITION_MISSING', `${from} > ${to}`, 'a required transition is not in the inventory');
   for (const f of reg.flows) if (!flowIds.has(f)) bad('FLOW_MISSING', f, 'a required flow is not in the inventory');
   for (const f of reg.journeys) if (!flows.some((x) => x.flow_id === f && x.ac?.includes('AC-081'))) bad('JOURNEY_MISSING', f, 'an AC-081 journey is not in the inventory');
-  for (const ac of reg.ac) if (!inv.ac_index?.[ac]?.length) bad('AC_UNMAPPED', ac, 'the criterion has no screen or flow');
+  // A screen or journey criterion needs something to look at; a backend or delivery criterion gets no invented page.
+  for (const [ac, [type, lead]] of Object.entries(reg.ac)) {
+    const refs = inv.ac_index?.[ac] ?? [];
+    if (['screen', 'journey'].includes(type) && !refs.length) bad('AC_UNMAPPED', ac, 'the criterion has no screen or flow');
+    else if (type === 'journey' && !refs.some((r) => flowIds.has(r))) bad('AC_UNMAPPED', ac, 'a journey criterion needs a flow');
+    const e = inv.ac_evidence?.[ac];
+    if (e?.type !== type || e.package !== lead) bad('AC_EVIDENCE', ac, `the inventory says ${e?.type ?? 'nothing'} led by ${e?.package ?? 'nobody'}, the registry requires ${type} led by ${lead}`);
+  }
+  for (const g of reg.groups) if (!screens.some((s) => s.group === g)) bad('GROUP_EMPTY', g, `group ${g} has no screen`);
+  for (const [g, required] of Object.entries(reg.group_routes ?? {})) {
+    const own = new Set(screens.filter((s) => s.group === g).flatMap((s) => String(s.route).split(', ')));
+    for (const route of required) if (!own.has(route)) bad('ROUTE_REQUIRED', route, `HALLMARK.md route ${route} has no screen in ${g}`);
+  }
+  for (const [k, f] of Object.entries(reg.features ?? {})) {
+    const own = [...pairs].filter(([, { state }]) => state.feature === k);
+    for (const name of f.states) if (!own.some(([, { state }]) => state.feature_state === name)) bad('FEATURE_STATE_MISSING', `${k}:${name}`, `${k} has no state for ${name}`);
+    for (const g of f.groups) if (!own.some(([id]) => id.startsWith(`${g}-`))) bad('FEATURE_ENTRY_MISSING', `${k}:${g}`, `${k} has no entry point in ${g}`);
+    for (const ac of f.ac) if (!own.some(([, { state }]) => state.ac?.includes(ac))) bad('FEATURE_AC', `${k}:${ac}`, `no ${k} state carries ${ac}`);
+  }
+  for (const [id, want] of Object.entries(reg.journey_paths ?? {})) {
+    const f = flows.find((x) => x.flow_id === id);
+    const walked = (f?.path ?? []).map((p) => p.slice(0, 3)).filter((g, i, a) => g !== a[i - 1]);
+    if (!same(walked, want.groups)) bad('JOURNEY_PATH', id, `the path runs ${walked.join(' > ') || 'nowhere'}, the registry requires ${want.groups.join(' > ')}`);
+    for (const p of f?.path ?? []) if (!pairs.has(p)) bad('LINK_BROKEN', id, `path step ${p} is not an applicable state`);
+    if (want.ac && !(f?.ac?.includes(want.ac) && inv.ac_index?.[want.ac]?.includes(id))) bad('JOURNEY_PATH', id, `the journey does not carry ${want.ac}`);
+  }
   for (const host of reg.hosts) {
     const steps = new Set([...pairs].filter(([id]) => id.startsWith(`D07-${host}-`)).map(([, { state }]) => state.lifecycle));
     for (const step of reg.lifecycle) if (!steps.has(step)) bad('LIFECYCLE_MISSING', `D07-${host}`, `host ${host} has no state for the lifecycle step ${step}`);
@@ -263,6 +520,70 @@ export function evaluate({ root, files, resultsDir }) {
 
   const rendered = new Set(files.filter((f) => f.startsWith(STATES) && f.endsWith('.astro')).map((f) => f.slice(STATES.length, -'.astro'.length)));
   for (const id of rendered) if (!pairs.has(id)) bad('PREVIEW_UNKNOWN', id, 'the preview renders a state that the inventory does not list as applicable');
+
+  // The expected frame set comes from the registry; what the run rendered is compared with it, never the other way round.
+  const owner = new Map();
+  const twins = (a, b) => (reg.twins ?? []).some((t) => t.includes(a) && t.includes(b));
+  const framed = (id, variants, result) => {
+    const have = new Map((result.captures ?? []).map((c) => [c.key, c]));
+    const keys = variants.map(variantKey);
+    let clean = true;
+    frames.expected += keys.length;
+    for (const key of have.keys()) if (!keys.includes(key)) bad('CAPTURE_UNEXPECTED', id, `frame ${key} is not in the matrix of the registry`);
+    for (const key of keys) {
+      const capture = have.get(key);
+      if (!capture || !capture.sha256) {
+        clean = false;
+        bad('CAPTURE_MISSING', id, `no frame for ${key}`);
+      } else {
+        frames.actual += 1;
+        const mark = `${key} ${capture.sha256}`;
+        const first = owner.get(mark);
+        if (pairs.has(id) && first && first !== id && !twins(first, id)) {
+          clean = false;
+          bad('FRAME_DUPLICATE', id, `frame ${key} is byte for byte the frame of ${first}: one page stands in for another`);
+        }
+        if (pairs.has(id)) owner.set(mark, first ?? id);
+      }
+      for (const f of capture?.findings ?? []) {
+        clean = false;
+        (HARD.includes(f.code) ? bad : gap)(f.code, id, `${key}: ${f.detail}`);
+      }
+    }
+    return clean;
+  };
+
+  // Hallmark: the render tier must have run for every stage; Floor and Reflex findings are gaps, judged Finish findings are notes for a reviewer.
+  const cfg = readOrNull(path.join(root, HALLMARK));
+  if (!cfg) bad('HALLMARK_CONFIG', HALLMARK, 'the pinned Hallmark configuration is missing or unreadable');
+  const detector = new Map(cfg ? hallmarkTargets({ root, files, reg, inv, cfg }).map((t) => [t.pair, t]) : []);
+  const detected = (pair) => {
+    const t = detector.get(pair);
+    if (!t) return true;
+    const r = readOrNull(path.join(resultsDir, '_hallmark', `${pair}.json`));
+    if (!r || r.pair !== pair || r.revision !== cfg.tool.revision) {
+      bad('HALLMARK_MISSING', pair, 'no Hallmark result from this run for the pinned revision');
+      return false;
+    }
+    let clean = true;
+    for (const stage of t.stages) {
+      const s = r.stages?.[stage];
+      if (s?.render !== 'ran') {
+        clean = false;
+        bad('HALLMARK_RENDER', pair, `${stage}: the render tier did not run (${s?.render ?? 'no result'}); a static pass alone is not accepted`);
+        continue;
+      }
+      for (const f of s.findings ?? []) {
+        const code = { FAIL: 'HALLMARK_FLOOR', REFLEX: 'HALLMARK_REFLEX', WAIVER: 'HALLMARK_WAIVER' }[f.grade];
+        if (code) {
+          clean = false;
+          gap(code, pair, `${stage}, gate ${f.gate}: ${f.evidence}`);
+        } else notes.push({ code: `HALLMARK_${f.grade}`, id: pair, message: `${stage}, gate ${f.gate}: ${f.evidence}` });
+      }
+    }
+    return clean;
+  };
+
   for (const [id, { screen, state }] of pairs) {
     status[id] = 'pending';
     if (rendered.has(id)) {
@@ -272,51 +593,50 @@ export function evaluate({ root, files, resultsDir }) {
       if (!result || result.pair !== id) bad('REPORT_MISSING', id, 'a rendered state has no result file from this run');
       else if (!variants.length) bad('MATRIX_UNKNOWN', id, 'the registry has no matrix for this screen');
       else {
-        const have = new Map((result.captures ?? []).map((c) => [c.key, c]));
-        let clean = true;
-        for (const v of variants) {
-          const key = variantKey(v);
-          const capture = have.get(key);
-          if (!capture || !capture.sha256) {
-            clean = false;
-            bad('CAPTURE_MISSING', id, `no frame for ${key}`);
-          }
-          for (const f of capture?.findings ?? []) {
-            clean = false;
-            (HARD.includes(f.code) ? bad : gap)(f.code, id, `${key}: ${f.detail}`);
-          }
-        }
+        let clean = framed(id, variants, result);
         const budget = reg.budgets?.[id]?.initial_js_gzip_bytes;
         if (budget !== undefined && !(result.initial_js_gzip_bytes <= budget)) {
           clean = false;
           gap('JS_BUDGET', id, `initial JS is ${result.initial_js_gzip_bytes} bytes gzip, the budget is ${budget}`);
         }
+        if (!detected(id)) clean = false;
         if (clean) status[id] = 'verified';
       }
     } else gap('STATE_PENDING', id, 'not rendered in the preview');
     if (RANK[state.status] > RANK[status[id]]) bad('STATUS_OVERCLAIMED', id, `the inventory says ${state.status}, this run shows ${status[id]}`);
   }
   const concepts = conceptTargets(root);
-  if (concepts.length) gap('DIRECTION_PENDING', 'concepts', 'concept explorations are still in the preview: the owner has not chosen a direction');
+  if (concepts.length) {
+    gap('DIRECTION_PENDING', 'concepts', 'concept explorations are still in the preview: the owner has not chosen a direction');
+    const scenes = readOrNull(path.join(root, CONCEPTS))?.scenes ?? {};
+    for (const scene of reg.concepts?.scenes ?? []) if (!scenes[scene]) gap('CONCEPT_SCENE_MISSING', scene, `the concept comparison has no ${scene} scene`);
+  }
   for (const t of concepts) {
     const result = readOrNull(path.join(resultsDir, `${t.pair}.json`));
     if (!result || result.pair !== t.pair) {
       bad('REPORT_MISSING', t.pair, 'a concept page has no result file from this run');
       continue;
     }
-    const have = new Map((result.captures ?? []).map((c) => [c.key, c]));
-    for (const v of t.variants) {
-      const key = variantKey(v);
-      const capture = have.get(key);
-      if (!capture || !capture.sha256) bad('CAPTURE_MISSING', t.pair, `no frame for ${key}`);
-      for (const f of capture?.findings ?? []) (HARD.includes(f.code) ? bad : gap)(f.code, t.pair, `${key}: ${f.detail}`);
+    framed(t.pair, t.variants, result);
+    detected(t.pair);
+  }
+  // Group indexes are built from the inventory; what the built page shows must be that set, and its links the rendered set.
+  for (const g of reg.groups) {
+    const page = `_preview/g-${g}`;
+    const result = readOrNull(path.join(resultsDir, `${page}.json`));
+    if (!result || result.pair !== page) {
+      bad('REPORT_MISSING', page, 'the group index has no result file from this run');
+      continue;
     }
+    const want = [...pairs.keys()].filter((id) => id.startsWith(`${g}-`)).sort(byBytes);
+    if (!same([...(result.rows ?? [])].sort(byBytes), want)) bad('INDEX_MISMATCH', page, 'the group index does not list exactly the applicable states of the inventory');
+    if (!same([...(result.links ?? [])].sort(byBytes), want.filter((id) => rendered.has(id)))) bad('INDEX_MISMATCH', page, 'the group index does not link exactly the rendered states');
   }
   return finish();
 }
 
 // Run A must be a successful candidate run of ci.yml for exactly this version and these digests.
-export async function verifyRunA({ api, policy }, a) {
+export async function verifyRunA({ api, policy, normative }, a) {
   const run = await api.run(a.run_id, a.run_attempt);
   if (!run) return ['BLOCKED', 'A_RUN_UNAVAILABLE', `run ${a.run_id} attempt ${a.run_attempt} cannot be read`];
   if (run.repository?.id !== policy.repository_id || run.path !== CI || run.event !== 'workflow_dispatch' || run.head_branch !== 'main' || run.conclusion !== 'success') {
@@ -332,11 +652,12 @@ export async function verifyRunA({ api, policy }, a) {
     return ['FAIL', 'A_MANIFEST_MISMATCH', 'the manifest of run A names another version, run or attempt'];
   }
   if (m.design_digest !== a.design_digest) return ['FAIL', 'DIGEST_MISMATCH', 'the design inputs differ from the ones run A checked'];
+  if (!same(m.normative, normative)) return ['FAIL', 'NORMATIVE_CHANGED', 'PRD.md or the rules version differs from the one run A checked: a new run A is needed'];
   return ['PASS', 'A_VERIFIED', 'run A matches'];
 }
 
 // Stage B: the owner decision in design/handoff.json, checked against git and the GitHub API.
-export async function verifyHandoff({ root, files, git: g, api, policy, designDigest, head }) {
+export async function verifyHandoff({ root, files, git: g, api, policy, designDigest, head, normative }) {
   const base = { schema_version: 1, source_sha: null, b_sha: null, head_sha: head, design_digest: designDigest, report_digest: null };
   const done = (decision, code, reason) => ({ ...base, decision, code, reason });
   if (!files.includes(HANDOFF)) return done('BLOCKED', 'HANDOFF_MISSING', `${HANDOFF} is missing: no owner decision is recorded`);
@@ -366,7 +687,7 @@ export async function verifyHandoff({ root, files, git: g, api, policy, designDi
     const record = dir && readOrNull(path.join(dir, 'approval.json'));
     if (!record) return done('BLOCKED', 'APPROVAL_UNAVAILABLE', 'the approval record is missing or has expired');
     if (HANDOFF_FIELDS.some((k) => String(record[k]) !== String(h[k]))) return done('FAIL', 'APPROVAL_MISMATCH', `${HANDOFF} differs from the recorded approval`);
-    const [decision, code, reason] = await verifyRunA({ api, policy }, h);
+    const [decision, code, reason] = await verifyRunA({ api, policy, normative }, h);
     if (decision !== 'PASS') return done(decision, code, reason);
   } catch (error) {
     return done('BLOCKED', 'EVIDENCE_UNAVAILABLE', error.message);
@@ -388,7 +709,6 @@ export function lintWorkflow(name, text) {
   return out;
 }
 
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const STRICT = ['candidate', 'design-accepted'];
 const CHECKS = {
   plan: { job: 'plan', test: (e) => (e.plan?.ok === true && e.plan.sha === e.sha) || 'plan.json is missing, failed or belongs to another commit' },
@@ -419,6 +739,16 @@ const CHECKS = {
       if (!['PASS', 'BLOCKED'].includes(decision)) return `the acceptance verdict is ${decision ?? 'missing'}`;
       return decision === 'PASS' || e.plan?.profile !== 'design-accepted' || 'profile design-accepted needs acceptance PASS';
     },
+  },
+  migration: {
+    job: 'design',
+    test: (e) => (e.manifest?.source_sha === e.sha && e.manifest.migration?.checked === true && e.manifest.migration.violations === 0)
+      || 'the comparison with the base commit did not run for this commit, or it found a lost, reused or weakened item',
+  },
+  hallmark: {
+    job: 'design',
+    test: (e) => (e.manifest?.source_sha === e.sha && HEX40.test(String(e.manifest.hallmark?.revision)) && e.manifest.shards_expected?.length > 0 && same(e.manifest.shards_expected, e.manifest.hallmark.shards_reported))
+      || 'the pinned Hallmark detector did not report from every shard for this commit',
   },
 };
 
@@ -462,7 +792,15 @@ async function plan() {
     const head = await api.mainHead();
     if (head !== sha) problem('MAIN_MOVED', `main is at ${head}, the run is on ${sha}`);
   }
-  for (const f of files) if (!allowed(policy.allowed_paths, f)) problem('PATH_FORBIDDEN', `${f} is outside the paths allowed before design acceptance (no product code yet)`);
+  for (const file of [POLICY, HALLMARK]) {
+    for (const e of validate(readJson(`${SCHEMAS}${SCHEMA_OF[file]}.schema.json`), readOrNull(file)).slice(0, 20)) problem('SCHEMA', `${file} ${e}`);
+  }
+  for (const f of files) {
+    if (pathAllowed(policy, files, f)) continue;
+    problem('PATH_FORBIDDEN', allowed(policy.after_acceptance_paths ?? [], f) ? `${f} is allowed only after commit B` : `${f} is outside the paths allowed before design acceptance (no product code yet)`);
+  }
+  const timeout = /\n  preview:\n(?:.*\n)*?    timeout-minutes: (\d+)/.exec(fs.readFileSync(DESIGN_YML, 'utf8'))?.[1];
+  if (Number(timeout) !== policy.budget?.timeout_minutes) problem('BUDGET_TIMEOUT', `the preview job is limited to ${timeout} minutes, the budget in the policy assumes ${policy.budget?.timeout_minutes}`);
   for (const f of files.filter((x) => x.startsWith('.github/workflows/'))) {
     for (const [code, message] of lintWorkflow(f, fs.readFileSync(f, 'utf8'))) problem(code, message);
   }
@@ -484,10 +822,18 @@ async function plan() {
   } catch (error) {
     pusher = `unreadable: ${error.message}`;
   }
-  const profile = manual && env.INPUT_PROFILE === 'candidate' ? 'candidate' : policy.profile;
+  // The accepted stage is derived from commit B, never written into the policy; the report job verifies that B.
+  const stage = files.includes(HANDOFF) ? 'design-accepted' : policy.profile;
+  const profile = manual && env.INPUT_PROFILE === 'candidate' ? 'candidate' : stage;
   const design = profile !== 'bootstrap';
   const rendered = files.filter((f) => f.startsWith(STATES) && f.endsWith('.astro')).length;
-  const shards = Array.from({ length: Math.min(32, Math.max(1, Math.ceil(rendered / 60))) }, (_, i) => i + 1);
+  const reg = readOrNull(REGISTRY);
+  const budget = reg && policy.budget ? budgetOf({ root, files, reg, inv: readOrNull(INVENTORY), policy, cfg: readOrNull(HALLMARK) }) : null;
+  if (!budget) problem('BUDGET_UNKNOWN', 'the registry or the budget cannot be read, so the matrix cannot be planned');
+  // shortcut: one run holds at most max_shards jobs; sequential waves with a checkpoint on one SHA are not built.
+  // Until they are, a matrix that does not fit stops the run. It is never shortened to fit.
+  else if (budget.now.shards > budget.max_shards) problem('MATRIX_TOO_LARGE', `this commit needs ${budget.now.shards} shards and one run holds ${budget.max_shards}`);
+  const shards = Array.from({ length: Math.min(budget?.now.shards ?? 1, policy.budget?.max_shards ?? 1) }, (_, i) => i + 1);
   const result = {
     schema_version: 1,
     sha,
@@ -496,6 +842,8 @@ async function plan() {
     run_attempt: Number(env.GITHUB_RUN_ATTEMPT),
     profile,
     policy_profile: policy.profile,
+    stage,
+    budget,
     baseline,
     required_checks: policy.required_checks,
     jobs: { design: { required: design, reason: design ? 'design sources are in scope' : 'profile bootstrap checks workflows and path boundaries only' } },
@@ -512,6 +860,11 @@ async function plan() {
   output('design', String(design));
   output('shards', JSON.stringify(shards));
   summary(`## Plan · ${profile}\n\n${result.ok ? 'Workflow rules and path boundaries hold.' : `**FAIL: ${problems.length} problem(s).**`} Required-check baseline: ${baseline.kind}${baseline.sha ? ` (${baseline.sha})` : ''}. ${files.length} tracked files, ${rendered} rendered states, ${shards.length} capture shard(s).\n`);
+  if (budget) {
+    summary(['| Matrix | Frames | Detector runs | Seconds | Shards | Runner minutes |', '|---|--:|--:|--:|--:|--:|',
+      ...['now', 'full'].map((k) => `| ${k === 'now' ? 'this commit' : 'whole inventory'} | ${budget[k].variants} | ${budget[k].detector_runs} | ${budget[k].seconds} | ${budget[k].shards} | ${budget[k].runner_minutes} |`),
+      `\nOne shard holds ${budget.capacity_seconds} s of work; one run holds ${budget.max_shards} shards.\n`].join('\n'));
+  }
   for (const p of problems) {
     summary(`- \`${p.code}\` ${p.message}`);
     console.error(`${p.code}: ${p.message}`);
@@ -541,12 +894,82 @@ async function report() {
   const ev = evaluate({ root, files, resultsDir: env.RESULTS_DIR });
   const bad = (code, id, message) => ev.violations.push({ code, id, message });
 
+  const reg = readJson(REGISTRY);
+  const inv = readOrNull(INVENTORY);
+  const cfg = readOrNull(HALLMARK);
+  const api = github(env.GITHUB_REPOSITORY, env.GITHUB_TOKEN);
+  ev.violations.push(...specShape(reg));
+  for (const [file, name] of Object.entries(SCHEMA_OF)) {
+    if (files.includes(file)) for (const e of validate(readJson(`${SCHEMAS}${name}.schema.json`), readOrNull(file)).slice(0, 20)) bad('SCHEMA', file, e);
+  }
+
+  // M00: the base commit is read from git; a base that cannot be read fails, it is never assumed to match.
+  const m = readOrNull(MIGRATION);
+  const base = HEX40.test(String(m?.base?.sha)) ? m.base.sha : null;
+  const atBase = (file) => JSON.parse((base && g.show(base, file)) || 'null');
+  const moved = migrationCheck({ m, baseInv: atBase(INVENTORY), baseReg: atBase(REGISTRY), inv, reg, policy });
+  for (const prefix of m?.frozen ?? []) {
+    for (const f of base ? g.filesAt(base, prefix) : []) {
+      if (!files.includes(f) || fs.readFileSync(f, 'utf8') !== g.show(base, f)) moved.push({ code: 'HISTORICAL_CHANGED', id: f, message: 'a historical file was changed or deleted; it must stay as it was at the base commit' });
+    }
+  }
+  for (const f of retiredToolRefs(root, files)) moved.push({ code: 'TOOLING_RETIRED', id: f, message: 'an active design input still names the design tooling that was replaced' });
+  ev.violations.push(...moved);
+
   const expected = JSON.parse(env.SHARDS);
+  const shardFile = (dir, n) => readOrNull(path.join(env.RESULTS_DIR, dir, `_shard-${n}.json`));
   const reported = expected.filter((n) => {
-    const shard = readOrNull(path.join(env.RESULTS_DIR, `_shard-${n}.json`));
+    const shard = shardFile('', n);
     return shard?.sha === sha && shard.shards === expected.length;
   });
-  for (const n of expected) if (!reported.includes(n)) bad('SHARD_MISSING', `shard ${n}`, 'no capture report from this shard for this commit');
+  const detected = expected.filter((n) => {
+    const shard = shardFile('_hallmark', n);
+    return shard?.sha === sha && shard.shards === expected.length && shard.revision === cfg?.tool.revision && shard.preflight?.ok === true;
+  });
+  for (const n of expected) {
+    if (!reported.includes(n)) bad('SHARD_MISSING', `shard ${n}`, 'no capture report from this shard for this commit');
+    if (!detected.includes(n)) bad('SHARD_MISSING', `hallmark shard ${n}`, 'no Hallmark report from this shard for this commit and the pinned revision');
+  }
+
+  // Plan against fact: time, queue and bytes per shard, and the rates the next plan should use.
+  let jobs = [];
+  try {
+    jobs = await api.jobs(env.GITHUB_RUN_ID, env.GITHUB_RUN_ATTEMPT);
+  } catch (error) {
+    console.error(`job timings are unavailable: ${error.message}`);
+  }
+  const between = (a, b) => (a && b ? Math.round((Date.parse(b) - Date.parse(a)) / 1000) : null);
+  const limit = policy.budget.timeout_minutes * 60 * policy.budget.headroom;
+  const rows = expected.map((n) => {
+    const c = shardFile('', n) ?? {};
+    const h = shardFile('_hallmark', n) ?? {};
+    const job = jobs.find((j) => j.name.endsWith(`preview ${n}`));
+    return {
+      shard: n, variants: c.variants ?? 0, frames: c.frames ?? 0, frame_bytes: c.bytes ?? 0, capture_seconds: c.seconds ?? null,
+      detector_runs: h.runs ?? 0, detector_seconds: h.seconds ?? null, shot_bytes: h.bytes ?? 0,
+      queue_seconds: between(job?.created_at, job?.started_at), job_seconds: between(job?.started_at, job?.completed_at),
+    };
+  });
+  for (const r of rows) {
+    if (r.job_seconds > limit) ev.gaps.push({ code: 'BUDGET_EXCEEDED', id: `shard ${r.shard}`, message: `the job took ${r.job_seconds} s; the budget is ${limit} s, ${policy.budget.headroom * 100}% of the ${policy.budget.timeout_minutes} minute limit` });
+  }
+  const sum = (key) => rows.reduce((n, r) => n + (r[key] ?? 0), 0);
+  const rate = (a, b, digits) => (sum(b) ? Number((sum(a) / sum(b)).toFixed(digits)) : null);
+  const resources = {
+    schema_version: 1,
+    source_sha: sha,
+    budget: policy.budget,
+    plan: budgetOf({ root, files, reg, inv, policy, cfg }),
+    shards: rows,
+    measured: {
+      seconds_per_variant: rate('capture_seconds', 'variants', 3),
+      seconds_per_detector_run: rate('detector_seconds', 'detector_runs', 3),
+      bytes_per_frame: rate('frame_bytes', 'frames', 0),
+      bytes_per_detector_run: rate('shot_bytes', 'detector_runs', 0),
+      longest_job_seconds: Math.max(0, ...rows.map((r) => r.job_seconds ?? 0)),
+      longest_queue_seconds: Math.max(0, ...rows.map((r) => r.queue_seconds ?? 0)),
+    },
+  };
   const selftest = readOrNull(env.SELFTEST);
   if (!(selftest?.ok === true && selftest.sha === sha && selftest.passed > 0)) bad('SELFTEST_MISSING', 'selftest', 'the negative fixtures did not pass for this commit');
   if (env.PREVIEW_ACCESS === 'withheld') {
@@ -554,9 +977,10 @@ async function report() {
   }
 
   const design = digestOf(root, files.filter(isDesign));
-  const acceptance = await verifyHandoff({ root, files, git: g, api: github(env.GITHUB_REPOSITORY, env.GITHUB_TOKEN), policy, designDigest: design.digest, head: sha });
+  const normative = normativeOf(root, files, policy);
+  const acceptance = await verifyHandoff({ root, files, git: g, api, policy, designDigest: design.digest, head: sha, normative });
   if (acceptance.decision === 'FAIL') bad(acceptance.code, HANDOFF, acceptance.reason);
-  else if (policy.profile === 'design-accepted' && acceptance.decision !== 'PASS') bad(acceptance.code, HANDOFF, `profile design-accepted needs a verified owner approval: ${acceptance.reason}`);
+  else if (profile === 'design-accepted' && acceptance.decision !== 'PASS') bad(acceptance.code, HANDOFF, `profile design-accepted needs a verified owner approval: ${acceptance.reason}`);
 
   const verdict = ev.violations.length ? 'FAIL' : ev.gaps.length ? 'INCOMPLETE' : 'COMPLETE';
   const runUrl = `${env.GITHUB_SERVER_URL}/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}/attempts/${env.GITHUB_RUN_ATTEMPT}`;
@@ -574,15 +998,23 @@ async function report() {
     verdict,
     design_digest: design.digest,
     files: design.files,
+    normative,
     tool_digest: digestOf(root, files.filter(isTool)).digest,
     evidence_digest: digestOf(root, files.filter((f) => f.startsWith('design/evidence/'))).digest,
     shards_expected: expected,
     shards_reported: reported,
     preview_access: env.PREVIEW_ACCESS,
     totals: ev.totals,
+    frames: ev.frames,
+    migration: { base_sha: base, checked: Boolean(base) && !moved.some((v) => ['MIGRATION_MISSING', 'BASELINE_UNAVAILABLE'].includes(v.code)), violations: moved.length },
+    hallmark: {
+      repository: cfg?.tool.repository ?? null, revision: cfg?.tool.revision ?? null, version: cfg?.tool.version ?? null, shards_reported: detected,
+      floor: ev.gaps.filter((x) => x.code === 'HALLMARK_FLOOR').length, reflex: ev.gaps.filter((x) => x.code === 'HALLMARK_REFLEX').length, notes: ev.notes.length,
+    },
   };
   writeJson(path.join(bundle, 'manifest.json'), manifest);
   writeJson(path.join(bundle, 'coverage.json'), { schema_version: 1, source_sha: sha, profile, verdict, ...ev });
+  writeJson(path.join(bundle, 'resources.json'), resources);
   if (selftest) writeJson(path.join(bundle, 'selftest.json'), selftest);
   if (fs.existsSync(env.RESULTS_DIR)) fs.cpSync(env.RESULTS_DIR, path.join(bundle, 'results'), { recursive: true });
   const reportDigest = digestOf(bundle, walk(bundle)).digest;
@@ -620,10 +1052,18 @@ async function report() {
     `\n${t.screens} screens, ${t.states} applicable states: ${t.verified} verified, ${t.ready} rendered but not verified, ${t.pending} pending. ${t.not_applicable} states are marked not applicable with a reason.`,
     `\nPreview and frames: ${access}.`,
     `\nOwner decision (stage B): **${acceptance.decision}** \`${acceptance.code}\` ${acceptance.reason}.`,
+    `\nMigration from \`${base}\`: ${manifest.migration.checked ? `compared, ${moved.length} lost, reused or weakened item(s)` : 'NOT compared'}. PRD.md ${normative.prd_sha256 ? `\`${normative.prd_sha256.slice(0, 12)}\`` : 'is not in the repository'}, rules ${normative.rules_version}.`,
+    `\nHallmark ${manifest.hallmark.version} at \`${manifest.hallmark.revision}\`: ${detected.length} of ${expected.length} shard(s) reported, ${manifest.hallmark.floor} Floor, ${manifest.hallmark.reflex} Reflex, ${ev.notes.length} judged note(s). Frames: ${ev.frames.actual} of ${ev.frames.expected} expected.`,
     table('By group', ev.groups),
     table('By PRD section', ev.sections),
+    '\n### Matrix cost\n',
+    '| Shard | Frames | Capture s | Detector runs | Detector s | Queue s | Job s | Frame bytes | Shot bytes |',
+    '|--:|--:|--:|--:|--:|--:|--:|--:|--:|',
+    ...rows.map((r) => `| ${r.shard} | ${r.frames} | ${r.capture_seconds} | ${r.detector_runs} | ${r.detector_seconds} | ${r.queue_seconds} | ${r.job_seconds} | ${r.frame_bytes} | ${r.shot_bytes} |`),
+    `\nMeasured: ${resources.measured.seconds_per_variant} s per frame, ${resources.measured.seconds_per_detector_run} s per detector run. Planned for the whole inventory: ${resources.plan.full.variants} frames, ${resources.plan.full.detector_runs} detector runs, ${resources.plan.full.shards} shard(s), ${resources.plan.full.runner_minutes} runner minutes. Budget per job: ${limit} s.`,
     listing('Violations', ev.violations),
     listing('Gaps', ev.gaps),
+    listing('Hallmark notes for a reviewer', ev.notes),
   ].join('\n'));
   console.log(`${headline} report_digest=${reportDigest}`);
   for (const v of ev.violations.slice(0, 100)) console.error(`${v.code} ${v.id}: ${v.message}`);
@@ -692,7 +1132,7 @@ async function approve() {
   if ((await api.permission(actor)) !== 'admin') return refuse('APPROVER_NOT_ADMIN', `${actor} does not administer this repository`);
   if (env.GITHUB_SHA !== a.source_sha || (await api.mainHead()) !== a.source_sha) return refuse('MAIN_MISMATCH', 'main no longer points to the version that run A checked');
   if (digestOf(root, git(root).files().filter(isDesign)).digest !== a.design_digest) return refuse('DIGEST_MISMATCH', 'the design inputs on main differ from design_digest');
-  const [decision, code, reason] = await verifyRunA({ api, policy }, a);
+  const [decision, code, reason] = await verifyRunA({ api, policy, normative: normativeOf(root, git(root).files(), policy) }, a);
   if (decision !== 'PASS') return refuse(code, reason);
   const record = {
     schema_version: 1,

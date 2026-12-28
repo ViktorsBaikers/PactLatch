@@ -1,0 +1,60 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "design/checks/hallmark.json",
+ "type": "object",
+ "required": ["schema_version", "tool", "browser", "genre", "matrices", "scopes", "concept_scopes", "stages", "requests"],
+ "additionalProperties": false,
+ "properties": {
+  "schema_version": {"const": 1},
+  "tool": {
+   "type": "object",
+   "required": ["repository", "revision", "version", "scripts"],
+   "additionalProperties": false,
+   "properties": {
+    "repository": {"const": "Nutlope/hallmark"},
+    "revision": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+    "version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+    "scripts": {"type": "string", "pattern": "^[a-z0-9]+(/[a-z0-9]+)*$"}
+   }
+  },
+  "browser": {
+   "type": "object",
+   "required": ["driver", "version", "chrome"],
+   "additionalProperties": false,
+   "properties": {
+    "driver": {"const": "puppeteer-core"},
+    "version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+    "chrome": {"type": "string"}
+   }
+  },
+  "genre": {"enum": [null, "editorial", "modern-minimal", "atmospheric", "playful"]},
+  "matrices": {"type": "array", "minItems": 1, "items": {"enum": ["web", "host"]}},
+  "scopes": {"type": "object", "required": ["persuade", "read", "operate"], "additionalProperties": {"enum": ["page", "app", "component"]}},
+  "concept_scopes": {"type": "object", "additionalProperties": {"enum": ["page", "app", "component"]}},
+  "stages": {
+   "type": "object",
+   "required": ["page", "app"],
+   "additionalProperties": {"type": "array", "minItems": 1, "items": {"enum": ["hero", "page"]}}
+  },
+  "requests": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": ["id", "op"],
+    "additionalProperties": false,
+    "properties": {
+     "id": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"},
+     "op": {"enum": ["list", "deal", "check", "validate"]},
+     "genre": {"enum": ["editorial", "modern-minimal", "atmospheric", "playful"]},
+     "prompt": {"type": "string", "pattern": "^[^-\\n][^\\n]{0,399}$"},
+     "n": {"type": "integer"},
+     "reroll": {"type": "integer"},
+     "axes": {"type": "string", "pattern": "^[a-z]+/[a-z-]+/[a-z-]+$"},
+     "face": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9 ]{0,59}$"},
+     "hue": {"type": "integer"},
+     "files": {"type": "array", "minItems": 1, "items": {"type": "string", "pattern": "^design/preview/src/[A-Za-z0-9_./-]+\\.(css|astro|tsx)$"}}
+    }
+   }
+  }
+ }
+}

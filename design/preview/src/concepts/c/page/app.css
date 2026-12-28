@@ -45,7 +45,7 @@
 /* What was agreed beside what is asked now, one term to a row, in the order of the rings from the rim to the centre. */
 .cmp { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .cmp th, .cmp td { padding: var(--space-sm) 0 var(--space-sm) var(--space-lg); border-bottom: var(--rule-hair) solid var(--color-rule); font-weight: 400; text-align: end; vertical-align: baseline; }
-.cmp tbody th { padding-inline-start: 0; text-align: start; overflow-wrap: anywhere; }
+.cmp tbody th { padding-inline-start: 0; text-align: start; overflow-wrap: break-word; hyphens: auto; }
 .cmp thead th { font-size: var(--text-sm); color: var(--color-muted); }
 .cmp [data-changed] td:nth-child(2) { color: var(--color-muted); text-decoration-line: line-through; }
 .cmp [data-changed] td:last-child { color: var(--color-accent); font-weight: 600; }

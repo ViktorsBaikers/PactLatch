@@ -8,7 +8,7 @@ const en = {
   description: 'PactLatch gives an AI agent one identity. Register it, connect it to services you trust and verify what happened.',
   sim: 'Demonstration',
   simNote: '{agent}, {owner} and every service here are fictional. Nothing is sent or charged.',
-  nav: { label: 'Main', passport: 'Agent passport', demo: 'Try a transaction', github: 'GitHub', language: 'Language', theme: 'Dark theme' },
+  nav: { label: 'Main', passport: 'Agent passport', demo: 'Try a transaction', github: 'GitHub', language: 'Language', theme: 'Dark', themeLabel: 'Dark theme' },
   hero: {
     head: 'One identity for every AI agent.',
     lead: 'Register your agent. Connect to services you trust. Verify what happened.',
@@ -146,7 +146,7 @@ const ru: Copy = {
   description: 'PactLatch даёт ИИ-агенту одну идентичность. Зарегистрируйте агента, подключите его к сервисам, которым доверяете, и проверьте, что произошло.',
   sim: 'Демонстрация',
   simNote: '{agent}, {owner} и все сервисы здесь вымышлены. Ничего не отправляется и не списывается.',
-  nav: { label: 'Основное', passport: 'Паспорт агента', demo: 'Попробовать операцию', github: 'GitHub', language: 'Язык', theme: 'Тёмная тема' },
+  nav: { label: 'Основное', passport: 'Паспорт агента', demo: 'Попробовать операцию', github: 'GitHub', language: 'Язык', theme: 'Тёмная', themeLabel: 'Тёмная тема' },
   hero: {
     head: 'Одна идентичность для каждого ИИ-агента.',
     lead: 'Зарегистрируйте агента. Подключайте сервисы, которым доверяете. Проверяйте, что произошло.',
@@ -283,7 +283,7 @@ const lv: Copy = {
   description: 'PactLatch piešķir MI aģentam vienu identitāti. Reģistrējiet aģentu, savienojiet to ar pakalpojumiem, kuriem uzticaties, un pārbaudiet, kas notika.',
   sim: 'Demonstrācija',
   simNote: '{agent}, {owner} un visi pakalpojumi šeit ir izdomāti. Nekas netiek nosūtīts vai iekasēts.',
-  nav: { label: 'Galvenā', passport: 'Aģenta pase', demo: 'Izmēģināt darījumu', github: 'GitHub', language: 'Valoda', theme: 'Tumšais motīvs' },
+  nav: { label: 'Galvenā', passport: 'Aģenta pase', demo: 'Izmēģināt darījumu', github: 'GitHub', language: 'Valoda', theme: 'Tumšais', themeLabel: 'Tumšais motīvs' },
   hero: {
     head: 'Viena identitāte katram MI aģentam.',
     lead: 'Reģistrējiet aģentu. Savienojiet to ar pakalpojumiem, kuriem uzticaties. Pārbaudiet, kas notika.',

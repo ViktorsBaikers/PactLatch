@@ -32,7 +32,8 @@ export default function Pass({ locale, full = false }: { locale: Locale; full?: 
   const site = siteOf(view);
   const looking = view !== 'owner';
   const fact = Object.fromEntries(passport(locale, site).map((f) => [f.key, f])) as Record<FactKey, Fact>;
-  const plate: FactKey[] = ['role', 'rights', 'status', 'publisher', 'owner', 'version'];
+  const plate: FactKey[] = ['role', 'status', 'rights'];
+  const signs: FactKey[] = ['owner', 'publisher', 'version'];
   const kept: FactKey[] = ['owner', 'id', 'instances', 'connections'];
   return (
     <figure className="sheet" data-view={looking ? 'site' : 'owner'} data-slot="passport" data-kind="product" data-alt={w.alt}>
@@ -54,12 +55,14 @@ export default function Pass({ locale, full = false }: { locale: Locale; full?: 
       </figcaption>
       <div className="plate">
         <p className="plate__who">{say(w.shown, { site: SITES[site].name })}</p>
-        <p className="plate__name">{agent.name}</p>
-        <p className="plate__link">
-          <span className="visually-hidden">{c.fields.link}: </span>
-          <span className="code bracket">{SITES[site].link}</span>
-        </p>
-        <dl className="facts">
+        <div className="plate__id">
+          <p className="plate__name">{agent.name}</p>
+          <p className="plate__link">
+            <span className="visually-hidden">{c.fields.link}: </span>
+            <span className="code bracket">{SITES[site].link}</span>
+          </p>
+        </div>
+        <dl className="facts facts--3">
           {plate.map((key) => (
             <div key={key} data-fact={key}>
               <dt>{fact[key].label}</dt>
@@ -69,6 +72,13 @@ export default function Pass({ locale, full = false }: { locale: Locale; full?: 
             </div>
           ))}
         </dl>
+        <ul className="signs">
+          {signs.map((key) => (
+            <li key={key}>
+              <Lines lines={fact[key].theirs} />
+            </li>
+          ))}
+        </ul>
       </div>
       <div className="kept" key={view}>
         <p className="kept__who">{say(w.kept, { owner })}</p>

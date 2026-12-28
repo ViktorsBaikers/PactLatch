@@ -16,7 +16,7 @@ a:hover { text-decoration-thickness: 4px; }
 
 /* The nav is the blue drum printed solid, the type knocked out to the stock. */
 .slab { background: var(--color-slab); color: var(--color-slab-ink); }
-.slab__row { display: flex; align-items: center; gap: var(--space-lg); min-height: var(--nav-height); }
+.slab__row { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-lg); min-height: var(--nav-height); }
 .slab ul { display: flex; gap: var(--space-lg); }
 .slab a { font-weight: var(--label-weight); font-size: var(--text-sm); white-space: nowrap; text-decoration-line: none; }
 .slab a:hover, .slab a[aria-current] { text-decoration-line: underline; }
@@ -26,7 +26,7 @@ a:hover { text-decoration-thickness: 4px; }
 .slab__theme { min-height: 44px; padding: 0 var(--space-sm); border: var(--rule-frame) solid var(--color-slab-ink); border-radius: var(--radius-card); background: transparent; font: var(--label-weight) var(--text-sm)/1 var(--font-body); white-space: nowrap; cursor: pointer; transition: background-color var(--dur-short) var(--ease-out), transform var(--dur-micro) var(--ease-out); }
 .slab__theme:hover, .slab__theme[aria-pressed="true"] { background: var(--color-slab-ink); color: var(--color-slab); }
 .slab__theme:active { transform: translate(1px, 1px); }
-@media (max-width: 48rem) { .slab__links { display: none; } .slab__row { gap: var(--space-md); } }
+@media (max-width: 48rem) { .slab__links { display: none; } .slab__row { column-gap: var(--space-md); } }
 
 .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 var(--space-lg); border: var(--rule-frame) solid transparent; border-radius: var(--radius-card); font: var(--display-weight) 0.9375rem/1 var(--font-display); white-space: nowrap; text-decoration-line: none; cursor: pointer; transition: background-color var(--dur-short) var(--ease-out), transform var(--dur-micro) var(--ease-out); }
 .btn:active { transform: translate(1px, 1px); }

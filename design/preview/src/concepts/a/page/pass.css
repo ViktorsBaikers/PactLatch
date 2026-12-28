@@ -11,18 +11,24 @@
 .seg__opt[data-hovered] { background: var(--color-paper-2); }
 .seg__opt[data-selected] { background: var(--color-ink); color: var(--color-paper); }
 .seg__opt[data-pressed] { transform: translate(1px, 1px); }
-.seg__opt[data-focus-visible], .seg__opt:has(:focus-visible) { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+/* The ring sits inside the option, so it is read against one surface: paper on the blue fill, blue on the stock. */
+.seg__opt[data-focus-visible], .seg__opt:has(:focus-visible) { outline: 2px solid var(--color-focus); outline-offset: -5px; }
+.seg__opt[data-selected][data-focus-visible], .seg__opt[data-selected]:has(:focus-visible) { outline-color: var(--color-paper); }
 .seg__opt[data-disabled] { opacity: 0.55; cursor: not-allowed; }
 
 /* The plate lands a hair off register: it runs past the sheet's right edge. */
 .plate { display: grid; gap: var(--space-sm); margin-inline-end: calc(-1 * var(--poke)); padding: var(--space-lg); border-radius: var(--radius-card); background: var(--color-plate); color: var(--color-plate-ink); animation: settle var(--dur-long) var(--ease-out) both; }
 @keyframes settle { from { transform: translate(10px, 12px); } }
+.plate__id { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-xs) var(--space-lg); }
 .plate__name { font: var(--display-weight) var(--text-display)/0.92 var(--font-display); letter-spacing: var(--tracking-display); }
 .plate__link { font-size: var(--text-2xl); line-height: 1.1; }
 .bracket::before { content: "["; content: "[" / ""; margin-inline-end: 0.3em; }
 .bracket::after { content: "]"; content: "]" / ""; margin-inline-start: 0.3em; }
 .facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-sm) var(--space-lg); }
-.facts dd { display: grid; gap: var(--space-2xs); justify-items: start; }
+.facts--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.facts dd { display: grid; justify-items: start; line-height: 1.4; }
+.signs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs) var(--space-md); padding-top: var(--space-xs); }
+.signs li { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); }
 .plate .facts { margin-top: var(--space-xs); padding-top: var(--space-sm); border-top: var(--rule-frame) solid var(--color-plate-ink); }
 .stamp { display: inline-flex; align-items: center; min-height: 28px; padding: var(--space-2xs) var(--space-xs); border: var(--rule-frame) solid currentColor; border-radius: var(--radius-card); font: var(--label-weight) var(--text-sm)/1.2 var(--font-body); }
 .plate .stamp[data-sign="ok"] { border-color: var(--color-plate-ink); background: var(--color-plate-ink); color: var(--color-plate); }
@@ -33,4 +39,4 @@
 @keyframes ink { from { opacity: 0.4; } }
 .note { color: var(--color-muted); }
 .blank { display: block; width: 100%; padding-bottom: var(--space-2xs); border-bottom: var(--rule-frame) dashed var(--color-rule); color: var(--color-muted); font-size: var(--text-sm); }
-@media (max-width: 40rem) { .sheet { --poke: var(--space-lg); padding: var(--space-md); } .plate { padding: var(--space-md); } .seg { width: 100%; } .seg__opt { flex: 1; justify-content: center; } }
+@media (max-width: 40rem) { .sheet { --poke: var(--space-lg); padding: var(--space-md); } .plate { padding: var(--space-md); } .seg { width: 100%; } .seg__opt { flex: 1; justify-content: center; white-space: normal; text-align: center; } .facts--3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

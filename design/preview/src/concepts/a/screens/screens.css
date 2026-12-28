@@ -15,7 +15,7 @@ a { text-decoration-color: var(--color-accent); text-decoration-thickness: 2px; 
 .btn { position: relative; font: var(--label-weight) 0.9375rem/1 var(--font-body); }
 .btn::after { content: ""; position: absolute; inset: calc(-1 * var(--space-2xs)) 0; }
 
-.screen { display: grid; gap: var(--space-lg); align-content: start; min-height: calc(100svh - var(--nav-height)); padding-block: var(--space-xl) var(--space-3xl); }
+.screen { display: grid; gap: var(--space-lg); align-content: start; min-height: calc(var(--screen, 100svh) - var(--nav-height)); padding-block: var(--space-xl) var(--space-3xl); }
 .screen h1 { font-size: var(--text-2xl); line-height: 1.1; }
 .screen h2 { line-height: 1.15; }
 .screen h2.plate__who, .screen h2.kept__who { letter-spacing: 0; }

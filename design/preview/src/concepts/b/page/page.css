@@ -9,7 +9,7 @@
 @import url("./pass.css");
 
 /* Index hero: the head sits small above the instrument, which fills the rest of the first screen. */
-.hero { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-lg); min-height: calc(100svh - var(--nav-height)); padding-block: var(--space-lg) var(--space-xl); align-content: start; }
+.hero { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-lg); min-height: calc(var(--screen, 100svh) - var(--nav-height)); padding-block: var(--space-lg) var(--space-xl); align-content: start; }
 .hero__head { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap-columns); align-items: end; }
 .hero h1 { font-size: var(--text-display-s); }
 .hero__side { display: grid; gap: var(--space-md); }

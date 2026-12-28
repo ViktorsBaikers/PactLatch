@@ -5,7 +5,6 @@
 
 .tag { display: inline-flex; align-items: center; min-height: 28px; padding: 0 var(--space-sm); border: var(--rule-hair) solid currentColor; border-radius: var(--radius-pill); font-weight: var(--label-weight); font-size: var(--text-sm); line-height: 1.2; }
 .tag[data-sign="open"] { border-style: dashed; }
-.tag[data-sign="off"] { text-decoration-line: line-through; }
 .held .tag[data-sign="ok"] { border-color: var(--color-field-ink); background: var(--color-field-ink); color: var(--color-field); }
 .board .tag[data-sign="ok"] { border-color: var(--color-ink); background: var(--color-ink); color: var(--color-paper); }
 .redact { display: block; width: 100%; max-width: 12rem; height: 1.25rem; background: var(--color-field-deep); }
@@ -63,7 +62,7 @@ button.latch:disabled, button.latch[aria-disabled="true"] { cursor: not-allowed;
 .svc__rights { display: grid; gap: var(--space-2xs); font-size: var(--text-sm); color: var(--color-ink-2); }
 .svc__rights li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs) var(--space-xs); }
 .svc .note { font-size: var(--text-sm); color: var(--color-muted); }
-.svc[data-latch="off"] .svc__link { text-decoration: line-through 2px; color: var(--color-muted); }
+.svc[data-latch="off"]:not([data-wait]) .svc__link { text-decoration: line-through 2px; color: var(--color-muted); }
 .svc__unseen { display: grid; gap: var(--space-xs); width: 100%; padding-top: var(--space-xl); font-size: var(--text-sm); color: var(--color-muted); }
 
 @media (max-width: 60rem) {

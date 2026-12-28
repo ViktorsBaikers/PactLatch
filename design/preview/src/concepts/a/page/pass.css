@@ -12,8 +12,8 @@
 .seg__opt[data-selected] { background: var(--color-ink); color: var(--color-paper); }
 .seg__opt[data-pressed] { transform: translate(1px, 1px); }
 /* The ring sits inside the option, so it is read against one surface: paper on the blue fill, blue on the stock. */
-.seg__opt[data-focus-visible], .seg__opt:has(:focus-visible) { outline: 2px solid var(--color-focus); outline-offset: -5px; }
-.seg__opt[data-selected][data-focus-visible], .seg__opt[data-selected]:has(:focus-visible) { outline-color: var(--color-paper); }
+.seg__opt:has(:focus-visible) { outline: 2px solid var(--color-focus); outline-offset: -5px; }
+.seg__opt[data-selected]:has(:focus-visible) { outline-color: var(--color-paper); }
 .seg__opt[data-disabled] { opacity: 0.55; cursor: not-allowed; }
 /* React Aria's hidden radio input would take the global ring although nobody sees it; the ring people see is the option's. */
 .seg__opt input { outline: none; }

@@ -94,6 +94,8 @@ for (const t of targets) {
       // A group index is checked by what it lists and links; its frame is one viewport, not a page of a thousand rows.
       const whole = !t.pair.startsWith('_preview/g-');
       const size = page.viewportSize();
+      // A block sized to the screen reads var(--screen, 100svh), so it keeps its first-screen height when the viewport grows to the page.
+      if (whole) await page.evaluate((h) => document.documentElement.style.setProperty('--screen', `${h}px`), size.height);
       if (whole) await page.setViewportSize({ width: size.width, height: Math.max(size.height, await page.evaluate(() => document.documentElement.scrollHeight)) });
       const png = await page.screenshot({ fullPage: whole });
       frame = `${t.pair}/${key}.png`;

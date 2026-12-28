@@ -17,7 +17,7 @@ export function PassView({ locale, view, go, access = 'on', full = false }: { lo
   const count = (held: Held) => facts.filter((f) => f.held === held).length;
   const rows = facts
     .filter((f) => f.key !== 'id')
-    .map((f) => ({ key: f.key, label: f.label, held: f.held, mine: <Lines lines={f.mine} />, theirs: f.theirs.length ? <Lines lines={f.theirs} /> : <span className="none">{c.withheld}</span> }));
+    .map((f) => ({ key: f.key, label: f.label, held: f.held, mine: f.mine.length ? <Lines lines={f.mine} /> : <span className="none">{c.signs.none}</span>, theirs: f.theirs.length ? <Lines lines={f.theirs} /> : <span className="none">{c.withheld}</span> }));
   return (
     <figure className="pair" data-side={view === 'owner' ? 'owner' : 'site'} data-slot="passport" data-kind="product" data-alt={w.alt}>
       <figcaption className="pair__top">

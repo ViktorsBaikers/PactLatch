@@ -12,7 +12,7 @@
 :root { --text-display: clamp(3rem, 6vw + 1rem, 6.5rem); }
 :root:lang(ru) { --text-display: clamp(2.5rem, 5vw + 1rem, 5.5rem); }
 
-.hero { min-height: calc(100svh - var(--nav-height)); }
+.hero { min-height: calc(var(--screen, 100svh) - var(--nav-height)); }
 .hero__actions { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
 .hero__try { font-weight: var(--label-weight); }
 .hero .lead { max-width: 36ch; }

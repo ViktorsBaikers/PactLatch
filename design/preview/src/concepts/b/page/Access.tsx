@@ -95,7 +95,7 @@ export function Connections({ locale, access, go, view = 'owner', full = false }
       </figcaption>
       {mine && (
         <div className="pair__readings">
-          <Reading of="owner" who={owner} value={String(off.length)} what={c.access.off} />
+          <Reading of="owner" who={owner} value={String(SITE_IDS.length - off.length)} what={c.access.on} />
           <Reading of="site" who={c.fields.connections} value={String(off.filter((id) => !waiting(id)).length)} what={c.states.confirmed} />
         </div>
       )}

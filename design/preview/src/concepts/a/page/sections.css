@@ -27,7 +27,7 @@
 .deal { margin-top: var(--section-gap); padding-block: var(--space-3xl); }
 .deal__grid { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--space-xl) var(--gap-columns); align-items: center; }
 .price { display: grid; gap: var(--space-md); justify-items: start; }
-.price__was, .price__now { display: grid; gap: var(--space-xs); font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--tracking-display); line-height: 1; white-space: nowrap; }
+.price__was, .price__now { display: grid; gap: var(--space-xs); font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--tracking-display); line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .price__was { font-size: var(--text-3xl); }
 .price__was s { text-decoration-thickness: 0.08em; }
 .price__now { padding: var(--space-lg) var(--space-xl); font-size: var(--text-display-s); }

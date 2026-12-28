@@ -26,7 +26,7 @@ export default function Stop({ locale }: { locale: Locale }) {
           const s = SITES[id];
           const latch = latches[id];
           return (
-            <li key={id} data-latch={latch}>
+            <li key={id} data-latch={latch} data-wait={(latch === 'off' && s.revoked === 'waiting') || undefined}>
               <span className="stop__name">{s.name}</span>
               <span className="stop__link code">{s.link}</span>
               <span className="stop__state">

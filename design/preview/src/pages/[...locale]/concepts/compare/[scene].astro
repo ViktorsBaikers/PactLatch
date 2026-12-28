@@ -58,9 +58,12 @@ const here = (to: Locale, other: Scene) => `${to === 'en' ? '' : `/${to}`}/conce
       fit();
       addEventListener('resize', fit);
       for (const frame of document.querySelectorAll('iframe')) {
-        frame.style.height = `${width < 600 ? 844 : 800}px`;
+        const screen = width < 600 ? 844 : 800;
+        frame.style.height = `${screen}px`;
         const size = () => (frame.style.height = `${frame.contentDocument.documentElement.scrollHeight}px`);
         frame.addEventListener('load', () => {
+          // A frame grows to its page, so 100svh would grow with it: the concepts read their first-screen height from --screen.
+          frame.contentDocument.documentElement.style.setProperty('--screen', `${screen}px`);
           size();
           new ResizeObserver(size).observe(frame.contentDocument.body);
         });

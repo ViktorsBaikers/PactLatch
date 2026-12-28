@@ -122,7 +122,7 @@ export default function Stage({ locale, full = false, children }: { locale: Loca
                 </div>
               );
             return (
-              <div key={id} className="svc" data-latch={latch}>
+              <div key={id} className="svc" data-latch={latch} data-wait={(latch === 'off' && s.revoked === 'waiting') || undefined}>
                 {/* Ending access is final, so a lifted latch stays lifted and keeps the keyboard focus; Start over is the demonstration's way back. */}
                 <button type="button" role="switch" aria-checked={live} aria-disabled={!live || undefined} disabled={looking} className="latch" data-open={!live || undefined} data-foreign={looking || undefined} onClick={() => live && set(id, 'off')}>
                   <span className="latch__bolt" aria-hidden="true" />
@@ -157,7 +157,7 @@ export default function Stage({ locale, full = false, children }: { locale: Loca
                 )}
                 {full && (
                   <p className="svc__after" aria-live="polite">
-                    {latch === 'paused' ? say(c.access.paused, { site: s.name, link: s.link }) : latch === 'off' ? say(c.access.revoked, { link: s.link }) : ''}
+                    {latch === 'paused' ? say(c.access.paused, { site: s.name, link: s.link }) : latch === 'off' && s.revoked === 'confirmed' ? say(c.access.revoked, { link: s.link }) : ''}
                   </p>
                 )}
                 {stops && live && (

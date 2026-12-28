@@ -1,0 +1,55 @@
+---
+import '@fontsource-variable/science-gothic/wdth.css';
+import '@fontsource-variable/sometype-mono/wght.css';
+import './page.css';
+import { copy } from '../../shared/copy';
+import { REPOSITORY, href, localeLinks, type Locale } from '../../shared/fixture';
+import Stage from './Stage.tsx';
+
+interface Props {
+  locale: Locale;
+}
+const { locale } = Astro.props;
+const c = copy(locale);
+---
+
+<a class="skip" href="#main">{c.skip}</a>
+<header class="top">
+  <div class="container top__row">
+    <a class="wordmark" href={href(locale, 'c', 'home')}>{c.brand}</a>
+    <nav class="top__links" aria-label={c.nav.label}>
+      <ul>
+        <li><a href={href(locale, 'c', 'passport')}>{c.nav.passport}</a></li>
+        <li><a href={href(locale, 'c', 'approval')}>{c.nav.demo}</a></li>
+        <li><a href={REPOSITORY}>{c.nav.github}</a></li>
+      </ul>
+    </nav>
+    <nav class="top__lang" aria-label={c.nav.language}>
+      <ul>
+        {
+          localeLinks('c', 'home').map((to) => (
+            <li>
+              <a href={to.href} hreflang={to.locale} title={to.name} aria-current={to.locale === locale ? 'page' : undefined}>
+                {to.code}
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </nav>
+    <button class="top__theme" type="button" data-theme-toggle aria-pressed="false">{c.nav.theme}</button>
+  </div>
+</header>
+<main id="main">
+  <section class="hero">
+    <Stage client:load locale={locale}>
+      <h1>{c.hero.head}</h1>
+      <p class="lead">{c.hero.lead}</p>
+      <div class="hero__actions">
+        <a class="btn btn--primary" href={href(locale, 'c', 'passport')}>{c.hero.register}</a>
+        <a class="btn" href={href(locale, 'c', 'passport', 'view=forum')}>{c.hero.signin}</a>
+      </div>
+      <p class="hero__try"><a href={href(locale, 'c', 'approval')}>{c.hero.demo}</a></p>
+    </Stage>
+  </section>
+</main>

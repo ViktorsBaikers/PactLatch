@@ -1,0 +1,62 @@
+---
+import '@fontsource-variable/wix-madefor-display/wght.css';
+import '@fontsource-variable/literata/opsz.css';
+import '@fontsource/courier-prime/400.css';
+import './page.css';
+import { copy } from '../../shared/copy';
+import { REPOSITORY, href, localeLinks, type Locale } from '../../shared/fixture';
+import { words } from '../words';
+import Pass from './Pass.tsx';
+
+interface Props {
+  locale: Locale;
+}
+const { locale } = Astro.props;
+const c = copy(locale);
+const w = words(locale);
+const [before, after] = c.hero.head.split(w.focal);
+---
+
+<a class="skip" href="#main">{c.skip}</a>
+<header class="slab">
+  <div class="container slab__row">
+    <a class="wordmark" href={href(locale, 'a', 'home')}>{c.brand}</a>
+    <nav class="slab__links" aria-label={c.nav.label}>
+      <ul>
+        <li><a href={href(locale, 'a', 'passport')}>{c.nav.passport}</a></li>
+        <li><a href={href(locale, 'a', 'approval')}>{c.nav.demo}</a></li>
+        <li><a href={REPOSITORY}>{c.nav.github}</a></li>
+      </ul>
+    </nav>
+    <nav class="slab__lang" aria-label={c.nav.language}>
+      <ul>
+        {
+          localeLinks('a', 'home').map((to) => (
+            <li>
+              <a href={to.href} hreflang={to.locale} title={to.name} aria-current={to.locale === locale ? 'page' : undefined}>
+                {to.code}
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </nav>
+    <button class="slab__theme" type="button" data-theme-toggle aria-pressed="false">{c.nav.theme}</button>
+  </div>
+</header>
+<main id="main">
+  <section class="hero">
+    <div class="container hero__grid">
+      <div class="hero__text">
+        <h1>{before}<span class="misreg" data-text={w.focal}>{w.focal}</span>{after}</h1>
+        <p class="lead">{c.hero.lead}</p>
+        <div class="hero__actions">
+          <a class="btn btn--primary" href={href(locale, 'a', 'passport')}>{c.hero.register}</a>
+          <a class="btn btn--quiet" href={href(locale, 'a', 'passport', 'view=forum')}>{c.hero.signin}</a>
+        </div>
+        <p class="hero__try"><a href={href(locale, 'a', 'approval')}>{c.hero.demo}</a></p>
+      </div>
+      <Pass client:load locale={locale} />
+    </div>
+  </section>
+</main>

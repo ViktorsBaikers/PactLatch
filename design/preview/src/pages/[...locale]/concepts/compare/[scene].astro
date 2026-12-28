@@ -3,13 +3,13 @@ import Layout from '../../../../concepts/shared/Layout.astro';
 import { CONCEPTS, LOCALES, href, type Locale, type Scene } from '../../../../concepts/shared/fixture';
 
 export function getStaticPaths() {
-  return LOCALES.flatMap((locale) => ['home', 'approval'].map((scene) => ({ params: { locale: locale === 'en' ? undefined : locale, scene } })));
+  return LOCALES.flatMap((locale) => ['home'].map((scene) => ({ params: { locale: locale === 'en' ? undefined : locale, scene } })));
 }
 
 const scene = Astro.params.scene as Scene;
 const locale = (Astro.params.locale ?? 'en') as Locale;
-const names = { a: 'A · Receipt', b: 'B · Version comparison', c: 'C · Read-back' };
-const state = scene === 'home' ? { name: 'demo', values: ['agreed', 'changed', 'declined'] } : { name: 'step', values: ['notice', 'review', 'approved', 'declined'] };
+const names = { a: 'A · Editorial', b: 'B · Comparison instrument', c: 'C · Authored' };
+const state = { home: { name: 'view', values: ['owner', 'site'] }, passport: { name: 'view', values: ['owner', 'forum', 'hotel'] }, approval: { name: 'step', values: ['notice', 'review', 'approved', 'declined'] } }[scene];
 const here = (to: Locale, other: Scene) => `${to === 'en' ? '' : `/${to}`}/concepts/compare/${other}/`;
 ---
 
@@ -18,7 +18,7 @@ const here = (to: Locale, other: Scene) => `${to === 'en' ? '' : `/${to}`}/conce
     <h1>Concepts side by side: {scene}</h1>
     <p>The same fixture in three directions. Synthetic data. The choice belongs to the owner; nothing here is accepted design.</p>
     <p>
-      {(['home', 'approval'] as Scene[]).map((other) => <a href={here(locale, other)} aria-current={other === scene ? 'page' : undefined}>{other}</a>)}
+      {(['home'] as Scene[]).map((other) => <a href={here(locale, other)} aria-current={other === scene ? 'page' : undefined}>{other}</a>)}
       {LOCALES.map((to) => <a href={here(to, scene)} aria-current={to === locale ? 'page' : undefined}>{to.toUpperCase()}</a>)}
     </p>
     <form method="get">

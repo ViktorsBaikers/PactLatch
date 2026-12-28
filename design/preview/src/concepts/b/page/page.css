@@ -1,0 +1,47 @@
+/* Hallmark · shape: Workbench · genre: modern-minimal · theme: Console (deal 2/3, seed pactlatch-open-source-instrument-comparing-5238·2e6d4579·2026-12-28·r0) · job: sign up · draw: by hand, the remote adapter has no draw
+ * hero: Index · nav: edge-aligned · footer: colophon block · imagery: the product built in the hero slot, no photographs · signature: the split row, a fact set once where owner and site agree and forked in two where they differ, under the two identifiers set as readings
+ * axes: dark/grotesk-sans/chromatic-amber · posture: restrained · console: paper in light mode, graphite in dark mode · modes: light+dark · contrast: pass · fold: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S5 R4 V4 · weakest: V, the panel is quiet by design, so the two identifiers are set at reading size to give the first screen one loud thing */
+/* Hallmark · note: Host Grotesk and Atkinson Hyperlegible Mono have no Cyrillic, so reading is set in Golos Text 400 and 500 and measured values in Martian Mono, both with Latin, Latvian and Cyrillic. Amber is the person (the owner), cool is the instrument (the site). */
+@import url("./tokens.css");
+@import url("./base.css");
+@import url("./pass.css");
+
+h1, h2, h3 { line-height: 1.04; }
+body { color: var(--color-ink-2); }
+h1, h2, h3 { color: var(--color-ink); }
+a { text-decoration-color: var(--color-rule-2); }
+a:hover { color: var(--color-person); }
+
+.bar { border-bottom: var(--rule-hair) solid var(--color-rule); }
+.bar__row { display: flex; align-items: center; gap: var(--space-lg); min-height: var(--nav-height); }
+.bar ul { display: flex; gap: var(--space-lg); }
+.bar a { font-weight: var(--label-weight); font-size: var(--text-sm); white-space: nowrap; text-decoration-line: none; color: var(--color-ink-2); }
+.bar a:hover, .bar a[aria-current] { color: var(--color-ink); text-decoration-line: underline; }
+.bar .wordmark { margin-inline-end: auto; font-size: var(--text-lg); letter-spacing: var(--tracking-display); color: var(--color-ink); }
+.bar__lang ul { gap: var(--space-sm); }
+.bar__theme { min-height: 44px; padding: 0 var(--space-sm); border: var(--rule-hair) solid var(--color-rule-2); border-radius: var(--radius-pill); background: var(--color-paper-2); font: var(--label-weight) var(--text-sm)/1 var(--font-body); white-space: nowrap; cursor: pointer; transition: background-color var(--dur-short) var(--ease-out); }
+.bar__theme:hover, .bar__theme[aria-pressed="true"] { background: var(--color-paper-3); }
+.bar__theme:active { background: var(--color-rule); }
+@media (max-width: 48rem) { .bar__links { display: none; } .bar__row { gap: var(--space-md); } }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 var(--space-md); border: var(--rule-hair) solid var(--color-rule-2); border-radius: var(--radius-pill); background: var(--color-paper-2); color: var(--color-ink); font: var(--label-weight) var(--text-md)/1 var(--font-body); white-space: nowrap; text-decoration-line: none; cursor: pointer; transition: background-color var(--dur-short) var(--ease-out); }
+.btn:hover { background: var(--color-paper-3); color: var(--color-ink); }
+.btn:active { background: var(--color-rule); }
+.btn:disabled, .btn[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
+.btn--primary { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-accent-ink); }
+.btn--primary:hover, .btn--primary:active { background: var(--color-accent-soft); color: var(--color-ink); }
+
+/* Index hero: the head sits small above the instrument, which fills the rest of the first screen. */
+.hero { display: grid; gap: var(--space-xl); min-height: calc(100svh - var(--nav-height)); padding-block: var(--space-xl) var(--space-2xl); align-content: start; }
+.hero__head { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--gap-columns); align-items: end; }
+.hero h1 { font-size: var(--text-display-s); }
+.hero__side { display: grid; gap: var(--space-md); }
+.hero .lead { font-size: var(--text-lg); color: var(--color-ink-2); }
+.hero__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); }
+.hero__try { margin-inline-start: var(--space-xs); font-weight: var(--label-weight); color: var(--color-ink); white-space: nowrap; }
+@media (max-width: 60rem) {
+  .hero { min-height: 0; gap: var(--space-lg); padding-block: var(--space-lg) var(--space-2xl); }
+  .hero__head { grid-template-columns: minmax(0, 1fr); gap: var(--space-md); }
+}
+@media (max-width: 40rem) { .hero__actions { display: grid; } .hero__try { margin-inline-start: 0; padding-block: var(--space-sm); } }

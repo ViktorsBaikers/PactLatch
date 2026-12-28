@@ -1,0 +1,39 @@
+/* Hallmark · theme: custom · idea: "A line runs through every screen: the agent and its owner above it, each service below it, and one latch on the line for each service." · vibe: "passport red, bone paper, one working latch" · job: sign up
+ * paper: bone oklch(95.5% 0.014 85) · field: passport red oklch(33% 0.115 18), the colour of the cover the owner's side is kept behind · accent: the field itself, no second hue · faces: Science Gothic at three widths (condensed for heads, wide for the agent's name, regular for reading) and Sometype Mono for identifiers only
+ * hero: the head and the agent's record on the red field, the line under them, three services below the line, each with its latch · nav: edge-aligned on the field · footer: statement · imagery: the product built, no photographs · signature: the latch on the line, a working switch that ends one service's access
+ * axes: light/display-condensed/chromatic-red · posture: committed, the red field carries the owner's side on every screen · modes: light+dark · contrast: pass · fold: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E5 S5 R3 V5 · weakest: R, four columns under the line become one long column on a phone, so each service there gets its own line and latch */
+@import url("./tokens.css");
+@import url("./base.css");
+@import url("./stage.css");
+
+:root { --text-display: clamp(3rem, 6vw + 1rem, 6.5rem); }
+:root:lang(ru) { --text-display: clamp(2.5rem, 5vw + 1rem, 5.5rem); }
+h1, h2 { font-stretch: var(--stretch-tight); text-transform: uppercase; line-height: 0.9; }
+a { text-decoration-thickness: 2px; }
+
+.top { background: var(--color-field); color: var(--color-field-ink); }
+.top__row { display: flex; align-items: center; gap: var(--space-lg); min-height: var(--nav-height); }
+.top ul { display: flex; gap: var(--space-lg); }
+.top a { font-weight: var(--label-weight); font-size: var(--text-sm); white-space: nowrap; text-decoration-line: none; }
+.top a:hover, .top a[aria-current] { text-decoration-line: underline; }
+.top :focus-visible, .held :focus-visible { outline-color: var(--color-field-ink); }
+.top .wordmark { margin-inline-end: auto; font-size: var(--text-xl); font-weight: var(--display-weight); font-stretch: 125%; letter-spacing: var(--tracking-display); }
+.top__lang ul { gap: var(--space-sm); }
+.top__theme { min-height: 44px; padding: 0 var(--space-md); border: 2px solid var(--color-field-ink); border-radius: var(--radius-pill); background: transparent; font: var(--label-weight) var(--text-sm)/1 var(--font-body); white-space: nowrap; cursor: pointer; transition: background-color var(--dur-short) var(--ease-out); }
+.top__theme:hover, .top__theme[aria-pressed="true"] { background: var(--color-field-ink); color: var(--color-field); }
+.top__theme:active { background: var(--color-field-muted); color: var(--color-field); }
+@media (max-width: 48rem) { .top__links { display: none; } .top__row { gap: var(--space-md); } }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 var(--space-lg); border: 2px solid var(--color-field-ink); border-radius: var(--radius-pill); color: var(--color-field-ink); font: var(--label-weight) var(--text-md)/1 var(--font-body); white-space: nowrap; text-decoration-line: none; cursor: pointer; transition: background-color var(--dur-short) var(--ease-out), transform var(--dur-micro) var(--ease-out); }
+.btn:hover { background: var(--color-field-deep); }
+.btn:active { transform: translateY(1px); }
+.btn:disabled, .btn[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; transform: none; }
+.btn--primary { background: var(--color-field-ink); color: var(--color-field); }
+.btn--primary:hover { background: var(--color-field-muted); }
+
+.hero { min-height: calc(100svh - var(--nav-height)); }
+.hero__actions { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
+.hero__try { font-weight: var(--label-weight); }
+.hero .lead { max-width: 36ch; }
+@media (max-width: 40rem) { .hero__actions { display: grid; width: 100%; } }

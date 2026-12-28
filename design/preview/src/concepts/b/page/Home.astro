@@ -1,0 +1,60 @@
+---
+import '@fontsource-variable/golos-text/wght.css';
+import '@fontsource-variable/martian-mono/wdth.css';
+import './page.css';
+import { copy } from '../../shared/copy';
+import { REPOSITORY, href, localeLinks, type Locale } from '../../shared/fixture';
+import Pass from './Pass.tsx';
+
+interface Props {
+  locale: Locale;
+}
+const { locale } = Astro.props;
+const c = copy(locale);
+---
+
+<a class="skip" href="#main">{c.skip}</a>
+<header class="bar">
+  <div class="container bar__row">
+    <a class="wordmark" href={href(locale, 'b', 'home')}>{c.brand}</a>
+    <nav class="bar__links" aria-label={c.nav.label}>
+      <ul>
+        <li><a href={href(locale, 'b', 'passport')}>{c.nav.passport}</a></li>
+        <li><a href={href(locale, 'b', 'approval')}>{c.nav.demo}</a></li>
+        <li><a href={REPOSITORY}>{c.nav.github}</a></li>
+      </ul>
+    </nav>
+    <nav class="bar__lang" aria-label={c.nav.language}>
+      <ul>
+        {
+          localeLinks('b', 'home').map((to) => (
+            <li>
+              <a href={to.href} hreflang={to.locale} title={to.name} aria-current={to.locale === locale ? 'page' : undefined}>
+                {to.code}
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </nav>
+    <button class="bar__theme" type="button" data-theme-toggle aria-pressed="false">{c.nav.theme}</button>
+  </div>
+</header>
+<main id="main">
+  <section class="hero">
+    <div class="container hero__head">
+      <h1>{c.hero.head}</h1>
+      <div class="hero__side">
+        <p class="lead">{c.hero.lead}</p>
+        <div class="hero__actions">
+          <a class="btn btn--primary" href={href(locale, 'b', 'passport')}>{c.hero.register}</a>
+          <a class="btn" href={href(locale, 'b', 'passport', 'view=forum')}>{c.hero.signin}</a>
+          <a class="hero__try" href={href(locale, 'b', 'approval')}>{c.hero.demo}</a>
+        </div>
+      </div>
+    </div>
+    <div class="container">
+      <Pass client:load locale={locale} />
+    </div>
+  </section>
+</main>

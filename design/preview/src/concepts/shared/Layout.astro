@@ -3,8 +3,9 @@ interface Props {
   pair: string;
   title: string;
   locale: string;
+  description?: string;
 }
-const { pair, title, locale } = Astro.props;
+const { pair, title, locale, description } = Astro.props;
 ---
 
 <!doctype html>
@@ -14,6 +15,7 @@ const { pair, title, locale } = Astro.props;
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex, nofollow" />
     <meta name="pactlatch:pair" content={pair} />
+    {description && <meta name="description" content={description} />}
     <link rel="icon" href="data:," />
     <title>{title}</title>
     <script is:inline>
@@ -21,13 +23,17 @@ const { pair, title, locale } = Astro.props;
         const root = document.documentElement;
         const theme = new URLSearchParams(location.search).get('theme');
         if (theme === 'light' || theme === 'dark') root.dataset.theme = theme;
+        const isDark = () => (root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches);
         // Any element with data-theme-toggle switches between the light and the dark theme.
+        document.addEventListener('DOMContentLoaded', () => {
+          for (const button of document.querySelectorAll('[data-theme-toggle]')) button.setAttribute('aria-pressed', String(isDark()));
+        });
         document.addEventListener('click', (event) => {
           const button = event.target.closest('[data-theme-toggle]');
           if (!button) return;
-          const dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-          root.dataset.theme = dark ? 'light' : 'dark';
-          button.setAttribute('aria-pressed', String(!dark));
+          const dark = !isDark();
+          root.dataset.theme = dark ? 'dark' : 'light';
+          button.setAttribute('aria-pressed', String(dark));
         });
       }
     </script>

@@ -1,8 +1,8 @@
 /* Hallmark · theme: custom · idea: "The agent's record is one paragraph of print. Read as a site, everything the site never receives is struck out in ink." · vibe: "paper, ink, one redaction" · job: sign up
  * paper: warm stock oklch(96.5% 0.012 85) · ink: oklch(19% 0.012 60), also the colour of the bars · accent: vermilion oklch(56% 0.215 28), for the reader's mark and the one name a site keeps · faces: Literata for the head and the record, Wix Madefor Display for labels and controls, Courier Prime for identifiers only
- * hero: the head, one sentence and the actions on five columns, the record on seven · nav: masthead, a wordmark and quiet links · footer: none yet, first screen only · imagery: the product's own record set as type, no photographs · signature: the struck-out record, bars drawn over what a site may not read
+ * hero: the head across the page in two lines, under it the sentence and the actions on four columns and the record on eight · nav: masthead, a wordmark and quiet links · footer: none yet, first screen only · imagery: the product's own record set as type, no photographs · signature: the struck-out record, bars drawn over what a site may not read
  * axes: light/serif-text/chromatic-red · posture: restrained · modes: light+dark · contrast: pass · fold: pass · v2.0.0 */
-/* Hallmark · pre-emit critique: P4 H5 E4 S5 R4 V4 · weakest: V, the screen is type and bars only, so the record is set at thirty pixels on seven columns and the bars carry the mass */
+/* Hallmark · pre-emit critique: P4 H5 E4 S5 R4 V4 · weakest: V, the screen is type and bars only, so the head is set at a hundred and ten pixels and the bars carry the mass */
 @import url("./tokens.css");
 @import url("./base.css");
 
@@ -15,17 +15,18 @@
 .mast__theme:hover { text-decoration-thickness: 2px; }
 .mast__theme:active { transform: translateY(1px); }
 
-.hero { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--space-xl) var(--space-2xl); align-items: center; min-height: calc(var(--screen, 100svh) - var(--nav-height)); padding-block: var(--space-lg) var(--space-2xl); }
+.hero { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: var(--space-xl) var(--space-2xl); align-content: center; align-items: start; min-height: calc(var(--screen, 100svh) - var(--nav-height)); padding-block: var(--space-md) var(--space-xl); }
 .hero__say { display: grid; gap: var(--space-lg); }
-.hero h1 { text-wrap: balance; }
-.hero__acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs) var(--space-sm); margin-block-start: var(--space-xs); }
+.hero h1 { grid-column: 1 / -1; line-height: 1; text-wrap: balance; }
+.hero__acts { display: grid; justify-items: start; gap: var(--space-xs); }
 
 .btn { display: inline-flex; align-items: center; justify-content: center; min-height: var(--control); padding: 0 var(--space-lg); border: 1.5px solid var(--color-ink); border-radius: var(--radius-card); font-family: var(--font-label); font-size: var(--text-md); font-weight: 600; text-decoration: none; white-space: nowrap; transition: background-color var(--dur-micro) linear, color var(--dur-micro) linear, border-color var(--dur-micro) linear; }
 .btn:active { transform: translateY(1px); }
+.btn[aria-disabled="true"] { border-style: dashed; border-color: var(--color-rule); background: none; color: var(--color-muted); cursor: not-allowed; transform: none; }
 .btn--primary { background: var(--color-ink); color: var(--color-paper); }
 .btn--primary:hover { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-accent-ink); }
 .btn--quiet:hover { background: var(--color-ink); color: var(--color-paper); }
-.btn--text { display: inline-flex; align-items: center; min-height: 44px; flex-basis: 100%; font-family: var(--font-label); font-weight: 600; text-decoration: underline 2px var(--color-accent); text-underline-offset: 0.3em; }
+.btn--text { display: inline-flex; align-items: center; min-height: 44px; font-family: var(--font-label); font-weight: 600; text-decoration: underline 2px var(--color-accent); text-underline-offset: 0.3em; }
 .btn--text:hover { text-decoration-thickness: 3px; }
 
 .record { display: grid; gap: var(--space-md); padding-block-start: var(--space-md); border-top: var(--rule-frame) solid var(--color-ink); }
@@ -40,14 +41,14 @@
 
 .record__text { font-size: var(--text-record); line-height: 1.42; font-weight: 420; text-wrap: pretty; overflow-wrap: break-word; min-width: 0; }
 .record .code { font-size: 0.94em; }
-/* One bar per line of a struck phrase: the background is cloned onto every line box and grows from the left. */
-.held { padding-inline: 0.1em; margin-inline: -0.1em; border-radius: var(--radius-card); background: linear-gradient(var(--color-ink), var(--color-ink)) no-repeat 0 56% / 0% 74%; -webkit-box-decoration-break: clone; box-decoration-break: clone; transition: background-size var(--dur-long) var(--ease-out) calc(var(--i) * 70ms); }
-.record[data-view="site"] .held { background-size: 100% 74%; user-select: none; }
+/* One bar per line of a struck phrase: the fill is cloned onto every line box and is drawn in from the left. The owner's view carries no fill at all. */
+.held { padding-inline: 0.1em; margin-inline: -0.1em; border-radius: var(--radius-card); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.record[data-view="site"] .held { background: linear-gradient(var(--color-ink), var(--color-ink)) no-repeat 0 56% / 100% 74%; user-select: none; animation: strike var(--dur-long) var(--ease-out) calc(var(--i) * 70ms) backwards; }
+@keyframes strike { from { background-size: 0% 74%; } }
 /* The words are ink on an ink bar until the bar has closed over them, then they leave the page. */
 .record[data-view="site"] .held__words { visibility: hidden; transition: visibility 0s linear calc(var(--i) * 70ms + var(--dur-long)); }
 .kept { text-decoration: underline 0.1em transparent; text-underline-offset: 0.2em; transition: text-decoration-color var(--dur-short) linear; }
 .record[data-view="site"] .kept { text-decoration-color: var(--color-accent); }
-.record__note { max-width: 62ch; font-family: var(--font-label); font-size: var(--text-sm); color: var(--color-muted); }
 .sim { padding-block: var(--space-md) var(--space-xl); font-family: var(--font-label); font-size: var(--text-xs); color: var(--color-muted); }
 
 @media (max-width: 56rem) {
@@ -55,5 +56,6 @@
 }
 /* With motion reduced the bars are simply there: no stagger to wait for. */
 @media (prefers-reduced-motion: reduce) {
-  .held, .record[data-view="site"] .held__words { transition-delay: 0s; }
+  .record[data-view="site"] .held { animation-delay: 0s; }
+  .record[data-view="site"] .held__words { transition-delay: 0s; }
 }

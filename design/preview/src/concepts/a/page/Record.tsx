@@ -1,7 +1,7 @@
 // The signature: the agent's record as one paragraph. Read as a site, every part the site never receives is struck out.
 import type { CSSProperties } from 'react';
 import { Label, Radio, RadioGroup } from 'react-aria-components';
-import { copy, say } from '../../shared/copy';
+import { copy } from '../../shared/copy';
 import { SITES, type Locale } from '../../shared/fixture';
 import { useView } from '../../shared/flow';
 import { record } from '../words';
@@ -10,7 +10,7 @@ export default function Record({ locale }: { locale: Locale }) {
   const c = copy(locale);
   const { value, go } = useView();
   const site = value !== 'owner';
-  const { name, link } = SITES.forum;
+  const { name } = SITES.forum;
   let bar = 0;
   return (
     <figure className="record" data-view={site ? 'site' : 'owner'}>
@@ -44,7 +44,6 @@ export default function Record({ locale }: { locale: Locale }) {
           );
         })}
       </p>
-      <figcaption className="record__note">{site ? say(c.explain.site, { site: name, link }) : c.explain.owner}</figcaption>
     </figure>
   );
 }

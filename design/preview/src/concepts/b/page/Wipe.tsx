@@ -3,16 +3,14 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { Slider, SliderThumb, SliderTrack } from 'react-aria-components';
 import { copy, say } from '../../shared/copy';
-import { INSTANCES, SITES, agent, type Locale } from '../../shared/fixture';
+import { SITES, agent, type Locale } from '../../shared/fixture';
 import { useView } from '../../shared/flow';
 
 const { forum } = SITES;
 // Machine values, the same in every language. shared: the site receives the row.
 const ROWS: { words: string[]; shared: boolean }[] = [
-  { words: [agent.name], shared: true },
   { words: [agent.id], shared: false },
   { words: [forum.link], shared: true },
-  { words: INSTANCES.map((instance) => instance.id), shared: false },
   { words: forum.requested, shared: true },
 ];
 // Requested by the site and not granted by the owner: drawn hollow on both sides.
@@ -23,20 +21,24 @@ function Field({ who, site = false }: { who: string; site?: boolean }) {
     <div className={site ? 'wipe__field wipe__field--site' : 'wipe__field'} aria-hidden="true">
       <div className="container">
         <p className="wipe__who">{who}</p>
-        {ROWS.map((row) => (
-          <p key={row.words[0]} className="wipe__row">
-            {site && !row.shared ? (
-              <span className="wipe__gone" style={{ '--n': row.words.join(' ').length } as CSSProperties} />
-            ) : (
-              row.words.map((word, i) => (
-                <span key={word}>
-                  {i > 0 && ' '}
-                  <span className={refused.has(word) ? 'wipe__asked' : undefined}>{word}</span>
-                </span>
-              ))
-            )}
-          </p>
-        ))}
+        <div className="wipe__rows">
+          {ROWS.map((row) => {
+            const gone = site && !row.shared;
+            return (
+              // --n is the row's length in characters: the row is sized so that many characters fill the measure.
+              <p key={row.words[0]} className={gone ? 'wipe__row wipe__row--gone' : 'wipe__row'} style={{ '--n': row.words.join(' ').length } as CSSProperties}>
+                {gone
+                  ? '\u00a0'
+                  : row.words.map((word, i) => (
+                      <span key={word}>
+                        {i > 0 && ' '}
+                        <span className={refused.has(word) ? 'wipe__asked' : undefined}>{word}</span>
+                      </span>
+                    ))}
+              </p>
+            );
+          })}
+        </div>
       </div>
     </div>
   );

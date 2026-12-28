@@ -20,17 +20,18 @@ export interface Band {
   pace: number;
 }
 
-function band(id: string, name: string, radius: number, depth: number, site?: SiteId): Band {
+// swell: how much the weave breathes around the ring. The core is small, so it weaves evenly.
+function band(id: string, name: string, radius: number, depth: number, site?: SiteId, swell = 0.3): Band {
   const h = fnv(name);
   const lobes = Math.round(radius / 13) + (h % 7);
-  const swell = 3 + ((h >>> 3) % 4);
+  const waves = 3 + ((h >>> 3) % 4);
   const copies = 6 + ((h >>> 6) % 3);
   const shift = (((h >>> 9) % 360) * Math.PI) / 180;
   const steps = lobes * 20;
   let d = '';
   for (let i = 0; i < steps; i += 1) {
     const t = (2 * Math.PI * i) / steps;
-    const r = radius + depth * Math.sin(lobes * t) * (0.7 + 0.3 * Math.cos(swell * t + shift));
+    const r = radius + depth * Math.sin(lobes * t) * (1 - swell + swell * Math.cos(waves * t + shift));
     d += `${i ? 'L' : 'M'}${(r * Math.cos(t)).toFixed(1)} ${(r * Math.sin(t)).toFixed(1)}`;
   }
   const turns = Array.from({ length: copies }, (_, j) => Number(((360 * j) / (lobes * copies)).toFixed(3)));
@@ -41,5 +42,5 @@ function band(id: string, name: string, radius: number, depth: number, site?: Si
 export const bands: Band[] = [
   band('id', agent.id, 452, 30),
   ...SITE_IDS.map((site, n) => band(site, SITES[site].link, 372 - n * 66, 24, site)),
-  band('core', agent.name, 100, 78),
+  band('core', agent.name, 106, 68, undefined, 0),
 ];

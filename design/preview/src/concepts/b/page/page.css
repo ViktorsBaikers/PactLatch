@@ -1,8 +1,8 @@
 /* Hallmark · theme: custom · idea: "One stack of facts lies under a bar you drag. Left of the bar is what the owner sees, right of it what the site sees, and a row that ends at the bar never reaches the site." · vibe: "two fields, one bar, big mono" · job: sign up
  * paper: cool white oklch(97.5% 0.004 250) · ink: oklch(17% 0.012 258), also the site's field, so the two sides are one page printed positive and negative · accent: blue oklch(55% 0.22 262), the bar and the primary action only · faces: Golos Text for reading, Martian Mono for the stack, whose rows are machine values
- * hero: the head and the actions in one band, the stack under it from edge to edge down to the fold · nav: masthead, a wordmark and quiet links · footer: none yet, first screen only · imagery: the product's own values set large, no photographs · signature: the bar, dragged across five rows
+ * hero: the head and the actions in one band, the stack under it from edge to edge down to the fold · nav: masthead, a wordmark and quiet links · footer: none yet, first screen only · imagery: the product's own values set large, no photographs · signature: the bar, dragged across three rows that each fill the measure
  * axes: light/grotesk-sans/chromatic-blue · posture: committed, half of the stage is the inverse field · modes: light+dark · contrast: pass · fold: pass · v2.0.0 */
-/* Hallmark · pre-emit critique: P4 H4 E4 S5 R3 V5 · weakest: R, eighteen characters must fit a phone, so the rows are sized from the viewport width and stay one line each */
+/* Hallmark · pre-emit critique: P4 H4 E4 S5 R3 V5 · weakest: R, eighteen characters must fit a phone, so every row is sized from the measure and stays one line */
 @import url("./tokens.css");
 @import url("./base.css");
 
@@ -23,6 +23,7 @@
 
 .btn { display: inline-flex; align-items: center; justify-content: center; min-height: var(--control); padding: 0 var(--space-lg); border: 1.5px solid var(--color-ink); border-radius: var(--radius-card); font-size: var(--text-md); font-weight: 600; text-decoration: none; white-space: nowrap; transition: background-color var(--dur-micro) linear, color var(--dur-micro) linear, border-color var(--dur-micro) linear; }
 .btn:active { transform: translateY(1px); }
+.btn[aria-disabled="true"] { border-style: dashed; border-color: var(--color-rule); background: none; color: var(--color-muted); cursor: not-allowed; transform: none; }
 .btn--primary { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-accent-ink); }
 .btn--primary:hover { border-color: var(--color-ink); background: var(--color-ink); color: var(--color-paper); }
 .btn--quiet:hover { background: var(--color-ink); color: var(--color-paper); }
@@ -36,17 +37,19 @@
 .wipe__field--site { position: absolute; inset: 0; background: var(--color-ink); color: var(--color-paper); clip-path: inset(0 0 0 var(--cut)); }
 .wipe__who { margin-block-end: var(--space-xs); font-size: var(--text-sm); font-weight: 600; }
 .wipe__field--site .wipe__who { text-align: end; }
-.wipe__row { font-family: var(--font-outlier); font-size: var(--text-row); font-weight: 500; line-height: 1.1; white-space: pre; user-select: none; }
+.wipe__rows { container-type: inline-size; }
+/* Martian Mono advances 0.7 em a character, so a row of n characters at this size is as wide as the measure. */
+.wipe__row { position: relative; font-family: var(--font-outlier); font-size: calc(100cqi / (var(--n) * var(--mono-advance))); font-weight: 500; line-height: 1; white-space: pre; user-select: none; }
 .wipe__asked { -webkit-text-stroke: 0.02em currentColor; -webkit-text-fill-color: transparent; }
-/* A withheld row keeps its length: a rule as long as the value it stands for. */
-.wipe__gone { display: inline-block; width: calc(var(--n) * 1ch); height: 0.05em; background: currentColor; opacity: 0.45; vertical-align: 0.32em; }
+/* A withheld row keeps its place and its height: a rule where the value would be. */
+.wipe__row--gone::after { content: ""; position: absolute; inset-inline: 0; top: 50%; height: 0.04em; background: currentColor; opacity: 0.45; }
 
 .wipe__slider, .wipe__track { position: absolute; inset: 0; }
 /* Only the bar takes the pointer, so a swipe over the stack still scrolls the page. */
 .wipe__slider, .wipe__track { pointer-events: none; }
 .wipe__bar { top: 50%; display: grid; place-items: center; width: 44px; height: 100%; cursor: ew-resize; pointer-events: auto; }
 .wipe__bar::before { content: ""; position: absolute; inset-block: 0; left: calc(50% - 1.5px); width: 3px; background: var(--color-accent); }
-.wipe__grip { position: relative; display: flex; align-items: center; justify-content: center; gap: 4px; width: 44px; height: 44px; border-radius: 50%; background: var(--color-accent); transition: transform var(--dur-micro) var(--ease-out); }
+.wipe__grip { position: relative; display: flex; align-items: center; justify-content: center; gap: var(--space-2xs); width: 44px; height: 44px; border-radius: 50%; background: var(--color-accent); transition: transform var(--dur-micro) var(--ease-out); }
 .wipe__grip::before, .wipe__grip::after { content: ""; width: 2px; height: 14px; border-radius: 1px; background: var(--color-accent-ink); }
 .wipe__bar[data-hovered] .wipe__grip { transform: scale(1.08); }
 .wipe__bar[data-dragging] .wipe__grip { transform: scale(0.94); }

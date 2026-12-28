@@ -12,6 +12,7 @@ const POLICY = 'design/checks/policy.json';
 const REGISTRY = 'design/checks/coverage.json';
 const HANDOFF = 'design/handoff.json';
 const STATES = 'design/preview/src/states/';
+const CONCEPTS = 'design/preview/src/concepts/manifest.json';
 const CI = '.github/workflows/ci.yml';
 const APPROVE = '.github/workflows/approve-design.yml';
 const KINDS = ['normal', 'busy', 'empty', 'loading', 'partial', 'stale', 'forbidden', 'error', 'offline', 'reopen'];
@@ -67,6 +68,16 @@ export function variantsOf(matrix) {
   return matrix.flatMap((dims) => Object.entries(dims).reduce((acc, [key, values]) => acc.flatMap((v) => values.map((x) => ({ ...v, [key]: x }))), [{}]));
 }
 export const variantKey = (variant) => Object.values(variant).join('_');
+
+// Concept explorations are tooling targets: compared side by side, never accepted as states.
+export function conceptTargets(root) {
+  const m = readOrNull(path.join(root, CONCEPTS));
+  if (!m) return [];
+  return Object.entries(m.scenes).flatMap(([scene, matrix]) => [
+    ...m.ids.map((id) => ({ pair: `_concepts/${id}-${scene}`, url: `/concepts/${id}/${scene}/`, variants: variantsOf(matrix) })),
+    { pair: `_concepts/compare-${scene}`, url: `/concepts/compare/${scene}/`, variants: variantsOf(m.compare[scene]), sheet: true },
+  ]);
+}
 
 function git(root) {
   const run = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 64 << 20 });
@@ -284,6 +295,22 @@ export function evaluate({ root, files, resultsDir }) {
       }
     } else gap('STATE_PENDING', id, 'not rendered in the preview');
     if (RANK[state.status] > RANK[status[id]]) bad('STATUS_OVERCLAIMED', id, `the inventory says ${state.status}, this run shows ${status[id]}`);
+  }
+  const concepts = conceptTargets(root);
+  if (concepts.length) gap('DIRECTION_PENDING', 'concepts', 'concept explorations are still in the preview: the owner has not chosen a direction');
+  for (const t of concepts) {
+    const result = readOrNull(path.join(resultsDir, `${t.pair}.json`));
+    if (!result || result.pair !== t.pair) {
+      bad('REPORT_MISSING', t.pair, 'a concept page has no result file from this run');
+      continue;
+    }
+    const have = new Map((result.captures ?? []).map((c) => [c.key, c]));
+    for (const v of t.variants) {
+      const key = variantKey(v);
+      const capture = have.get(key);
+      if (!capture || !capture.sha256) bad('CAPTURE_MISSING', t.pair, `no frame for ${key}`);
+      for (const f of capture?.findings ?? []) (HARD.includes(f.code) ? bad : gap)(f.code, t.pair, `${key}: ${f.detail}`);
+    }
   }
   return finish();
 }

@@ -1,0 +1,38 @@
+---
+interface Props {
+  pair: string;
+  title: string;
+  locale: string;
+}
+const { pair, title, locale } = Astro.props;
+---
+
+<!doctype html>
+<html lang={locale}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="pactlatch:pair" content={pair} />
+    <link rel="icon" href="data:," />
+    <title>{title}</title>
+    <script is:inline>
+      {
+        const root = document.documentElement;
+        const theme = new URLSearchParams(location.search).get('theme');
+        if (theme === 'light' || theme === 'dark') root.dataset.theme = theme;
+        // Any element with data-theme-toggle switches between the light and the dark theme.
+        document.addEventListener('click', (event) => {
+          const button = event.target.closest('[data-theme-toggle]');
+          if (!button) return;
+          const dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+          root.dataset.theme = dark ? 'light' : 'dark';
+          button.setAttribute('aria-pressed', String(!dark));
+        });
+      }
+    </script>
+  </head>
+  <body>
+    <slot />
+  </body>
+</html>

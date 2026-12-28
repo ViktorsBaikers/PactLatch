@@ -1,0 +1,18 @@
+---
+import { href, type Locale } from '../shared/fixture';
+import { copy } from '../shared/copy';
+
+interface Props {
+  locale: Locale;
+}
+const { locale } = Astro.props;
+---
+
+<a class="cb-brand" href={href(locale, 'b', 'home')}>
+  <!-- The mark is a pair: the second block is the one that moved. -->
+  <svg viewBox="0 0 28 28" aria-hidden="true" focusable="false">
+    <rect x="2" y="8" width="10" height="18" fill="currentColor"></rect>
+    <rect x="16" y="2" width="10" height="18" fill="#ff6a13"></rect>
+  </svg>
+  <span>{copy(locale).brand}</span>
+</a>

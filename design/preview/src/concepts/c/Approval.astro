@@ -1,0 +1,56 @@
+---
+import '@fontsource-variable/literata/opsz.css';
+import '@fontsource-variable/literata/opsz-italic.css';
+import '@fontsource-variable/onest/index.css';
+import '@fontsource-variable/jetbrains-mono/index.css';
+import './concept.css';
+import Mark from './Mark.astro';
+import Flow from './Flow.tsx';
+import { copy } from '../shared/copy';
+import { href, localeLinks, type Locale } from '../shared/fixture';
+
+interface Props {
+  locale: Locale;
+}
+const { locale } = Astro.props;
+const t = copy(locale);
+---
+
+<div class="cc">
+  <a class="cc-skip" href="#main">{t.skip}</a>
+  <header class="cc-head cc-wrap">
+    <Mark href={href(locale, 'c', 'home')} />
+    <ul class="cc-shell cc-nav">
+      <li class="cc-env">{t.shell.environment}</li>
+      <li class="cc-simmark">{t.simulation}</li>
+      <li>{t.shell.signedIn}</li>
+    </ul>
+    <div class="cc-tools">
+      <nav class="cc-lang" aria-label={t.language}>
+        <ul>
+          {
+            localeLinks('c', 'approval').map((link) => (
+              <li>
+                <a href={link.href} hreflang={link.locale} aria-current={link.locale === locale ? 'page' : undefined}>
+                  {link.code}
+                  <span class="cc-vh" lang={link.locale}> {link.name}</span>
+                </a>
+              </li>
+            ))
+          }
+        </ul>
+      </nav>
+      <button type="button" class="cc-theme" data-theme-toggle aria-pressed="false">{t.theme}</button>
+    </div>
+  </header>
+
+  <main id="main" class="cc-wrap">
+    <Flow client:load locale={locale} />
+  </main>
+
+  <footer class="cc-foot">
+    <div class="cc-wrap">
+      <p>{t.simulationNote}</p>
+    </div>
+  </footer>
+</div>

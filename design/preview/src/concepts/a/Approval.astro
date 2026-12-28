@@ -1,0 +1,47 @@
+---
+import '@fontsource-variable/podkova/index.css';
+import '@fontsource-variable/golos-text/index.css';
+import '@fontsource-variable/martian-mono/wdth.css';
+import './concept.css';
+import Mark from './Mark.astro';
+import Flow from './Flow.tsx';
+import { href, localeLinks, type Locale } from '../shared/fixture';
+import { copy } from '../shared/copy';
+
+interface Props {
+  locale: Locale;
+}
+const { locale } = Astro.props;
+const t = copy(locale);
+---
+
+<div class="ca">
+  <a class="ca-skip" href="#main">{t.skip}</a>
+  <header class="ca-top">
+    <div class="ca-wrap ca-top-row ca-shell">
+      <a class="ca-brand" href={href(locale, 'a', 'home')}><Mark /><span>{t.brand}</span></a>
+      <p class="ca-who">{t.shell.signedIn}</p>
+      <p class="ca-env">{t.shell.environment}</p>
+      <p class="ca-sim">{t.simulation}</p>
+      <nav class="ca-lang" aria-label={t.language}>
+        {
+          localeLinks('a', 'approval').map((link) => (
+            <a href={link.href} hreflang={link.locale} aria-current={link.locale === locale ? 'true' : undefined}>
+              {link.code}
+              <span class="ca-vh"> {link.name}</span>
+            </a>
+          ))
+        }
+      </nav>
+      <button class="ca-theme" type="button" data-theme-toggle aria-pressed="false">{t.theme}</button>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1" class="ca-wrap">
+    <Flow client:load locale={locale} />
+  </main>
+
+  <footer class="ca-wrap ca-note">
+    <p>{t.simulationNote}</p>
+  </footer>
+</div>

@@ -1,15 +1,34 @@
 # PactLatch · Design index
 
-Status: **design in progress, not accepted**. This folder holds the information architecture and user experience of every PactLatch surface, the isolated preview and the design checks. No state is rendered yet and no visual direction is selected. Check results are never written into this file: they live in the summary and artifacts of each `ci` run.
+Status: **design in progress, not accepted**. This folder holds the information architecture and user experience of every PactLatch surface, the isolated preview and the design checks. No state is rendered yet and no visual direction is selected: three concepts are built for comparison and none of them is accepted design. Check results are never written into this file: they live in the summary and artifacts of each `ci` run.
 
 ## Owner decision on the visual direction
 
 | Item | State |
 |---|---|
-| Concepts to compare | A Receipt, B Version comparison, C Free concept (`IMPECCABLE.md`) |
+| Concepts to compare | A Receipt, B Version comparison, C Read-back (the brief's free concept). Sources in [`preview/src/concepts/`](preview/src/concepts/) |
 | Decision | **Pending.** The owner chooses after comparing code-based interactive prototypes |
-| Variants by ID | None yet. Each concept will render the shared scene `D02-HOME/default` and `D01-APPROVE/changed-fee` at 390 and 1280 px |
+| Variants by ID | None yet. The concepts are not inventory states: CI captures them as `_concepts/{a,b,c}-{home,approval}` and reports `DIRECTION_PENDING` while they exist |
 | Final approval of the whole system | Separate decision, through `design/handoff.json` (PRD 8.0) |
+
+### Concepts under comparison
+
+All three show the same synthetic operation from `preview/src/concepts/shared/`: a flight from Riga to Lisbon, agreed at 199.00 EUR, fee up by 7.00 EUR, now 206.00 EUR, earlier approval void, nothing charged. Each has a home page and an approval flow with four steps (`notice`, `review`, `approved`, `declined`), in EN, RU and LV, light and dark.
+
+| Concept | Idea | Type | Brief's question |
+|---|---|---|---|
+| A · Receipt | A carbonless form: the approval is the receipt, started early. The total sits between two latched brackets and every figure opens to show where it was read | Podkova, Golos Text, Martian Mono | Is the total easy to read, and can each figure be traced? |
+| B · Version comparison | Two editions of the same terms set in type. Every term is a pair; what changed sits on the one orange field | Sofia Sans, Sofia Sans Extra Condensed, JetBrains Mono | Is the difference clear when the price is the same and a rule changed? |
+| C · Read-back | What was agreed is one sentence; each observed fact is ruled to the words it concerns, and a fact that no longer agrees breaks its line | Literata, Onest, JetBrains Mono | Does it lead to an informed decision faster? |
+
+- Routes in the built preview: `/concepts/{a,b,c}/{home,approval}/`, the same under `/ru/` and `/lv/`. Query parameters: `theme=light|dark`, `step=` on approval, `demo=agreed|changed|declined` on home.
+- Side by side: `/concepts/compare/home/` and `/concepts/compare/approval/` put the three in frames of true width (`w=390` or `w=1280`).
+- CI frames: `frames/_concepts/{a,b,c}-{scene}/{width}_{theme}_{locale}_{state}.png` and the sheets `frames/_concepts/compare-{scene}/` in the `review-1` artifact. The matrix is `preview/src/concepts/manifest.json`.
+- Fonts are open (OFL-1.1), come from pinned `@fontsource-variable` packages and are bundled into the build; nothing is requested from outside.
+- Links to routes outside these two scenes lead nowhere on purpose.
+- RU and LV wording in `shared/copy.ts` is a draft for the owner's review.
+- C was the free concept. Its world came from a list of seven candidates ordered by resonance (transit line diagram, checklist read-back, chart course and fix, flight progress strips, go and no-go gauge, two-stave score, prompt book cue calling); the design skill's roll assigned the seventh. The direction contracts are in `../.impeccable/surfaces/design-preview-src-concepts.md`.
+- After the owner chooses, the other two concepts and this section are removed, and `DESIGN.md` is written for the chosen one.
 
 ## Files
 
@@ -18,7 +37,7 @@ Status: **design in progress, not accepted**. This folder holds the information 
 | [`inventory.json`](inventory.json) | 161 screens, 1,816 applicable states, 468 states marked not applicable with a reason, 36 flows, and an index from each acceptance criterion to its screens |
 | [`flows.md`](flows.md) | 36 flows with alternatives, failures and recovery; a map from every operation state to the screens that show it |
 | `../PRODUCT.md` | Product context: audiences, vocabulary, trust boundaries, constraints |
-| [`preview/`](preview/) | Isolated prototype on the product UI stack (Astro, React, React Aria Components). Scaffold only: an index and the route that renders `src/states/{screen_id}/{state_id}.astro` |
+| [`preview/`](preview/) | Isolated prototype on the product UI stack (Astro, React, React Aria Components): an index, the route that renders `src/states/{screen_id}/{state_id}.astro`, and the three concepts under `src/concepts/` |
 | [`check.mjs`](check.mjs), [`checks/`](checks/) | The design checker, its policy, the coverage registry, the capture script and the checker's own negative fixtures. They run in GitHub Actions only |
 | `tokens.json`, `components/`, `evidence/`, `handoff.json`, `../DESIGN.md` | Not created yet. CI lists each one as a missing source |
 
@@ -212,7 +231,7 @@ What the automated checks do not cover: keyboard order, focus return, screen rea
 
 ## Not done in this step
 
-- No visual direction, tokens, components or mockups.
+- No chosen visual direction, tokens, components or state mockups. The three concepts are explorations.
 - No rendered state, so every pair is `pending`.
 - `IMPECCABLE.md` and `PRD.md` are not in the repository. `IMPECCABLE.md` is a required source of the design digest, so a candidate run stays blocked until the owner adds it.
 - Human-facing labels in EN, RU and LV are not written yet; state titles in the inventory describe what a state must convey, not its final copy.

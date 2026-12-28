@@ -1,0 +1,172 @@
+---
+import '@fontsource-variable/podkova/index.css';
+import '@fontsource-variable/golos-text/index.css';
+import '@fontsource-variable/martian-mono/wdth.css';
+import './concept.css';
+import Mark from './Mark.astro';
+import Demo from './Demo.tsx';
+import { ELSEWHERE, REPOSITORY, axes, href, localeLinks, offerRequestJson, type Locale } from '../shared/fixture';
+import { copy } from '../shared/copy';
+
+interface Props {
+  locale: Locale;
+}
+const { locale } = Astro.props;
+const t = copy(locale);
+const nav = [
+  [t.nav.playground, '#demo'],
+  [t.nav.docs, '#integrate'],
+  [t.nav.integrations, '#limits'],
+  [t.nav.security, ELSEWHERE],
+  [t.nav.github, REPOSITORY],
+];
+const answers = [
+  { question: t.four.state, value: axes.state, meaning: t.axes.state.meaning },
+  { question: t.four.verification, value: axes.verification, meaning: t.axes.verification.meaning },
+  { question: t.four.delivery, value: axes.delivery, meaning: t.axes.delivery.meaning },
+  { question: t.four.group, value: axes.group, meaning: t.four.groupValue },
+];
+const levels = (['observe', 'assisted', 'remote', 'atomic'] as const).map((id) => ({ id, text: t.limits[id] }));
+const more = [
+  [t.oss.selfHost, ELSEWHERE],
+  [t.oss.repository, REPOSITORY],
+  [t.oss.license, ELSEWHERE],
+];
+const footer = [t.footer.privacy, t.footer.terms, t.footer.status, t.footer.community, t.footer.releases];
+---
+
+<div class="ca">
+  <a class="ca-skip" href="#main">{t.skip}</a>
+  <header class="ca-top">
+    <div class="ca-wrap ca-top-row">
+      <a class="ca-brand" href={href(locale, 'a', 'home')}><Mark /><span>{t.brand}</span></a>
+      <nav class="ca-lang" aria-label={t.language}>
+        {
+          localeLinks('a', 'home').map((link) => (
+            <a href={link.href} hreflang={link.locale} aria-current={link.locale === locale ? 'true' : undefined}>
+              {link.code}
+              <span class="ca-vh"> {link.name}</span>
+            </a>
+          ))
+        }
+      </nav>
+      <div class="ca-top-scroll">
+        <nav class="ca-nav" aria-label={t.brand}>
+          {nav.map(([label, to]) => <a href={to}>{label}</a>)}
+        </nav>
+        <button class="ca-theme" type="button" data-theme-toggle aria-pressed="false">{t.theme}</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <section class="ca-first">
+      <div class="ca-wrap ca-first-grid">
+        <div class="ca-lead">
+          <h1 class="ca-h1">{t.promise.map((line) => <span>{line} </span>)}</h1>
+          <p class="ca-lede">{t.hero.lede}</p>
+          <p class="ca-entry">
+            <a class="ca-btn ca-btn--fill" href={href(locale, 'a', 'approval')}>{t.hero.try}</a>
+            <a class="ca-btn" href="#integrate">{t.hero.integrate}</a>
+          </p>
+          <p class="ca-fine">{t.simulationNote}</p>
+        </div>
+        <div class="ca-demo" id="demo">
+          <Demo client:load locale={locale} />
+        </div>
+      </div>
+    </section>
+
+    <section class="ca-band ca-band--paper ca-band--under" aria-labelledby="ca-four">
+      <div class="ca-wrap ca-two">
+        <div>
+          <h2 id="ca-four">{t.four.title}</h2>
+          <p>{t.four.intro}</p>
+        </div>
+        <dl class="ca-rows ca-answers">
+          {
+            answers.map((answer) => (
+              <div>
+                <dt>{answer.question}</dt>
+                <dd>
+                  <code class="ca-fill">{answer.value}</code>
+                  <span>{answer.meaning}</span>
+                </dd>
+              </div>
+            ))
+          }
+        </dl>
+      </div>
+    </section>
+
+    <section class="ca-band ca-band--pink" aria-labelledby="ca-path">
+      <div class="ca-wrap">
+        <h2 id="ca-path">{t.path.title}</h2>
+        <ol class="ca-path" role="list">
+          {t.path.steps.map((step) => <li><span>{step}</span></li>)}
+        </ol>
+      </div>
+    </section>
+
+    <section class="ca-band ca-band--sheet" id="integrate" aria-labelledby="ca-dev">
+      <div class="ca-wrap ca-two">
+        <div>
+          <h2 id="ca-dev">{t.dev.title}</h2>
+          <p>{t.dev.body}</p>
+          <a class="ca-btn ca-cta" href={ELSEWHERE}>{t.dev.cta}</a>
+        </div>
+        <div class="ca-code">
+          <p class="ca-code-head"><span>{t.dev.request}</span> <code>POST /v1/offers</code></p>
+          <pre tabindex="0" role="region" aria-label={t.dev.request}><code>{offerRequestJson}</code></pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="ca-band ca-band--paper" id="limits" aria-labelledby="ca-limits">
+      <div class="ca-wrap ca-two">
+        <div>
+          <h2 id="ca-limits">{t.limits.title}</h2>
+          <p>{t.limits.intro}</p>
+        </div>
+        <div>
+          <dl class="ca-rows ca-levels">
+            {
+              levels.map((level) => (
+                <div>
+                  <dt><code class="ca-fill">{level.id}</code></dt>
+                  <dd>{level.text}</dd>
+                </div>
+              ))
+            }
+          </dl>
+          <p class="ca-unknown">{t.limits.unknown}</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="ca-band ca-band--pink" aria-labelledby="ca-oss">
+      <div class="ca-wrap ca-two">
+        <div>
+          <h2 id="ca-oss">{t.oss.title}</h2>
+        </div>
+        <div>
+          <p class="ca-lede ca-oss-body">{t.oss.body}</p>
+          <ul class="ca-links" role="list">
+            {more.map(([label, to]) => <li><a href={to}>{label}</a></li>)}
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="ca-foot">
+    <div class="ca-wrap ca-foot-grid">
+      <p class="ca-brand"><Mark /><span>{t.brand}</span></p>
+      <ul class="ca-links" role="list">
+        {footer.map((label) => <li><a href={ELSEWHERE}>{label}</a></li>)}
+      </ul>
+      <p>{t.footer.publisher}</p>
+      <p>{t.simulationNote}</p>
+    </div>
+  </footer>
+</div>

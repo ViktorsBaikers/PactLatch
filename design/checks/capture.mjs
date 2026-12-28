@@ -5,7 +5,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { chromium } from 'playwright';
 import * as axe from '@axe-core/playwright';
-import { sha256, variantKey, variantsOf, walk } from '../check.mjs';
+import { conceptTargets, sha256, variantKey, variantsOf, walk } from '../check.mjs';
 
 const AxeBuilder = axe.AxeBuilder ?? axe.default;
 const { ROOT, DIST, OUT, FRAMES, SHARD = '1/1', GITHUB_SHA: sha = '' } = process.env;
@@ -43,6 +43,7 @@ const rendered = walk(path.join(ROOT, 'design/preview/src/states')).filter((f) =
 const targets = [
   { pair: '_preview/index', url: '/', variants: variantsOf([{ width: [320, 1280], theme: ['light', 'dark'] }]) },
   ...rendered.map((pair) => ({ pair, url: `/s/${pair}/`, variants: variantsOf(reg.matrices[reg.screens[pair.split('/')[0]]?.matrix] ?? []) })),
+  ...conceptTargets(ROOT),
 ].filter((_, i) => i % shards === shard - 1);
 
 fs.mkdirSync(OUT, { recursive: true });
@@ -58,7 +59,7 @@ for (const t of targets) {
     const findings = [];
     const find = (code, detail) => findings.push({ code, detail: String(detail).slice(0, 300) });
     const context = await browser.newContext({
-      viewport: { width: v.width ?? PAPER[v.paper] ?? 1280, height: 800 },
+      viewport: { width: v.width ?? PAPER[v.paper] ?? 1280, height: v.width < 600 ? 844 : 800 },
       colorScheme: v.theme ?? 'light',
       locale: v.locale ?? 'en',
       timezoneId: 'UTC',
@@ -94,7 +95,10 @@ for (const t of targets) {
       if (seen.pair !== t.pair) find('MARKER', `the page identifies itself as ${seen.pair}`);
       if (seen.lang !== (v.locale ?? 'en')) find('LANG', `the page language is "${seen.lang}"`);
       if (seen.overflow) find('OVERFLOW', 'content is wider than the viewport');
-      const result = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+      const audit = new AxeBuilder({ page }).withTags(TAGS);
+      // A comparison sheet frames pages that are audited on their own.
+      if (t.sheet) audit.exclude('iframe');
+      const result = await audit.analyze();
       for (const x of result.violations) find('A11Y', `${x.id} (${x.impact}) on ${x.nodes.length} element(s): ${x.help}`);
       initialJs ??= (await Promise.all(scripts)).reduce((sum, n) => sum + n, 0);
       const png = await page.screenshot({ fullPage: true });
@@ -115,7 +119,7 @@ for (const t of targets) {
   const found = captures.flatMap((c) => c.findings.map((f) => `${t.pair} ${c.key}: ${f.code} ${f.detail}`));
   for (const line of found) console.log(line);
   // The index is part of this tooling, not a designed screen: a finding there is a broken pipeline.
-  if (t.pair.startsWith('_') && (found.length || !t.variants.length)) broken += 1;
+  if (t.pair.startsWith('_preview/') && (found.length || !t.variants.length)) broken += 1;
 }
 await browser.close();
 server.close();

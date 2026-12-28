@@ -1,0 +1,168 @@
+/* The padding keeps focus rings inside the clipped box; the SVG layer can never widen the page. */
+.readback {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+  margin: -6px;
+  padding: 6px;
+  overflow: hidden;
+}
+
+.sentence {
+  margin: 0;
+  font: 400 clamp(1.375rem, 1.1rem + 1.2vw, 1.875rem) / 1.5 var(--c-voice);
+  letter-spacing: -0.005em;
+  text-wrap: wrap;
+}
+.line {
+  display: block;
+}
+.phrase {
+  display: inline-block;
+  max-width: 100%;
+  margin: 0;
+  padding: 0 0.12em;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  border-bottom: 1px solid var(--c-rule);
+  border-radius: 0;
+  font: inherit;
+  font-weight: 600;
+  letter-spacing: inherit;
+  text-align: start;
+  white-space: normal;
+  cursor: pointer;
+}
+.phrase:hover,
+.phrase[data-selected] {
+  background: var(--c-field);
+  border-bottom-color: var(--c-ink);
+}
+.phrase[data-focus-visible] {
+  outline: 2px solid var(--c-focus);
+  outline-offset: 2px;
+}
+.struck {
+  border-bottom-color: var(--c-red);
+}
+.struck s {
+  text-decoration: line-through 2px var(--c-red);
+}
+
+.rules {
+  display: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+}
+.rule {
+  fill: none;
+  stroke: var(--c-rule);
+  stroke-width: 1;
+}
+.on .rule {
+  stroke: var(--c-ink);
+  stroke-width: 2;
+}
+.stub {
+  fill: none;
+  stroke: var(--c-red);
+  stroke-width: 2;
+}
+/* The one authored moment: the line that changed is drawn again, up to its break. */
+.redrawn {
+  stroke-dasharray: 1;
+  animation: redraw 700ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes redraw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+.facts {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--c-system);
+}
+.fact {
+  position: relative;
+  padding: 0.5rem 0.75rem 0.625rem 2rem;
+  border: 1px solid transparent;
+}
+.fact[data-selected] {
+  background: var(--c-field);
+}
+/* Below the margin layout the fact that differs is read first. */
+.fact[data-differs] {
+  order: -1;
+  border-color: var(--c-red);
+}
+.lamp {
+  position: absolute;
+  inset-inline-start: 0.625rem;
+  top: 0.875rem;
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 2px solid var(--c-green);
+}
+.fact[data-differs] .lamp {
+  background: var(--c-red);
+  border-color: var(--c-red);
+}
+.quote {
+  display: block;
+  font: italic 400 0.9375rem/1.45 var(--c-voice);
+  color: var(--c-ink-2);
+}
+.text {
+  margin: 0.125rem 0 0;
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+.yes {
+  color: var(--c-green);
+}
+.no {
+  color: var(--c-red);
+}
+.figures {
+  margin: 0.5rem 0 0;
+  padding: 0.5rem 0 0;
+  border-top: 1px solid var(--c-rule);
+  list-style: none;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+.figures s {
+  color: var(--c-ink-2);
+}
+
+@media (min-width: 48rem) {
+  .readback {
+    grid-template-columns: minmax(0, 1.1fr) 7rem minmax(0, 1fr);
+    gap: 0;
+    align-items: start;
+  }
+  .sentence {
+    grid-column: 1;
+  }
+  .facts {
+    grid-column: 3;
+  }
+  .rules {
+    display: block;
+  }
+  .fact[data-differs] {
+    order: 0;
+  }
+}

@@ -232,6 +232,19 @@ const cases = {
     assert.deepEqual(r.violations, []);
     has(r.gaps, 'STATE_PENDING', 'D01-TWO/second');
   },
+  'draft: concepts are compared, their findings are gaps and the direction stays pending': () => {
+    const k = kit();
+    k.write('design/preview/src/concepts/manifest.json', { ids: ['a'], scenes: { home: MATRIX }, compare: { home: MATRIX } });
+    has(k.run().violations, 'REPORT_MISSING', '_concepts/a-home');
+    for (const pair of ['_concepts/a-home', '_concepts/compare-home']) {
+      const captures = variantsOf(MATRIX).map((v, i) => ({ key: variantKey(v), sha256: 'f'.repeat(64), findings: i ? [] : [{ code: 'A11Y', detail: 'contrast' }] }));
+      k.write(`${pair}.json`, { pair, captures }, k.resultsDir);
+    }
+    const r = k.run();
+    assert.deepEqual(r.violations, []);
+    has(r.gaps, 'DIRECTION_PENDING', 'concepts');
+    has(r.gaps, 'A11Y', '_concepts/a-home');
+  },
   'draft: a status above what the run shows is rejected': () => {
     const k = kit();
     fs.rmSync(path.join(k.root, 'design/preview/src/states/D01-TWO/second.astro'));

@@ -1,0 +1,17 @@
+---
+import Layout from '../../../../concepts/shared/Layout.astro';
+import Home from '../../../../concepts/a/Home.astro';
+import Approval from '../../../../concepts/a/Approval.astro';
+import { LOCALES, type Locale } from '../../../../concepts/shared/fixture';
+
+export function getStaticPaths() {
+  return LOCALES.flatMap((locale) => ['home', 'approval'].map((scene) => ({ params: { locale: locale === 'en' ? undefined : locale, scene } })));
+}
+
+const { scene } = Astro.params;
+const locale = (Astro.params.locale ?? 'en') as Locale;
+---
+
+<Layout pair={`_concepts/a-${scene}`} title={`PactLatch concept A: ${scene}`} locale={locale}>
+  {scene === 'home' ? <Home locale={locale} /> : <Approval locale={locale} />}
+</Layout>

@@ -1,0 +1,27 @@
+{
+  "ids": ["a", "b", "c"],
+  "scenes": {
+    "home": [
+      { "width": [390, 1280], "theme": ["light", "dark"], "locale": ["en"], "demo": ["agreed", "changed"] },
+      { "width": [390, 1280], "theme": ["light"], "locale": ["ru", "lv"], "demo": ["changed"] }
+    ],
+    "approval": [
+      { "width": [390, 1280], "theme": ["light", "dark"], "locale": ["en"], "step": ["notice", "review", "approved", "declined"] },
+      { "width": [390, 1280], "theme": ["light"], "locale": ["ru", "lv"], "step": ["notice", "review"] }
+    ]
+  },
+  "compare": {
+    "home": [
+      { "width": [1242], "w": [390], "theme": ["light", "dark"], "locale": ["en"], "demo": ["changed"] },
+      { "width": [3912], "w": [1280], "theme": ["light", "dark"], "locale": ["en"], "demo": ["changed"] },
+      { "width": [1242], "w": [390], "theme": ["light"], "locale": ["ru", "lv"], "demo": ["changed"] },
+      { "width": [3912], "w": [1280], "theme": ["light"], "locale": ["ru", "lv"], "demo": ["changed"] }
+    ],
+    "approval": [
+      { "width": [1242], "w": [390], "theme": ["light", "dark"], "locale": ["en"], "step": ["notice", "review"] },
+      { "width": [3912], "w": [1280], "theme": ["light", "dark"], "locale": ["en"], "step": ["notice", "review"] },
+      { "width": [1242], "w": [390], "theme": ["light"], "locale": ["ru", "lv"], "step": ["review"] },
+      { "width": [3912], "w": [1280], "theme": ["light"], "locale": ["ru", "lv"], "step": ["review"] }
+    ]
+  }
+}

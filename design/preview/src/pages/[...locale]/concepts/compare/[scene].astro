@@ -1,0 +1,107 @@
+---
+import Layout from '../../../../concepts/shared/Layout.astro';
+import { CONCEPTS, LOCALES, href, type Locale, type Scene } from '../../../../concepts/shared/fixture';
+
+export function getStaticPaths() {
+  return LOCALES.flatMap((locale) => ['home', 'approval'].map((scene) => ({ params: { locale: locale === 'en' ? undefined : locale, scene } })));
+}
+
+const scene = Astro.params.scene as Scene;
+const locale = (Astro.params.locale ?? 'en') as Locale;
+const names = { a: 'A · Receipt', b: 'B · Version comparison', c: 'C · Read-back' };
+const state = scene === 'home' ? { name: 'demo', values: ['agreed', 'changed', 'declined'] } : { name: 'step', values: ['notice', 'review', 'approved', 'declined'] };
+const here = (to: Locale, other: Scene) => `${to === 'en' ? '' : `/${to}`}/concepts/compare/${other}/`;
+---
+
+<Layout pair={`_concepts/compare-${scene}`} title={`PactLatch concepts side by side: ${scene}`} locale={locale}>
+  <main lang="en">
+    <h1>Concepts side by side: {scene}</h1>
+    <p>The same fixture in three directions. Synthetic data. The choice belongs to the owner; nothing here is accepted design.</p>
+    <p>
+      {(['home', 'approval'] as Scene[]).map((other) => <a href={here(locale, other)} aria-current={other === scene ? 'page' : undefined}>{other}</a>)}
+      {LOCALES.map((to) => <a href={here(to, scene)} aria-current={to === locale ? 'page' : undefined}>{to.toUpperCase()}</a>)}
+    </p>
+    <form method="get">
+      <label>Width <select name="w"><option>390</option><option>1280</option></select></label>
+      <label>Theme <select name="theme"><option value="">system</option><option>light</option><option>dark</option></select></label>
+      <label>{state.name} <select name={state.name}>{state.values.map((value) => <option>{value}</option>)}</select></label>
+      <button>Show</button>
+    </form>
+    <div class="sheet">
+      {
+        CONCEPTS.map((id) => (
+          <section>
+            <h2>
+              {names[id]} <a href={href(locale, id, scene)}>open alone</a>
+            </h2>
+            <iframe title={names[id]} data-src={href(locale, id, scene)} />
+          </section>
+        ))
+      }
+    </div>
+  </main>
+  <script is:inline>
+    {
+      const query = new URLSearchParams(location.search);
+      const width = Number(query.get('w')) === 1280 ? 1280 : 390;
+      const pass = new URLSearchParams([...query].filter(([name, value]) => name !== 'w' && value));
+      for (const select of document.querySelectorAll('select')) if (query.get(select.name)) select.value = query.get(select.name);
+      const sheet = document.querySelector('.sheet');
+      sheet.style.setProperty('--w', `${width}px`);
+      // The sheet is three frames at their true width; a narrower window scales the whole sheet down.
+      const fit = () => (sheet.style.zoom = Math.min(1, document.documentElement.clientWidth / (width * 3 + 72)));
+      fit();
+      addEventListener('resize', fit);
+      for (const frame of document.querySelectorAll('iframe')) {
+        frame.style.height = `${width < 600 ? 844 : 800}px`;
+        const size = () => (frame.style.height = `${frame.contentDocument.documentElement.scrollHeight}px`);
+        frame.addEventListener('load', () => {
+          size();
+          new ResizeObserver(size).observe(frame.contentDocument.body);
+        });
+        frame.src = `${frame.dataset.src}${pass.size ? `?${pass}` : ''}`;
+      }
+    }
+  </script>
+</Layout>
+
+<style is:global>
+  :root {
+    color-scheme: light dark;
+  }
+  :root[data-theme='light'] {
+    color-scheme: light;
+  }
+  :root[data-theme='dark'] {
+    color-scheme: dark;
+  }
+  body {
+    margin: 0;
+    font-family: system-ui, sans-serif;
+    line-height: 1.5;
+  }
+  main > :not(.sheet) {
+    margin: 0.75rem 12px;
+  }
+  main a,
+  main label {
+    margin-inline-end: 1rem;
+  }
+  .sheet {
+    display: grid;
+    grid-template-columns: repeat(3, var(--w, 390px));
+    gap: 24px;
+    padding: 0 12px 12px;
+    width: max-content;
+  }
+  .sheet h2 {
+    font-size: 1rem;
+    margin: 0 0 0.5rem;
+  }
+  .sheet iframe {
+    display: block;
+    width: var(--w, 390px);
+    border: 1px solid;
+    box-sizing: content-box;
+  }
+</style>

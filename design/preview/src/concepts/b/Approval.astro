@@ -1,0 +1,39 @@
+---
+import '@fontsource-variable/sofia-sans-extra-condensed/index.css';
+import '@fontsource-variable/sofia-sans/index.css';
+import '@fontsource-variable/jetbrains-mono/index.css';
+import './concept.css';
+import Brand from './Brand.astro';
+import Tools from './Tools.astro';
+import Flow from './Flow.tsx';
+import { copy } from '../shared/copy';
+import type { Locale } from '../shared/fixture';
+
+interface Props {
+  locale: Locale;
+}
+const { locale } = Astro.props;
+const c = copy(locale);
+---
+
+<div class="cb">
+  <a class="cb-skip" href="#main">{c.skip}</a>
+  <header class="cb-header">
+    <Brand locale={locale} />
+    <p class="cb-identity">
+      <span>{c.shell.signedIn}</span>
+      <span class="cb-tag">{c.shell.environment}</span>
+      <span class="cb-tag cb-tag-solid">{c.simulation}</span>
+    </p>
+    <Tools locale={locale} scene="approval" />
+  </header>
+
+  <main id="main">
+    <Flow client:load locale={locale} />
+  </main>
+
+  <footer class="cb-footer">
+    <p>{c.simulationNote}</p>
+    <p>{c.footer.publisher}</p>
+  </footer>
+</div>

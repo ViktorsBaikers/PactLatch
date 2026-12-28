@@ -1,16 +1,18 @@
 ---
 import '@fontsource-variable/golos-text/wght.css';
-import '@fontsource-variable/martian-mono/wdth.css';
 import './page.css';
 import { copy } from '../../shared/copy';
 import { REPOSITORY, href, localeLinks, type Locale } from '../../shared/fixture';
-import Wipe from './Wipe.tsx';
+import Looking from '../../shared/Looking.tsx';
+import { words } from '../words';
+import { rows, type Held } from './plate';
 
 interface Props {
   locale: Locale;
 }
 const { locale } = Astro.props;
 const c = copy(locale);
+const said: Record<Held, string> = { both: c.tally.both, swap: c.tally.swap, owner: c.tally.owner, asked: c.grant.refused };
 ---
 
 <a class="skip" href="#main">{c.skip}</a>
@@ -49,6 +51,48 @@ const c = copy(locale);
         </div>
       </div>
     </div>
-    <Wipe client:load locale={locale} />
+    <div class="container">
+      <ul class="plate" id="plate">
+        {
+          rows.map((row) => (
+            <li class="row" data-size={row.size}>
+              <span class="row__label">{c.fields[row.id]}</span>
+              <div class="row__bars">
+                {row.bars.map((bar) => (
+                  <div class="bar" data-held={bar.held}>
+                    <svg class="bar__lines" aria-hidden="true">
+                      <defs>
+                        {bar.mine && (
+                          <pattern id={`mine-${bar.id}`} width={bar.mine} height="8" patternUnits="userSpaceOnUse">
+                            <rect class="ruling ruling--mine" width="2" height="8" />
+                          </pattern>
+                        )}
+                        {bar.theirs && (
+                          <pattern id={`theirs-${bar.id}`} x={Math.floor(bar.theirs / 2)} width={bar.theirs} height="8" patternUnits="userSpaceOnUse">
+                            <rect class="ruling ruling--theirs" width="2" height={bar.held === 'asked' ? 3 : 8} />
+                          </pattern>
+                        )}
+                      </defs>
+                      {bar.mine && <rect class="layer layer--mine" width="100%" height="100%" fill={`url(#mine-${bar.id})`} />}
+                      {bar.theirs && <rect class="layer layer--theirs" width="110%" height="100%" fill={`url(#theirs-${bar.id})`} style={`--step:${bar.theirs}`} />}
+                    </svg>
+                    {bar.right ? (
+                      <span class="bar__name">
+                        {c.rights[bar.right]}
+                        <span class={bar.held === 'asked' ? 'bar__state' : 'visually-hidden'}>{said[bar.held]}</span>
+                      </span>
+                    ) : (
+                      <span class="visually-hidden">{said[bar.held]}</span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </li>
+          ))
+        }
+      </ul>
+      <Looking client:load locale={locale} target="plate" sites={['forum']} moves />
+    </div>
   </section>
+  <p class="container sim">{words[locale].read} {c.simNote}</p>
 </main>

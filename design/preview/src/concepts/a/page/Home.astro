@@ -1,11 +1,11 @@
 ---
 import '@fontsource-variable/literata/opsz.css';
 import '@fontsource-variable/wix-madefor-display/wght.css';
-import '@fontsource/courier-prime/400.css';
 import './page.css';
 import { copy } from '../../shared/copy';
-import { REPOSITORY, href, localeLinks, type Locale } from '../../shared/fixture';
-import Record from './Record.tsx';
+import { REPOSITORY, SITE_IDS, agent, href, localeLinks, type Locale } from '../../shared/fixture';
+import Looking from '../../shared/Looking.tsx';
+import { BASE, HEIGHT, WIDTH, ribbons } from './plate';
 
 interface Props {
   locale: Locale;
@@ -38,17 +38,41 @@ const c = copy(locale);
   <button class="mast__theme" type="button" data-theme-toggle aria-pressed="false" aria-label={c.nav.themeLabel}>{c.nav.theme}</button>
 </header>
 <main id="main">
-  <section class="container hero">
-    <h1>{c.hero.head}</h1>
-    <div class="hero__say">
-      <p class="lead">{c.hero.lead}</p>
-      <div class="hero__acts">
-        <a class="btn btn--primary" href={href(locale, 'a', 'passport')}>{c.hero.register}</a>
-        <a class="btn btn--quiet" href={href(locale, 'a', 'passport', 'view=forum')}>{c.hero.signin}</a>
-        <a class="btn--text" href={href(locale, 'a', 'approval')}>{c.hero.demo}</a>
+  <section class="hero">
+    <div class="container hero__say">
+      <h1>{c.hero.head}</h1>
+      <div class="hero__side">
+        <p class="lead">{c.hero.lead}</p>
+        <div class="hero__acts">
+          <a class="btn btn--primary" href={href(locale, 'a', 'passport')}>{c.hero.register}</a>
+          <a class="btn btn--quiet" href={href(locale, 'a', 'passport', 'view=forum')}>{c.hero.signin}</a>
+          <a class="btn--text" href={href(locale, 'a', 'approval')}>{c.hero.demo}</a>
+        </div>
       </div>
     </div>
-    <Record client:load locale={locale} />
+    <div class="container">
+      <svg class="plate" id="plate" viewBox={`0 0 ${WIDTH} ${HEIGHT}`} aria-hidden="true">
+        <defs>
+          <clipPath id="plate-name">
+            <text class="plate__name" x="0" y={BASE} textLength={WIDTH} lengthAdjust="spacing">{agent.name}</text>
+          </clipPath>
+          {ribbons.map((ribbon) => <path id={`ribbon-${ribbon.id}`} d={ribbon.d} />)}
+        </defs>
+        <g clip-path="url(#plate-name)">
+          {
+            ribbons.map((ribbon) => (
+              <g class="ribbon" data-site={ribbon.site} style={`--wave:${ribbon.wave};--pace:${ribbon.pace}s`}>
+                {ribbon.shifts.map((shift) => (
+                  <use href={`#ribbon-${ribbon.id}`} x={shift} />
+                ))}
+              </g>
+            ))
+          }
+        </g>
+        <text class="plate__name plate__edge" x="0" y={BASE} textLength={WIDTH} lengthAdjust="spacing">{agent.name}</text>
+      </svg>
+      <Looking client:load locale={locale} target="plate" sites={SITE_IDS} moves />
+    </div>
   </section>
   <p class="container sim">{c.simNote}</p>
 </main>

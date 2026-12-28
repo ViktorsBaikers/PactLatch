@@ -7,6 +7,7 @@ const en = {
   skip: 'Skip to content',
   description: 'PactLatch gives an AI agent one identity. Register it, connect it to services you trust and verify what happened.',
   sim: 'Demonstration',
+  motion: 'Pause motion',
   simNote: '{agent}, {owner} and every service here are fictional. Nothing is sent or charged.',
   nav: { label: 'Main', passport: 'Agent passport', demo: 'Try a transaction', github: 'GitHub', language: 'Language', theme: 'Dark', themeLabel: 'Dark theme' },
   hero: {
@@ -145,6 +146,7 @@ const ru: Copy = {
   skip: 'К содержимому',
   description: 'PactLatch даёт ИИ-агенту одну идентичность. Зарегистрируйте агента, подключите его к сервисам, которым доверяете, и проверьте, что произошло.',
   sim: 'Демонстрация',
+  motion: 'Остановить движение',
   simNote: '{agent}, {owner} и все сервисы здесь вымышлены. Ничего не отправляется и не списывается.',
   nav: { label: 'Основное', passport: 'Паспорт агента', demo: 'Попробовать операцию', github: 'GitHub', language: 'Язык', theme: 'Тёмная', themeLabel: 'Тёмная тема' },
   hero: {
@@ -282,6 +284,7 @@ const lv: Copy = {
   skip: 'Pāriet uz saturu',
   description: 'PactLatch piešķir MI aģentam vienu identitāti. Reģistrējiet aģentu, savienojiet to ar pakalpojumiem, kuriem uzticaties, un pārbaudiet, kas notika.',
   sim: 'Demonstrācija',
+  motion: 'Apturēt kustību',
   simNote: '{agent}, {owner} un visi pakalpojumi šeit ir izdomāti. Nekas netiek nosūtīts vai iekasēts.',
   nav: { label: 'Galvenā', passport: 'Aģenta pase', demo: 'Izmēģināt darījumu', github: 'GitHub', language: 'Valoda', theme: 'Tumšais', themeLabel: 'Tumšais motīvs' },
   hero: {

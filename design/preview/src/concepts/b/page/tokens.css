@@ -3,7 +3,7 @@
   --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px;
   --text-xs: 0.8125rem; --text-sm: 0.875rem; --text-md: 1rem; --text-lg: 1.25rem; --text-xl: 1.5625rem;
   --text-display: clamp(2.5rem, 3.6vw + 0.75rem, 4rem); --text-section: clamp(2rem, 2.5vw + 1rem, 3.5rem); --text-title: clamp(1.25rem, 0.75vw + 0.875rem, 1.625rem);
-  --text-lead: clamp(1.125rem, 0.35vw + 1rem, 1.375rem); --mono-advance: 0.705;
+  --text-lead: clamp(1.125rem, 0.35vw + 1rem, 1.375rem); --bar-s: 52px; --bar-m: 72px; --bar-l: 128px;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1); --dur-micro: 120ms; --dur-short: 220ms; --dur-long: 420ms;
   --container: 1440px; --gutter: 64px; --nav-height: 64px; --control: 48px; --z-toast: 500;
   --font-display: "Golos Text Variable", ui-sans-serif, system-ui, sans-serif; --font-body: "Golos Text Variable", ui-sans-serif, system-ui, sans-serif;

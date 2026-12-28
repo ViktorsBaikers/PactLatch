@@ -35,7 +35,7 @@
   "headroom": 0.8,
   "setup_seconds": 90,
   "seconds_per_variant": 1.1,
-  "seconds_per_detector_run": 20,
+  "seconds_per_detector_run": 4,
   "max_shards": 256
  }
 }

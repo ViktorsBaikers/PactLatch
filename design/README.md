@@ -10,8 +10,8 @@ Package M00 of the PRD moved this folder from the 1.4 brief and its design tooli
 |---|---|
 | Base | Commit `53352b0`, [run 52227282778](https://github.com/ViktorsBaikers/PactLatch/actions/runs/52227282778): 161 screens, 36 flows, 1,816 pending states, 468 not applicable, 72 linked criteria, 52,893 frames in the full matrix |
 | Kept | Every screen, state, flow and criterion link of the base, under the same ID with the same meaning. `id_map` in the migration map is empty: nothing was renamed or replaced |
-| Added | 66 screens (847 states), 23 flows, groups D09 to D16, features K01 to K05, criteria AC-101 to AC-200, the release register |
-| Now | 227 screens, 2,663 applicable states, 612 not applicable, 59 flows, 152 criteria with something to look at, 78,048 state frames in the full matrix |
+| Added | 66 screens (845 states), 23 flows, groups D09 to D16, features K01 to K05, criteria AC-101 to AC-200, the release register |
+| Now | 227 screens, 2,661 applicable states, 611 not applicable, 59 flows, 152 criteria with something to look at, 77,988 state frames in the full matrix |
 | History | The 1.4 concepts and the files of the earlier design tooling stay in Git at the base commit. The folder named under `frozen` in the migration map must stay byte for byte as it was. No active design input may name the earlier tooling; the migration map is the one place that does |
 | Checked in CI | A lost screen, state, flow step or criterion link; an ID reused with another route, title, kind or applicability; a registry that requires less than it did at the base; a changed historical file. The base commit is also restored into a temporary copy and must pass its own self-test |
 
@@ -55,7 +55,7 @@ Waiting for the owner:
 
 | File | Content |
 |---|---|
-| [`inventory.json`](inventory.json) | 227 screens in D01 to D16, 2,663 applicable states, 612 states marked not applicable with a reason, 59 flows, the index from each criterion to its screens and flows, and the evidence type and lead package of all 200 criteria. The only source of the link between an ID and its state |
+| [`inventory.json`](inventory.json) | 227 screens in D01 to D16, 2,661 applicable states, 611 states marked not applicable with a reason, 59 flows, the index from each criterion to its screens and flows, and the evidence type and lead package of all 200 criteria. The only source of the link between an ID and its state |
 | [`flows.md`](flows.md) | F-01 to F-36 with alternatives, failures and recovery; the journeys `journey:J01` to `journey:J10` and `journey:R1` to `journey:R7`; the handoff paths `handoff:H1` to `handoff:H6` |
 | [`migration.json`](migration.json) | The base commit, what was kept, replaced and added, the owner decisions, the questions waiting for the owner |
 | `../PRODUCT.md` | Product context: audiences, vocabulary, trust boundaries, constraints |
@@ -85,7 +85,7 @@ An asterisk marks a screen added in 2.1.
 |---|--:|--:|--:|--:|---|
 | D01 Approval and receipt | 10 | 167 | 16 | 0 | `D01-APPROVE`, `D01-DIFF`, `D01-DENY`, `D01-REQUEST-NEW`, `D01-RESULT`, `D01-GROUP`, `D01-RECEIPT`, `D01-HISTORY`, `D01-EVIDENCE`, `D01-DISPUTE` |
 | D02 Public site and demo | 21 | 74 | 154 | 6 | `D02-SHELL`, `D02-HOME`, `D02-PLAYGROUND`, `D02-SECURITY`, `D02-PRIVACY`, `D02-TERMS`, `D02-LICENSE`, `D02-SELFHOST`, `D02-CLOUD`, `D02-RELEASES`, `D02-STATUS`, `D02-COMMUNITY`, `D02-OFFLINE`, `D02-404`, `D02-5XX`, `D02-SUPPORT`\*, `D02-REPORT-ABUSE`\*, `D02-ACCESSIBILITY`\*, `D02-SUBPROCESSORS`\*, `D02-GOVERNANCE`\*, `D02-SUPPORT-POLICY`\* |
-| D03 Documentation, catalogue and verification | 9 | 75 | 63 | 1 | `D03-DOCS`, `D03-QUICKSTART`, `D03-API`, `D03-PROTOCOL`, `D03-INTEGRATIONS`, `D03-INTEGRATION`, `D03-VERIFY`, `D03-BENCHMARKS`, `D03-COMPATIBILITY`\* |
+| D03 Documentation, catalogue and verification | 9 | 75 | 62 | 1 | `D03-DOCS`, `D03-QUICKSTART`, `D03-API`, `D03-PROTOCOL`, `D03-INTEGRATIONS`, `D03-INTEGRATION`, `D03-VERIFY`, `D03-BENCHMARKS`, `D03-COMPATIBILITY`\* |
 | D04 Sign-in and cabinet | 15 | 175 | 24 | 0 | `D04-SIGNIN`, `D04-RECOVERY`, `D04-INVITE`, `D04-ORG-SELECT`, `D04-ORG-CREATE`, `D04-ONBOARD`, `D04-SHELL`, `D04-HOME`, `D04-AGENTS`, `D04-GRANT`, `D04-GRANT-NEW`, `D04-REVOKE`, `D04-DEVICES`, `D04-HISTORY`, `D04-SETTINGS` |
 | D05 Developer and administrator | 23 | 269 | 26 | 0 | `D05-ACTIONS`, `D05-SERVICES`, `D05-CONNECT`, `D05-IMPORT`, `D05-MAP`, `D05-TEST`, `D05-MANIFEST`, `D05-WRITE`, `D05-AGENT-APPS`, `D05-MEMBERS`, `D05-ROLES`, `D05-POLICIES`, `D05-POLICY-EDIT`, `D05-POLICY-SIM`, `D05-POLICY-PUBLISH`, `D05-QUOTAS`, `D05-CREDENTIALS`, `D05-SIGNING-KEYS`, `D05-SUBSCRIPTIONS`, `D05-NOTIFY`, `D05-CONFIG-TRANSFER`, `D05-PRODUCTION`, `D05-AUDIT` |
 | D06 Operations, support and cloud | 21 | 273 | 22 | 4 | `D06-QUEUE`, `D06-SEARCH`, `D06-OPERATION`, `D06-RECONCILE`, `D06-REDELIVER`, `D06-INVESTIGATE`, `D06-DISPUTE`, `D06-COMPENSATE`, `D06-EXPORT`, `D06-MONITOR`, `D06-CONTROLS`, `D06-RECOVERY`, `D06-RETENTION`, `D06-SUPPORT-ACCESS`, `D06-SUPPORT-SESSION`, `D06-CLOUD-ORGS`, `D06-CLOUD-ORG`, `D06-REVOCATIONS`\*, `D06-SUPPORT-CASE`\*, `D06-COST`\*, `D06-ENVIRONMENT`\* |
@@ -97,9 +97,9 @@ An asterisk marks a screen added in 2.1.
 | D12 Permissions and delegation | 2 | 40 | 3 | 2 | `D12-CONSENT`\*, `D12-GRANT`\* |
 | D13 Access center and history | 4 | 61 | 3 | 4 | `D13-CONNECTIONS`\*, `D13-ACTIVITY`\*, `D13-REVOKE`\*, `D13-REVOCATION`\* |
 | D14 Trust, reputation and appeals | 6 | 79 | 9 | 6 | `D14-TRUST`\*, `D14-POLICY`\*, `D14-DIRECTORY`\*, `D14-MODERATION`\*, `D14-APPEAL`\*, `D14-PACKET`\* |
-| D15 Organizations and federation | 5 | 69 | 1 | 5 | `D15-ORG-AGENTS`\*, `D15-ISSUERS`\*, `D15-MIGRATION`\*, `D15-PRIVACY`\*, `D15-DIRECTORY-SYNC`\* |
-| D16 Integration for the service owner | 5 | 63 | 16 | 5 | `D16-AGENT-LOGIN`\*, `D16-WIZARD`\*, `D16-SANDBOX`\*, `D16-PROFILES`\*, `D16-SIMULATION`\* |
-| **Total** | **227** | **2,663** | **612** | **66** | |
+| D15 Organizations and federation | 5 | 68 | 1 | 5 | `D15-ORG-AGENTS`\*, `D15-ISSUERS`\*, `D15-MIGRATION`\*, `D15-PRIVACY`\*, `D15-DIRECTORY-SYNC`\* |
+| D16 Integration for the service owner | 5 | 62 | 16 | 5 | `D16-AGENT-LOGIN`\*, `D16-WIZARD`\*, `D16-SANDBOX`\*, `D16-PROFILES`\*, `D16-SIMULATION`\* |
+| **Total** | **227** | **2,661** | **611** | **66** | |
 
 ## Registers of 2.1
 

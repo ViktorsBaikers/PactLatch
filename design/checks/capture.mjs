@@ -93,7 +93,8 @@ for (const t of targets) {
       // The frame is the whole page: a viewport as tall as the page keeps a sticky bar at the foot instead of mid-content.
       const size = page.viewportSize();
       await page.setViewportSize({ width: size.width, height: Math.max(size.height, await page.evaluate(() => document.documentElement.scrollHeight)) });
-      const png = await page.screenshot({ fullPage: true });
+      // A group index is checked by what it lists and links; its frame is one viewport, not a page of a thousand rows.
+      const png = await page.screenshot({ fullPage: !t.pair.startsWith('_preview/g-') });
       frame = `${t.pair}/${key}.png`;
       fs.mkdirSync(path.dirname(path.join(FRAMES, frame)), { recursive: true });
       fs.writeFileSync(path.join(FRAMES, frame), png);

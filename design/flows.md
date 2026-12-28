@@ -1066,7 +1066,7 @@ Groups: D16 → D07 → D11 → D12 → D01 → D13
 | 4 | D07 | A profile was added or removed: the local subject is the same | `D07-WOO-AGENTS/profile-switched` |
 | 5 | D11 | A connection already exists: it is reused only by the service's decision | `D11-SIGNIN/existing-connection` |
 | 6 | D12 | Forum asks for read, draft and publish; each right with purpose, resource, term and limit; nothing is preselected | `D12-CONSENT/requested-granted` |
-| 7 | D12 |  | `D12-CONSENT/partial` |
+| 7 | D12 | Read and draft granted, publish not granted and the reason is stated; the publish action stays unavailable | `D12-CONSENT/partial-grant` |
 | 8 | D01 | One-time permission, terms current: recipient and verified domain, person and agent, amount with all fees, deadline, consequences | `D01-APPROVE/one-time` |
 | 9 | D01 | Done and verified: effect confirmed, facts match, delivery acknowledged | `D01-RESULT/committed-match` |
 | 10 | D01 | Effect confirmed and matching: action, verification, delivery and group as separate sections | `D01-RECEIPT/effect-match` |
@@ -1341,7 +1341,7 @@ Groups: D11 → D12 → D13 → D06
 | 1 | D11 | The person signs in at the service itself: shown as a boundary and a return, never as a copy of the service's form | `D11-LINK/handoff` |
 | 2 | D11 | Exact link: acting user, agent and the specific rights, each named | `D11-LINK/confirm` |
 | 3 | D12 | Forum asks for read, draft and publish; each right with purpose, resource, term and limit; nothing is preselected | `D12-CONSENT/requested-granted` |
-| 4 | D12 |  | `D12-CONSENT/partial` |
+| 4 | D12 | Read and draft granted, publish not granted and the reason is stated; the publish action stays unavailable | `D12-CONSENT/partial-grant` |
 | 5 | D13 | Session, grant, one connection, instance, agent or every agent: disconnecting at one site and global revocation differ in reach | `D13-REVOKE/scope` |
 | 6 | D13 | New grants are stopped now; confirmation per service follows and is shown separately | `D13-REVOKE/confirmed` |
 | 7 | D13 | Atlas revoked at 10:00 UTC. Confirmed at 1 of 3 sites: the forum verified, the hotel only stored the notice, the shop is offline | `D13-REVOCATION/summary-1-of-3` |

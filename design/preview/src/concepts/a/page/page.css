@@ -62,6 +62,8 @@
   .hero__say, .reader { grid-template-columns: minmax(0, 1fr); }
   .hero__say { align-items: start; }
   .motion { justify-self: start; }
+  /* At a phone's scale a full weave closes up into a tint: every third strand is kept. */
+  .ribbon use:not(:nth-child(3n + 1)) { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .motion { display: none; }

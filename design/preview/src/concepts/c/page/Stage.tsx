@@ -1,13 +1,12 @@
 // The line. Above it the agent as its owner holds it; below it each service with what it knows; on it one latch a service.
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Radio, RadioGroup } from 'react-aria-components';
 import { copy, say } from '../../shared/copy';
-import { SITES, SITE_IDS, agent, type Locale, type SiteId } from '../../shared/fixture';
+import { SITES, SITE_IDS, agent, type Locale } from '../../shared/fixture';
 import { useView, type View } from '../../shared/flow';
 import { explain, passport, right, siteOf, type Fact, type FactKey, type Line } from '../../shared/passport';
 import { words } from '../words';
-
-const ALL_ON: Record<SiteId, boolean> = { forum: true, hotel: true, shop: true };
+import { accessOf, useLatches } from './latches';
 
 function Lines({ lines }: { lines: Line[] }) {
   return (
@@ -28,15 +27,18 @@ function Lines({ lines }: { lines: Line[] }) {
   );
 }
 
+// full: the passport scene, with the hotel's side, requested against granted, pause, revoke and the mass stop.
 export default function Stage({ locale, full = false, children }: { locale: Locale; full?: boolean; children?: ReactNode }) {
   const c = copy(locale);
   const w = words(locale);
   const { value: view, go } = useView();
-  const [on, setOn] = useState(ALL_ON);
+  const { latches, set, stopAll, reset, allOff, moved } = useLatches();
   const looking = view !== 'owner';
-  const from = SITES[siteOf(view)].name;
-  const fact = Object.fromEntries(passport(locale, siteOf(view)).map((f) => [f.key, f])) as Record<FactKey, Fact>;
+  const site = siteOf(view);
+  const from = SITES[site].name;
+  const fact = Object.fromEntries(passport(locale, site, accessOf(latches[site])).map((f) => [f.key, f])) as Record<FactKey, Fact>;
   const record: FactKey[] = ['id', 'owner', 'publisher', 'version', 'instances'];
+  const stops = full && !looking;
   return (
     <>
       <div className="held">
@@ -89,60 +91,92 @@ export default function Stage({ locale, full = false, children }: { locale: Loca
             <p className="who__say" aria-live="polite">
               {explain(locale, view)}
             </p>
-            {SITE_IDS.some((id) => !on[id]) && (
-              <button type="button" className="who__reset" onClick={() => setOn(ALL_ON)}>
+            {stops && (
+              <button type="button" className="btn" onClick={allOff ? reset : stopAll}>
+                {allOff ? c.access.reset : c.access.all}
+              </button>
+            )}
+            {full && (
+              <p className="who__say who__done" aria-live="polite">
+                {allOff ? c.access.done : ''}
+              </p>
+            )}
+            {moved && !(stops && allOff) && (
+              <button type="button" className="who__reset" onClick={reset}>
                 {c.access.reset}
               </button>
             )}
           </div>
           {SITE_IDS.map((id) => {
             const s = SITES[id];
-            const unseen = looking && id !== view;
-            return (
-              <div key={id} className="svc" data-on={on[id]} data-unseen={unseen}>
-                {!unseen && (
-                  <button type="button" role="switch" aria-checked={on[id]} className="latch" disabled={looking} onClick={() => setOn({ ...on, [id]: !on[id] })}>
-                    <span className="latch__bolt" aria-hidden="true" />
-                    <span>
-                      <span className="visually-hidden">{say(c.access.of, { site: s.name })}: </span>
-                      {on[id] ? c.access.on : c.access.off}
-                    </span>
-                  </button>
-                )}
-                {unseen ? (
+            const latch = latches[id];
+            const live = latch !== 'off';
+            if (looking && id !== view)
+              return (
+                <div key={id} className="svc">
                   <p className="svc__unseen">
                     <span className="redact" aria-hidden="true" />
                     <span className="redact" aria-hidden="true" />
                     {say(w.unseen, { site: from })}
                   </p>
-                ) : (
+                </div>
+              );
+            return (
+              <div key={id} className="svc" data-latch={latch}>
+                {/* Ending access is final, so a lifted latch stays lifted and keeps the keyboard focus; Start over is the demonstration's way back. */}
+                <button type="button" role="switch" aria-checked={live} aria-disabled={!live || undefined} disabled={looking} className="latch" data-open={!live || undefined} data-foreign={looking || undefined} onClick={() => live && set(id, 'off')}>
+                  <span className="latch__bolt" aria-hidden="true" />
+                  <span>
+                    <span className="visually-hidden">{say(c.access.of, { site: s.name })}: </span>
+                    {latch === 'on' ? c.access.on : latch === 'paused' ? c.states.paused : c.access.off}
+                  </span>
+                </button>
+                <p className="svc__name">{s.name}</p>
+                <p className="svc__knows">{say(w.knows, { agent: agent.name })}</p>
+                <p className="svc__link code">{s.link}</p>
+                <p className="svc__role">
+                  {live && c.roles[id]}
+                  <span className="tag" data-sign={latch === 'on' ? 'ok' : latch === 'paused' ? 'open' : 'off'}>
+                    {latch === 'on' ? c.states.active : latch === 'paused' ? c.states.paused : c.signs.none}
+                  </span>
+                  {!live && <span className="note">{s.revoked === 'confirmed' ? c.access.confirmedAt : c.states.waiting}</span>}
+                </p>
+                {live && (
                   <>
-                    <p className="svc__name">{s.name}</p>
-                    <p className="svc__knows">{say(w.knows, { agent: agent.name })}</p>
-                    <p className="svc__link code">{s.link}</p>
-                    {on[id] ? (
-                      <>
-                        <p className="svc__role">
-                          {c.roles[id]}
-                          <span className="tag" data-sign="ok">
-                            {c.states.active}
-                          </span>
-                        </p>
-                        <ul className="svc__rights">
-                          {s.granted.map((r) => (
-                            <li key={r}>{right(r, locale)}</li>
-                          ))}
-                        </ul>
-                      </>
-                    ) : (
-                      <p className="svc__role">
-                        <span className="tag" data-sign="off">
-                          {c.signs.none}
-                        </span>
-                        <span className="note">{s.revoked === 'confirmed' ? c.access.confirmedAt : c.states.waiting}</span>
-                      </p>
-                    )}
+                    {full && <p className="svc__knows">{c.grant.requested}</p>}
+                    <ul className="svc__rights">
+                      {(full ? s.requested : s.granted).map((r) => (
+                        <li key={r}>
+                          {right(r, locale)}
+                          {!s.granted.includes(r) && <span className="tag">{c.grant.refused}</span>}
+                        </li>
+                      ))}
+                    </ul>
+                    {full && s.requested.length > s.granted.length && <p className="svc__after">{c.grant.why}</p>}
                   </>
+                )}
+                {full && (
+                  <p className="svc__after" aria-live="polite">
+                    {latch === 'paused' ? say(c.access.paused, { site: s.name, link: s.link }) : latch === 'off' ? say(c.access.revoked, { link: s.link }) : ''}
+                  </p>
+                )}
+                {stops && live && (
+                  <div className="svc__acts" role="group" aria-label={say(c.access.of, { site: s.name })}>
+                    <button type="button" className="act" onClick={() => set(id, latch === 'paused' ? 'on' : 'paused')}>
+                      {latch === 'paused' ? c.access.resume : c.access.pause}
+                    </button>
+                    <button
+                      type="button"
+                      className="act"
+                      onClick={(event) => {
+                        // The two buttons leave with the access, so focus moves to the latch that now shows the result.
+                        event.currentTarget.closest('.svc')?.querySelector<HTMLElement>('.latch')?.focus();
+                        set(id, 'off');
+                      }}
+                    >
+                      {c.access.revoke}
+                    </button>
+                  </div>
                 )}
               </div>
             );

@@ -1,0 +1,24 @@
+---
+import '@fontsource-variable/science-gothic/wdth.css';
+import '@fontsource-variable/sometype-mono/wght.css';
+import './screens.css';
+import { copy } from '../../shared/copy';
+import type { Locale } from '../../shared/fixture';
+import Top from '../page/Top.astro';
+import Stage from '../page/Stage.tsx';
+
+interface Props {
+  locale: Locale;
+}
+const { locale } = Astro.props;
+const c = copy(locale);
+---
+
+<Top locale={locale} scene="passport" />
+<main id="main">
+  <Stage client:load locale={locale} full>
+    <h1>{c.passport.title}</h1>
+    <p class="sub">{c.passport.registered}</p>
+    <p class="sub">{c.simNote}</p>
+  </Stage>
+</main>

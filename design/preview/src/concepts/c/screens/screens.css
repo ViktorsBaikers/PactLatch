@@ -1,0 +1,70 @@
+/* Hallmark · shape: app screen · theme: custom · idea: "A line runs through every screen: the agent and its owner above it, each service below it, and one latch on the line for each service." · vibe: "passport red, bone paper, one working latch" · job: manage an agent's access and decide on changed terms
+ * paper: bone oklch(95.5% 0.014 85) · field: passport red oklch(33% 0.115 18), the owner's side of every screen · accent: the field itself, no second hue · faces: Science Gothic at three widths and Sometype Mono for identifiers only
+ * screens: agent passport (the record above the line, three services below it, a latch, pause, revoke and the mass stop) and approval (the agreed total above the line, the total asked now below it, steps notice, review, approved, declined) · nav: top bar on the field · footer: none · signature: the latch on the line
+ * axes: light/display-condensed/chromatic-red · posture: drenched, the red field carries the owner's side on every screen · modes: light+dark · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S5 R4 V4 · weakest: E, the review step is long on a phone, so the total stays on the line and only the fee is set as a second pair */
+@import url("../page/tokens.css");
+@import url("../page/base.css");
+@import url("../page/chrome.css");
+@import url("../page/stage.css");
+
+/* A fixed scale for scenes someone works in: no fluid heads, denser controls with a 44px hit target. */
+:root { --text-lg: 1.125rem; --text-xl: 1.3125rem; --text-2xl: 1.5rem; --text-display: 2rem; --text-section: 1.3125rem; --text-title: 1.3125rem; --text-lead: 1rem; --text-name: 3.5rem; --text-amount: 4rem; --latch: 44px; --nav-height: 56px; }
+.btn, .top__theme, .look__opt { min-height: 40px; }
+.btn { padding: 0 var(--space-md); font-size: var(--text-sm); }
+.btn, .top__theme, .act { position: relative; }
+.btn::after, .top__theme::after, .act::after { content: ""; position: absolute; inset: calc(-1 * var(--space-2xs)) 0; }
+@media (max-width: 48rem) {
+  .top__links { display: block; order: 1; width: 100%; }
+  .top__links ul { flex-wrap: wrap; row-gap: 0; }
+  .top__links a { display: inline-flex; align-items: center; min-height: 44px; }
+}
+
+.held__grid { gap: var(--space-xl) var(--space-2xl); padding-block: var(--space-lg) var(--space-xl); }
+.held__text, .held__text > astro-slot { gap: var(--space-sm); }
+.sub { max-width: 60ch; color: var(--color-field-muted); }
+
+/* Passport: what each choice does is said beside the service it changes. */
+.svc__after { max-width: 36ch; font-size: var(--text-sm); color: var(--color-ink-2); }
+.svc__acts { display: flex; flex-wrap: wrap; gap: var(--space-xs); padding-top: var(--space-xs); }
+.act { display: inline-flex; align-items: center; min-height: 36px; padding: 0 var(--space-sm); border: var(--rule-hair) solid var(--color-ink); border-radius: var(--radius-pill); background: transparent; font-weight: var(--label-weight); font-size: var(--text-sm); line-height: 1; white-space: nowrap; cursor: pointer; transition: background-color var(--dur-micro) var(--ease-out); }
+.act:hover { background: var(--color-paper-2); }
+.act:active { background: var(--color-paper-3); }
+.act:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* Approval: the agreed total stands on the field, the total asked now under the line, and the latch between them stays open until the owner decides. */
+.acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm) var(--space-md); padding-top: var(--space-sm); }
+.sum { display: grid; gap: var(--space-2xs); justify-items: start; }
+.sum__label { display: flex; gap: var(--space-sm); font-weight: var(--label-weight); font-size: var(--text-sm); }
+.sum__amount { font-weight: var(--display-weight); font-size: var(--text-amount); line-height: 1; font-stretch: var(--stretch-tight); letter-spacing: var(--tracking-display); white-space: nowrap; }
+.sum__meta { font-size: var(--text-sm); }
+.held .sum__meta, .held .sum__label span + span { color: var(--color-field-muted); }
+.board .sum__meta, .board .sum__label span + span { color: var(--color-muted); }
+.dec__grid { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--space-xl) var(--space-2xl); padding-bottom: var(--space-2xl); }
+.dec__now { grid-column: 2; grid-row: 1; align-content: start; }
+.dec__more { grid-column: 1; grid-row: 1; display: grid; gap: var(--space-xl); align-content: start; padding-top: var(--space-lg); }
+.dec__more section { display: grid; gap: var(--space-sm); justify-items: start; }
+.dec__more section > p { max-width: 60ch; }
+.facts { display: grid; grid-template-columns: minmax(8rem, 1fr) minmax(0, 2fr); gap: var(--space-xs) var(--space-lg); width: 100%; max-width: 44rem; }
+.facts dt { font-size: var(--text-sm); color: var(--color-muted); }
+.facts .note { color: var(--color-muted); }
+/* A changed term is a pair: what was agreed above its own line, what is asked now below it. */
+.pair { display: grid; gap: var(--space-xs); width: 100%; max-width: 28rem; }
+.pair h3 { font-size: var(--text-md); font-weight: var(--label-weight); letter-spacing: 0; }
+.pair__side { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-md); }
+.pair__side span:first-child { font-size: var(--text-sm); color: var(--color-muted); }
+.pair__num { font-weight: var(--display-weight); font-size: var(--text-2xl); line-height: 1.1; }
+.pair__rule { display: flex; align-items: center; gap: var(--space-sm); }
+.pair__rule::before { content: ""; flex: 1; height: var(--rule-line); background: var(--color-line); }
+.pair__why { font-size: var(--text-sm); color: var(--color-ink-2); }
+
+@media (max-width: 60rem) {
+  .dec__grid { grid-template-columns: minmax(0, 1fr); }
+  .dec__now, .dec__more { grid-column: auto; grid-row: auto; }
+  .dec__more { padding-top: 0; }
+}
+@media (max-width: 40rem) {
+  .facts { grid-template-columns: minmax(0, 1fr); gap: var(--space-3xs); }
+  .facts dd { padding-bottom: var(--space-sm); }
+  .acts .btn { flex: 1 1 auto; }
+}

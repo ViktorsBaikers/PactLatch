@@ -3,43 +3,26 @@ import '@fontsource-variable/golos-text/wght.css';
 import '@fontsource-variable/martian-mono/wdth.css';
 import './page.css';
 import { copy } from '../../shared/copy';
-import { REPOSITORY, href, localeLinks, type Locale } from '../../shared/fixture';
+import { REPOSITORY, href, type Locale } from '../../shared/fixture';
+import { words } from '../words';
+import Access from './Access.tsx';
+import Bar from './Bar.astro';
+import Grant from './Grant.tsx';
 import Pass from './Pass.tsx';
+import Terms from './Terms.tsx';
 
 interface Props {
   locale: Locale;
 }
 const { locale } = Astro.props;
 const c = copy(locale);
+const w = words(locale);
+const register = href(locale, 'b', 'passport');
+const signin = href(locale, 'b', 'passport', 'view=forum');
+const demo = href(locale, 'b', 'approval');
 ---
 
-<a class="skip" href="#main">{c.skip}</a>
-<header class="bar">
-  <div class="container bar__row">
-    <a class="wordmark" href={href(locale, 'b', 'home')}>{c.brand}</a>
-    <nav class="bar__links" aria-label={c.nav.label}>
-      <ul>
-        <li><a href={href(locale, 'b', 'passport')}>{c.nav.passport}</a></li>
-        <li><a href={href(locale, 'b', 'approval')}>{c.nav.demo}</a></li>
-        <li><a href={REPOSITORY}>{c.nav.github}</a></li>
-      </ul>
-    </nav>
-    <nav class="bar__lang" aria-label={c.nav.language}>
-      <ul>
-        {
-          localeLinks('b', 'home').map((to) => (
-            <li>
-              <a href={to.href} hreflang={to.locale} title={to.name} aria-current={to.locale === locale ? 'page' : undefined}>
-                {to.code}
-              </a>
-            </li>
-          ))
-        }
-      </ul>
-    </nav>
-    <button class="bar__theme" type="button" data-theme-toggle aria-pressed="false" aria-label={c.nav.themeLabel}>{c.nav.theme}</button>
-  </div>
-</header>
+<Bar locale={locale} scene="home" />
 <main id="main">
   <section class="hero">
     <div class="container hero__head">
@@ -47,14 +30,88 @@ const c = copy(locale);
       <div class="hero__side">
         <p class="lead">{c.hero.lead}</p>
         <div class="hero__actions">
-          <a class="btn btn--primary" href={href(locale, 'b', 'passport')}>{c.hero.register}</a>
-          <a class="btn" href={href(locale, 'b', 'passport', 'view=forum')}>{c.hero.signin}</a>
-          <a class="hero__try" href={href(locale, 'b', 'approval')}>{c.hero.demo}</a>
+          <a class="btn btn--primary" href={register}>{c.hero.register}</a>
+          <a class="btn" href={signin}>{c.hero.signin}</a>
         </div>
+        <p class="hero__try"><a href={demo}>{c.hero.demo}</a></p>
       </div>
     </div>
     <div class="container">
       <Pass client:load locale={locale} />
     </div>
   </section>
+
+  <section class="sec">
+    <div class="container fork">
+      <h2>{c.ways.head}</h2>
+      <div class="fork__cell" data-of="owner">
+        <h3>{c.ways.owner.title}</h3>
+        <p>{c.ways.owner.body}</p>
+        <a class="btn" href={register}>{c.hero.register}</a>
+      </div>
+      <div class="fork__cell" data-of="site">
+        <h3>{c.ways.site.title}</h3>
+        <p>{c.ways.site.body}</p>
+        <a class="btn" href={signin}>{c.hero.signin}</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="container band">
+      <div class="band__text">
+        <h2>{c.grant.head}</h2>
+        <p class="lead">{c.grant.lead}</p>
+      </div>
+      <Grant locale={locale} />
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="container stack">
+      <div class="stack__text">
+        <h2>{c.access.head}</h2>
+        <p class="lead">{c.access.lead}</p>
+      </div>
+      <Access client:load locale={locale} />
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="container band band--flip">
+      <div class="band__text">
+        <h2>{c.deal.head}</h2>
+        <p class="lead">{c.deal.lead}</p>
+        <p>{c.deal.outcome}</p>
+        <a class="btn" href={demo}>{c.hero.demo}</a>
+      </div>
+      <Terms locale={locale} note={c.notice.noCharge} short />
+    </div>
+  </section>
+
+  <section class="sec sec--open">
+    <div class="container open">
+      <h2>{c.open.head}</h2>
+      <div class="open__side">
+        <p class="open__mark">
+          <span class="measured">Apache-2.0</span>
+          <span class="open__what">{w.license}</span>
+        </p>
+        <p class="lead">{c.open.body}</p>
+        <a class="btn" href={REPOSITORY}>{c.open.action}</a>
+      </div>
+    </div>
+  </section>
 </main>
+<footer class="colophon">
+  <div class="container colophon__row">
+    <p class="colophon__text"><span class="wordmark">{c.brand}</span> {c.footer.legal} {c.simNote}</p>
+    <nav aria-label={c.brand}>
+      <ul>
+        <li><a href={register}>{c.nav.passport}</a></li>
+        <li><a href={demo}>{c.nav.demo}</a></li>
+        <li><a href={REPOSITORY}>{c.nav.github}</a></li>
+      </ul>
+    </nav>
+  </div>
+</footer>

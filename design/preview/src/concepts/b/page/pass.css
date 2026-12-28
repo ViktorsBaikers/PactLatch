@@ -1,6 +1,6 @@
 /* The comparison panel: one surface divided by hairlines. Amber marks the owner's side, cool the site's. */
 .measured { font-family: var(--font-outlier); font-stretch: 87.5%; font-size: 0.875em; font-variant-numeric: tabular-nums slashed-zero; overflow-wrap: anywhere; }
-.pair { display: grid; border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-card); background: var(--color-paper-2); color: var(--color-ink); overflow: clip; }
+.pair { container-type: inline-size; display: grid; border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-card); background: var(--color-paper-2); color: var(--color-ink); overflow: clip; }
 .pair__top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-sm); padding: var(--space-sm) var(--space-md); }
 .pair__title { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); font-weight: var(--label-weight); }
 .chip { display: inline-flex; align-items: center; min-height: 24px; padding: 0 var(--space-xs); border: var(--rule-hair) solid var(--color-rule-2); border-radius: var(--radius-chip); font: var(--label-weight) var(--text-sm)/1.2 var(--font-body); color: var(--color-ink-2); }
@@ -39,7 +39,11 @@
 .cell[data-of] { border-inline-start: var(--rule-hair) solid var(--color-rule); background: var(--color-paper-3); }
 .cell__who { display: none; }
 [data-side="owner"] .cell[data-of="owner"], [data-side="site"] .cell[data-of="site"] { background: var(--color-paper); box-shadow: inset 2px 0 0 var(--color-rule-2); }
-.none, .note { color: var(--color-muted); }
+.none, .note, .gone { color: var(--color-muted); }
+.gone { text-decoration-line: line-through; }
+.cell__acts, .pair__acts { display: inline-flex; flex-wrap: wrap; gap: var(--space-xs); }
+.cell__acts { margin-inline-start: auto; }
+.delta { color: var(--color-ink); }
 .none { font-size: var(--text-sm); }
 
 .pair__foot { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-xs) var(--space-lg); padding: var(--space-sm) var(--space-md); }
@@ -47,8 +51,8 @@
 .tally { display: flex; flex-wrap: wrap; gap: var(--space-2xs) var(--space-md); font-size: var(--text-sm); color: var(--color-muted); }
 .tally li { display: inline-flex; align-items: baseline; gap: var(--space-2xs); white-space: nowrap; }
 
-/* On a phone the pair stacks under its field: both sides stay visible, each named. */
-@media (max-width: 48rem) {
+/* In a narrow panel the pair stacks under its field: both sides stay visible, each named. */
+@container (max-width: 40rem) {
   .pair__readings, .row { grid-template-columns: minmax(0, 1fr); }
   .reading[data-of="owner"] { grid-column: auto; }
   .reading + .reading { border-inline-start: 0; border-top: var(--rule-hair) solid var(--color-rule); }
@@ -60,4 +64,7 @@
   .seg { width: 100%; }
   .seg__opt { flex: 1; white-space: normal; text-align: center; }
   .reading { padding: var(--space-sm); }
+  .cell__acts { width: 100%; margin-inline-start: 0; }
+  .cell__acts .btn, .pair__acts .btn { flex: 1; }
+  .pair__acts { width: 100%; }
 }

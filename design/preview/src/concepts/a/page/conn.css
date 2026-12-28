@@ -1,0 +1,20 @@
+/* A connection is one row. The pink tab is the local link the site holds: a pause empties the plate, a revocation strikes the link, an unconfirmed stop leaves it dashed. */
+.conns { display: grid; gap: var(--space-lg); }
+.conns__rows { display: grid; grid-template-columns: max-content minmax(0, 1fr) auto auto; column-gap: var(--gap-columns); border-top: var(--rule-frame) solid var(--color-ink); }
+.conns[data-detail] .conns__rows { grid-template-columns: max-content minmax(0, 1fr) minmax(0, 1.4fr) auto auto; }
+.conn { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: center; row-gap: var(--space-sm); padding-block: var(--space-md); border-bottom: var(--rule-frame) solid var(--color-ink); }
+.conn__link { padding: var(--space-sm) var(--space-md); border: var(--rule-frame) solid var(--color-plate); border-radius: var(--radius-card); background: var(--color-plate); color: var(--color-plate-ink); font-size: var(--text-xl); line-height: 1.2; white-space: nowrap; transition: background-color var(--dur-short) var(--ease-out); }
+.conn[data-state="waiting"] .conn__link { border-style: dashed; border-color: var(--color-plate-ink); }
+.conn[data-state="paused"] .conn__link { border-style: dashed; border-color: var(--color-ink); background: transparent; color: var(--color-ink); }
+.conn[data-state="revoked"] .conn__link { border-style: dashed; border-color: var(--color-rule); background: transparent; color: var(--color-muted); text-decoration-line: line-through; }
+.conn__name { font-size: var(--text-title); }
+.conn__role, .conn__at { font-size: var(--text-sm); color: var(--color-muted); }
+.conn__rights { display: grid; gap: var(--space-3xs); font-size: var(--text-sm); }
+.conn__state { display: grid; gap: var(--space-2xs); justify-items: start; }
+.conn__acts, .conns__foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); }
+.conns__say { flex: 1 1 24ch; max-width: 64ch; margin-inline-start: var(--space-sm); font-size: var(--text-sm); }
+@media (max-width: 60rem) {
+  .conns__rows, .conns[data-detail] .conns__rows { grid-template-columns: minmax(0, 1fr); }
+  .conn { justify-items: start; }
+  .conns__say { flex-basis: 100%; margin-inline-start: 0; }
+}

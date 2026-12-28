@@ -1,0 +1,42 @@
+/* Chrome shared by the page and the app scenes: the blue slab, the buttons and the two printed grounds. */
+/* The nav is the blue drum printed solid, the type knocked out to the stock. */
+.slab { background: var(--color-slab); color: var(--color-slab-ink); }
+.slab__row { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-lg); min-height: var(--nav-height); }
+.slab ul { display: flex; gap: var(--space-lg); }
+.slab a { display: inline-flex; align-items: center; min-height: 44px; font-weight: var(--label-weight); font-size: var(--text-sm); white-space: nowrap; text-decoration-line: none; }
+.slab a:hover, .slab a[aria-current] { text-decoration-line: underline; }
+.slab :focus-visible { outline-color: var(--color-slab-ink); }
+.slab .wordmark { margin-inline-end: auto; font: var(--display-weight) var(--text-xl)/1 var(--font-display); letter-spacing: var(--tracking-display); }
+.slab__lang ul { gap: var(--space-sm); }
+.slab__theme { min-height: 44px; padding: 0 var(--space-sm); border: var(--rule-frame) solid var(--color-slab-ink); border-radius: var(--radius-card); background: transparent; font: var(--label-weight) var(--text-sm)/1 var(--font-body); white-space: nowrap; cursor: pointer; transition: background-color var(--dur-short) var(--ease-out), transform var(--dur-micro) var(--ease-out); }
+.slab__theme:hover, .slab__theme[aria-pressed="true"] { background: var(--color-slab-ink); color: var(--color-slab); }
+.slab__theme:active { transform: translate(1px, 1px); }
+@media (max-width: 48rem) {
+  .slab__links { display: none; } .slab__row { column-gap: var(--space-md); }
+  /* An app scene has no hero to carry the links, so on a phone they take a second row. */
+  .slab--app .slab__links { display: block; order: 1; width: 100%; }
+  .slab--app .slab__links ul { flex-wrap: wrap; gap: 0 var(--space-md); }
+}
+
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: var(--control); padding: 0 var(--space-lg); border: var(--rule-frame) solid transparent; background: transparent; border-radius: var(--radius-card); font: var(--display-weight) 0.9375rem/1 var(--font-display); white-space: nowrap; text-decoration-line: none; cursor: pointer; transition: background-color var(--dur-short) var(--ease-out), transform var(--dur-micro) var(--ease-out); }
+.btn:active { transform: translate(1px, 1px); }
+/* No opacity on a disabled control: its focus ring must stay at full strength. */
+.btn:disabled, .btn[aria-disabled="true"] { border-style: dashed; border-color: var(--color-rule); background: transparent; color: var(--color-muted); cursor: not-allowed; transform: none; }
+.btn--primary { background: var(--color-accent); color: var(--color-accent-ink); }
+.btn--primary:hover { background: var(--color-paper-3); }
+.btn--quiet { border-color: var(--color-ink); color: var(--color-ink); }
+.btn--quiet:hover { background: var(--color-paper-2); }
+.btn--sm { min-height: var(--control-sm); padding: 0 var(--space-md); }
+.btn--text { padding: 0; border: 0; font: var(--label-weight) var(--text-sm)/1 var(--font-body); text-decoration: underline 2px var(--color-accent); text-underline-offset: 0.2em; }
+
+/* Blue drum solid, type knocked out to the stock. */
+.on-slab { background: var(--color-slab); color: var(--color-slab-ink); }
+.on-slab :focus-visible { outline-color: var(--color-slab-ink); }
+.on-slab .btn--quiet { border-color: var(--color-slab-ink); color: var(--color-slab-ink); }
+.on-slab .btn--quiet:hover { background: var(--color-slab-ink); color: var(--color-slab); }
+/* The pink plate: one flat fill with the darkest blue on it. */
+.on-plate { border-radius: var(--radius-card); background: var(--color-plate); color: var(--color-plate-ink); }
+.on-slab .sheet__sim, .on-plate .sheet__sim { color: inherit; }
+.on-plate :focus-visible, .plate :focus-visible { outline-color: var(--color-plate-ink); }
+.on-plate .btn--quiet { border-color: var(--color-plate-ink); color: var(--color-plate-ink); }
+.on-plate .btn--quiet:hover { background: var(--color-plate-ink); color: var(--color-plate); }

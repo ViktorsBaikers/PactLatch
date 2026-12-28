@@ -6,35 +6,16 @@
 /* Hallmark · note: Cabinet Grotesk has no Cyrillic and is not served locally, so the display face is Wix Madefor Display 800, which covers Latin, Latvian and Cyrillic. Courier Prime is the outlier and sets identifiers only, as the brief asks for monospaced identifiers. Dark mode prints the blue drum solid as the ground; the pink plate stays. */
 @import url("./tokens.css");
 @import url("./base.css");
+@import url("./chrome.css");
 @import url("./pass.css");
+@import url("./conn.css");
+@import url("./sections.css");
 
 :root:lang(ru) { --text-display: clamp(2.5rem, 4.2vw + 1rem, 4.5rem); }
 h1 { line-height: 0.92; }
 h2 { line-height: 0.98; }
 a { text-decoration-color: var(--color-accent); text-decoration-thickness: 2px; }
 a:hover { text-decoration-thickness: 4px; }
-
-/* The nav is the blue drum printed solid, the type knocked out to the stock. */
-.slab { background: var(--color-slab); color: var(--color-slab-ink); }
-.slab__row { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-lg); min-height: var(--nav-height); }
-.slab ul { display: flex; gap: var(--space-lg); }
-.slab a { font-weight: var(--label-weight); font-size: var(--text-sm); white-space: nowrap; text-decoration-line: none; }
-.slab a:hover, .slab a[aria-current] { text-decoration-line: underline; }
-.slab :focus-visible { outline-color: var(--color-slab-ink); }
-.slab .wordmark { margin-inline-end: auto; font: var(--display-weight) var(--text-xl)/1 var(--font-display); letter-spacing: var(--tracking-display); }
-.slab__lang ul { gap: var(--space-sm); }
-.slab__theme { min-height: 44px; padding: 0 var(--space-sm); border: var(--rule-frame) solid var(--color-slab-ink); border-radius: var(--radius-card); background: transparent; font: var(--label-weight) var(--text-sm)/1 var(--font-body); white-space: nowrap; cursor: pointer; transition: background-color var(--dur-short) var(--ease-out), transform var(--dur-micro) var(--ease-out); }
-.slab__theme:hover, .slab__theme[aria-pressed="true"] { background: var(--color-slab-ink); color: var(--color-slab); }
-.slab__theme:active { transform: translate(1px, 1px); }
-@media (max-width: 48rem) { .slab__links { display: none; } .slab__row { column-gap: var(--space-md); } }
-
-.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 var(--space-lg); border: var(--rule-frame) solid transparent; border-radius: var(--radius-card); font: var(--display-weight) 0.9375rem/1 var(--font-display); white-space: nowrap; text-decoration-line: none; cursor: pointer; transition: background-color var(--dur-short) var(--ease-out), transform var(--dur-micro) var(--ease-out); }
-.btn:active { transform: translate(1px, 1px); }
-.btn:disabled, .btn[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; transform: none; }
-.btn--primary { background: var(--color-accent); color: var(--color-accent-ink); }
-.btn--primary:hover { background: var(--color-paper-3); }
-.btn--quiet { border-color: var(--color-ink); color: var(--color-ink); }
-.btn--quiet:hover { background: var(--color-paper-2); }
 
 .hero { display: grid; align-items: center; min-height: calc(100svh - var(--nav-height)); padding-block: var(--space-xl); }
 .hero__grid { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 6fr); gap: var(--space-2xl); align-items: center; }

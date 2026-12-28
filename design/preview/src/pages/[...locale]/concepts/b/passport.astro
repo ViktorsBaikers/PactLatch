@@ -1,21 +1,20 @@
 ---
 import Layout from '../../../../concepts/shared/Layout.astro';
-import Home from '../../../../concepts/b/page/Home.astro';
-import css from '../../../../concepts/b/page/page.css?raw';
+import Passport from '../../../../concepts/b/screens/Passport.astro';
+import css from '../../../../concepts/b/screens/screens.css?raw';
 import { copy } from '../../../../concepts/shared/copy';
 import { LOCALES, type Locale } from '../../../../concepts/shared/fixture';
 
 export function getStaticPaths() {
-  return LOCALES.flatMap((locale) => ['home'].map((scene) => ({ params: { locale: locale === 'en' ? undefined : locale, scene } })));
+  return LOCALES.map((locale) => ({ params: { locale: locale === 'en' ? undefined : locale } }));
 }
 
-const { scene } = Astro.params;
 const locale = (Astro.params.locale ?? 'en') as Locale;
 // The build strips CSS comments; the Hallmark stamp is served in the page so the detector reads the declared posture and hero.
 const stamp = css.slice(0, css.indexOf('@import'));
 ---
 
-<Layout pair={`_concepts/b-${scene}`} title={`PactLatch concept B: ${scene}`} locale={locale} description={copy(locale).description}>
+<Layout pair={`_concepts/b-passport`} title={`PactLatch concept B: passport`} locale={locale} description={copy(locale).description}>
   <Fragment slot="head" set:html={`<style>${stamp}</style>`} />
-  <Home locale={locale} />
+  <Passport locale={locale} />
 </Layout>

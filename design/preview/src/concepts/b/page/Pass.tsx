@@ -2,43 +2,24 @@
 import { Radio, RadioGroup } from 'react-aria-components';
 import { copy, say } from '../../shared/copy';
 import { SITES, agent, owner, type Locale } from '../../shared/fixture';
-import { useView, type View } from '../../shared/flow';
-import { explain, passport, siteOf, type Fact, type Held, type Line } from '../../shared/passport';
+import { useView, type Access, type View } from '../../shared/flow';
+import { explain, passport, siteOf, type Fact, type Held } from '../../shared/passport';
 import { words } from '../words';
+import { Lines, MARK, Reading, Split } from './Split';
 
-const MARK: Record<Held, string> = { both: '=', swap: '≠', part: '±', owner: '−' };
-
-function Lines({ lines }: { lines: Line[] }) {
-  return (
-    <>
-      {lines.map((line) =>
-        line.sign ? (
-          <span key={line.text} className="chip" data-sign={line.sign}>
-            {line.text}
-          </span>
-        ) : (
-          <span key={line.text} className={line.code ? 'measured' : undefined}>
-            {line.text}
-            {line.note && <span className={line.note.includes('-') ? 'note measured' : 'note'}> {line.note}</span>}
-          </span>
-        ),
-      )}
-    </>
-  );
-}
-
-export default function Pass({ locale, full = false }: { locale: Locale; full?: boolean }) {
+export function PassView({ locale, view, go, access = 'on', full = false }: { locale: Locale; view: View; go: (next: View) => void; access?: Access; full?: boolean }) {
   const c = copy(locale);
   const w = words(locale);
-  const { value: view, go } = useView();
   const site = siteOf(view);
-  const side = view === 'owner' ? 'owner' : 'site';
-  const facts = passport(locale, site);
+  // Pausing and revoking act on the forum's connection; only the mass stop reaches the other services.
+  const facts = passport(locale, site, site === 'forum' || access === 'all' ? access : 'on');
   const id = facts.find((f) => f.key === 'id') as Fact;
-  const rows = facts.filter((f) => f.key !== 'id');
   const count = (held: Held) => facts.filter((f) => f.held === held).length;
+  const rows = facts
+    .filter((f) => f.key !== 'id')
+    .map((f) => ({ key: f.key, label: f.label, held: f.held, mine: <Lines lines={f.mine} />, theirs: f.theirs.length ? <Lines lines={f.theirs} /> : <span className="none">{c.withheld}</span> }));
   return (
-    <figure className="pair" data-side={side} data-slot="passport" data-kind="product" data-alt={w.alt}>
+    <figure className="pair" data-side={view === 'owner' ? 'owner' : 'site'} data-slot="passport" data-kind="product" data-alt={w.alt}>
       <figcaption className="pair__top">
         <span className="pair__title">
           {w.caption}
@@ -59,46 +40,10 @@ export default function Pass({ locale, full = false }: { locale: Locale; full?: 
         </RadioGroup>
       </figcaption>
       <div className="pair__readings">
-        <p className="reading" data-of="owner">
-          <span className="reading__who">{say(w.ownerSide, { owner })}</span>
-          <span className="reading__value measured">{agent.id}</span>
-          <span className="reading__what">{id.label}</span>
-        </p>
-        <p className="reading" data-of="site">
-          <span className="reading__who">{say(w.siteSide, { site: SITES[site].name })}</span>
-          <span className="reading__value measured">{SITES[site].link}</span>
-          <span className="reading__what">{id.siteLabel}</span>
-        </p>
+        <Reading of="owner" who={say(w.ownerSide, { owner })} value={agent.id} what={id.label} />
+        <Reading of="site" who={say(w.siteSide, { site: SITES[site].name })} value={SITES[site].link} what={id.siteLabel ?? id.label} />
       </div>
-      <dl className="rows">
-        {rows.map((fact) => (
-          <div key={fact.key} className="row" data-held={fact.held}>
-            <dt>
-              <span className="row__mark measured" aria-hidden="true">
-                {MARK[fact.held]}
-              </span>
-              {fact.label}
-              <span className="visually-hidden">, {c.tally[fact.held]}</span>
-            </dt>
-            {fact.held === 'both' ? (
-              <dd className="cell cell--both">
-                <Lines lines={fact.mine} />
-              </dd>
-            ) : (
-              <>
-                <dd className="cell" data-of="owner">
-                  <span className="cell__who">{say(w.ownerSide, { owner })}</span>
-                  <Lines lines={fact.mine} />
-                </dd>
-                <dd className="cell" data-of="site">
-                  <span className="cell__who">{say(w.siteSide, { site: SITES[site].name })}</span>
-                  {fact.theirs.length ? <Lines lines={fact.theirs} /> : <span className="none">{c.withheld}</span>}
-                </dd>
-              </>
-            )}
-          </div>
-        ))}
-      </dl>
+      <Split rows={rows} left={say(w.ownerSide, { owner })} right={say(w.siteSide, { site: SITES[site].name })} says={c.tally} />
       <div className="pair__foot">
         <p className="pair__say" aria-live="polite">
           {explain(locale, view)}
@@ -116,4 +61,9 @@ export default function Pass({ locale, full = false }: { locale: Locale; full?: 
       </div>
     </figure>
   );
+}
+
+export default function Pass({ locale }: { locale: Locale }) {
+  const { value, go } = useView();
+  return <PassView locale={locale} view={value} go={go} />;
 }

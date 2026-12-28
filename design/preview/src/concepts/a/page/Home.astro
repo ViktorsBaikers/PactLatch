@@ -4,9 +4,12 @@ import '@fontsource-variable/literata/opsz.css';
 import '@fontsource/courier-prime/400.css';
 import './page.css';
 import { copy } from '../../shared/copy';
-import { REPOSITORY, href, localeLinks, type Locale } from '../../shared/fixture';
+import { AGREED, DELTA, NOW, REPOSITORY, SITES, href, money, type Locale } from '../../shared/fixture';
+import { right } from '../../shared/passport';
 import { words } from '../words';
+import Bar from './Bar.astro';
 import Pass from './Pass.tsx';
+import Stop from './Stop.tsx';
 
 interface Props {
   locale: Locale;
@@ -15,35 +18,11 @@ const { locale } = Astro.props;
 const c = copy(locale);
 const w = words(locale);
 const [before, after] = c.hero.head.split(w.focal);
+const forum = SITES.forum;
+const refused = forum.requested.filter((id) => !forum.granted.includes(id));
 ---
 
-<a class="skip" href="#main">{c.skip}</a>
-<header class="slab">
-  <div class="container slab__row">
-    <a class="wordmark" href={href(locale, 'a', 'home')}>{c.brand}</a>
-    <nav class="slab__links" aria-label={c.nav.label}>
-      <ul>
-        <li><a href={href(locale, 'a', 'passport')}>{c.nav.passport}</a></li>
-        <li><a href={href(locale, 'a', 'approval')}>{c.nav.demo}</a></li>
-        <li><a href={REPOSITORY}>{c.nav.github}</a></li>
-      </ul>
-    </nav>
-    <nav class="slab__lang" aria-label={c.nav.language}>
-      <ul>
-        {
-          localeLinks('a', 'home').map((to) => (
-            <li>
-              <a href={to.href} hreflang={to.locale} title={to.name} aria-current={to.locale === locale ? 'page' : undefined}>
-                {to.code}
-              </a>
-            </li>
-          ))
-        }
-      </ul>
-    </nav>
-    <button class="slab__theme" type="button" data-theme-toggle aria-pressed="false" aria-label={c.nav.themeLabel}>{c.nav.theme}</button>
-  </div>
-</header>
+<Bar locale={locale} scene="home" />
 <main id="main">
   <section class="hero">
     <div class="container hero__grid">
@@ -59,4 +38,112 @@ const [before, after] = c.hero.head.split(w.focal);
       <Pass client:load locale={locale} />
     </div>
   </section>
+
+  <section class="ways">
+    <div class="container">
+      <h2>{c.ways.head}</h2>
+      <div class="ways__pair">
+        <article class="way">
+          <h3>{c.ways.owner.title}</h3>
+          <p>{c.ways.owner.body}</p>
+          <a class="btn btn--quiet" href={href(locale, 'a', 'passport')}>{c.hero.register}</a>
+        </article>
+        <article class="way way--site on-plate">
+          <h3>{c.ways.site.title}</h3>
+          <p>{c.ways.site.body}</p>
+          <a class="btn btn--quiet" href={href(locale, 'a', 'passport', 'view=forum')}>{c.hero.signin}</a>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="grant">
+    <div class="container grant__grid">
+      <div class="grant__text">
+        <h2>{c.grant.head}</h2>
+        <p class="lead">{c.grant.lead}</p>
+      </div>
+      <figure class="ask" data-slot="grant" data-kind="product">
+        <figcaption class="ask__top">
+          <span class="sheet__sim">{c.sim}</span>
+          <span class="code">{forum.domain}</span>
+        </figcaption>
+        <div class="ask__plate on-plate">
+          <p class="plate__who">{c.grant.granted}</p>
+          <ul>
+            {forum.granted.map((id) => <li class="ask__right">{right(id, locale)}</li>)}
+          </ul>
+        </div>
+        <div class="ask__kept">
+          <p class="kept__who">{c.grant.refused}</p>
+          <ul>
+            {refused.map((id) => <li class="ask__right"><s>{right(id, locale)}</s></li>)}
+          </ul>
+          <p class="ask__why">{c.grant.why}</p>
+        </div>
+      </figure>
+    </div>
+  </section>
+
+  <section class="access">
+    <div class="container">
+      <div class="access__head">
+        <h2>{c.access.head}</h2>
+        <p class="lead">{c.access.lead}</p>
+      </div>
+      <Stop client:load locale={locale} />
+    </div>
+  </section>
+
+  <section class="deal on-slab">
+    <div class="container deal__grid">
+      <div class="deal__text">
+        <h2>{c.deal.head}</h2>
+        <p class="lead">{c.deal.lead}</p>
+        <p>{c.deal.outcome}</p>
+        <a class="btn btn--quiet" href={href(locale, 'a', 'approval')}>{c.hero.demo}</a>
+      </div>
+      <figure class="price" data-slot="price" data-kind="product">
+        <figcaption class="sheet__sim">{c.sim}</figcaption>
+        <p class="price__was">
+          <span class="price__tag">{c.labels.agreed}</span>
+          <s class="num">{money(AGREED.total, locale)}</s>
+        </p>
+        <p class="price__now on-plate">
+          <span class="price__tag">{c.labels.now}</span>
+          <span class="num">{money(NOW.total, locale)}</span>
+        </p>
+        <p class="stamp num">{`${c.labels.difference} ${money(DELTA, locale, true)}`}</p>
+      </figure>
+    </div>
+  </section>
+
+  <section class="open">
+    <div class="container">
+      <h2>{c.open.head}</h2>
+      <div class="open__row">
+        <div class="open__text">
+          <p class="lead">{c.open.body}</p>
+          <a class="btn btn--quiet" href={REPOSITORY}>{c.open.action}</a>
+        </div>
+        <p class="open__licence"><span class="code bracket">Apache-2.0</span></p>
+      </div>
+    </div>
+  </section>
 </main>
+<footer class="foot on-slab">
+  <div class="container">
+    <p class="foot__mark">{c.brand}</p>
+    <div class="foot__row">
+      <div class="foot__legal">
+        <p>{c.footer.legal}</p>
+        <p>{c.simNote}</p>
+      </div>
+      <ul class="foot__links">
+        <li><a href={href(locale, 'a', 'passport')}>{c.nav.passport}</a></li>
+        <li><a href={href(locale, 'a', 'approval')}>{c.nav.demo}</a></li>
+        <li><a href={REPOSITORY}>{c.nav.github}</a></li>
+      </ul>
+    </div>
+  </div>
+</footer>

@@ -1,0 +1,30 @@
+/* What the page and the app scenes share: reading width, caps heads, the top bar on the field and the buttons. */
+body { font-stretch: var(--stretch-body); }
+h1, h2 { font-stretch: var(--stretch-tight); text-transform: uppercase; line-height: 1; }
+a { text-decoration-thickness: 2px; }
+
+.top { background: var(--color-field); color: var(--color-field-ink); }
+.top__row { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-lg); min-height: var(--nav-height); }
+.top ul { display: flex; gap: var(--space-lg); }
+.top a { font-weight: var(--label-weight); font-size: var(--text-sm); white-space: nowrap; text-decoration-line: none; }
+.top a:hover, .top a[aria-current] { text-decoration-line: underline; }
+.top :focus-visible, .held :focus-visible { outline-color: var(--color-field-ink); }
+.top .wordmark { margin-inline-end: auto; font-size: var(--text-xl); font-weight: var(--display-weight); font-stretch: 125%; letter-spacing: var(--tracking-display); }
+.top__lang ul { gap: var(--space-sm); }
+.top__theme { min-height: 44px; padding: 0 var(--space-md); border: 2px solid var(--color-field-ink); border-radius: var(--radius-pill); background: transparent; font-weight: var(--label-weight); font-size: var(--text-sm); line-height: 1; white-space: nowrap; cursor: pointer; transition: background-color var(--dur-short) var(--ease-out); }
+.top__theme:hover, .top__theme[aria-pressed="true"] { background: var(--color-field-ink); color: var(--color-field); }
+.top__theme:active { background: var(--color-field-muted); color: var(--color-field); }
+@media (max-width: 48rem) { .top__links { display: none; } .top__row { column-gap: var(--space-md); } }
+@media (max-width: 40rem) { .top .wordmark { font-size: var(--text-lg); font-stretch: 100%; } .top__theme { padding: 0 var(--space-sm); } }
+
+/* A button takes its ink from the ground it stands on: bone on the field, ink on the paper. */
+.held, .top { --btn-ink: var(--color-field-ink); --btn-on: var(--color-field); --btn-hover: var(--color-field-deep); --btn-fill-hover: var(--color-field-muted); }
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 var(--space-lg); border: 2px solid var(--btn-ink); border-radius: var(--radius-pill); background: transparent; color: var(--btn-ink); font-weight: var(--label-weight); font-size: var(--text-md); line-height: 1; white-space: nowrap; text-decoration-line: none; cursor: pointer; transition: background-color var(--dur-short) var(--ease-out), transform var(--dur-micro) var(--ease-out); }
+.btn:hover { background: var(--btn-hover); }
+.btn:active { transform: translateY(1px); }
+.btn:disabled, .btn[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; transform: none; }
+.btn--primary { background: var(--btn-ink); color: var(--btn-on); }
+.btn--primary:hover { background: var(--btn-fill-hover); }
+.link { font-weight: var(--label-weight); text-underline-offset: 0.2em; }
+.link:hover { color: var(--color-focus); }
+.held .link:hover { color: var(--color-field-muted); }

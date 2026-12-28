@@ -6,7 +6,7 @@ import { useView, type View } from '../../shared/flow';
 import { explain, passport, siteOf, type Fact, type FactKey, type Line } from '../../shared/passport';
 import { words } from '../words';
 
-function Lines({ lines }: { lines: Line[] }) {
+export function Lines({ lines }: { lines: Line[] }) {
   return (
     <>
       {lines.map((line) =>

@@ -1,0 +1,50 @@
+---
+import { copy } from '../../shared/copy';
+import { REPOSITORY, href, localeLinks, type Locale, type Scene } from '../../shared/fixture';
+
+interface Props {
+  locale: Locale;
+  scene: Scene;
+}
+const { locale, scene } = Astro.props;
+const c = copy(locale);
+const links = [
+  { scene: 'passport', text: c.nav.passport },
+  { scene: 'approval', text: c.nav.demo },
+] as const;
+---
+
+<a class="skip" href="#main">{c.skip}</a>
+<header class:list={['slab', scene !== 'home' && 'slab--app']}>
+  <div class="container slab__row">
+    <a class="wordmark" href={href(locale, 'a', 'home')}>{c.brand}</a>
+    <nav class="slab__links" aria-label={c.nav.label}>
+      <ul>
+        {
+          links.map((to) => (
+            <li>
+              <a href={href(locale, 'a', to.scene)} aria-current={to.scene === scene ? 'page' : undefined}>
+                {to.text}
+              </a>
+            </li>
+          ))
+        }
+        <li><a href={REPOSITORY}>{c.nav.github}</a></li>
+      </ul>
+    </nav>
+    <nav class="slab__lang" aria-label={c.nav.language}>
+      <ul>
+        {
+          localeLinks('a', scene).map((to) => (
+            <li>
+              <a href={to.href} hreflang={to.locale} title={to.name} aria-current={to.locale === locale ? 'page' : undefined}>
+                {to.code}
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </nav>
+    <button class="slab__theme" type="button" data-theme-toggle aria-pressed="false" aria-label={c.nav.themeLabel}>{c.nav.theme}</button>
+  </div>
+</header>

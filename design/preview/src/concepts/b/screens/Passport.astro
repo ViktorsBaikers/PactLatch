@@ -1,0 +1,23 @@
+---
+import '@fontsource-variable/golos-text/wght.css';
+import '@fontsource-variable/martian-mono/wdth.css';
+import './screens.css';
+import { copy } from '../../shared/copy';
+import type { Locale } from '../../shared/fixture';
+import Bar from '../page/Bar.astro';
+import Passport from './Passport.tsx';
+
+interface Props {
+  locale: Locale;
+}
+const { locale } = Astro.props;
+const c = copy(locale);
+---
+
+<Bar locale={locale} scene="passport" />
+<main id="main" class="container">
+  <Passport client:load locale={locale} />
+</main>
+<footer class="legal">
+  <div class="container"><p>{c.footer.legal} {c.simNote}</p></div>
+</footer>

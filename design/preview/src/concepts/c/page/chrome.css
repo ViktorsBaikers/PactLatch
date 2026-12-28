@@ -2,8 +2,8 @@
 body { font-stretch: var(--stretch-body); }
 h1, h2, h3, .foot__mark { font-stretch: var(--stretch-display); }
 .mast { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-lg); min-height: var(--nav-height); }
-.mast ul { display: flex; gap: var(--space-md); }
-.mast a, .mast__theme { display: inline-flex; align-items: center; min-height: 44px; font-size: var(--text-sm); font-weight: 500; text-decoration-line: none; }
+.mast ul { display: flex; flex-wrap: wrap; gap: 0 var(--space-md); }
+.mast a, .mast__theme { display: inline-flex; align-items: center; min-height: 44px; font-size: var(--text-sm); font-weight: 500; text-decoration-line: none; white-space: nowrap; }
 .mast a:hover, .mast a[aria-current] { text-decoration-line: underline; }
 .mast .wordmark { margin-inline-end: auto; font-size: var(--text-lg); font-weight: 600; letter-spacing: var(--tracking-display); }
 .mast__theme { padding: 0 var(--space-md); border: var(--rule-hair) solid var(--color-ink); border-radius: var(--radius-pill); background: none; cursor: pointer; }
@@ -32,7 +32,7 @@ h1, h2, h3, .foot__mark { font-stretch: var(--stretch-display); }
 .band[data-site] { stroke: var(--color-accent); opacity: 0.9; }
 [data-view="forum"] .band:not([data-site="forum"]), [data-view="hotel"] .band:not([data-site="hotel"]), [data-view="shop"] .band:not([data-site="shop"]) { opacity: 0.07; }
 /* A paused or ended connection opens its ring; an ended one all but leaves the seal. A right that was asked for and not granted is open the same way. */
-[data-off~="forum"] .band[data-site="forum"], [data-off~="hotel"] .band[data-site="hotel"], [data-off~="shop"] .band[data-site="shop"], .band [data-refused] { stroke: var(--color-ink); stroke-dasharray: 2 7; }
+[data-off~="forum"] .band[data-site="forum"], [data-off~="hotel"] .band[data-site="hotel"], [data-off~="shop"] .band[data-site="shop"], .band[data-refused] { stroke: var(--color-ink); stroke-dasharray: 2 7; }
 [data-gone~="forum"] .band[data-site="forum"], [data-gone~="hotel"] .band[data-site="hotel"], [data-gone~="shop"] .band[data-site="shop"] { opacity: 0.2; }
 [data-paused] .band { animation-play-state: paused; }
 
@@ -45,9 +45,9 @@ h1, h2, h3, .foot__mark { font-stretch: var(--stretch-display); }
 .terms[data-step="approved"] .band[data-rev="was"], .terms[data-step="declined"] .band[data-rev="was"] { opacity: 0; }
 .terms[data-step="declined"] .band { stroke: var(--color-ink); stroke-dasharray: 2 7; opacity: 0.3; }
 .sum { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; text-align: center; font-variant-numeric: tabular-nums; }
-.sum__was { font-size: max(var(--text-sm), 4.4cqi); color: var(--color-muted); }
-.sum__now { font-size: max(var(--text-xl), 9cqi); line-height: 1.15; font-weight: 500; font-stretch: var(--stretch-display); color: var(--color-accent); }
-.sum__diff { font-size: max(var(--text-xs), 3.6cqi); color: var(--color-muted); }
+.sum__was { font-size: max(var(--text-sm), 5cqi); color: var(--color-muted); }
+.sum__now { font-size: max(var(--text-xl), 11.5cqi); line-height: 1.1; font-weight: 500; font-stretch: var(--stretch-display); color: var(--color-accent); }
+.sum__diff { font-size: max(var(--text-xs), 3.4cqi); color: var(--color-muted); }
 .terms[data-step="approved"] .sum__was, .terms[data-step="approved"] .sum__diff, .terms[data-step="declined"] .sum__diff { display: none; }
 .terms[data-step="approved"] .sum__now { color: var(--color-ink); }
 .terms[data-step="declined"] .sum__now { color: var(--color-muted); text-decoration-line: line-through; }

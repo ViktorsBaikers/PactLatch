@@ -1,7 +1,7 @@
 ---
-// The flight's terms as a seal, with the amount at its centre. An island may write the step of the decision onto it.
+// The flight's terms as a seal, with the amount at its centre: the figures alone, the currency beside the difference. An island may write the step of the decision onto it.
 import { copy } from '../../shared/copy';
-import { AGREED, DELTA, NOW, money, type Locale } from '../../shared/fixture';
+import { AGREED, CURRENCY, DELTA, NOW, amount, money, type Locale } from '../../shared/fixture';
 import Seal from './Seal.astro';
 import { termBands } from './seal';
 
@@ -18,11 +18,13 @@ const c = copy(locale);
   <figcaption class="sum">
     <span class="sum__was">
       <span class="visually-hidden">{c.labels.agreed}</span>
-      <s>{money(AGREED.total, locale)}</s>
+      <s>{amount(AGREED.total, locale)}</s>
+      <span class="visually-hidden">{CURRENCY}</span>
     </span>
     <span class="sum__now">
       <span class="visually-hidden">{c.labels.now}</span>
-      {money(NOW.total, locale)}
+      {amount(NOW.total, locale)}
+      <span class="visually-hidden">{CURRENCY}</span>
     </span>
     <span class="sum__diff">
       <span class="visually-hidden">{c.labels.difference}</span>

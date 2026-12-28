@@ -54,6 +54,6 @@ export const bands: Band[] = [
 const said = copy('en').termValues;
 const valueOf = (term: Term, minor?: number) => `${term.id}:${minor ?? said[term.id as keyof typeof said]}`;
 export const termBands: Band[] = TERMS.flatMap((term, n) => {
-  const ring = (rev: 'was' | 'now', minor?: number): Band => ({ ...band(`${term.id}-${rev}`, valueOf(term, minor), 456 - n * 50, 19), term: term.id, rev: term.changed ? rev : undefined });
+  const ring = (rev: 'was' | 'now', minor?: number): Band => ({ ...band(`${term.id}-${rev}`, valueOf(term, minor), 456 - n * 40, 15), term: term.id, rev: term.changed ? rev : undefined });
   return term.changed ? [ring('was', term.agreed), ring('now', term.now)] : [ring('now', term.now)];
 });

@@ -1,8 +1,8 @@
-/* Hallmark · theme: custom · idea: "Every fact about one connection is a bar of fine lines, ruled once for the owner and once for the site. Where both hold the same value the rulings fall side by side; where they hold different values the bar ripples." · vibe: "test chart, two inks, one ripple" · job: sign up
- * paper: cool white oklch(97.5% 0.004 250) · ink: oklch(17% 0.012 258), the owner's ruling · accent: blue oklch(55% 0.22 262), the site's ruling and the primary action · faces: Golos Text throughout
- * hero: the head and the actions in one band, the plate of four bars under it across the measure, the reader's strip below · nav: masthead, a wordmark and quiet links · footer: none yet, first screen only · imagery: the plate, ruled from the connection's own values, no photographs · signature: the bar that ripples where the owner and the site hold different names for one agent
+/* Hallmark · theme: custom · idea: "One fine ruling is the agent. Each service looks at it through a grille of its own and gets a figure that belongs to that pair alone; none sees the ruling or another's figure." · vibe: "optical bench, two inks, three lenses" · job: sign up
+ * paper: cool white oklch(97.5% 0.004 250) · ink: oklch(17% 0.012 258), the agent's ruling · accent: blue oklch(55% 0.22 262), the services' grilles and the primary action · faces: Golos Text throughout
+ * hero: the head and the actions in one band, the ruled plate with its three lenses under it across the measure, the reader's strip below · nav: masthead, a wordmark and quiet links · footer: none yet, first screen only · imagery: the plate, ruled from the agent's identifier and each service's local link, no photographs · signature: three lenses over one ruling, a different figure in each
  * axes: light/grotesk-sans/chromatic-blue · posture: restrained · modes: light+dark · contrast: pass · fold: pass · v2.0.0 */
-/* Hallmark · pre-emit critique: P4 H4 E4 S5 R4 V4 · weakest: E, a ruling says nothing until it is read, so each bar carries one label and one line under the plate says how to read the inks */
+/* Hallmark · pre-emit critique: P4 H4 E4 S5 R4 V5 · weakest: E, a figure says nothing until it is read, so each lens carries the service's name and its local link and the strip below says what that service knows */
 @import url("./tokens.css");
 @import url("./base.css");
 
@@ -30,26 +30,27 @@
 .btn--text { display: inline-flex; align-items: center; min-height: 44px; flex-basis: 100%; font-weight: 600; text-decoration: underline 2px var(--color-accent); text-underline-offset: 0.3em; }
 .btn--text:hover { text-decoration-thickness: 3px; }
 
-.plate { display: grid; gap: var(--space-xs); }
-.row { display: grid; grid-template-columns: 8rem minmax(0, 1fr); gap: var(--space-lg); align-items: start; }
-.row[data-size="s"] { --bar: var(--bar-s); }
-.row[data-size="m"] { --bar: var(--bar-m); }
-.row[data-size="l"] { --bar: var(--bar-l); }
-.row__label { display: flex; align-items: center; height: var(--bar); font-size: var(--text-sm); font-weight: 600; }
-.row__bars { display: flex; gap: var(--space-xs); min-width: 0; }
-.bar { flex: 1; min-width: 0; }
-/* A bar keeps its frame when a side holds nothing in it. */
-.bar__lines { display: block; width: 100%; height: var(--bar); border-block: var(--rule-hair) solid var(--color-rule); }
-.ruling--mine { fill: var(--color-ink); }
-.ruling--theirs { fill: var(--color-accent); }
-.layer { transition: opacity var(--dur-long) var(--ease-out); }
-/* Where the two sides differ, the site's ruling runs one step and is back where it began: the ripple travels. */
-.bar[data-held="swap"] .layer--theirs { animation: step 3s linear infinite; }
-@keyframes step { to { transform: translateX(calc(var(--step) * -1px)); } }
-.plate[data-view="forum"] .layer--mine { opacity: 0; }
-.plate[data-paused] .layer--theirs { animation-play-state: paused; }
-.bar__name { display: block; padding-block-start: var(--space-2xs); font-size: var(--text-sm); }
-.bar__state { margin-inline-start: var(--space-xs); color: var(--color-muted); }
+/* The plate is drawn in pixels and never scaled: the lenses are placed by these numbers, in the drawing and for the names. */
+.plate { position: relative; --r: min(var(--lens), 13vw); }
+.plate__field { display: block; width: 100%; height: calc(var(--r) * 2 + var(--space-lg)); }
+.ruling { fill: var(--color-ink); }
+.grille { fill: var(--color-accent); }
+.field { opacity: 0.24; }
+.lens { cx: calc((var(--n) * 2 + 1) * 16.6667%); cy: 50%; r: var(--r); }
+.lens--rim { fill: none; stroke: var(--color-ink); stroke-width: var(--rule-hair); }
+.field, .glass { transition: opacity var(--dur-long) var(--ease-out); }
+/* The grille runs one step sideways and is back where it began: the figure travels. */
+.glass__grille { animation: step 9s linear infinite; }
+@keyframes step { to { transform: translateX(calc(var(--step) * 1px)); } }
+.plate[data-paused] .glass__grille { animation-play-state: paused; }
+.plate__names { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding-block-start: var(--space-xs); text-align: center; font-size: var(--text-sm); }
+.plate__names li { display: grid; }
+.plate__site { color: var(--color-muted); }
+.plate__link { font-weight: 600; font-variant-numeric: tabular-nums; }
+/* A service is left with the figure in its own lens: not the bare ruling, not another service's figure or link. */
+.plate[data-view="forum"] .field, .plate[data-view="hotel"] .field, .plate[data-view="shop"] .field { opacity: 0.05; }
+.plate[data-view="forum"] .glass:not([data-site="forum"]), .plate[data-view="hotel"] .glass:not([data-site="hotel"]), .plate[data-view="shop"] .glass:not([data-site="shop"]) { opacity: 0.07; }
+.plate[data-view="forum"] li:not([data-site="forum"]), .plate[data-view="hotel"] li:not([data-site="hotel"]), .plate[data-view="shop"] li:not([data-site="shop"]) { visibility: hidden; }
 
 .reader { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 5fr) minmax(0, 2fr); gap: var(--space-xs) var(--space-2xl); align-items: start; margin-block-start: var(--space-md); padding-block-start: var(--space-sm); border-top: var(--rule-hair) solid var(--color-rule); font-size: var(--text-sm); }
 .who { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-lg); }
@@ -69,8 +70,12 @@
 @media (max-width: 56rem) {
   .hero__say, .reader { grid-template-columns: minmax(0, 1fr); }
   .hero__say { align-items: start; }
-  .row { grid-template-columns: minmax(0, 1fr); gap: 0; }
-  .row__label { height: auto; min-height: 0; padding-block: var(--space-2xs); }
+  /* Three lenses do not fit a phone side by side: they step down it left, right, left, each name beside its lens. */
+  .plate { --r: min(var(--lens-small), 28vw); }
+  .plate__field { height: calc(var(--r) * 5.2); }
+  .lens { cx: calc(var(--r) + var(--side) * (100% - var(--r) * 2)); cy: calc(var(--r) * (1 + var(--n) * 1.6)); }
+  .plate__names { display: block; padding: 0; text-align: start; }
+  .plate__names li { position: absolute; inset-block-start: calc(var(--r) * (1 + var(--n) * 1.6) - 1.4em); inset-inline-start: calc((1 - var(--side)) * (100% - var(--name))); width: var(--name); padding: var(--space-2xs); background: var(--color-paper); }
   .motion { justify-self: start; }
 }
 @media (prefers-reduced-motion: reduce) {

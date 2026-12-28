@@ -45,7 +45,7 @@
 /* What was agreed beside what is asked now, one term to a row, in the order of the rings from the rim to the centre. */
 .cmp { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .cmp th, .cmp td { padding: var(--space-sm) 0 var(--space-sm) var(--space-lg); border-bottom: var(--rule-hair) solid var(--color-rule); font-weight: 400; text-align: end; vertical-align: baseline; }
-.cmp tbody th { padding-inline-start: 0; text-align: start; }
+.cmp tbody th { padding-inline-start: 0; text-align: start; overflow-wrap: anywhere; }
 .cmp thead th { font-size: var(--text-sm); color: var(--color-muted); }
 .cmp [data-changed] td:nth-child(2) { color: var(--color-muted); text-decoration-line: line-through; }
 .cmp [data-changed] td:last-child { color: var(--color-accent); font-weight: 600; }
@@ -71,4 +71,7 @@
 }
 @media (max-width: 40rem) {
   .facts > div { grid-template-columns: minmax(0, 1fr); }
+  /* Two amounts and a name share a phone's width: the total keeps the size of the rows and is told apart by its weight. */
+  .cmp th, .cmp td { padding-inline-start: var(--space-sm); }
+  .cmp tbody tr:last-child > * { font-size: inherit; font-weight: 600; }
 }

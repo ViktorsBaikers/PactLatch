@@ -1,5 +1,5 @@
-/* font-stretch is set on its own: the font shorthand would reset it. */
-body { font-stretch: var(--stretch-body); }
+/* font-stretch is set on its own: the font shorthand would reset it. It only acts on a face that has a width axis. */
+body { font-weight: var(--body-weight); font-stretch: var(--stretch-body); }
 h1, h2, h3, .foot__mark { font-stretch: var(--stretch-display); }
 .mast { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-lg); min-height: var(--nav-height); }
 .mast ul { display: flex; flex-wrap: wrap; gap: 0 var(--space-md); }

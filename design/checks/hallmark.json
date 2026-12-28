@@ -20,6 +20,6 @@
   {"id": "themes", "op": "list"},
   {"id": "deal-a", "op": "deal", "genre": "editorial", "prompt": "PactLatch, an open-source registry that gives an AI agent one verifiable identity. The owner registers the agent, reads its passport and the receipt of each action as related documents, sees what every connected site is allowed to know, and stops access."},
   {"id": "deal-b", "op": "deal", "genre": "modern-minimal", "prompt": "PactLatch, an open-source instrument for comparing the two sides of one AI agent connection: what the owner granted beside what a site requested, the agreed terms beside the terms now, and the difference between versions stated."},
-  {"id": "check-c", "op": "check", "face": "Science Gothic", "hue": 18}
+  {"id": "check-c", "op": "check", "face": "Geologica", "hue": 18}
  ]
 }

@@ -1,4 +1,10 @@
 ---
+import '@fontsource-variable/geologica/wght.css';
+import '@fontsource-variable/golos-text/wght.css';
+import '@fontsource-variable/literata/opsz.css';
+import '@fontsource-variable/science-gothic/wdth.css';
+import '@fontsource-variable/sometype-mono/wght.css';
+import '@fontsource-variable/wix-madefor-display/wght.css';
 import { copy } from '../../shared/copy';
 import { REPOSITORY, href, localeLinks, type Locale, type Scene } from '../../shared/fixture';
 
@@ -14,6 +20,15 @@ const main: [Scene, string][] = [
 ];
 ---
 
+<script is:inline>
+  {
+    // Faces under comparison: ?face=<name> picks one and it stays for the visit. This goes when the owner has chosen.
+    const asked = new URLSearchParams(location.search).get('face');
+    if (asked) sessionStorage.setItem('face', asked);
+    const face = sessionStorage.getItem('face');
+    if (face) document.documentElement.dataset.face = face;
+  }
+</script>
 <a class="skip" href="#main">{c.skip}</a>
 <header class="container mast">
   <a class="wordmark" href={href(locale, 'c', 'home')}>{c.brand}</a>

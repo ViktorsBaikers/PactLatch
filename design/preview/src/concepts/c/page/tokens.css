@@ -6,13 +6,18 @@
   --text-lead: clamp(1.125rem, 0.35vw + 1rem, 1.375rem); --text-name: clamp(1.75rem, 2.4vw + 0.5rem, 2.75rem);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1); --dur-micro: 120ms; --dur-short: 220ms; --dur-long: 420ms;
   --container: 1440px; --gutter: 64px; --section-gap: 144px; --nav-height: 64px; --control: 48px; --z-toast: 500;
-  --font-display: "Science Gothic Variable", ui-sans-serif, system-ui, sans-serif; --font-body: "Science Gothic Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Geologica Variable", ui-sans-serif, system-ui, sans-serif; --font-body: "Geologica Variable", ui-sans-serif, system-ui, sans-serif;
   --font-outlier: "Sometype Mono Variable", ui-monospace, monospace;
-  --radius-pill: 999px; --rule-hair: 1px; --line: 0.8px; --tracking-display: -0.01em; --display-weight: 500; --stretch-display: 78%; --stretch-body: 88%;
+  --radius-pill: 999px; --rule-hair: 1px; --line: 0.8px; --tracking-display: -0.03em; --display-weight: 300; --body-weight: 350; --stretch-display: 100%; --stretch-body: 100%;
   --color-paper: oklch(95.5% 0.015 90); --color-ink: oklch(25% 0.06 262); --color-muted: oklch(45% 0.045 262); --color-rule: oklch(82% 0.02 90);
   --color-accent: oklch(52% 0.17 42); --color-accent-ink: oklch(98% 0.01 90); --color-focus: oklch(45% 0.2 262);
   --color-select: oklch(52% 0.17 42); --color-select-ink: oklch(98% 0.01 90);
 }
+/* Faces under comparison, picked with ?face= in the address. They go when the owner has chosen one. */
+:root[data-face="gothic"] { --font-display: "Science Gothic Variable", ui-sans-serif, system-ui, sans-serif; --font-body: "Science Gothic Variable", ui-sans-serif, system-ui, sans-serif; --tracking-display: -0.01em; --display-weight: 500; --body-weight: 400; --stretch-display: 78%; --stretch-body: 88%; }
+:root[data-face="literata"] { --font-display: "Literata Variable", ui-serif, Georgia, serif; --font-body: "Literata Variable", ui-serif, Georgia, serif; --tracking-display: -0.015em; --display-weight: 500; --body-weight: 400; }
+:root[data-face="madefor"] { --font-display: "Wix Madefor Display Variable", ui-sans-serif, system-ui, sans-serif; --font-body: "Wix Madefor Display Variable", ui-sans-serif, system-ui, sans-serif; --tracking-display: -0.02em; --display-weight: 600; --body-weight: 400; }
+:root[data-face="golos"] { --font-display: "Golos Text Variable", ui-sans-serif, system-ui, sans-serif; --font-body: "Golos Text Variable", ui-sans-serif, system-ui, sans-serif; --tracking-display: -0.02em; --display-weight: 600; --body-weight: 400; }
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] {
   color-scheme: dark;

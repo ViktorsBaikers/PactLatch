@@ -8,6 +8,7 @@
   },
   "dependencies": {
     "@astrojs/react": "7.1.11",
+    "@fontsource-variable/geologica": "6.0.1",
     "@fontsource-variable/golos-text": "6.0.0",
     "@fontsource-variable/literata": "6.0.1",
     "@fontsource-variable/martian-mono": "6.0.1",

@@ -1,22 +1,11 @@
 /* Hallmark · theme: custom · idea: "An agent's identity is a seal of woven rings, each ring drawn from one name. A service is handed one ring and never sees the rest." · vibe: "banknote engraving, night blue, one lit ring" · job: sign up
  * paper: ivory oklch(95.5% 0.015 90) by day, night blue oklch(17% 0.035 262) by night · ink: the same blue and ivory, exchanged · accent: copper oklch(52% 0.17 42), brass oklch(80% 0.14 72) at night, for the rings services hold and the one primary action · faces: Science Gothic drawn narrow, 78% for the head and 88% for reading, Sometype Mono for identifiers only
- * hero: the head and the actions on five columns, the seal on seven, larger than its column and cut by the edge and the strip below · nav: masthead, a wordmark and quiet links · footer: none yet, first screen only · imagery: the seal, computed from the agent's own names, no photographs · signature: the seal, and the one ring that stays lit when a service looks
+ * hero: the head and the actions on five columns, the seal on seven, larger than its column and cut by the edge and the strip below · nav: masthead, a wordmark and quiet links · footer: one line, the wordmark, three links and the note that all of it is fictional · imagery: the seal and its rings, computed from the agent's own names and the flight's terms, no photographs · signature: the seal, and the one ring that stays lit when a service looks
  * axes: light/grotesk-sans/chromatic-copper · posture: restrained · modes: light+dark · contrast: pass · fold: pass · v2.0.0 */
 /* Hallmark · pre-emit critique: P4 H5 E4 S5 R4 V5 · weakest: E, the seal says nothing by itself, so the strip under it names who is looking and the one name they hold */
 @import url("./tokens.css");
 @import url("./base.css");
-
-/* font-stretch is set on its own: the font shorthand would reset it. */
-body { font-stretch: var(--stretch-body); }
-h1 { font-stretch: var(--stretch-display); }
-.mast { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-lg); min-height: var(--nav-height); }
-.mast ul { display: flex; gap: var(--space-md); }
-.mast a, .mast__theme { display: inline-flex; align-items: center; min-height: 44px; font-size: var(--text-sm); font-weight: 500; text-decoration-line: none; }
-.mast a:hover, .mast a[aria-current] { text-decoration-line: underline; }
-.mast .wordmark { margin-inline-end: auto; font-size: var(--text-lg); font-weight: 600; letter-spacing: var(--tracking-display); }
-.mast__theme { padding: 0 var(--space-md); border: var(--rule-hair) solid var(--color-ink); border-radius: var(--radius-pill); background: none; cursor: pointer; }
-.mast__theme:hover { background: var(--color-ink); color: var(--color-paper); }
-.mast__theme:active { transform: translateY(1px); }
+@import url("./chrome.css");
 
 .hero { display: grid; grid-template-rows: 1fr auto; min-height: calc(var(--screen, 100svh) - var(--nav-height)); overflow-x: clip; }
 /* The seal is larger than its column: the row cuts it at the strip, the page cuts it at the edge. */
@@ -24,62 +13,64 @@ h1 { font-stretch: var(--stretch-display); }
 .hero__say { display: grid; gap: var(--space-lg); padding-block: var(--space-xl); }
 .hero h1 { text-wrap: balance; }
 .hero__acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs) var(--space-sm); margin-block-start: var(--space-xs); }
-
-.btn { display: inline-flex; align-items: center; justify-content: center; min-height: var(--control); padding: 0 var(--space-lg); border: var(--rule-hair) solid var(--color-ink); border-radius: var(--radius-pill); font-size: var(--text-md); font-weight: 500; text-decoration: none; white-space: nowrap; transition: background-color var(--dur-micro) linear, color var(--dur-micro) linear, border-color var(--dur-micro) linear; }
-.btn:active { transform: translateY(1px); }
-.btn[aria-disabled="true"] { border-style: dashed; border-color: var(--color-rule); background: none; color: var(--color-muted); cursor: not-allowed; transform: none; }
-.btn--primary { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-accent-ink); }
-.btn--primary:hover { border-color: var(--color-ink); background: var(--color-ink); color: var(--color-paper); }
-.btn--quiet:hover { background: var(--color-ink); color: var(--color-paper); }
-.btn--text { display: inline-flex; align-items: center; min-height: 44px; flex-basis: 100%; font-weight: 500; text-decoration: underline 1px var(--color-accent); text-underline-offset: 0.3em; }
-.btn--text:hover { text-decoration-thickness: 2px; }
-
+.hero__acts .btn--text { flex-basis: 100%; }
 .hero__seal { position: relative; align-self: stretch; min-height: 22rem; }
-.seal { position: absolute; top: var(--space-sm); left: 8%; width: 128%; aspect-ratio: 1; }
-.band { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; stroke: var(--color-ink); stroke-width: var(--line); opacity: 0.45; animation: turn var(--pace) linear infinite; transition: opacity var(--dur-long) var(--ease-out); }
-.band path, .band circle { vector-effect: non-scaling-stroke; }
-@keyframes turn { to { transform: rotate(calc(var(--turn) * 360deg)); } }
-/* The rings services hold are lit. When one service looks, its ring is all that is left. */
-.band[data-site] { stroke: var(--color-accent); opacity: 0.9; }
-.seal[data-view="forum"] .band:not([data-site="forum"]), .seal[data-view="hotel"] .band:not([data-site="hotel"]), .seal[data-view="shop"] .band:not([data-site="shop"]) { opacity: 0.07; }
-.seal[data-off~="forum"] .band[data-site="forum"], .seal[data-off~="hotel"] .band[data-site="hotel"], .seal[data-off~="shop"] .band[data-site="shop"] { stroke: var(--color-ink); stroke-dasharray: 2 7; }
-.seal[data-paused] .band { animation-play-state: paused; }
+.hero__seal .seal { position: absolute; top: var(--space-sm); left: 8%; width: 128%; }
+.hero .sim { padding-block: 0 var(--space-xl); }
 
 .reader { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 5fr) minmax(0, 2fr); gap: var(--space-sm) var(--space-2xl); align-items: start; padding-block: var(--space-md) var(--space-lg); border-top: var(--rule-hair) solid var(--color-rule); }
-.who { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-lg); font-size: var(--text-sm); }
-.who__label { flex-basis: 100%; color: var(--color-muted); }
-.who__opt { display: inline-flex; align-items: center; min-height: 44px; color: var(--color-muted); font-weight: 500; cursor: pointer; text-decoration: underline 1px transparent; text-underline-offset: 0.4em; transition: color var(--dur-micro) linear, text-decoration-color var(--dur-micro) linear; }
-.who__opt[data-hovered] { color: var(--color-ink); text-decoration-color: var(--color-rule); }
-.who__opt[data-pressed] { transform: translateY(1px); }
-.who__opt[data-selected] { color: var(--color-ink); text-decoration-color: var(--color-accent); text-decoration-thickness: 2px; }
-/* React Aria sets data-focus-visible a frame late; the ring follows the input itself so it appears and goes at once. */
-.who__opt:has(:focus-visible) { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .known { display: grid; gap: var(--space-2xs); }
 .known__name { font-size: var(--text-name); line-height: 1.1; font-weight: 400; overflow-wrap: anywhere; }
 .known__name[data-site] { color: var(--color-accent); }
 .known__note { max-width: 52ch; font-size: var(--text-sm); color: var(--color-muted); }
 .reader__acts { display: grid; justify-items: start; }
 
-.latch { display: inline-flex; align-items: center; gap: var(--space-sm); min-height: 44px; font-size: var(--text-sm); font-weight: 500; cursor: pointer; }
-.latch__track { position: relative; flex: none; width: 44px; height: 24px; border: var(--rule-hair) solid var(--color-ink); border-radius: var(--radius-pill); transition: background-color var(--dur-short) linear, border-color var(--dur-short) linear; }
-.latch__track::before { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--color-ink); transition: transform var(--dur-short) var(--ease-out), background-color var(--dur-short) linear; }
-.latch[data-hovered] .latch__track { border-color: var(--color-accent); }
-.latch[data-selected] .latch__track { border-color: var(--color-accent); background: var(--color-accent); }
-.latch[data-selected] .latch__track::before { background: var(--color-accent-ink); transform: translateX(20px); }
-.latch[data-pressed] .latch__track::before { transform: translateX(10px); }
-.latch:has(:focus-visible) .latch__track { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.motion { min-height: 44px; padding: 0; border: 0; background: none; font-size: var(--text-sm); color: var(--color-muted); cursor: pointer; text-decoration: underline 1px; text-underline-offset: 0.3em; }
-.motion:hover, .motion[aria-pressed="true"] { color: var(--color-ink); }
-.motion:active { transform: translateY(1px); }
-.sim { padding-block: var(--space-md) var(--space-xl); font-size: var(--text-xs); color: var(--color-muted); }
+.sec { padding-block-start: var(--section-gap); }
+.sec__say { display: grid; gap: var(--space-md); align-content: start; justify-items: start; }
+.sec__say .btn { margin-block-start: var(--space-sm); }
+.sec__more { max-width: 52ch; color: var(--color-muted); }
+
+/* The same seal twice: whole for the one who runs the agent, one ring for the one who runs a site. */
+.ways h2 { margin-block-end: var(--space-2xl); }
+.ways__pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2xl); }
+.way { display: grid; gap: var(--space-sm); align-content: start; justify-items: start; }
+.way .seal { width: min(100%, 22rem); margin-block-end: var(--space-md); }
+.way p { max-width: 40ch; color: var(--color-muted); }
+
+.grant, .deal-sec { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2xl); align-items: center; }
+.grant > .seal, .deal-sec .terms { width: min(100%, 27rem); justify-self: center; }
+.rights { justify-self: stretch; max-width: 30rem; border-top: var(--rule-hair) solid var(--color-rule); }
+.rights li { display: flex; justify-content: space-between; gap: var(--space-lg); padding-block: var(--space-sm); border-bottom: var(--rule-hair) solid var(--color-rule); }
+.rights li[data-refused] { color: var(--color-muted); }
+.rights li[data-refused] .rights__name { text-decoration-line: line-through; }
+
+.stop .sec__say { margin-block-end: var(--space-2xl); }
+.stop__rings, .stopper__rows { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-xl); }
+.stop__rings figure { display: grid; gap: var(--space-md); justify-items: center; }
+.stop__rings .seal { width: min(100%, 17rem); }
+.stopper { display: grid; gap: var(--space-xl); margin-block-start: var(--space-xs); }
+.stopper__rows li { display: grid; justify-items: center; }
+.stopper__state { font-size: var(--text-sm); color: var(--color-muted); }
+.stopper__acts { display: grid; gap: var(--space-sm); justify-items: center; }
+.stopper__done { min-height: 1.6em; font-size: var(--text-sm); color: var(--color-muted); text-align: center; }
+
+/* The one band in the other ink. */
+.open { margin-block-start: var(--section-gap); padding-block: var(--space-3xl); background: var(--color-ink); color: var(--color-paper); --color-focus: var(--color-paper); }
+.open__in { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--space-xl) var(--space-2xl); align-items: end; }
+.open__say { display: grid; gap: var(--space-lg); justify-items: start; }
+.open .btn { border-color: var(--color-paper); }
+.open .btn:hover { background: var(--color-paper); color: var(--color-ink); }
 
 @media (max-width: 56rem) {
-  .hero__top { grid-template-columns: minmax(0, 1fr); }
+  .hero__top, .reader, .ways__pair, .grant, .deal-sec, .open__in { grid-template-columns: minmax(0, 1fr); }
   .hero__say { padding-block-end: 0; }
   .hero__seal { height: 78vw; min-height: 0; }
-  .seal { top: 0; left: -14%; }
-  .reader { grid-template-columns: minmax(0, 1fr); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .motion { display: none; }
+  .hero__seal .seal { top: 0; left: -14%; }
+  .ways h2 { margin-block-end: var(--space-xl); }
+  .grant > .seal { order: -1; }
+  .stop__rings { gap: var(--space-sm); }
+  /* At this size a full weave closes up into a tint: every third strand is kept. */
+  .stop__rings .band use:not(:nth-child(3n + 1)) { display: none; }
+  .stopper__rows { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .stopper__rows li { grid-template-columns: minmax(0, 1fr) auto; align-items: center; justify-items: start; border-bottom: var(--rule-hair) solid var(--color-rule); }
 }

@@ -4,8 +4,20 @@
     "home": [
       {"width": [390, 1280], "theme": ["light", "dark"], "locale": ["en"], "view": ["owner", "site"]},
       {"width": [390, 1280], "theme": ["light"], "locale": ["ru", "lv"], "view": ["owner"]}
+    ],
+    "passport": [
+      {"width": [390, 1280], "theme": ["light", "dark"], "locale": ["en"], "view": ["owner", "forum"]},
+      {"width": [390, 1280], "theme": ["light"], "locale": ["en"], "view": ["hotel"]},
+      {"width": [390, 1280], "theme": ["light"], "locale": ["en"], "view": ["owner"], "access": ["paused", "revoked", "all"]},
+      {"width": [390, 1280], "theme": ["light"], "locale": ["ru", "lv"], "view": ["owner"]}
+    ],
+    "approval": [
+      {"width": [390, 1280], "theme": ["light", "dark"], "locale": ["en"], "step": ["notice", "review"]},
+      {"width": [390, 1280], "theme": ["light"], "locale": ["en"], "step": ["approved", "declined"]},
+      {"width": [390, 1280], "theme": ["light"], "locale": ["ru", "lv"], "step": ["review"]}
     ]
   },
+  "only": {"passport": ["c"], "approval": ["c"]},
   "compare": {
     "home": [
       {"width": [1242], "w": [390], "theme": ["light", "dark"], "locale": ["en"], "view": ["owner", "site"]},

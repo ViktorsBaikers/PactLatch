@@ -1,0 +1,22 @@
+---
+import { copy } from '../../shared/copy';
+import { REPOSITORY, href, type Locale } from '../../shared/fixture';
+
+interface Props {
+  locale: Locale;
+}
+const { locale } = Astro.props;
+const c = copy(locale);
+---
+
+<footer class="foot">
+  <div class="container foot__in">
+    <a class="foot__mark" href={href(locale, 'c', 'home')}>{c.brand}</a>
+    <ul>
+      <li><a href={href(locale, 'c', 'passport')}>{c.nav.passport}</a></li>
+      <li><a href={href(locale, 'c', 'approval')}>{c.nav.demo}</a></li>
+      <li><a href={REPOSITORY}>{c.nav.github}</a></li>
+    </ul>
+    <p class="foot__legal">{c.footer.legal}</p>
+  </div>
+</footer>

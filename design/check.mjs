@@ -91,13 +91,17 @@ export function variantsOf(matrix) {
 }
 export const variantKey = (variant) => Object.values(variant).join('_');
 
+// A scene that only some concepts draw names them under `only`; the others draw every scene.
+const shownBy = (m, scene) => m.only?.[scene] ?? m.ids;
+
 // Concept explorations are tooling targets: compared side by side, never accepted as states.
 export function conceptTargets(root) {
   const m = readOrNull(path.join(root, CONCEPTS));
   if (!m) return [];
   return Object.entries(m.scenes).flatMap(([scene, matrix]) => [
-    ...m.ids.map((id) => ({ pair: `_concepts/${id}-${scene}`, url: `/concepts/${id}/${scene}/`, variants: variantsOf(matrix) })),
-    { pair: `_concepts/compare-${scene}`, url: `/concepts/compare/${scene}/`, variants: variantsOf(m.compare[scene]), sheet: true },
+    ...shownBy(m, scene).map((id) => ({ pair: `_concepts/${id}-${scene}`, url: `/concepts/${id}/${scene}/`, variants: variantsOf(matrix) })),
+    // One concept alone has nothing to be compared with.
+    ...(m.only?.[scene]?.length === 1 ? [] : [{ pair: `_concepts/compare-${scene}`, url: `/concepts/compare/${scene}/`, variants: variantsOf(m.compare[scene]), sheet: true }]),
   ]);
 }
 
@@ -110,7 +114,7 @@ export function hallmarkTargets({ root, files, reg, inv, cfg }) {
     .filter((pair) => cfg.matrices.includes(reg.screens[pair.split('/')[0]]?.matrix))
     .map((pair) => target(pair, `/s/${pair}/`, cfg.scopes[modes.get(pair.split('/')[0])] ?? 'app', `${STATES}${pair}.astro`));
   const m = readOrNull(path.join(root, CONCEPTS));
-  const concepts = Object.keys(m?.scenes ?? {}).flatMap((scene) => m.ids.map((id) => target(`_concepts/${id}-${scene}`, `/concepts/${id}/${scene}/`, cfg.concept_scopes[scene] ?? 'app', `design/preview/src/concepts/${id}/`)));
+  const concepts = Object.keys(m?.scenes ?? {}).flatMap((scene) => shownBy(m, scene).map((id) => target(`_concepts/${id}-${scene}`, `/concepts/${id}/${scene}/`, cfg.concept_scopes[scene] ?? 'app', `design/preview/src/concepts/${id}/`)));
   return [...states, ...concepts];
 }
 
@@ -616,8 +620,10 @@ export function evaluate({ root, files, resultsDir }) {
   const concepts = conceptTargets(root);
   if (concepts.length) {
     gap('DIRECTION_PENDING', 'concepts', 'concept explorations are still in the preview: the owner has not chosen a direction');
-    const scenes = readOrNull(path.join(root, CONCEPTS))?.scenes ?? {};
+    const m = readOrNull(path.join(root, CONCEPTS));
+    const scenes = m?.scenes ?? {};
     for (const scene of reg.concepts?.scenes ?? []) if (!scenes[scene]) gap('CONCEPT_SCENE_MISSING', scene, `the concept comparison has no ${scene} scene`);
+    for (const scene of Object.keys(m?.only ?? {})) gap('CONCEPT_SCENE_PARTIAL', scene, `the ${scene} scene is drawn for ${shownBy(m, scene).length} of ${m.ids.length} concepts`);
     for (const [scene, matrix] of Object.entries(scenes)) {
       const shown = variantsOf(matrix);
       for (const width of reg.concepts?.widths ?? []) for (const theme of reg.concepts?.themes ?? []) {

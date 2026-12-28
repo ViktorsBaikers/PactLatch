@@ -1,0 +1,48 @@
+---
+import { copy } from '../../shared/copy';
+import { REPOSITORY, href, localeLinks, type Locale, type Scene } from '../../shared/fixture';
+
+interface Props {
+  locale: Locale;
+  scene: Scene;
+}
+const { locale, scene } = Astro.props;
+const c = copy(locale);
+const main: [Scene, string][] = [
+  ['passport', c.nav.passport],
+  ['approval', c.nav.demo],
+];
+---
+
+<a class="skip" href="#main">{c.skip}</a>
+<header class="container mast">
+  <a class="wordmark" href={href(locale, 'c', 'home')}>{c.brand}</a>
+  <nav class="mast__main" aria-label={c.nav.label}>
+    <ul>
+      {
+        main.map(([to, name]) => (
+          <li>
+            <a href={href(locale, 'c', to)} aria-current={to === scene ? 'page' : undefined}>
+              {name}
+            </a>
+          </li>
+        ))
+      }
+      <li><a href={REPOSITORY}>{c.nav.github}</a></li>
+    </ul>
+  </nav>
+  <nav aria-label={c.nav.language}>
+    <ul>
+      {
+        localeLinks('c', scene).map((to) => (
+          <li>
+            <a href={to.href} hreflang={to.locale} title={to.name} aria-current={to.locale === locale ? 'page' : undefined}>
+              {to.code}
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </nav>
+  <button class="mast__theme" type="button" data-theme-toggle aria-pressed="false" aria-label={c.nav.themeLabel}>{c.nav.theme}</button>
+</header>

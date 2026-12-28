@@ -1,0 +1,22 @@
+---
+import '@fontsource-variable/science-gothic/wdth.css';
+import '@fontsource-variable/sometype-mono/wght.css';
+import './app.css';
+import type { Locale } from '../../shared/fixture';
+import Deal from './Deal.tsx';
+import Foot from './Foot.astro';
+import Mast from './Mast.astro';
+import Terms from './Terms.astro';
+
+interface Props {
+  locale: Locale;
+}
+const { locale } = Astro.props;
+---
+
+<Mast locale={locale} scene="approval" />
+<main id="main" class="container deal">
+  <Deal client:load locale={locale} target="terms" />
+  <Terms id="terms" locale={locale} />
+</main>
+<Foot locale={locale} />

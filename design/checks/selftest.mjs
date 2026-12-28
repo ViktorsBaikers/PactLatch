@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
-  aggregate, allowed, budgetOf, digestOf, evaluate, isDesign, lintWorkflow, migrationCheck, normativeOf, pathAllowed, retiredToolRefs, sha256, specShape, spread,
+  aggregate, allowed, budgetOf, conceptTargets, digestOf, evaluate, isDesign, lintWorkflow, migrationCheck, normativeOf, pathAllowed, retiredToolRefs, sha256, specShape, spread,
   validate, variantKey, variantsOf, verifyHandoff, walk,
 } from '../check.mjs';
 
@@ -314,6 +314,12 @@ const cases = {
     assert.deepEqual(r.violations, []);
     has(r.gaps, 'DIRECTION_PENDING', 'concepts');
     has(r.gaps, 'A11Y', '_concepts/a-home');
+  },
+  'draft: a scene drawn by one concept is captured for that concept alone, without a sheet, and stays a gap': () => {
+    const k = kit();
+    k.write('design/preview/src/concepts/manifest.json', { ids: ['a', 'b'], scenes: { home: MATRIX, passport: MATRIX }, only: { passport: ['a'] }, compare: { home: MATRIX } });
+    assert.deepEqual(conceptTargets(k.root).map((t) => t.pair), ['_concepts/a-home', '_concepts/b-home', '_concepts/compare-home', '_concepts/a-passport']);
+    has(k.run().gaps, 'CONCEPT_SCENE_PARTIAL', 'passport');
   },
   'draft: a concept needs a light and a dark frame at each width, and two identical frames are one theme': () => {
     const k = kit();

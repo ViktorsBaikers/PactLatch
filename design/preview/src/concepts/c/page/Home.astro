@@ -3,9 +3,14 @@ import '@fontsource-variable/science-gothic/wdth.css';
 import '@fontsource-variable/sometype-mono/wght.css';
 import './page.css';
 import { copy } from '../../shared/copy';
-import { REPOSITORY, href, localeLinks, type Locale } from '../../shared/fixture';
+import { REPOSITORY, SITES, SITE_IDS, href, type Locale } from '../../shared/fixture';
 import { words } from '../words';
+import Foot from './Foot.astro';
+import Mast from './Mast.astro';
 import Reader from './Reader.tsx';
+import Seal from './Seal.astro';
+import Stop from './Stop.tsx';
+import Terms from './Terms.astro';
 import { bands } from './seal';
 
 interface Props {
@@ -13,31 +18,23 @@ interface Props {
 }
 const { locale } = Astro.props;
 const c = copy(locale);
+const ring = (site: string) => bands.filter((band) => band.site === site);
+const [forum] = ring('forum');
+const { requested, granted } = SITES.forum;
+// The forum's ring cut into one part per requested right, with a gap between the parts.
+const reach = forum.outer + 2;
+const part = (n: number) => {
+  const from = -90 + (360 / requested.length) * n + 3;
+  const to = -90 + (360 / requested.length) * (n + 1) - 3;
+  const rim = Array.from({ length: 7 }, (_, i) => {
+    const angle = ((from + ((to - from) * i) / 6) * Math.PI) / 180;
+    return `${(2 * reach * Math.cos(angle)).toFixed(0)},${(2 * reach * Math.sin(angle)).toFixed(0)}`;
+  });
+  return `0,0 ${rim.join(' ')}`;
+};
 ---
 
-<a class="skip" href="#main">{c.skip}</a>
-<header class="container mast">
-  <a class="wordmark" href={href(locale, 'c', 'home')}>{c.brand}</a>
-  <nav aria-label={c.nav.label}>
-    <ul>
-      <li><a href={REPOSITORY}>{c.nav.github}</a></li>
-    </ul>
-  </nav>
-  <nav aria-label={c.nav.language}>
-    <ul>
-      {
-        localeLinks('c', 'home').map((to) => (
-          <li>
-            <a href={to.href} hreflang={to.locale} title={to.name} aria-current={to.locale === locale ? 'page' : undefined}>
-              {to.code}
-            </a>
-          </li>
-        ))
-      }
-    </ul>
-  </nav>
-  <button class="mast__theme" type="button" data-theme-toggle aria-pressed="false" aria-label={c.nav.themeLabel}>{c.nav.theme}</button>
-</header>
+<Mast locale={locale} scene="home" />
 <main id="main">
   <section class="hero">
     <div class="container hero__top">
@@ -51,27 +48,111 @@ const c = copy(locale);
         </div>
       </div>
       <div class="hero__seal">
-        <div class="seal" id="seal" aria-hidden="true">
-          {
-            bands.map((band, n) => (
-              <svg class="band" data-site={band.site} viewBox="-500 -500 1000 1000" style={`--pace:${band.pace}s;--turn:${n % 2 ? -1 : 1}`}>
-                <defs>
-                  <path id={`band-${band.id}`} d={band.d} />
-                </defs>
-                {band.turns.map((angle) => (
-                  <use href={`#band-${band.id}`} transform={`rotate(${angle})`} />
-                ))}
-                <circle r={band.outer} />
-                <circle r={band.inner} />
-              </svg>
-            ))
-          }
-        </div>
+        <Seal id="seal" bands={bands} />
       </div>
     </div>
     <div class="container">
       <Reader client:load locale={locale} />
+      <p class="sim">{words[locale].seal} {c.simNote}</p>
     </div>
   </section>
-  <p class="container sim">{words[locale].seal} {c.simNote}</p>
+
+  <section class="container sec ways" aria-labelledby="ways">
+    <h2 id="ways">{c.ways.head}</h2>
+    <div class="ways__pair">
+      <div class="way">
+        <Seal id="seal-whole" bands={bands} from="seal" />
+        <h3>{c.ways.owner.title}</h3>
+        <p>{c.ways.owner.body}</p>
+        <a class="btn--text" href={href(locale, 'c', 'passport')}>{c.hero.register}</a>
+      </div>
+      <div class="way">
+        <Seal id="seal-one" bands={bands} from="seal" view="forum" />
+        <h3>{c.ways.site.title}</h3>
+        <p>{c.ways.site.body}</p>
+        <a class="btn--text" href={href(locale, 'c', 'passport', 'view=forum')}>{c.hero.signin}</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="container sec grant" aria-labelledby="grant">
+    <div class="sec__say">
+      <h2 id="grant">{c.grant.head}</h2>
+      <p class="lead">{c.grant.lead}</p>
+      <ul class="rights">
+        {
+          requested.map((id) => (
+            <li data-refused={granted.includes(id) ? undefined : ''}>
+              <span class="rights__name">{c.rights[id]}</span>
+              <span>{granted.includes(id) ? c.grant.granted : c.grant.refused}</span>
+            </li>
+          ))
+        }
+      </ul>
+      <p class="sec__more">{c.grant.why}</p>
+    </div>
+    <div class="seal" aria-hidden="true">
+      <svg class="band" data-site="forum" viewBox={`${-reach} ${-reach} ${2 * reach} ${2 * reach}`} style={`--pace:${forum.pace}s;--turn:1`}>
+        <defs>
+          {
+            requested.map((id, n) => (
+              <clipPath id={`part-${id}`}>
+                <polygon points={part(n)} />
+              </clipPath>
+            ))
+          }
+        </defs>
+        {
+          requested.map((id) => (
+            <g clip-path={`url(#part-${id})`} data-refused={granted.includes(id) ? undefined : ''}>
+              {forum.turns.map((angle) => (
+                <use href="#seal-forum" transform={`rotate(${angle})`} />
+              ))}
+              <circle r={forum.outer} />
+              <circle r={forum.inner} />
+            </g>
+          ))
+        }
+      </svg>
+    </div>
+  </section>
+
+  <section class="container sec stop" aria-labelledby="stop-head">
+    <div class="sec__say">
+      <h2 id="stop-head">{c.access.head}</h2>
+      <p class="lead">{c.access.lead}</p>
+    </div>
+    <div class="stop__rings" id="stop">
+      {
+        SITE_IDS.map((site) => (
+          <figure>
+            <Seal id={`ring-${site}`} bands={ring(site)} from="seal" fit />
+            <figcaption class="code">{SITES[site].link}</figcaption>
+          </figure>
+        ))
+      }
+    </div>
+    <Stop client:load locale={locale} target="stop" />
+  </section>
+
+  <section class="container sec deal-sec" aria-labelledby="deal">
+    <Terms id="terms" locale={locale} />
+    <div class="sec__say">
+      <h2 id="deal">{c.deal.head}</h2>
+      <p class="lead">{c.deal.lead}</p>
+      <p class="sec__more">{c.deal.outcome}</p>
+      <a class="btn btn--quiet" href={href(locale, 'c', 'approval')}>{c.hero.demo}</a>
+    </div>
+  </section>
+
+  <section class="open" aria-labelledby="open">
+    <div class="container open__in">
+      <h2 id="open">{c.open.head}</h2>
+      <div class="open__say">
+        <p class="lead">{c.open.body}</p>
+        <a class="btn" href={REPOSITORY}>{c.open.action}</a>
+      </div>
+    </div>
+  </section>
 </main>
+<Foot locale={locale} />

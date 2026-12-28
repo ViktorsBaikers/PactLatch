@@ -1,6 +1,7 @@
 // The seal: woven rings, one for each name the agent goes by. A ring's weave is computed from the name it stands for,
 // so another agent or another local link draws another seal.
-import { SITES, SITE_IDS, agent, type SiteId } from '../../shared/fixture';
+import { copy } from '../../shared/copy';
+import { SITES, SITE_IDS, TERMS, agent, type SiteId, type Term, type TermId } from '../../shared/fixture';
 
 function fnv(text: string): number {
   let h = 2166136261;
@@ -11,6 +12,9 @@ function fnv(text: string): number {
 export interface Band {
   id: string;
   site?: SiteId;
+  term?: TermId;
+  // Set on the two rings of a term that changed: what was agreed, and what is asked now.
+  rev?: 'was' | 'now';
   d: string;
   // One wave, repeated at these angles, weaves the band.
   turns: number[];
@@ -44,3 +48,12 @@ export const bands: Band[] = [
   ...SITE_IDS.map((site, n) => band(site, SITES[site].link, 372 - n * 66, 24, site)),
   band('core', agent.name, 106, 68, undefined, 0),
 ];
+
+// The flight's terms as a second seal: one ring per term, the total nearest the centre, which is left open for the amount.
+// A ring is drawn from the term's value, so a term that changed after approval draws two rings that do not match.
+const said = copy('en').termValues;
+const valueOf = (term: Term, minor?: number) => `${term.id}:${minor ?? said[term.id as keyof typeof said]}`;
+export const termBands: Band[] = TERMS.flatMap((term, n) => {
+  const ring = (rev: 'was' | 'now', minor?: number): Band => ({ ...band(`${term.id}-${rev}`, valueOf(term, minor), 456 - n * 50, 19), term: term.id, rev: term.changed ? rev : undefined });
+  return term.changed ? [ring('was', term.agreed), ring('now', term.now)] : [ring('now', term.now)];
+});

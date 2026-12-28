@@ -1,0 +1,41 @@
+---
+// Rings of the seal, as static markup. An island writes who is looking and what is stopped onto an element around them.
+import type { Band } from './seal';
+import type { View } from '../../shared/flow';
+
+interface Props {
+  id: string;
+  bands: Band[];
+  // Another seal on the same page whose paths these rings reuse, so a ring's path is sent once.
+  from?: string;
+  // One ring alone, drawn to the full size of the figure.
+  fit?: boolean;
+  // A fixed viewer, for a figure no island drives.
+  view?: View;
+}
+const { id, bands, from = id, fit = false, view } = Astro.props;
+const box = (band: Band) => {
+  const r = fit ? band.outer + 2 : 500;
+  return `${-r} ${-r} ${2 * r} ${2 * r}`;
+};
+const path = (band: Band) => `${from}-${band.id}`;
+---
+
+<div class="seal" id={id} data-view={view} aria-hidden="true">
+  {
+    bands.map((band, n) => (
+      <svg class="band" data-site={band.site} data-term={band.term} data-rev={band.rev} viewBox={box(band)} style={`--pace:${band.pace}s;--turn:${n % 2 ? -1 : 1}`}>
+        {from === id && (
+          <defs>
+            <path id={path(band)} d={band.d} />
+          </defs>
+        )}
+        {band.turns.map((angle) => (
+          <use href={`#${path(band)}`} transform={`rotate(${angle})`} />
+        ))}
+        <circle r={band.outer} />
+        <circle r={band.inner} />
+      </svg>
+    ))
+  }
+</div>

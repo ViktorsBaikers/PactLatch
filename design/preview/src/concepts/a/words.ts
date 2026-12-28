@@ -1,39 +1,48 @@
-// Wording only concept A uses. Shared wording stays in ../shared/copy.ts. RU and LV are drafts for the owner's review.
-import { owner, type Locale } from '../shared/fixture';
+// Concept A's own wording: the agent's record as one paragraph.
+// held: only the owner reads it. kept: the one name the site has for the agent. code: a machine identifier, never translated.
+import { SITES, agent, owner, type Locale } from '../shared/fixture';
 
-const all = {
-  en: {
-    focal: 'identity',
-    shown: 'Shown to {site}',
-    kept: 'Only {owner} sees',
-    alt: 'The passport of a demonstration agent. The pink plate is the part a site may read.',
-    notYours: `Only ${owner} can pause or stop access. A site cannot.`,
-    was: 'Was granted',
-    waiting: '{site} is offline. It keeps the link {link} until it reconnects and confirms.',
-    others: 'Other connections are not shown to {site}.',
-    short: { owner: 'Owner', site: 'Site', forum: 'Forum', hotel: 'Hotel' },
-  },
-  ru: {
-    focal: 'идентичность',
-    shown: 'Видит {site}',
-    kept: 'Видит только {owner}',
-    alt: 'Паспорт демонстрационного агента. Розовая плашка показывает часть, которую может прочитать сайт.',
-    notYours: `Приостановить или прекратить доступ может только ${owner}. Сайту это недоступно.`,
-    was: 'Было выдано',
-    waiting: '{site} не в сети. Связь {link} остаётся у сервиса, пока он не подключится и не подтвердит.',
-    others: 'Другие подключения {site} не видит.',
-    short: { owner: 'Владелец', site: 'Сайт', forum: 'Форум', hotel: 'Отель' },
-  },
-  lv: {
-    focal: 'identitāte',
-    shown: 'Redz {site}',
-    kept: 'Redz tikai {owner}',
-    alt: 'Demonstrācijas aģenta pase. Rozā laukums rāda daļu, ko drīkst lasīt vietne.',
-    notYours: `Apturēt vai pārtraukt piekļuvi var tikai ${owner}. Vietne to nevar.`,
-    was: 'Bija piešķirts',
-    waiting: '{site} nav tiešsaistē. Saite {link} paliek pie pakalpojuma, līdz tas atkal pieslēdzas un apstiprina.',
-    others: 'Citus savienojumus {site} neredz.',
-    short: { owner: 'Īpašnieks', site: 'Vietne', forum: 'Forums', hotel: 'Viesnīca' },
-  },
+export type Part = string | { held: string; code?: true } | { kept: string };
+const { forum, hotel, shop } = SITES;
+
+export const record: Record<Locale, Part[]> = {
+  en: [
+    `${agent.name} is an agent published by ${agent.publisher}. It acts for `,
+    { held: owner },
+    ', runs on ',
+    { held: 'a laptop and a server' },
+    ' and carries the global identifier ',
+    { held: agent.id, code: true },
+    `. At ${forum.name} it is `,
+    { kept: forum.link },
+    ', a member who may read threads and write drafts. It also signs in to ',
+    { held: `${hotel.name} and ${shop.name}` },
+    '.',
+  ],
+  ru: [
+    `${agent.name} — агент, опубликованный ${agent.publisher}. Он действует от имени `,
+    { held: owner },
+    ', работает на ',
+    { held: 'ноутбуке и сервере' },
+    ' и имеет глобальный идентификатор ',
+    { held: agent.id, code: true },
+    `. На ${forum.name} он известен как `,
+    { kept: forum.link },
+    ': участник, которому можно читать темы и писать черновики. Ещё он входит в ',
+    { held: `${hotel.name} и ${shop.name}` },
+    '.',
+  ],
+  lv: [
+    `${agent.name} ir aģents, ko publicē ${agent.publisher}. Tas darbojas `,
+    { held: owner },
+    ' vārdā, strādā uz ',
+    { held: 'klēpjdatora un servera' },
+    ' un tam ir globālais identifikators ',
+    { held: agent.id, code: true },
+    `. Vietnē ${forum.name} tas ir `,
+    { kept: forum.link },
+    ', dalībnieks, kas drīkst lasīt tēmas un rakstīt melnrakstus. Tas pierakstās arī ',
+    { held: `${hotel.name} un ${shop.name}` },
+    '.',
+  ],
 };
-export const words = (locale: Locale) => all[locale];

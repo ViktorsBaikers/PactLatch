@@ -1,45 +1,29 @@
 :root {
   color-scheme: light dark;
-  --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px; --space-4xl: 144px;
-  --text-xs: 0.8125rem; --text-sm: 0.875rem; --text-md: 1rem; --text-lg: 1.25rem; --text-xl: 1.5625rem; --text-2xl: 1.953rem; --text-3xl: 2.441rem;
-  --text-display-s: clamp(2.25rem, 4vw + 0.5rem, 3.75rem); --text-display: clamp(2.75rem, 5vw + 1rem, 5.25rem);
-  --text-section: clamp(2rem, 2.5vw + 1rem, 3.5rem); --text-title: clamp(1.25rem, 0.75vw + 0.875rem, 1.625rem); --text-lead: clamp(1.125rem, 0.35vw + 1rem, 1.375rem);
-  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); --ease-in: cubic-bezier(0.7, 0, 0.84, 0); --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
-  --dur-micro: 120ms; --dur-short: 220ms; --dur-long: 420ms;
-  --container: 1440px; --gutter: 64px; --gap-columns: 32px; --section-gap-s: 120px; --section-gap: 144px; --section-gap-l: 176px;
-  --z-base: 1; --z-raised: 10; --z-sticky-nav: 300; --z-toast: 500;
-  --font-display: "Golos Text Variable", ui-sans-serif, system-ui, sans-serif; --font-body: var(--font-display);
+  --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px;
+  --text-xs: 0.8125rem; --text-sm: 0.875rem; --text-md: 1rem; --text-lg: 1.25rem; --text-xl: 1.5625rem;
+  --text-display: clamp(2.5rem, 3.6vw + 0.75rem, 4rem); --text-section: clamp(2rem, 2.5vw + 1rem, 3.5rem); --text-title: clamp(1.25rem, 0.75vw + 0.875rem, 1.625rem);
+  --text-lead: clamp(1.125rem, 0.35vw + 1rem, 1.375rem); --text-row: clamp(1.4rem, 6vw, 5.2rem);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); --dur-micro: 120ms; --dur-short: 220ms; --dur-long: 420ms;
+  --container: 1440px; --gutter: 64px; --nav-height: 64px; --control: 48px; --z-toast: 500;
+  --font-display: "Golos Text Variable", ui-sans-serif, system-ui, sans-serif; --font-body: "Golos Text Variable", ui-sans-serif, system-ui, sans-serif;
   --font-outlier: "Martian Mono Variable", ui-monospace, monospace;
-  --radius-card: 10px; --radius-pill: 6px; --radius-chip: 4px; --rule-hair: 1px; --shadow-card: none;
-  --tracking-display: -0.03em; --display-weight: 500; --label-weight: 500; --nav-height: 56px;
-  --text-reading: clamp(2rem, 4vw + 0.75rem, 4.5rem); --text-count: clamp(4rem, 18cqi, 8rem);
-  --color-paper: oklch(98% 0.006 85); --color-paper-2: oklch(95.5% 0.007 85); --color-paper-3: oklch(92.5% 0.009 85);
-  --color-ink: oklch(19% 0.01 60); --color-ink-2: oklch(33% 0.012 60); --color-muted: oklch(45% 0.012 60);
-  --color-rule: oklch(86% 0.009 85); --color-rule-2: oklch(72% 0.012 85);
-  --color-accent: oklch(80% 0.15 80); --color-accent-ink: oklch(22% 0.045 75); --color-accent-soft: oklch(93% 0.055 85); --color-focus: oklch(48% 0.14 250);
-  --color-person: oklch(48% 0.12 70); --color-cool: oklch(47% 0.14 250); --color-cool-soft: oklch(93.5% 0.035 245);
-  --color-ok: oklch(44% 0.12 150); --color-ok-soft: oklch(94% 0.04 150); --color-bad: oklch(48% 0.17 25); --color-bad-soft: oklch(94% 0.03 25);
-  --color-select: oklch(90% 0.08 85); --color-select-ink: oklch(19% 0.01 60);
+  --radius-card: 6px; --rule-hair: 1px; --tracking-display: -0.03em; --display-weight: 600;
+  --color-paper: oklch(97.5% 0.004 250); --color-ink: oklch(17% 0.012 258); --color-muted: oklch(46% 0.015 258); --color-rule: oklch(84% 0.008 250);
+  --color-accent: oklch(55% 0.22 262); --color-accent-ink: oklch(98% 0.005 250); --color-focus: oklch(55% 0.22 262);
+  --color-select: oklch(55% 0.22 262); --color-select-ink: oklch(98% 0.005 250);
 }
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --color-paper: oklch(17% 0.008 250); --color-paper-2: oklch(21% 0.009 250); --color-paper-3: oklch(13.5% 0.007 250);
-  --color-ink: oklch(95% 0.005 250); --color-ink-2: oklch(83% 0.008 250); --color-muted: oklch(71% 0.01 250);
-  --color-rule: oklch(31% 0.01 250); --color-rule-2: oklch(42% 0.012 250);
-  --color-accent: oklch(82% 0.15 80); --color-accent-ink: oklch(18% 0.04 75); --color-accent-soft: oklch(29% 0.05 80); --color-focus: oklch(82% 0.15 80);
-  --color-person: oklch(82% 0.15 80); --color-cool: oklch(77% 0.12 245); --color-cool-soft: oklch(29% 0.05 245);
-  --color-ok: oklch(76% 0.15 150); --color-ok-soft: oklch(24.5% 0.03 150); --color-bad: oklch(70% 0.17 25); --color-bad-soft: oklch(24.5% 0.035 25);
-  --color-select: oklch(38% 0.07 80); --color-select-ink: oklch(95% 0.005 250);
+  --color-paper: oklch(15% 0.01 258); --color-ink: oklch(95% 0.005 250); --color-muted: oklch(72% 0.012 255); --color-rule: oklch(32% 0.012 258);
+  --color-accent: oklch(60% 0.2 260); --color-accent-ink: oklch(14% 0.03 258); --color-focus: oklch(60% 0.2 260);
+  --color-select: oklch(60% 0.2 260); --color-select-ink: oklch(14% 0.03 258);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
-  --color-paper: oklch(17% 0.008 250); --color-paper-2: oklch(21% 0.009 250); --color-paper-3: oklch(13.5% 0.007 250);
-  --color-ink: oklch(95% 0.005 250); --color-ink-2: oklch(83% 0.008 250); --color-muted: oklch(71% 0.01 250);
-  --color-rule: oklch(31% 0.01 250); --color-rule-2: oklch(42% 0.012 250);
-  --color-accent: oklch(82% 0.15 80); --color-accent-ink: oklch(18% 0.04 75); --color-accent-soft: oklch(29% 0.05 80); --color-focus: oklch(82% 0.15 80);
-  --color-person: oklch(82% 0.15 80); --color-cool: oklch(77% 0.12 245); --color-cool-soft: oklch(29% 0.05 245);
-  --color-ok: oklch(76% 0.15 150); --color-ok-soft: oklch(24.5% 0.03 150); --color-bad: oklch(70% 0.17 25); --color-bad-soft: oklch(24.5% 0.035 25);
-  --color-select: oklch(38% 0.07 80); --color-select-ink: oklch(95% 0.005 250);
+    --color-paper: oklch(15% 0.01 258); --color-ink: oklch(95% 0.005 250); --color-muted: oklch(72% 0.012 255); --color-rule: oklch(32% 0.012 258);
+    --color-accent: oklch(60% 0.2 260); --color-accent-ink: oklch(14% 0.03 258); --color-focus: oklch(60% 0.2 260);
+    --color-select: oklch(60% 0.2 260); --color-select-ink: oklch(14% 0.03 258);
   }
 }

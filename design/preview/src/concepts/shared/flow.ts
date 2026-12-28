@@ -27,7 +27,7 @@ export type Step = (typeof STEPS)[number];
 // notice: terms changed, earlier approval void. review: agreed against now, with the new decision. approved / declined: outcome.
 export const useStep = () => useQueryState<Step>('step', STEPS);
 
-export const VIEWS = ['owner', 'forum', 'hotel'] as const;
+export const VIEWS = ['owner', 'forum', 'hotel', 'shop'] as const;
 export type View = (typeof VIEWS)[number];
 // Who is looking at the agent. ?view=site is the home page's name for the forum's side.
 export const useView = () => useQueryState<View>('view', VIEWS, { site: 'forum' });

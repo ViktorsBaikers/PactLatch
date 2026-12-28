@@ -1,63 +1,61 @@
-/* Hallmark · shape: Workbench · genre: modern-minimal · theme: Console (deal 2/3, seed pactlatch-open-source-instrument-comparing-5238·2e6d4579·2026-12-28·r0) · job: sign up · draw: by hand, the remote adapter has no draw
- * hero: Index · nav: edge-aligned · footer: colophon block · imagery: the product built in the hero slot, no photographs · signature: the split row, a fact set once where owner and site agree and forked in two where they differ, under the two identifiers set as readings
- * axes: dark/grotesk-sans/chromatic-amber · posture: restrained · console: paper in light mode, graphite in dark mode · modes: light+dark · contrast: pass · fold: pass · v2.0.0 */
-/* Hallmark · pre-emit critique: P4 H4 E4 S5 R4 V4 · weakest: V, the panel is quiet by design, so the two identifiers are set at reading size to give the first screen one loud thing */
-/* Hallmark · note: Host Grotesk and Atkinson Hyperlegible Mono have no Cyrillic, so reading is set in Golos Text 400 and 500 and measured values in Martian Mono, both with Latin, Latvian and Cyrillic. Amber is the person (the owner), cool is the instrument (the site). */
+/* Hallmark · theme: custom · idea: "One stack of facts lies under a bar you drag. Left of the bar is what the owner sees, right of it what the site sees, and a row that ends at the bar never reaches the site." · vibe: "two fields, one bar, big mono" · job: sign up
+ * paper: cool white oklch(97.5% 0.004 250) · ink: oklch(17% 0.012 258), also the site's field, so the two sides are one page printed positive and negative · accent: blue oklch(55% 0.22 262), the bar and the primary action only · faces: Golos Text for reading, Martian Mono for the stack, whose rows are machine values
+ * hero: the head and the actions in one band, the stack under it from edge to edge down to the fold · nav: masthead, a wordmark and quiet links · footer: none yet, first screen only · imagery: the product's own values set large, no photographs · signature: the bar, dragged across five rows
+ * axes: light/grotesk-sans/chromatic-blue · posture: committed, half of the stage is the inverse field · modes: light+dark · contrast: pass · fold: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S5 R3 V5 · weakest: R, eighteen characters must fit a phone, so the rows are sized from the viewport width and stay one line each */
 @import url("./tokens.css");
 @import url("./base.css");
-@import url("./chrome.css");
-@import url("./pass.css");
 
-/* Index hero: the head sits small above the instrument, which fills the rest of the first screen. */
-.hero { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-lg); min-height: calc(var(--screen, 100svh) - var(--nav-height)); padding-block: var(--space-lg); align-content: start; }
-.hero__head { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap-columns); align-items: end; }
-.hero h1 { font-size: var(--text-display-s); }
+.mast { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-lg); min-height: var(--nav-height); }
+.mast ul { display: flex; gap: var(--space-md); }
+.mast a, .mast__theme { display: inline-flex; align-items: center; min-height: 44px; font-size: var(--text-sm); font-weight: 500; text-decoration-line: none; }
+.mast a:hover, .mast a[aria-current] { text-decoration-line: underline; }
+.mast .wordmark { margin-inline-end: auto; font-size: var(--text-lg); font-weight: 700; letter-spacing: var(--tracking-display); }
+.mast__theme { padding: 0 var(--space-sm); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-card); background: none; cursor: pointer; }
+.mast__theme:hover { border-color: var(--color-ink); }
+.mast__theme:active { transform: translateY(1px); }
+
+.hero { display: grid; grid-template-rows: auto 1fr; min-height: calc(var(--screen, 100svh) - var(--nav-height)); }
+.hero__say { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--space-lg) var(--space-2xl); align-items: end; padding-block: var(--space-md) var(--space-lg); }
+.hero h1 { text-wrap: balance; }
 .hero__side { display: grid; gap: var(--space-md); }
-.hero .lead { font-size: var(--text-lg); color: var(--color-ink-2); }
-.hero__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); }
-.hero__try { margin-top: calc(-1 * var(--space-xs)); }
-.hero__try a { display: inline-block; padding-block: var(--space-2xs); font-weight: var(--label-weight); color: var(--color-ink); white-space: nowrap; }
-@media (max-width: 60rem) {
-  .hero { min-height: 0; gap: var(--space-lg); padding-block: var(--space-lg) var(--space-2xl); }
-  .hero__head { grid-template-columns: minmax(0, 1fr); gap: var(--space-md); }
+.hero__acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs) var(--space-sm); }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: var(--control); padding: 0 var(--space-lg); border: 1.5px solid var(--color-ink); border-radius: var(--radius-card); font-size: var(--text-md); font-weight: 600; text-decoration: none; white-space: nowrap; transition: background-color var(--dur-micro) linear, color var(--dur-micro) linear, border-color var(--dur-micro) linear; }
+.btn:active { transform: translateY(1px); }
+.btn--primary { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-accent-ink); }
+.btn--primary:hover { border-color: var(--color-ink); background: var(--color-ink); color: var(--color-paper); }
+.btn--quiet:hover { background: var(--color-ink); color: var(--color-paper); }
+.btn--text { display: inline-flex; align-items: center; min-height: 44px; flex-basis: 100%; font-weight: 600; text-decoration: underline 2px var(--color-accent); text-underline-offset: 0.3em; }
+.btn--text:hover { text-decoration-thickness: 3px; }
+
+.wipe { display: grid; grid-template-rows: 1fr auto; min-height: 0; }
+.wipe__stage { position: relative; display: grid; }
+.wipe__field { display: grid; align-content: center; padding-block: var(--space-lg); }
+/* The site's side is the same stack printed negative, cut at the bar. */
+.wipe__field--site { position: absolute; inset: 0; background: var(--color-ink); color: var(--color-paper); clip-path: inset(0 0 0 var(--cut)); }
+.wipe__who { margin-block-end: var(--space-xs); font-size: var(--text-sm); font-weight: 600; }
+.wipe__field--site .wipe__who { text-align: end; }
+.wipe__row { font-family: var(--font-outlier); font-size: var(--text-row); font-weight: 500; line-height: 1.1; white-space: pre; user-select: none; }
+.wipe__asked { -webkit-text-stroke: 0.02em currentColor; -webkit-text-fill-color: transparent; }
+/* A withheld row keeps its length: a rule as long as the value it stands for. */
+.wipe__gone { display: inline-block; width: calc(var(--n) * 1ch); height: 0.05em; background: currentColor; opacity: 0.45; vertical-align: 0.32em; }
+
+.wipe__slider, .wipe__track { position: absolute; inset: 0; }
+/* Only the bar takes the pointer, so a swipe over the stack still scrolls the page. */
+.wipe__slider, .wipe__track { pointer-events: none; }
+.wipe__bar { top: 50%; display: grid; place-items: center; width: 44px; height: 100%; cursor: ew-resize; pointer-events: auto; }
+.wipe__bar::before { content: ""; position: absolute; inset-block: 0; left: calc(50% - 1.5px); width: 3px; background: var(--color-accent); }
+.wipe__grip { position: relative; display: flex; align-items: center; justify-content: center; gap: 4px; width: 44px; height: 44px; border-radius: 50%; background: var(--color-accent); transition: transform var(--dur-micro) var(--ease-out); }
+.wipe__grip::before, .wipe__grip::after { content: ""; width: 2px; height: 14px; border-radius: 1px; background: var(--color-accent-ink); }
+.wipe__bar[data-hovered] .wipe__grip { transform: scale(1.08); }
+.wipe__bar[data-dragging] .wipe__grip { transform: scale(0.94); }
+.wipe__bar:has(:focus-visible) .wipe__grip { outline: 3px solid var(--color-focus); outline-offset: 3px; }
+
+.wipe__note { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-sm) var(--space-xl); padding-block: var(--space-lg) var(--space-xl); font-size: var(--text-sm); color: var(--color-muted); }
+
+@media (max-width: 56rem) {
+  .hero__say { grid-template-columns: minmax(0, 1fr); align-items: start; }
+  .wipe__field { padding-block: var(--space-xl); }
+  .wipe__note { grid-template-columns: minmax(0, 1fr); }
 }
-@media (max-width: 40rem) { .hero__actions { display: grid; } }
-
-/* Below the hero every section is one statement and one instrument, each in its own form, divided by a hairline. */
-.sec { padding-block: var(--section-gap-s); border-top: var(--rule-hair) solid var(--color-rule); }
-
-/* Two ways in: the head is set once, then the row forks into two fields, amber for the person who runs an agent, cool for the site. */
-.fork { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--gap-columns); align-items: start; }
-.fork__pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.fork__cell { display: grid; align-content: start; justify-items: start; gap: var(--space-sm); padding: var(--space-lg); border-top: 4px solid var(--color-person); background: var(--color-accent-soft); color: var(--color-ink); }
-.fork__cell[data-of="site"] { border-top-color: var(--color-cool); background: var(--color-cool-soft); }
-.fork__cell h3 { font-size: var(--text-2xl); }
-.fork__cell .btn { margin-top: var(--space-xs); }
-
-.band { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--gap-columns); align-items: center; }
-.band--flip { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
-.band--flip .band__text { order: 2; }
-.band__text { display: grid; gap: var(--space-md); justify-items: start; }
-.stack { display: grid; gap: var(--space-xl); }
-.stack__text { display: grid; gap: var(--space-md); }
-
-.sec--open { background: var(--color-paper-2); }
-.open { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--gap-columns); align-items: end; }
-.open__side { display: grid; gap: var(--space-md); justify-items: start; }
-.open__mark { display: grid; gap: var(--space-2xs); font-size: var(--text-reading); line-height: 1; letter-spacing: -0.04em; color: var(--color-ink); }
-.open__what { font: var(--label-weight) var(--text-sm)/1.3 var(--font-body); letter-spacing: 0; color: var(--color-muted); }
-
-.colophon { padding-block: var(--space-2xl); border-top: var(--rule-hair) solid var(--color-rule); font-size: var(--text-sm); color: var(--color-ink-2); }
-.colophon__row { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--gap-columns); align-items: start; }
-.colophon__text { max-width: 64ch; }
-.colophon .wordmark { margin-inline-end: var(--space-xs); font-weight: var(--label-weight); font-size: var(--text-md); color: var(--color-ink); }
-.colophon ul { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 var(--space-lg); }
-.colophon a { display: inline-flex; align-items: center; min-height: 44px; font-weight: var(--label-weight); white-space: nowrap; }
-
-@media (max-width: 60rem) {
-  .fork, .band, .band--flip, .open, .colophon__row { grid-template-columns: minmax(0, 1fr); }
-  .fork, .band, .open { gap: var(--space-lg); }
-  .band--flip .band__text { order: 0; }
-  .colophon ul { justify-content: flex-start; }
-}
-@media (max-width: 40rem) { .fork__pair { grid-template-columns: minmax(0, 1fr); } .fork__cell { padding: var(--space-md); } .fork__cell .btn, .band__text .btn, .open__side .btn { width: 100%; } }

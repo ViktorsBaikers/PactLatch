@@ -3,140 +3,75 @@ import '@fontsource-variable/science-gothic/wdth.css';
 import '@fontsource-variable/sometype-mono/wght.css';
 import './page.css';
 import { copy } from '../../shared/copy';
-import { AGREED, DELTA, NOW, REPOSITORY, SITES, href, money, type Locale } from '../../shared/fixture';
-import { right } from '../../shared/passport';
-import Stage from './Stage.tsx';
-import Stop from './Stop.tsx';
-import Top from './Top.astro';
+import { REPOSITORY, href, localeLinks, type Locale } from '../../shared/fixture';
+import { words } from '../words';
+import Reader from './Reader.tsx';
+import { bands } from './seal';
 
 interface Props {
   locale: Locale;
 }
 const { locale } = Astro.props;
 const c = copy(locale);
-const forum = SITES.forum;
-const kept = forum.requested.filter((id) => !forum.granted.includes(id));
 ---
 
-<Top locale={locale} scene="home" />
+<a class="skip" href="#main">{c.skip}</a>
+<header class="container mast">
+  <a class="wordmark" href={href(locale, 'c', 'home')}>{c.brand}</a>
+  <nav aria-label={c.nav.label}>
+    <ul>
+      <li><a href={REPOSITORY}>{c.nav.github}</a></li>
+    </ul>
+  </nav>
+  <nav aria-label={c.nav.language}>
+    <ul>
+      {
+        localeLinks('c', 'home').map((to) => (
+          <li>
+            <a href={to.href} hreflang={to.locale} title={to.name} aria-current={to.locale === locale ? 'page' : undefined}>
+              {to.code}
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </nav>
+  <button class="mast__theme" type="button" data-theme-toggle aria-pressed="false" aria-label={c.nav.themeLabel}>{c.nav.theme}</button>
+</header>
 <main id="main">
   <section class="hero">
-    <Stage client:load locale={locale}>
-      <h1>{c.hero.head}</h1>
-      <p class="lead">{c.hero.lead}</p>
-      <div class="hero__actions">
-        <a class="btn btn--primary" href={href(locale, 'c', 'passport')}>{c.hero.register}</a>
-        <a class="btn" href={href(locale, 'c', 'passport', 'view=forum')}>{c.hero.signin}</a>
-      </div>
-      <p class="hero__try"><a href={href(locale, 'c', 'approval')}>{c.hero.demo}</a></p>
-    </Stage>
-  </section>
-
-  <section class="ways" aria-labelledby="ways">
-    <div class="container split">
-      <h2 id="ways">{c.ways.head}</h2>
-      <div>
-        <div class="way">
-          <h3>{c.ways.owner.title}</h3>
-          <p>{c.ways.owner.body}</p>
-          <a class="link" href={href(locale, 'c', 'passport')}>{c.hero.register}</a>
-        </div>
-        <div class="way">
-          <h3>{c.ways.site.title}</h3>
-          <p>{c.ways.site.body}</p>
-          <a class="link" href={href(locale, 'c', 'passport', 'view=forum')}>{c.hero.signin}</a>
+    <div class="container hero__top">
+      <div class="hero__say">
+        <h1>{c.hero.head}</h1>
+        <p class="lead">{c.hero.lead}</p>
+        <div class="hero__acts">
+          <a class="btn btn--primary" href={href(locale, 'c', 'passport')}>{c.hero.register}</a>
+          <a class="btn btn--quiet" href={href(locale, 'c', 'passport', 'view=forum')}>{c.hero.signin}</a>
+          <a class="btn--text" href={href(locale, 'c', 'approval')}>{c.hero.demo}</a>
         </div>
       </div>
-    </div>
-  </section>
-
-  <section class="grant" aria-labelledby="grant">
-    <div class="held">
-      <div class="container split grant__band">
-        <div class="grant__text">
-          <h2 id="grant">{c.grant.head}</h2>
-          <p class="lead">{c.grant.lead}</p>
-        </div>
-        <div class="grant__side">
-          <p><span class="tag">{c.grant.refused}</span></p>
-          <ul>
-            {kept.map((id) => <li class="right">{right(id, locale)}</li>)}
-          </ul>
-          <p class="grant__why">{c.grant.why}</p>
+      <div class="hero__seal">
+        <div class="seal" id="seal" aria-hidden="true">
+          {
+            bands.map((band, n) => (
+              <svg class="band" data-site={band.site} viewBox="-500 -500 1000 1000" style={`--pace:${band.pace}s;--turn:${n % 2 ? -1 : 1}`}>
+                <defs>
+                  <path id={`band-${band.id}`} d={band.d} />
+                </defs>
+                {band.turns.map((angle) => (
+                  <use href={`#band-${band.id}`} transform={`rotate(${angle})`} />
+                ))}
+                <circle r={band.outer} />
+                <circle r={band.inner} />
+              </svg>
+            ))
+          }
         </div>
       </div>
     </div>
-    <div class="board">
-      <div class="container split grant__band">
-        <div class="grant__text">
-          <p class="svc__name">{forum.name}</p>
-          <p class="code">{forum.domain}</p>
-          <p><span class="tag">{c.sim}</span></p>
-        </div>
-        <div class="grant__side">
-          <p><span class="tag" data-sign="ok">{c.grant.granted}</span></p>
-          <ul>
-            {forum.granted.map((id) => <li class="right">{right(id, locale)}</li>)}
-          </ul>
-        </div>
-      </div>
+    <div class="container">
+      <Reader client:load locale={locale} />
     </div>
   </section>
-
-  <section class="stop" aria-labelledby="stop">
-    <div class="container split">
-      <div class="stop__text">
-        <h2 id="stop">{c.access.head}</h2>
-        <p class="lead">{c.access.lead}</p>
-      </div>
-      <Stop client:load locale={locale} />
-    </div>
-  </section>
-
-  <section class="deal" aria-labelledby="deal">
-    <div class="container deal__grid">
-      <h2 id="deal">{c.deal.head}</h2>
-      <p class="lead">{c.deal.lead}</p>
-      <p class="deal__amount deal__amount--agreed">
-        <span class="deal__label">{c.labels.agreed}</span>
-        <span class="deal__num num">{money(AGREED.total, locale)}</span>
-      </p>
-      <p class="deal__rule">
-        <span class="tag">{c.labels.difference} {money(DELTA, locale, true)}</span>
-        <span class="tag">{c.sim}</span>
-      </p>
-      <p class="deal__amount deal__amount--now">
-        <span class="deal__label">{c.labels.now}</span>
-        <span class="deal__num num">{money(NOW.total, locale)}</span>
-      </p>
-      <div class="deal__after">
-        <p>{c.deal.outcome}</p>
-        <a class="link" href={href(locale, 'c', 'approval')}>{c.hero.demo}</a>
-      </div>
-    </div>
-  </section>
-
-  <section class="open held" aria-labelledby="open">
-    <div class="container split open__grid">
-      <h2 id="open">{c.open.head}</h2>
-      <div class="open__more">
-        <p class="lead">{c.open.body}</p>
-        <a class="btn btn--primary" href={REPOSITORY}>{c.open.action}</a>
-      </div>
-    </div>
-  </section>
+  <p class="container sim">{words[locale].seal} {c.simNote}</p>
 </main>
-<footer class="foot board">
-  <div class="container split foot__grid">
-    <p class="foot__mark">{c.brand}</p>
-    <div class="foot__more">
-      <ul class="foot__links">
-        <li><a href={href(locale, 'c', 'passport')}>{c.nav.passport}</a></li>
-        <li><a href={href(locale, 'c', 'approval')}>{c.nav.demo}</a></li>
-        <li><a href={REPOSITORY}>{c.nav.github}</a></li>
-      </ul>
-      <p>{c.footer.legal}</p>
-      <p>{c.simNote}</p>
-    </div>
-  </div>
-</footer>

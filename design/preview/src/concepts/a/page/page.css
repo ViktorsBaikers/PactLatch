@@ -1,31 +1,59 @@
-/* Hallmark · shape: Split Studio · genre: editorial · theme: Riso (deal 3/3, seed pactlatch-open-source-registry-gives-4643·2e6d4579·2026-12-28·r0) · job: sign up · draw: by hand, the remote adapter has no draw
- * hero: Settled · nav: slab · footer: statement · imagery: the product built in the hero slot, no photographs · signature: the agent's passport printed in two inks, blue for what the owner keeps and one pink plate for what a site may read
- * axes: light/grotesk-heavy/chromatic-pink · posture: committed · modes: light+dark · contrast: pass · fold: pass · v2.0.0 */
-/* Hallmark · pre-emit critique: P4 H4 E4 S5 R4 V4 · weakest: H, the passport packs ten facts into one sheet, so the name and the bracketed link are set large and the rest stays small */
-/* Hallmark · waive 38iii · .misreg wraps one word of the h1 in page/Home.astro and nothing else · the theme's misregistered word, a pink copy a hair behind the blue, used once */
-/* Hallmark · note: Cabinet Grotesk has no Cyrillic and is not served locally, so the display face is Wix Madefor Display 800, which covers Latin, Latvian and Cyrillic. Courier Prime is the outlier and sets identifiers only, as the brief asks for monospaced identifiers. Dark mode prints the blue drum solid as the ground; the pink plate stays. */
+/* Hallmark · theme: custom · idea: "The agent's record is one paragraph of print. Read as a site, everything the site never receives is struck out in ink." · vibe: "paper, ink, one redaction" · job: sign up
+ * paper: warm stock oklch(96.5% 0.012 85) · ink: oklch(19% 0.012 60), also the colour of the bars · accent: vermilion oklch(56% 0.215 28), for the reader's mark and the one name a site keeps · faces: Literata for the head and the record, Wix Madefor Display for labels and controls, Courier Prime for identifiers only
+ * hero: the head, one sentence and the actions on five columns, the record on seven · nav: masthead, a wordmark and quiet links · footer: none yet, first screen only · imagery: the product's own record set as type, no photographs · signature: the struck-out record, bars drawn over what a site may not read
+ * axes: light/serif-text/chromatic-red · posture: restrained · modes: light+dark · contrast: pass · fold: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H5 E4 S5 R4 V4 · weakest: V, the screen is type and bars only, so the record is set at thirty pixels on seven columns and the bars carry the mass */
 @import url("./tokens.css");
 @import url("./base.css");
-@import url("./chrome.css");
-@import url("./pass.css");
-@import url("./conn.css");
-@import url("./sections.css");
 
-:root:lang(ru) { --text-display: clamp(2.5rem, 4.2vw + 1rem, 4.5rem); }
-h1 { line-height: 0.92; }
-h2 { line-height: 0.98; }
-a { text-decoration-color: var(--color-accent); text-decoration-thickness: 2px; }
-a:hover { text-decoration-thickness: 4px; }
+.mast { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-lg); min-height: var(--nav-height); }
+.mast ul { display: flex; gap: var(--space-md); }
+.mast a, .mast__theme { display: inline-flex; align-items: center; min-height: 44px; font-family: var(--font-label); font-size: var(--text-sm); font-weight: 500; text-decoration-line: none; }
+.mast a:hover, .mast a[aria-current] { text-decoration-line: underline; }
+.mast .wordmark { margin-inline-end: auto; font-family: var(--font-display); font-size: var(--text-xl); font-weight: 700; letter-spacing: var(--tracking-display); }
+.mast__theme { padding: 0 var(--space-xs); border: 0; background: none; cursor: pointer; text-decoration: underline 1px; text-underline-offset: 0.25em; }
+.mast__theme:hover { text-decoration-thickness: 2px; }
+.mast__theme:active { transform: translateY(1px); }
 
-.hero { display: grid; align-items: center; min-height: calc(var(--screen, 100svh) - var(--nav-height)); padding-block: var(--space-xl); }
-.hero__grid { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 6fr); gap: var(--space-2xl); align-items: center; }
-.hero__text { display: grid; gap: var(--space-lg); justify-items: start; }
-.hero__actions { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
-.hero__try { font-weight: var(--label-weight); }
-.misreg { position: relative; display: inline-block; isolation: isolate; }
-.misreg::after { content: attr(data-text); content: attr(data-text) / ""; position: absolute; inset: 0; z-index: -1; white-space: nowrap; pointer-events: none; color: var(--color-accent); transform: translate(3px, 4px); }
-@media (max-width: 60rem) {
-  .hero { min-height: 0; padding-block: var(--space-xl) var(--space-2xl); }
-  .hero__grid { grid-template-columns: minmax(0, 1fr); gap: var(--space-xl); }
+.hero { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--space-xl) var(--space-2xl); align-items: center; min-height: calc(var(--screen, 100svh) - var(--nav-height)); padding-block: var(--space-lg) var(--space-2xl); }
+.hero__say { display: grid; gap: var(--space-lg); }
+.hero h1 { text-wrap: balance; }
+.hero__acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs) var(--space-sm); margin-block-start: var(--space-xs); }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: var(--control); padding: 0 var(--space-lg); border: 1.5px solid var(--color-ink); border-radius: var(--radius-card); font-family: var(--font-label); font-size: var(--text-md); font-weight: 600; text-decoration: none; white-space: nowrap; transition: background-color var(--dur-micro) linear, color var(--dur-micro) linear, border-color var(--dur-micro) linear; }
+.btn:active { transform: translateY(1px); }
+.btn--primary { background: var(--color-ink); color: var(--color-paper); }
+.btn--primary:hover { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-accent-ink); }
+.btn--quiet:hover { background: var(--color-ink); color: var(--color-paper); }
+.btn--text { display: inline-flex; align-items: center; min-height: 44px; flex-basis: 100%; font-family: var(--font-label); font-weight: 600; text-decoration: underline 2px var(--color-accent); text-underline-offset: 0.3em; }
+.btn--text:hover { text-decoration-thickness: 3px; }
+
+.record { display: grid; gap: var(--space-md); padding-block-start: var(--space-md); border-top: var(--rule-frame) solid var(--color-ink); }
+.reader { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-lg); font-family: var(--font-label); font-size: var(--text-sm); }
+.reader__label { color: var(--color-muted); }
+.reader__opt { display: inline-flex; align-items: center; min-height: 44px; color: var(--color-muted); font-weight: 600; cursor: pointer; text-decoration: underline 2px transparent; text-underline-offset: 0.35em; transition: color var(--dur-micro) linear, text-decoration-color var(--dur-micro) linear; }
+.reader__opt[data-hovered] { color: var(--color-ink); text-decoration-color: var(--color-rule); }
+.reader__opt[data-pressed] { transform: translateY(1px); }
+.reader__opt[data-selected] { color: var(--color-ink); text-decoration-color: var(--color-accent); }
+/* React Aria sets data-focus-visible a frame late; the ring follows the input itself so it appears and goes at once. */
+.reader__opt:has(:focus-visible) { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
+.record__text { font-size: var(--text-record); line-height: 1.42; font-weight: 420; text-wrap: pretty; overflow-wrap: break-word; min-width: 0; }
+.record .code { font-size: 0.94em; }
+/* One bar per line of a struck phrase: the background is cloned onto every line box and grows from the left. */
+.held { padding-inline: 0.1em; margin-inline: -0.1em; border-radius: var(--radius-card); background: linear-gradient(var(--color-ink), var(--color-ink)) no-repeat 0 56% / 0% 74%; -webkit-box-decoration-break: clone; box-decoration-break: clone; transition: background-size var(--dur-long) var(--ease-out) calc(var(--i) * 70ms); }
+.record[data-view="site"] .held { background-size: 100% 74%; user-select: none; }
+/* The words are ink on an ink bar until the bar has closed over them, then they leave the page. */
+.record[data-view="site"] .held__words { visibility: hidden; transition: visibility 0s linear calc(var(--i) * 70ms + var(--dur-long)); }
+.kept { text-decoration: underline 0.1em transparent; text-underline-offset: 0.2em; transition: text-decoration-color var(--dur-short) linear; }
+.record[data-view="site"] .kept { text-decoration-color: var(--color-accent); }
+.record__note { max-width: 62ch; font-family: var(--font-label); font-size: var(--text-sm); color: var(--color-muted); }
+.sim { padding-block: var(--space-md) var(--space-xl); font-family: var(--font-label); font-size: var(--text-xs); color: var(--color-muted); }
+
+@media (max-width: 56rem) {
+  .hero { grid-template-columns: minmax(0, 1fr); align-items: start; }
 }
-@media (max-width: 40rem) { .hero__actions { display: grid; width: 100%; } }
+/* With motion reduced the bars are simply there: no stagger to wait for. */
+@media (prefers-reduced-motion: reduce) {
+  .held, .record[data-view="site"] .held__words { transition-delay: 0s; }
+}

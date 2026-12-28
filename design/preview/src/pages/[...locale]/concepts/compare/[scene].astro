@@ -1,10 +1,14 @@
 ---
 import Layout from '../../../../concepts/shared/Layout.astro';
-import { CONCEPTS, LOCALES, SCENES, href, type Locale, type Scene } from '../../../../concepts/shared/fixture';
+import manifest from '../../../../concepts/manifest.json';
+import { CONCEPTS, LOCALES, SCENES as ALL, href, type Locale, type Scene } from '../../../../concepts/shared/fixture';
 
+// Only the scenes the manifest lists are built; the others have no pages to frame.
+// Astro runs getStaticPaths in its own scope: it sees imports, not the constant below.
 export function getStaticPaths() {
-  return LOCALES.flatMap((locale) => SCENES.map((scene) => ({ params: { locale: locale === 'en' ? undefined : locale, scene } })));
+  return LOCALES.flatMap((locale) => ALL.filter((scene) => scene in manifest.scenes).map((scene) => ({ params: { locale: locale === 'en' ? undefined : locale, scene } })));
 }
+const SCENES = ALL.filter((scene) => scene in manifest.scenes);
 
 const scene = Astro.params.scene as Scene;
 const locale = (Astro.params.locale ?? 'en') as Locale;

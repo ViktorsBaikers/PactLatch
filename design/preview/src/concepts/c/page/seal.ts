@@ -1,0 +1,45 @@
+// The seal: woven rings, one for each name the agent goes by. A ring's weave is computed from the name it stands for,
+// so another agent or another local link draws another seal.
+import { SITES, SITE_IDS, agent, type SiteId } from '../../shared/fixture';
+
+function fnv(text: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i += 1) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+export interface Band {
+  id: string;
+  site?: SiteId;
+  d: string;
+  // One wave, repeated at these angles, weaves the band.
+  turns: number[];
+  outer: number;
+  inner: number;
+  // Seconds for one full turn.
+  pace: number;
+}
+
+function band(id: string, name: string, radius: number, depth: number, site?: SiteId): Band {
+  const h = fnv(name);
+  const lobes = Math.round(radius / 13) + (h % 7);
+  const swell = 3 + ((h >>> 3) % 4);
+  const copies = 6 + ((h >>> 6) % 3);
+  const shift = (((h >>> 9) % 360) * Math.PI) / 180;
+  const steps = lobes * 20;
+  let d = '';
+  for (let i = 0; i < steps; i += 1) {
+    const t = (2 * Math.PI * i) / steps;
+    const r = radius + depth * Math.sin(lobes * t) * (0.7 + 0.3 * Math.cos(swell * t + shift));
+    d += `${i ? 'L' : 'M'}${(r * Math.cos(t)).toFixed(1)} ${(r * Math.sin(t)).toFixed(1)}`;
+  }
+  const turns = Array.from({ length: copies }, (_, j) => Number(((360 * j) / (lobes * copies)).toFixed(3)));
+  return { id, site, d: `${d}Z`, turns, outer: radius + depth + 5, inner: radius - depth - 5, pace: 240 + (h % 5) * 40 };
+}
+
+// From the rim inward: the global identifier, one ring per service's local link, the agent itself at the core. The view box is 1000 wide.
+export const bands: Band[] = [
+  band('id', agent.id, 452, 30),
+  ...SITE_IDS.map((site, n) => band(site, SITES[site].link, 372 - n * 66, 24, site)),
+  band('core', agent.name, 100, 78),
+];

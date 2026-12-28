@@ -1,20 +1,81 @@
-/* Hallmark · theme: custom · idea: "A line runs through every screen: the agent and its owner above it, each service below it, and one latch on the line for each service." · vibe: "passport red, bone paper, one working latch" · job: sign up
- * paper: bone oklch(95.5% 0.014 85) · field: passport red oklch(33% 0.115 18), the colour of the cover the owner's side is kept behind · accent: the field itself, no second hue · faces: Science Gothic at three widths (condensed for heads, wide for the agent's name, regular for reading) and Sometype Mono for identifiers only
- * hero: the head and the agent's record on the red field, the line under them, three services below the line, each with its latch · nav: edge-aligned on the field · footer: statement · imagery: the product built, no photographs · signature: the latch on the line, a working switch that pauses one service's access
- * axes: light/display-condensed/chromatic-red · posture: drenched, the red field carries the owner's side on every screen · modes: light+dark · contrast: pass · fold: pass · v2.0.0 */
-/* Hallmark · pre-emit critique: P4 H4 E5 S5 R3 V5 · weakest: R, four columns under the line become one long column on a phone, so each service there gets its own line and latch, and the three red bands (hero, the refused right, open source) are kept apart by paper sections */
-/* Hallmark · answered F7 · the pill is this concept's one control shape, taken from the latch on the line, so every control and tag echoes it while grounds, bands and figures stay square */
+/* Hallmark · theme: custom · idea: "An agent's identity is a seal of woven rings, each ring drawn from one name. A service is handed one ring and never sees the rest." · vibe: "banknote engraving, night blue, one lit ring" · job: sign up
+ * paper: ivory oklch(95.5% 0.015 90) by day, night blue oklch(17% 0.035 262) by night · ink: the same blue and ivory, exchanged · accent: copper oklch(52% 0.17 42), brass oklch(80% 0.14 72) at night, for the rings services hold and the one primary action · faces: Science Gothic at its regular width and weight, Sometype Mono for identifiers only
+ * hero: the head and the actions on five columns, the seal on seven, larger than its column and cut by the edge and the strip below · nav: masthead, a wordmark and quiet links · footer: none yet, first screen only · imagery: the seal, computed from the agent's own names, no photographs · signature: the seal, and the one ring that stays lit when a service looks
+ * axes: light/grotesk-sans/chromatic-copper · posture: restrained · modes: light+dark · contrast: pass · fold: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H5 E4 S5 R4 V5 · weakest: E, the seal says nothing by itself, so the strip under it names who is looking and the one name they hold */
 @import url("./tokens.css");
 @import url("./base.css");
-@import url("./chrome.css");
-@import url("./stage.css");
-@import url("./sections.css");
 
-:root { --text-display: clamp(3rem, 6vw + 1rem, 6.5rem); }
-:root:lang(ru) { --text-display: clamp(2.5rem, 5vw + 1rem, 5.5rem); }
+.mast { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-lg); min-height: var(--nav-height); }
+.mast ul { display: flex; gap: var(--space-md); }
+.mast a, .mast__theme { display: inline-flex; align-items: center; min-height: 44px; font-size: var(--text-sm); font-weight: 500; text-decoration-line: none; }
+.mast a:hover, .mast a[aria-current] { text-decoration-line: underline; }
+.mast .wordmark { margin-inline-end: auto; font-size: var(--text-lg); font-weight: 600; letter-spacing: var(--tracking-display); }
+.mast__theme { padding: 0 var(--space-md); border: var(--rule-hair) solid var(--color-ink); border-radius: var(--radius-pill); background: none; cursor: pointer; }
+.mast__theme:hover { background: var(--color-ink); color: var(--color-paper); }
+.mast__theme:active { transform: translateY(1px); }
 
-.hero { min-height: calc(var(--screen, 100svh) - var(--nav-height)); }
-.hero__actions { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
-.hero__try { font-weight: var(--label-weight); }
-.hero .lead { max-width: 36ch; }
-@media (max-width: 40rem) { .hero__actions { display: grid; width: 100%; } }
+.hero { display: grid; grid-template-rows: 1fr auto; min-height: calc(var(--screen, 100svh) - var(--nav-height)); overflow-x: clip; }
+/* The seal is larger than its column: the row cuts it at the strip, the page cuts it at the edge. */
+.hero__top { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--space-xl) var(--space-2xl); align-items: center; overflow-y: clip; }
+.hero__say { display: grid; gap: var(--space-lg); padding-block: var(--space-xl); }
+.hero h1 { text-wrap: balance; }
+.hero__acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs) var(--space-sm); margin-block-start: var(--space-xs); }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: var(--control); padding: 0 var(--space-lg); border: var(--rule-hair) solid var(--color-ink); border-radius: var(--radius-pill); font-size: var(--text-md); font-weight: 500; text-decoration: none; white-space: nowrap; transition: background-color var(--dur-micro) linear, color var(--dur-micro) linear, border-color var(--dur-micro) linear; }
+.btn:active { transform: translateY(1px); }
+.btn--primary { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-accent-ink); }
+.btn--primary:hover { border-color: var(--color-ink); background: var(--color-ink); color: var(--color-paper); }
+.btn--quiet:hover { background: var(--color-ink); color: var(--color-paper); }
+.btn--text { display: inline-flex; align-items: center; min-height: 44px; flex-basis: 100%; font-weight: 500; text-decoration: underline 1px var(--color-accent); text-underline-offset: 0.3em; }
+.btn--text:hover { text-decoration-thickness: 2px; }
+
+.hero__seal { position: relative; align-self: stretch; min-height: 22rem; }
+.seal { position: absolute; top: var(--space-sm); left: 8%; width: 128%; aspect-ratio: 1; }
+.band { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; stroke: var(--color-ink); stroke-width: var(--line); opacity: 0.45; animation: turn var(--pace) linear infinite; transition: opacity var(--dur-long) var(--ease-out); }
+.band path, .band circle { vector-effect: non-scaling-stroke; }
+@keyframes turn { to { transform: rotate(calc(var(--turn) * 360deg)); } }
+/* The rings services hold are lit. When one service looks, its ring is all that is left. */
+.band[data-site] { stroke: var(--color-accent); opacity: 0.9; }
+.seal[data-view="forum"] .band:not([data-site="forum"]), .seal[data-view="hotel"] .band:not([data-site="hotel"]), .seal[data-view="shop"] .band:not([data-site="shop"]) { opacity: 0.07; }
+.seal[data-off~="forum"] .band[data-site="forum"], .seal[data-off~="hotel"] .band[data-site="hotel"], .seal[data-off~="shop"] .band[data-site="shop"] { stroke: var(--color-ink); stroke-dasharray: 2 7; }
+.seal[data-paused] .band { animation-play-state: paused; }
+
+.reader { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 5fr) minmax(0, 2fr); gap: var(--space-sm) var(--space-2xl); align-items: start; padding-block: var(--space-md) var(--space-lg); border-top: var(--rule-hair) solid var(--color-rule); }
+.who { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-lg); font-size: var(--text-sm); }
+.who__label { flex-basis: 100%; color: var(--color-muted); }
+.who__opt { display: inline-flex; align-items: center; min-height: 44px; color: var(--color-muted); font-weight: 500; cursor: pointer; text-decoration: underline 1px transparent; text-underline-offset: 0.4em; transition: color var(--dur-micro) linear, text-decoration-color var(--dur-micro) linear; }
+.who__opt[data-hovered] { color: var(--color-ink); text-decoration-color: var(--color-rule); }
+.who__opt[data-pressed] { transform: translateY(1px); }
+.who__opt[data-selected] { color: var(--color-ink); text-decoration-color: var(--color-accent); text-decoration-thickness: 2px; }
+/* React Aria sets data-focus-visible a frame late; the ring follows the input itself so it appears and goes at once. */
+.who__opt:has(:focus-visible) { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.known { display: grid; gap: var(--space-2xs); }
+.known__name { font-size: var(--text-name); line-height: 1.1; font-weight: 400; overflow-wrap: anywhere; }
+.known__name[data-site] { color: var(--color-accent); }
+.known__note { max-width: 52ch; font-size: var(--text-sm); color: var(--color-muted); }
+.reader__acts { display: grid; justify-items: start; }
+
+.latch { display: inline-flex; align-items: center; gap: var(--space-sm); min-height: 44px; font-size: var(--text-sm); font-weight: 500; cursor: pointer; }
+.latch__track { position: relative; flex: none; width: 44px; height: 24px; border: var(--rule-hair) solid var(--color-ink); border-radius: var(--radius-pill); transition: background-color var(--dur-short) linear, border-color var(--dur-short) linear; }
+.latch__track::before { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--color-ink); transition: transform var(--dur-short) var(--ease-out), background-color var(--dur-short) linear; }
+.latch[data-hovered] .latch__track { border-color: var(--color-accent); }
+.latch[data-selected] .latch__track { border-color: var(--color-accent); background: var(--color-accent); }
+.latch[data-selected] .latch__track::before { background: var(--color-accent-ink); transform: translateX(20px); }
+.latch[data-pressed] .latch__track::before { transform: translateX(10px); }
+.latch:has(:focus-visible) .latch__track { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.motion { min-height: 44px; padding: 0; border: 0; background: none; font-size: var(--text-sm); color: var(--color-muted); cursor: pointer; text-decoration: underline 1px; text-underline-offset: 0.3em; }
+.motion:hover, .motion[aria-pressed="true"] { color: var(--color-ink); }
+.motion:active { transform: translateY(1px); }
+.sim { padding-block: var(--space-md) var(--space-xl); font-size: var(--text-xs); color: var(--color-muted); }
+
+@media (max-width: 56rem) {
+  .hero__top { grid-template-columns: minmax(0, 1fr); }
+  .hero__say { padding-block-end: 0; }
+  .hero__seal { height: 78vw; min-height: 0; }
+  .seal { top: 0; left: -14%; }
+  .reader { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .motion { display: none; }
+}

@@ -11,28 +11,20 @@
 
 .sentence {
   margin: 0;
-  font: 400 clamp(1.375rem, 1.1rem + 1.2vw, 1.875rem) / 1.5 var(--c-voice);
+  font: 400 clamp(1.375rem, 1.05rem + 0.9vw, 1.625rem) / 1.5 var(--c-voice);
   letter-spacing: -0.005em;
-  text-wrap: wrap;
+  text-wrap: pretty;
 }
+/* Running text below 48rem; one phrase to a line from there, where the rules need a line each. */
 .line {
-  display: block;
+  display: inline;
 }
+/* Inline, so a long phrase wraps like text. The padding is taken back by the margin: the comma after a phrase sits tight against it. */
 .phrase {
-  display: inline-block;
-  max-width: 100%;
-  margin: 0;
+  margin: 0 -0.12em;
   padding: 0 0.12em;
-  background: transparent;
-  color: inherit;
-  border: 0;
   border-bottom: 1px solid var(--c-rule);
-  border-radius: 0;
-  font: inherit;
   font-weight: 600;
-  letter-spacing: inherit;
-  text-align: start;
-  white-space: normal;
   cursor: pointer;
 }
 .phrase:hover,
@@ -40,7 +32,7 @@
   background: var(--c-field);
   border-bottom-color: var(--c-ink);
 }
-.phrase[data-focus-visible] {
+.phrase:focus-visible {
   outline: 2px solid var(--c-focus);
   outline-offset: 2px;
 }
@@ -72,6 +64,9 @@
 .stub {
   fill: none;
   stroke: var(--c-red);
+  stroke-width: 1;
+}
+.on .stub {
   stroke-width: 2;
 }
 /* The one authored moment: the line that changed is drawn again, up to its break. */
@@ -88,11 +83,48 @@
 .facts {
   display: flex;
   flex-direction: column;
+  gap: 0.75rem;
+  font-family: var(--c-system);
+}
+.list {
+  display: flex;
+  flex-direction: column;
   gap: 0.25rem;
   margin: 0;
   padding: 0;
   list-style: none;
-  font-family: var(--c-system);
+}
+.trigger {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.5rem 0.625rem;
+  background: none;
+  color: inherit;
+  border: 0;
+  border-block: 1px solid var(--c-rule);
+  border-radius: 0;
+  font: 600 1rem/1.3 var(--c-system);
+  text-align: start;
+  cursor: pointer;
+}
+.trigger[data-hovered] {
+  background: var(--c-field);
+}
+.trigger[data-focus-visible] {
+  outline-offset: -2px;
+}
+.chevron {
+  flex: none;
+  transition: rotate 150ms ease-out;
+}
+.same[data-expanded] .chevron {
+  rotate: 90deg;
+}
+.same[data-expanded] .list {
+  padding-top: 0.5rem;
 }
 .fact {
   position: relative;
@@ -102,9 +134,7 @@
 .fact[data-selected] {
   background: var(--c-field);
 }
-/* Below the margin layout the fact that differs is read first. */
 .fact[data-differs] {
-  order: -1;
   border-color: var(--c-red);
 }
 .lamp {
@@ -149,20 +179,42 @@
 
 @media (min-width: 48rem) {
   .readback {
-    grid-template-columns: minmax(0, 1.1fr) 7rem minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1.2fr) 9rem minmax(0, 1fr);
     gap: 0;
     align-items: start;
   }
   .sentence {
     grid-column: 1;
   }
+  .line {
+    display: block;
+    text-wrap: balance;
+  }
   .facts {
     grid-column: 3;
+    gap: 0.25rem;
   }
   .rules {
     display: block;
   }
-  .fact[data-differs] {
-    order: 0;
+  /* Every fact is laid out here, in the order of the sentence: the rules need each lamp. The panel also shows before the script has opened it. */
+  .first {
+    order: 1;
+  }
+  .trigger {
+    display: none;
+  }
+  .samePanel[hidden] {
+    display: block;
+    content-visibility: visible;
+  }
+  .same[data-expanded] .list {
+    padding-top: 0;
+  }
+}
+/* Wide enough for most phrases to keep to one line each. */
+@media (min-width: 64rem) {
+  .readback {
+    grid-template-columns: minmax(0, 1.6fr) 9rem minmax(0, 1fr);
   }
 }

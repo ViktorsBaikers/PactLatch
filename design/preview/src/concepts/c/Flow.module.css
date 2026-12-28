@@ -26,7 +26,13 @@
   max-width: 62ch;
   font-size: 1.0625rem;
 }
+/* What the decision was about, as a short ruled record closed by a last rule. */
 .record {
+  width: 100%;
+  max-width: 44rem;
+  border-bottom: 1px solid var(--c-rule);
+}
+.record s {
   color: var(--c-ink-2);
 }
 

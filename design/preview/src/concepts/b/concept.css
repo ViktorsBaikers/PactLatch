@@ -242,8 +242,17 @@ body {
   border-top: 1px solid var(--cb-hair);
 }
 .cb-nav {
+  flex-wrap: wrap;
   gap: 0 1.5rem;
-  overflow-x: auto;
+}
+/* Phone width: the five links sit in three columns and two rows, so none is cut. */
+@media (max-width: 29.99rem) {
+  .cb-nav {
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    justify-content: space-between;
+    gap: 0 0.75rem;
+  }
 }
 .cb .cb-nav a {
   display: inline-flex;
@@ -281,13 +290,14 @@ body {
     border: 0;
   }
   .cb-nav {
+    flex-wrap: nowrap;
     gap: 0 2rem;
-    overflow: visible;
   }
 }
 
 /* Home: the promise, then the two editions */
 .cb-hero {
+  container-type: inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   row-gap: 1.25rem;
@@ -330,10 +340,14 @@ body {
   .cb-promise {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: end;
-    font-size: clamp(3.5rem, 7.6vw, 7.25rem);
+    /* Both halves get the same measure. 6.25 keeps each EN half on one line and breaks each RU and LV half in two. */
+    font-size: calc((50cqi - 1.5rem) / 6.25);
+  }
+  .cb-promise span {
+    padding-right: 1.5rem;
   }
   .cb-promise span + span {
-    padding-left: 1.5rem;
+    padding: 0 0 0 1.5rem;
   }
   .cb-entry .cb-action {
     flex: 0 1 auto;
@@ -416,14 +430,18 @@ body {
 }
 .cb-a-changed {
   --cb-ink: var(--cb-on-change);
-  margin: -0.5rem -0.75rem;
-  padding: 0.5rem 0.75rem;
+  margin: -0.5rem calc(var(--cb-gutter) * -1);
+  padding: 0.5rem var(--cb-gutter);
   background: var(--cb-change);
   color: var(--cb-on-change);
 }
 @media (min-width: 40rem) {
   .cb-answers li {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cb-a-changed {
+    margin-left: -0.75rem;
+    padding-left: 0.75rem;
   }
 }
 
@@ -541,6 +559,7 @@ body {
 }
 
 .cb-close {
+  container-type: inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 2rem;

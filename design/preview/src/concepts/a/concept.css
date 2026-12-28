@@ -183,23 +183,20 @@ body {
 .ca-mark {
   flex: none;
 }
+/* Narrow: the links wrap as running text and the theme switch closes the last line on the right. */
 .ca-top-scroll {
-  display: flex;
-  align-items: center;
-  gap: 1.5rem;
+  display: flow-root;
   order: 3;
   flex: 1 0 100%;
-  overflow-x: auto;
-  white-space: nowrap;
-  scrollbar-width: thin;
-  scrollbar-color: var(--ca-form) transparent;
 }
-.ca-top-scroll :focus-visible {
-  outline-offset: -3px;
+.ca-top-scroll .ca-theme {
+  float: right;
 }
 .ca-nav {
-  display: flex;
-  gap: 1.35rem;
+  display: inline;
+}
+.ca-nav a {
+  margin-right: 1.1rem;
 }
 .ca-nav a,
 .ca-lang a {
@@ -255,9 +252,18 @@ body {
 }
 @media (min-width: 60rem) {
   .ca-top-scroll {
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
     order: 2;
     flex: 0 1 auto;
-    overflow: visible;
+  }
+  .ca-nav {
+    display: flex;
+    gap: 1.35rem;
+  }
+  .ca-nav a {
+    margin-right: 0;
   }
   .ca-lang {
     order: 3;
@@ -300,16 +306,22 @@ body {
   font-size: 0.875rem;
 }
 
-/* Home: first sheet */
+/* Home: first sheet. From 60rem the slip lies across the seam into the next sheet,
+   so the first sheet is only as tall as its own text. */
+.ca-open {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
 .ca-first {
+  padding-block: clamp(1.75rem, 4.5vw, 3rem) 2.25rem;
+}
+.ca-over {
   position: relative;
   z-index: 1;
-  padding-top: clamp(1.75rem, 4.5vw, 3rem);
 }
 .ca-first-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  row-gap: 2.25rem;
 }
 .ca-lead {
   display: flex;
@@ -354,18 +366,29 @@ body {
     grid-template-columns: repeat(12, minmax(0, 1fr));
     column-gap: 1.5rem;
   }
+  /* Row 2 takes whatever the slip needs beyond the two sheets' own text. */
+  .ca-open {
+    grid-template-rows: auto 1fr;
+  }
+  .ca-first {
+    grid-area: 1 / 1;
+    padding-bottom: 3rem;
+  }
+  .ca-over {
+    grid-area: 1 / 1 / 3 / 2;
+    padding-block: clamp(1.75rem, 4.5vw, 3rem) 2.5rem;
+    pointer-events: none;
+  }
+  .ca-open > .ca-band {
+    grid-area: 2 / 1;
+  }
   .ca-lead {
     grid-column: 1 / span 7;
-    padding-bottom: 2.5rem;
-  }
-  .ca-fine {
-    margin-top: auto;
-  }
-  .ca-entry {
-    margin-bottom: 2.5rem;
   }
   .ca-demo {
     grid-column: 8 / -1;
+    margin-bottom: 0;
+    pointer-events: auto;
   }
 }
 
@@ -410,6 +433,14 @@ body {
   }
   .ca-two > :last-child {
     grid-column: 6 / -1;
+  }
+  /* Beside the slip: this sheet keeps to the columns the slip leaves free. */
+  .ca-band--under {
+    padding-top: clamp(3rem, 7vw, 5.5rem);
+  }
+  .ca-band--under .ca-two > :first-child,
+  .ca-band--under .ca-two > :last-child {
+    grid-column: 1 / span 7;
   }
 }
 
@@ -544,10 +575,11 @@ body {
 }
 
 .ca-foot {
-  --ca-focus: var(--ca-on-ink);
+  --ca-focus: light-dark(#fdfdfc, #f4e27a);
   padding-block: 2.5rem 3rem;
-  background: var(--ca-ink);
-  color: var(--ca-on-ink);
+  border-top: 2px solid light-dark(transparent, #a9a1f0);
+  background: light-dark(#2a1f7a, #0d0b28);
+  color: light-dark(#fdfdfc, #dcd8ff);
   font-size: 0.9375rem;
 }
 .ca-foot-grid {

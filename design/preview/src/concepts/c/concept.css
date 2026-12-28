@@ -336,9 +336,9 @@ body {
   content: '';
   position: absolute;
   inset-inline-start: 0.28em;
-  top: 0.02em;
+  top: 0.2em;
   width: 0.5em;
-  height: 0.5em;
+  height: 0.38em;
   border-inline-start: 2px solid var(--c-rule);
   border-block-end: 2px solid var(--c-rule);
 }

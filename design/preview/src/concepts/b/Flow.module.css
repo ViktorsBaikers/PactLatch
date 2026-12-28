@@ -83,7 +83,7 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.5rem;
-  margin: 1.5rem calc(var(--cb-gutter) * -1) 0;
+  margin: 1rem calc(var(--cb-gutter) * -1) 0;
   padding: 0.75rem var(--cb-gutter);
   border-top: 2px solid var(--cb-ink);
   background: var(--cb-bg);
@@ -91,9 +91,6 @@
 .flow .bar :global(.cb-action) {
   padding-inline: 0.75rem;
   font-size: 1.375rem;
-}
-.after {
-  margin-top: 2rem;
 }
 
 @media (min-width: 60rem) {
@@ -128,6 +125,7 @@
   .after {
     grid-column: 1;
     grid-row: 2;
+    margin-top: 2rem;
   }
 }
 
@@ -193,8 +191,9 @@
   display: grid;
   grid-template-columns: 7rem minmax(0, 1fr);
   align-items: baseline;
-  margin-inline: -0.75rem;
-  padding: 0.3rem 0.75rem;
+  --side-bleed: max(var(--pair-bleed, var(--cb-gutter)), 0.75rem);
+  margin-inline: calc(var(--side-bleed) * -1);
+  padding: 0.3rem var(--side-bleed);
 }
 .side dt {
   font: 600 0.9375rem/1.3 var(--cb-text);

@@ -27,9 +27,28 @@ export default function Flow({ locale }: { locale: Locale }) {
           {t[step].title}
         </h1>
         <p>{t[step].body}</p>
-        <p className={s.record}>
-          {t.evidence.operationId} <code>{ids.operation}</code>
-        </p>
+        <dl className={`${s.rows} ${s.record}`}>
+          {step === 'approved' && (
+            <div>
+              <dt>{t.labels.agreed}</dt>
+              <dd>
+                <s>{money(AGREED.total, locale)}</s>, {t.labels.now} <strong>{money(NOW.total, locale)}</strong>
+              </dd>
+            </div>
+          )}
+          <div>
+            <dt>{t.evidence.offer}</dt>
+            <dd>
+              <code>{ids.offer}</code> {t.labels.revision} {NOW.revision}
+            </dd>
+          </div>
+          <div>
+            <dt>{t.evidence.operationId}</dt>
+            <dd>
+              <code>{ids.operation}</code>
+            </dd>
+          </div>
+        </dl>
         <Button className="cc-btn cc-btn-quiet" onPress={() => go('notice')}>
           {t.actions.reset}
         </Button>
@@ -70,7 +89,7 @@ export default function Flow({ locale }: { locale: Locale }) {
         </dl>
       </div>
 
-      <Readback locale={locale} changed detail={review} />
+      <Readback locale={locale} changed detail={review} openSame={review} />
 
       <div className={s.decision}>
         <p className={s.deadline}>

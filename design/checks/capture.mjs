@@ -101,6 +101,9 @@ for (const t of targets) {
       const result = await audit.analyze();
       for (const x of result.violations) find('A11Y', `${x.id} (${x.impact}) on ${x.nodes.length} element(s): ${x.help}`);
       initialJs ??= (await Promise.all(scripts)).reduce((sum, n) => sum + n, 0);
+      // The frame is the whole page: a viewport as tall as the page keeps a sticky bar at the foot instead of mid-content.
+      const size = page.viewportSize();
+      await page.setViewportSize({ width: size.width, height: Math.max(size.height, await page.evaluate(() => document.documentElement.scrollHeight)) });
       const png = await page.screenshot({ fullPage: true });
       frame = `${t.pair}/${key}.png`;
       fs.mkdirSync(path.dirname(path.join(FRAMES, frame)), { recursive: true });

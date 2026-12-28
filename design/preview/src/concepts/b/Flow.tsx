@@ -262,8 +262,8 @@ export default function Flow({ locale }: { locale: Locale }) {
             <p className={s.lead}>{outcome.body}</p>
             <Totals c={c} locale={locale} changed compact />
             {step === 'declined' && (
-              <p className={s.effect}>
-                {c.axes.effect.label} <code>{axes.effect}</code> {c.axes.effect.meaning}
+              <p className={`cb-a ${s.effect}`}>
+                <strong className="cb-q">{c.axes.effect.label}</strong> <code>{axes.effect}</code> <span>{c.axes.effect.meaning}</span>
               </p>
             )}
             <p>

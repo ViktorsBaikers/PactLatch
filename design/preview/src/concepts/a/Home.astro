@@ -60,6 +60,7 @@ const footer = [t.footer.privacy, t.footer.terms, t.footer.status, t.footer.comm
   </header>
 
   <main id="main" tabindex="-1">
+    <div class="ca-open">
     <section class="ca-first">
       <div class="ca-wrap ca-first-grid">
         <div class="ca-lead">
@@ -71,11 +72,15 @@ const footer = [t.footer.privacy, t.footer.terms, t.footer.status, t.footer.comm
           </p>
           <p class="ca-fine">{t.simulationNote}</p>
         </div>
+      </div>
+    </section>
+    <div class="ca-over">
+      <div class="ca-wrap ca-first-grid">
         <div class="ca-demo" id="demo">
           <Demo client:load locale={locale} />
         </div>
       </div>
-    </section>
+    </div>
 
     <section class="ca-band ca-band--paper ca-band--under" aria-labelledby="ca-four">
       <div class="ca-wrap ca-two">
@@ -98,6 +103,7 @@ const footer = [t.footer.privacy, t.footer.terms, t.footer.status, t.footer.comm
         </dl>
       </div>
     </section>
+    </div>
 
     <section class="ca-band ca-band--pink" aria-labelledby="ca-path">
       <div class="ca-wrap">

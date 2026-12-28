@@ -31,13 +31,15 @@ export function SlipHead({ t, mark, stamp = false }: { t: Copy; mark: string; st
       <div>
         <p className={s.cap}>{t.labels.recipient}</p>
         <p className={s.merchant}>{recipient.name}</p>
+      </div>
+      <p className={stamp ? s.mark : s.rev}>{mark}</p>
+      <div className={s.headMore}>
         <p className={s.domain}>
           <Check />
           <span className={s.cap}>{t.labels.verifiedDomain}</span> <code>{recipient.domain}</code>
         </p>
         <p className={s.route}>{t.flight.route}</p>
       </div>
-      <p className={stamp ? s.mark : s.rev}>{mark}</p>
     </div>
   );
 }

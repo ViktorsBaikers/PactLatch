@@ -25,6 +25,7 @@
 .plate__id { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-xs) var(--space-lg); }
 .plate__name { font: var(--display-weight) var(--text-display)/0.92 var(--font-display); letter-spacing: var(--tracking-display); }
 .plate__link { font-size: var(--text-2xl); line-height: 1.1; }
+.bracket { white-space: nowrap; }
 .bracket::before { content: "["; content: "[" / ""; margin-inline-end: 0.3em; }
 .bracket::after { content: "]"; content: "]" / ""; margin-inline-start: 0.3em; }
 .facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-sm) var(--space-lg); }

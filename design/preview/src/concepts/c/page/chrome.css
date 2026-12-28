@@ -48,7 +48,7 @@ h1, h2, h3, .foot__mark { font-stretch: var(--stretch-display); }
 .sum__was { font-size: max(var(--text-sm), 5cqi); color: var(--color-muted); }
 .sum__now { font-size: max(var(--text-xl), 11.5cqi); line-height: 1.1; font-weight: 500; font-stretch: var(--stretch-display); color: var(--color-accent); }
 .sum__diff { font-size: max(var(--text-xs), 3.4cqi); color: var(--color-muted); }
-.terms[data-step="approved"] .sum__was, .terms[data-step="approved"] .sum__diff, .terms[data-step="declined"] .sum__diff { display: none; }
+.terms[data-step="approved"] .sum__was, .terms[data-step="approved"] .sum__delta, .terms[data-step="declined"] .sum__delta { display: none; }
 .terms[data-step="approved"] .sum__now { color: var(--color-ink); }
 .terms[data-step="declined"] .sum__now { color: var(--color-muted); text-decoration-line: line-through; }
 

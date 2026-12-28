@@ -9,7 +9,8 @@
 
 .pass, .deal { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--space-xl) var(--space-2xl); align-items: start; padding-block: var(--space-xl) var(--section-gap); }
 .pass__seal, .deal .terms { position: sticky; top: var(--space-xl); }
-.doc, .doc__rest, .deal__text, .deal__rest { display: grid; gap: var(--space-xl); align-content: start; justify-items: start; }
+/* One column that may shrink: a wide table then wraps inside it and never widens the page. */
+.doc, .doc__rest, .deal__text, .deal__rest { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-xl); align-content: start; justify-items: start; min-width: 0; }
 .doc__top, .deal__head { display: grid; gap: var(--space-md); justify-items: start; }
 .doc > *, .doc__rest > .facts, .doc__rest > .links, .deal__rest > .cmp, .deal__rest > .pairs, .deal__rest > .choices { justify-self: stretch; }
 
@@ -42,7 +43,7 @@
 .deal__route { font-size: var(--text-lg); }
 .deal__by { font-size: var(--text-sm); color: var(--color-muted); }
 /* What was agreed beside what is asked now, one term to a row, in the order of the rings from the rim to the centre. */
-.cmp { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.cmp { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .cmp th, .cmp td { padding: var(--space-sm) 0 var(--space-sm) var(--space-lg); border-bottom: var(--rule-hair) solid var(--color-rule); font-weight: 400; text-align: end; vertical-align: baseline; }
 .cmp tbody th { padding-inline-start: 0; text-align: start; }
 .cmp thead th { font-size: var(--text-sm); color: var(--color-muted); }
@@ -62,7 +63,7 @@
   /* One column: the head of the document, then its seal, then the rest. */
   .pass, .deal { display: flex; flex-direction: column; align-items: stretch; }
   .doc, .deal__text { display: contents; }
-  .pass__seal, .deal .terms { position: static; order: 2; align-self: center; width: min(100%, 24rem); }
+  .pass__seal, .deal .terms { position: relative; top: 0; order: 2; align-self: center; width: min(100%, 24rem); }
   .doc__rest, .deal__rest { order: 3; }
   .links li { grid-template-columns: minmax(0, 1fr) auto; }
   .pairs, .choice { grid-template-columns: minmax(0, 1fr); }

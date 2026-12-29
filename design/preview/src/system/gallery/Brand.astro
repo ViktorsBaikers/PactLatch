@@ -1,0 +1,120 @@
+---
+// The brand and the foundations: the mark, the wordmark, the seal, the social image, the inks, the face and the icons.
+import './system.css';
+import favicon from '../../../../brand/favicon.svg?url';
+import lockup from '../../../../brand/lockup.svg?url';
+import tokens from '../../../../tokens.json';
+import { copy } from '../shared/copy';
+import { href, type Locale } from '../shared/fixture';
+import Foot from '../scenes/Foot.astro';
+import Mast from '../scenes/Mast.astro';
+import Seal from '../scenes/Seal.astro';
+import { brandBands } from '../scenes/seal';
+import Icon from '../Icon.astro';
+import Mark from '../Mark.astro';
+import Social from './Social.astro';
+import Spec from './Spec.astro';
+import State from './State.astro';
+import { words } from './words';
+
+interface Props {
+  locale: Locale;
+}
+const { locale } = Astro.props;
+const c = copy(locale);
+const w = words[locale].brand;
+type Ink = { $value: string; $description?: string; $extensions: { pactlatch: { dark: string; srgb?: string; srgb_dark?: string } } };
+const inks = Object.entries(tokens.color as Record<string, Ink>).filter(([, ink]) => ink.$extensions.pactlatch.srgb);
+const SCALE = ['display', 'section', 'name', 'title', 'lead', 'lg', 'md', 'sm', 'xs'];
+const ICONS = ['check', 'minus', 'plus', 'close', 'chevron', 'sort', 'search', 'copy', 'external', 'download', 'info', 'alert', 'clock', 'menu'];
+---
+
+<Mast locale={locale} scene="brand" />
+<main id="main" class="container lib">
+  <header class="lib__head">
+    <h1>{words[locale].brandTitle}</h1>
+    <p class="lead">{words[locale].brandLead}</p>
+    <nav class="lib__index" aria-label={words[locale].brandTitle}>
+      <ul><li><a href={href(locale, 'components')}>{words[locale].componentsLink}</a></li></ul>
+    </nav>
+  </header>
+
+  <section class="group" id="mark">
+    <h2>{w.mark}</h2>
+    <Spec id="mark-forms" name="Mark">
+      <p class="note">{w.markSay}</p>
+      <div class="brand__row">
+        <State name={w.paper}><span class="brand__big"><Mark label={c.brand} /></span></State>
+        <State name={w.reversed}><span class="brand__night"><span class="brand__big"><Mark label={c.brand} /></span></span></State>
+        <State name={w.oneInk}><span class="brand__big"><Mark label={c.brand} mono /></span></State>
+      </div>
+    </Spec>
+    <Spec id="mark-sizes" name="Favicon">
+      <div class="brand__row">
+        {[16, 24, 32, 48, 64].map((size) => <State name={`${size}`}><img src={favicon} width={size} height={size} alt="" /></State>)}
+      </div>
+    </Spec>
+    <Spec id="wordmark" name="Wordmark">
+      <p class="note">{w.wordmarkSay}</p>
+      <div class="brand__row">
+        <p class="wordmark" style="font-size:var(--text-section)"><Mark />{c.brand}</p>
+        <p class="wordmark"><Mark />{c.brand}</p>
+      </div>
+      <State name={w.file}><img class="brand__file" src={lockup} width="160" height="40" alt={c.brand} /></State>
+    </Spec>
+    <Spec id="seal" name="Seal">
+      <p class="note">{w.sealSay}</p>
+      <div class="brand__seal"><Seal id="brand-seal" bands={brandBands} /></div>
+    </Spec>
+    <Spec id="social" name="Social image">
+      <p class="note">{w.socialSay}</p>
+      <div class="brand__card"><Social id="social-seal" /></div>
+    </Spec>
+  </section>
+
+  <section class="group" id="colour">
+    <h2>{w.colour}</h2>
+    <Spec id="inks" name="Inks">
+      <p class="note">{w.colourSay}</p>
+      <table class="table table--stack" role="table">
+        <thead role="rowgroup">
+          <tr role="row"><th role="columnheader" scope="col">{w.token}</th><td role="cell"></td><th role="columnheader" scope="col">{w.day}</th><th role="columnheader" scope="col">{w.night}</th><th role="columnheader" scope="col">{w.use}</th></tr>
+        </thead>
+        <tbody role="rowgroup">
+          {
+            inks.map(([name, ink]) => (
+              <tr role="row">
+                <th role="rowheader" scope="row" data-label={w.token}><span class="code">--color-{name}</span></th>
+                <td role="cell"><span class="brand__swatch" style={`--swatch:var(--color-${name})`} /></td>
+                <td role="cell" data-label={w.day}><span class="code">{ink.$extensions.pactlatch.srgb}</span></td>
+                <td role="cell" data-label={w.night}><span class="code">{ink.$extensions.pactlatch.srgb_dark}</span></td>
+                <td role="cell" data-label={w.use} lang="en">{ink.$description}</td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </Spec>
+  </section>
+
+  <section class="group" id="type">
+    <h2>{w.type}</h2>
+    <Spec id="scale" name="Onest">
+      <div class="brand__type">
+        {SCALE.map((step) => <div><span class="note code">--text-{step}</span><span style={`font-size:var(--text-${step});line-height:1.1;font-weight:${['display', 'section', 'name', 'title'].includes(step) ? 'var(--weight-display)' : 'inherit'};letter-spacing:${['display', 'section', 'name', 'title'].includes(step) ? 'var(--tracking-display)' : 'normal'}`}>{w.sample}</span></div>)}
+      </div>
+    </Spec>
+    <Spec id="mono" name="Sometype Mono">
+      <p class="code" style="font-size:var(--text-name)">{w.mono}</p>
+    </Spec>
+  </section>
+
+  <section class="group" id="icons">
+    <h2>{w.icons}</h2>
+    <Spec id="icon-set" name="Icons">
+      <p class="note">{w.iconsSay}</p>
+      <div class="brand__icons">{ICONS.map((name) => <State name={name}><Icon name={name} /></State>)}</div>
+    </Spec>
+  </section>
+</main>
+<Foot locale={locale} />

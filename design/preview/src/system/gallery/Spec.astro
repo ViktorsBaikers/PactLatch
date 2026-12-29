@@ -1,0 +1,13 @@
+---
+// One component on the components page: its name beside its specimens.
+interface Props {
+  id: string;
+  name: string;
+}
+const { id, name } = Astro.props;
+---
+
+<article class="spec" id={id}>
+  <h3 lang="en">{name}</h3>
+  <div class="spec__stage"><slot /></div>
+</article>

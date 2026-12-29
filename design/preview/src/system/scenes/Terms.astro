@@ -1,0 +1,37 @@
+---
+// The flight's terms as a seal, with the amount at its centre: the figures alone, the currency on the line below, beside the difference. An island may write the step of the decision onto it.
+import { copy } from '../shared/copy';
+import { AGREED, CURRENCY, DELTA, NOW, amount, type Locale } from '../shared/fixture';
+import Seal from './Seal.astro';
+import { termBands } from './seal';
+
+interface Props {
+  id: string;
+  locale: Locale;
+}
+const { id, locale } = Astro.props;
+const c = copy(locale);
+---
+
+<figure class="terms" id={id}>
+  <Seal id={`${id}-seal`} bands={termBands} />
+  <figcaption class="sum">
+    <span class="sum__was">
+      <span class="visually-hidden">{c.labels.agreed}</span>
+      <s>{amount(AGREED.total, locale)}</s>
+      <span class="visually-hidden">{CURRENCY}</span>
+    </span>
+    <span class="sum__now">
+      <span class="visually-hidden">{c.labels.now}</span>
+      {amount(NOW.total, locale)}
+      <span class="visually-hidden">{CURRENCY}</span>
+    </span>
+    <span class="sum__diff">
+      <span class="sum__delta">
+        <span class="visually-hidden">{c.labels.difference}</span>
+        {amount(DELTA, locale, true)}
+      </span>{' '}
+      {CURRENCY}
+    </span>
+  </figcaption>
+</figure>

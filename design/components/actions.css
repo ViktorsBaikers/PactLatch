@@ -1,0 +1,29 @@
+/* Buttons and text actions. [data-hovered], [data-pressed], [data-focus-visible] and [data-disabled] are the attributes React Aria sets; the specimen page sets the same ones to hold a state still. */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-xs); min-height: var(--control); padding: 0 var(--space-lg); border: var(--rule-hair) solid var(--color-ink); border-radius: var(--radius-pill); background: none; font-size: var(--text-md); font-weight: var(--weight-medium); text-decoration: none; white-space: nowrap; cursor: pointer; transition: background-color var(--dur-micro) linear, color var(--dur-micro) linear, border-color var(--dur-micro) linear; }
+.btn:is(:hover, [data-hovered]) { background: var(--color-ink); color: var(--color-paper); }
+.btn:is(:active, [data-pressed]) { transform: translateY(1px); }
+.btn[data-focus-visible] { outline: var(--rule-strong) solid var(--color-focus); outline-offset: 2px; }
+/* The one action a view exists for. */
+.btn--primary { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-accent-ink); }
+.btn--primary:is(:hover, [data-hovered]) { border-color: var(--color-ink); background: var(--color-ink); color: var(--color-paper); }
+/* An action that cannot be taken back, beside the list of what it ends. */
+.btn--ink { background: var(--color-ink); color: var(--color-paper); }
+.btn--ink:is(:hover, [data-hovered]) { background: none; color: var(--color-ink); }
+.btn--compact { min-height: var(--control-compact); padding-inline: var(--space-md); font-size: var(--text-sm); }
+.btn--icon { width: var(--control); padding: 0; }
+@media (pointer: coarse) { .btn--compact { min-height: var(--target); } }
+/* Working: the label says what is being done, the ring turns, a second press does nothing. */
+.btn[aria-busy="true"] { cursor: progress; }
+.btn[aria-busy="true"]::before { content: ""; flex: none; width: 1em; height: 1em; border: 1.5px dashed currentColor; border-radius: 50%; animation: spin 1.6s linear infinite; }
+.btn:is([aria-disabled="true"], :disabled, [data-disabled]) { border-style: dashed; border-color: var(--color-muted); background: none; color: var(--color-muted); cursor: not-allowed; transform: none; }
+.btn--text { display: inline-flex; align-items: center; min-height: var(--target); font-weight: var(--weight-medium); text-decoration: underline 1px var(--color-accent); text-underline-offset: 0.3em; }
+.btn--text:is(:hover, [data-hovered]) { text-decoration-thickness: 2px; }
+.motion, .quiet { display: inline-flex; align-items: center; gap: var(--space-2xs); min-height: var(--target); padding: 0; border: 0; background: none; font-size: var(--text-sm); color: var(--color-muted); cursor: pointer; text-decoration: underline 1px; text-underline-offset: 0.3em; }
+.motion:hover, .motion[aria-pressed="true"], .quiet:is(:hover, [data-hovered]) { color: var(--color-ink); }
+.motion:active, .quiet:is(:active, [data-pressed]) { transform: translateY(1px); }
+.quiet[data-focus-visible] { outline: var(--rule-strong) solid var(--color-focus); outline-offset: 2px; }
+.quiet:is(:disabled, [data-disabled]) { color: var(--color-muted); text-decoration-line: none; cursor: not-allowed; transform: none; }
+.acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm) var(--space-lg); }
+@media (prefers-reduced-motion: reduce) {
+  .motion { display: none; }
+}

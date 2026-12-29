@@ -1,0 +1,28 @@
+/* The seal: woven rings, each drawn from one name. It is the picture of an agent and, drawn from terms, of a decision. */
+.seal { position: relative; aspect-ratio: 1; }
+.band { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; stroke: var(--color-ink); stroke-width: var(--line); opacity: 0.45; animation: turn var(--pace) linear infinite; transition: opacity var(--dur-long) var(--ease-out); }
+.band path, .band circle { vector-effect: non-scaling-stroke; }
+@keyframes turn { to { transform: rotate(calc(var(--turn) * 360deg)); } }
+/* The rings services hold are lit. When one service looks, its ring is all that is left. */
+.band[data-site] { stroke: var(--color-accent); opacity: 0.9; }
+[data-view="forum"] .band:not([data-site="forum"]), [data-view="hotel"] .band:not([data-site="hotel"]), [data-view="shop"] .band:not([data-site="shop"]) { opacity: 0.07; }
+/* A paused or ended connection opens its ring; an ended one all but leaves the seal. A right that was asked for and not granted is open the same way. */
+[data-off~="forum"] .band[data-site="forum"], [data-off~="hotel"] .band[data-site="hotel"], [data-off~="shop"] .band[data-site="shop"], .band[data-refused] { stroke: var(--color-ink); stroke-dasharray: 2 7; }
+[data-gone~="forum"] .band[data-site="forum"], [data-gone~="hotel"] .band[data-site="hotel"], [data-gone~="shop"] .band[data-site="shop"] { opacity: 0.2; }
+[data-paused] .band { animation-play-state: paused; }
+
+/* The terms of a decision. A term that changed has two rings: what was agreed is open, what is asked now is lit. */
+.terms { position: relative; margin: 0; container-type: inline-size; }
+.band[data-rev="was"] { stroke-dasharray: 2 7; }
+.band[data-rev="now"] { stroke: var(--color-accent); opacity: 0.9; }
+/* Approved, every ring is struck in the one ink. Declined, nothing is. */
+.terms[data-step="approved"] .band { stroke: var(--color-accent); opacity: 0.9; }
+.terms[data-step="approved"] .band[data-rev="was"], .terms[data-step="declined"] .band[data-rev="was"] { opacity: 0; }
+.terms[data-step="declined"] .band { stroke: var(--color-ink); stroke-dasharray: 2 7; opacity: 0.3; }
+.sum { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; text-align: center; font-variant-numeric: tabular-nums; }
+.sum__was { font-size: max(var(--text-sm), 5cqi); color: var(--color-muted); }
+.sum__now { font-size: max(var(--text-xl), 11.5cqi); line-height: 1.1; font-weight: var(--weight-medium); color: var(--color-accent); }
+.sum__diff { font-size: max(var(--text-xs), 3.4cqi); color: var(--color-muted); }
+.terms[data-step="approved"] .sum__was, .terms[data-step="approved"] .sum__delta, .terms[data-step="declined"] .sum__delta { display: none; }
+.terms[data-step="approved"] .sum__now { color: var(--color-ink); }
+.terms[data-step="declined"] .sum__now { color: var(--color-muted); text-decoration-line: line-through; }

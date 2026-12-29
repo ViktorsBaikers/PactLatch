@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {
   aggregate, allowed, budgetOf, conceptTargets, digestOf, evaluate, isDesign, lintWorkflow, migrationCheck, normativeOf, pathAllowed, retiredToolRefs, sha256, specShape, spread,
-  validate, variantKey, variantsOf, verifyHandoff, walk,
+  systemTargets, tokenDrift, validate, variantKey, variantsOf, verifyHandoff, walk,
 } from '../check.mjs';
 
 const A = 'a'.repeat(40);
@@ -299,6 +299,26 @@ const cases = {
     const r = k.run();
     assert.deepEqual(r.violations, []);
     has(r.gaps, 'STATE_PENDING', 'D01-TWO/second');
+  },
+  'system: the pages of the chosen system are framed, read by the detector and held to both themes': () => {
+    const k = kit();
+    k.write('design/preview/src/system/manifest.json', { pages: { home: { scope: 'page', source: 'scenes', matrix: MATRIX }, social: { matrix: [{ width: [1200], height: [630], theme: ['light', 'dark'] }] } } });
+    assert.deepEqual(systemTargets(k.root).map((t) => [t.pair, t.url, t.variants.length]), [['_system/home', '/system/home/', 2], ['_system/social', '/system/social/', 2]]);
+    has(k.run().violations, 'REPORT_MISSING', '_system/home');
+    for (const t of systemTargets(k.root)) k.write(`${t.pair}.json`, { pair: t.pair, captures: t.variants.map((v) => ({ key: variantKey(v), sha256: 'f'.repeat(64), findings: [] })) }, k.resultsDir);
+    has(k.run().violations, 'HALLMARK_MISSING', '_system/home');
+    k.write('_hallmark/_system/home.json', { pair: '_system/home', revision: TOOL, stages: { hero: { render: 'ran', findings: [] }, page: { render: 'ran', findings: [] } } }, k.resultsDir);
+    const r = k.run();
+    assert.deepEqual(r.violations, []);
+    has(r.gaps, 'SYSTEM_THEME_SAME', '_system/social');
+    k.registry.concepts = { ids: 1, scenes: ['home'], widths: [320, 1280], themes: ['light', 'dark'] };
+    k.write('design/checks/coverage.json', k.registry);
+    has(k.run().gaps, 'SYSTEM_THEME_MISSING', 'home/320/dark');
+  },
+  'tokens: a value in tokens.json and not in tokens.css, or the other way round, is drift': () => {
+    const json = { color: { ink: { $value: 'a', $extensions: { pactlatch: { dark: 'b', srgb: '#000' } } } }, gutter: { $value: '4rem' } };
+    assert.deepEqual(tokenDrift(json, '/* --x: 1; */ :root { --color-ink: a; --gutter: 4rem } [data-theme="dark"] { --color-ink: b; }'), []);
+    assert.deepEqual(tokenDrift(json, ':root { --color-ink: a; --gutter: 3rem; }'), ['--color-ink: b is in tokens.json and not in tokens.css', '--gutter: 4rem is in tokens.json and not in tokens.css', '--gutter: 3rem is in tokens.css and not in tokens.json']);
   },
   'draft: concepts are compared, their findings are gaps and the direction stays pending': () => {
     const k = kit();

@@ -15,7 +15,7 @@ Package M00 of the PRD moved this folder from the 1.4 brief and its design tooli
 | History | The 1.4 concepts and the files of the earlier design tooling stay in Git at the base commit. The folder named under `frozen` in the migration map must stay byte for byte as it was. No active design input may name the earlier tooling; the migration map is the one place that does |
 | Checked in CI | A lost screen, state, flow step or criterion link; an ID reused with another route, title, kind or applicability; a replaced ID that is in the inventory again, or whose successor is missing or not applicable; a registry that requires less than it did at the base; a changed historical file. The base commit is also restored into a temporary copy and must pass its own self-test |
 
-Owner decisions in force. OD-01 to OD-11 are carried over without change; OD-12 and OD-13 were made during the migration:
+Owner decisions in force. OD-01 to OD-11 are carried over without change; OD-12 and OD-13 were made during the migration, OD-14 after the concepts were compared:
 
 | ID | Decision |
 |---|---|
@@ -32,12 +32,12 @@ Owner decisions in force. OD-01 to OD-11 are carried over without change; OD-12 
 | OD-11 | The three concepts of 1.4 (A Receipt, B Version comparison, C Read-back) are not the direction. The owner asked for three new concepts made with Hallmark. |
 | OD-12 | Light and dark themes are both mandatory, and each of the three concepts is compared in both. |
 | OD-13 | Agent routes: asked whether /agents or /me/agents is canonical, the owner answered that what is technically correct holds and left the reading to the migration. It is applied as the 2.1 tree whose paths match the PRD resources: /agents, /consent, /grants/{id}, /connections and /revocations/{id}. The 1.4 cabinet screens for one grant, for linking an agent and for revoking are replaced through id_map; the list of grants at /me/agents stays in the cabinet. |
+| OD-14 | The visual direction of PactLatch is concept C of the 2.1 round, the seal of woven rings in two inks. The owner chose it on 2026-12-29 after comparing three interactive concepts, and the same day chose Onest as the typeface. Concepts A and B leave the preview and stay in Git history. DESIGN.md, design/tokens.json and design/components/ describe the chosen system. This is the choice of a direction; approval of a version of the whole set is a separate decision through design/handoff.json. |
 
 Waiting for the owner:
 
 | ID | Question |
 |---|---|
-| ND-01 | Which of the three new concepts is the visual direction? DESIGN.md is written only after this choice. |
 | ND-02 | RU and LV copy review by the owner. |
 | ND-03 | Screens, states, routes, roles and permissions added for D09 to D16 are an information-architecture draft taken from HALLMARK.md and PRD 2.1. They need the owner's review before they are designed. |
 | ND-04 | The group paths of journey:R1 to journey:R7 are a proposal: PRD 10.4 gives sequences, not groups. |
@@ -47,10 +47,10 @@ Waiting for the owner:
 
 | Item | State |
 |---|---|
-| Concepts to compare | Three new ones made with Hallmark: A Editorial, B Comparison instrument, C Authored. Each shows the same three scenes: home, the agent passport with the receiving side's view, and the flight review from 199 to 206 EUR, at 390 and 1280 px, in light and dark (OD-12), with the same data and tasks |
-| Decision | **Pending.** The owner chooses after comparing code-based interactive prototypes |
-| In the tree at this commit | The sources under [`preview/src/concepts/`](preview/src/concepts/) are the three concepts of the 2.1 round. All three draw `home`. C, which the owner picked in conversation on 2026-12-28, also draws `passport` and `approval`; the manifest names it under `only`. CI captures them as `_concepts/…`, reports `DIRECTION_PENDING` while concepts are in the preview, `CONCEPT_SCENE_MISSING` for a required scene no concept draws, and `CONCEPT_SCENE_PARTIAL` for a scene that not every concept draws. A scene without a light or a dark frame at a required width is `CONCEPT_THEME_MISSING`; a concept page whose light and dark frames are the same bytes is `CONCEPT_THEME_SAME` |
-| Isolation | Concepts are not inventory states. They are counted in no total and are removed when the owner has chosen; `DESIGN.md` is then written for the chosen direction, and it is the only file of that name |
+| Concepts compared | Three made with Hallmark: A Editorial, B Comparison instrument, C Authored, on the same scenes, data and tasks, at 390 and 1280 px, in light and dark (OD-12) |
+| Decision | **C, chosen by the owner on 2026-12-29** (OD-14), with Onest as the typeface. The system is described in [`../DESIGN.md`](../DESIGN.md) |
+| In the tree at this commit | [`preview/src/system/`](preview/src/system/) holds the chosen system's pages, listed in its `manifest.json`: `components`, `brand`, the reference scenes `home`, `passport` and `approval`, and `social`. CI captures them as `_system/…` and reads the interface pages with the Hallmark detector. A page without a light or a dark frame at 390 or 1280 px is `SYSTEM_THEME_MISSING`; a page whose light and dark frames are the same bytes is `SYSTEM_THEME_SAME`. Concepts A and B and the comparison sheets were removed with the choice and stay in Git history |
+| Isolation | The system's pages are not inventory states and are counted in no total. `DESIGN.md` is the only file of that name |
 | Final approval of the whole system | Separate decision, through `design/handoff.json` (PRD 8.0) |
 
 ## Files
@@ -62,9 +62,13 @@ Waiting for the owner:
 | [`migration.json`](migration.json) | The base commit, what was kept, replaced and added, the owner decisions, the questions waiting for the owner |
 | `../PRODUCT.md` | Product context: audiences, vocabulary, trust boundaries, constraints |
 | `../HALLMARK.md`, `../PRD.md` | Brief and specification. Not in the repository yet: CI lists each as a missing source, and a candidate run cannot pass without them |
-| [`preview/`](preview/) | Isolated prototype on the product UI stack (Astro, React, React Aria Components): an index, one index per group at `/g/{group}/` built from the inventory, the route that renders `src/states/{screen_id}/{state_id}.astro`, and the concepts under `src/concepts/` |
+| [`preview/`](preview/) | Isolated prototype on the product UI stack (Astro, React, React Aria Components): an index, one index per group at `/g/{group}/` built from the inventory, the route that renders `src/states/{screen_id}/{state_id}.astro`, and the pages of the chosen system under `src/system/`: the components page with every state, the brand page, the three reference scenes and the social image |
 | [`check.mjs`](check.mjs), [`checks/`](checks/) | The design checker, its policy, the coverage registry, the pinned Hallmark configuration and adapter, the capture script, the JSON schemas and the checker's own fixtures. They run in GitHub Actions only |
-| `tokens.json`, `components/`, `evidence/`, `handoff.json`, `../DESIGN.md` | Not created yet. CI lists each one as a missing source |
+| `../DESIGN.md` | The chosen design system: brand, colour, type, grid, surfaces, interaction, accessibility, component semantics, licences |
+| [`tokens.json`](tokens.json) | The tokens. `components/tokens.css` is the same values as custom properties, and CI fails on a difference (`TOKENS_DRIFT`) |
+| [`components/`](components/) | The component styles and the icon sprite, indexed in its `README.md` |
+| [`brand/`](brand/) | The mark, its reversed and one-ink forms, the favicon and the lockup |
+| `evidence/`, `handoff.json` | Not created yet. CI lists each one as a missing source |
 
 How the inventory was produced: compact screen and flow definitions were written by hand and expanded with a throwaway script that keeps the 1.4 records byte for byte and stops on a duplicate ID or a reference to a state that does not exist. That is authoring, not verification. Verification is the `ci` workflow described below.
 
@@ -372,7 +376,7 @@ What the run compares, expected against actual:
 | Tool | The public repository named in [`checks/hallmark.json`](checks/hallmark.json), checked out at the pinned commit by a pinned action. The adapter refuses any other revision |
 | Detector | `sloplint` with its render tier, in the browser the frames use. A result where the render tier did not run is rejected: a static pass alone is not accepted |
 | Stages | Public pages (`page` scope): first screen (`hero`) and full page, reported apart. Working screens (`app` scope): full page |
-| Targets | Every rendered web and host state, and every concept page. Email, print, terminal and agent messages are outside the detector |
+| Targets | Every rendered web and host state, every concept page and every interface page of the chosen system. Email, print, terminal and agent messages are outside the detector |
 | Findings | Floor and Reflex findings and waivers are gaps: a draft passes and lists them, a candidate fails. Other grades are notes for a reviewer in the summary |
 | Screenshots | Stored under `frames/_hallmark/` in the encrypted review bundle |
 | Theme operations | Only those declared under `requests` in the configuration, from a fixed list (`list`, `deal`, `check`, `validate`) with fixed arguments. Nothing generates or changes a design |
@@ -396,8 +400,8 @@ What the automated checks do not cover: keyboard order, focus return, screen rea
 
 ## Not done in this step
 
-- No chosen visual direction, tokens, components or state mockups.
-- The three new concepts with the `passport` scene are not in the repository.
+- No state mockups: the direction, the tokens and the components exist, and no inventory state is drawn with them yet.
+- No owner approval of a version of the whole set, no `handoff.json`, no `evidence/`.
 - No rendered state, so every pair is `pending`.
 - `HALLMARK.md` and `PRD.md` are not in the repository. Both are required sources, so a candidate run stays blocked until the owner adds them.
 - The screens, states, routes and permissions of D09 to D16 are an information-architecture draft that the owner has not reviewed (ND-03).

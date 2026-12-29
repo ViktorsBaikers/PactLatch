@@ -1,0 +1,8 @@
+---
+// One state of a specimen, named beneath it. State names are the system's vocabulary and stay in English.
+interface Props {
+  name: string;
+}
+---
+
+<figure class="state"><slot /><figcaption lang="en">{Astro.props.name}</figcaption></figure>

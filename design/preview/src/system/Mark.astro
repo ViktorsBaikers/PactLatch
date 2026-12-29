@@ -1,0 +1,13 @@
+---
+// The mark: a ring closed by a bolt. Decorative beside the name; it is given a name when it stands alone.
+interface Props {
+  label?: string;
+  mono?: boolean;
+}
+const { label, mono = false } = Astro.props;
+---
+
+<svg class:list={['mark', mono && 'mark--mono']} viewBox="0 0 32 32" role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : 'true'}>
+  <path d="M26.718 13.526A11 11 0 1 1 18.474 5.282"></path>
+  <path class="mark__bolt" d="M21.94 6.384l3.676 3.676"></path>
+</svg>

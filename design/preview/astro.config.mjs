@@ -6,4 +6,6 @@ export default defineConfig({
   trailingSlash: 'always',
   build: { format: 'directory' },
   devToolbar: { enabled: false },
+  // The components, the tokens and the brand files live in design/, a level above the preview.
+  vite: { server: { fs: { allow: ['..'] } } },
 });

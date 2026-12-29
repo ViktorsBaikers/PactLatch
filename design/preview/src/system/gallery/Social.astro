@@ -1,0 +1,23 @@
+---
+// The social image. It is drawn in the page so the face, the inks and the seal are the real ones; CI renders it at 1200 by 630.
+import { copy } from '../shared/copy';
+import Mark from '../Mark.astro';
+import Seal from '../scenes/Seal.astro';
+import { brandBands } from '../scenes/seal';
+
+interface Props {
+  id: string;
+}
+const c = copy('en');
+---
+
+<div class="social" lang="en">
+  <Seal id={Astro.props.id} bands={brandBands} />
+  <div class="social__in">
+    <p class="wordmark"><Mark />{c.brand}</p>
+    <div class="social__say">
+      <p class="social__head">{c.hero.head}</p>
+      <p class="social__lead">{c.hero.lead}</p>
+    </div>
+  </div>
+</div>

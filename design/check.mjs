@@ -13,6 +13,9 @@ const REGISTRY = 'design/checks/coverage.json';
 const HANDOFF = 'design/handoff.json';
 const STATES = 'design/preview/src/states/';
 const CONCEPTS = 'design/preview/src/concepts/manifest.json';
+const SYSTEM = 'design/preview/src/system/manifest.json';
+const TOKENS = 'design/tokens.json';
+const TOKENS_CSS = 'design/components/tokens.css';
 const INVENTORY = 'design/inventory.json';
 const MIGRATION = 'design/migration.json';
 const HALLMARK = 'design/checks/hallmark.json';
@@ -105,7 +108,31 @@ export function conceptTargets(root) {
   ]);
 }
 
-// Pages the Hallmark detector reads: rendered web and host states, and concept pages.
+// The pages of the chosen design system: its reference scenes, the components page, the brand page and the social image.
+// A page without a scope is an image, framed and not read by the detector.
+export function systemTargets(root) {
+  const m = readOrNull(path.join(root, SYSTEM));
+  return Object.entries(m?.pages ?? {}).map(([page, p]) => ({ pair: `_system/${page}`, url: `/system/${page}/`, variants: variantsOf(p.matrix), scope: p.scope, source: `design/preview/src/system/${p.source}/` }));
+}
+
+// tokens.json is the source of tokens.css: a value in one and not in the other is drift, in either direction.
+export function tokenDrift(json, css) {
+  const want = new Map();
+  const read = (node, trail) => {
+    if (!node || typeof node !== 'object') return;
+    if ('$value' in node) {
+      const x = node.$extensions?.pactlatch ?? {};
+      want.set(`--${trail.join('-')}`, [node.$value, x.dark, x.medium, x.compact].filter((v) => v !== undefined).map(String));
+    } else for (const [key, child] of Object.entries(node)) if (!key.startsWith('$')) read(child, [...trail, key]);
+  };
+  read(json, []);
+  const have = new Map();
+  for (const [, name, value] of css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/(--[a-z0-9-]+)\s*:\s*([^;}]+)[;}]/g)) have.set(name, [...(have.get(name) ?? []), value.trim()]);
+  const missing = (from, to, a, b) => [...from].flatMap(([name, values]) => values.filter((v) => !(to.get(name) ?? []).includes(v)).map((v) => `${name}: ${v} is in ${a} and not in ${b}`));
+  return [...missing(want, have, 'tokens.json', 'tokens.css'), ...missing(have, want, 'tokens.css', 'tokens.json')];
+}
+
+// Pages the Hallmark detector reads: rendered web and host states, concept pages and the pages of the chosen system.
 // Email, print, terminal and agent messages are outside its scope.
 export function hallmarkTargets({ root, files, reg, inv, cfg }) {
   const modes = new Map((inv?.screens ?? []).map((s) => [s.screen_id, s.mode]));
@@ -115,7 +142,8 @@ export function hallmarkTargets({ root, files, reg, inv, cfg }) {
     .map((pair) => target(pair, `/s/${pair}/`, cfg.scopes[modes.get(pair.split('/')[0])] ?? 'app', `${STATES}${pair}.astro`));
   const m = readOrNull(path.join(root, CONCEPTS));
   const concepts = Object.keys(m?.scenes ?? {}).flatMap((scene) => shownBy(m, scene).map((id) => target(`_concepts/${id}-${scene}`, `/concepts/${id}/${scene}/`, cfg.concept_scopes[scene] ?? 'app', `design/preview/src/concepts/${id}/`)));
-  return [...states, ...concepts];
+  const system = systemTargets(root).filter((t) => t.scope).map((t) => target(t.pair, t.url, t.scope, t.source));
+  return [...states, ...concepts, ...system];
 }
 
 // Deterministic split by weight: heaviest first, each to the lightest shard so far.
@@ -287,7 +315,7 @@ export function retiredToolRefs(root, files) {
 export function budgetOf({ root, files, reg, inv, policy, cfg }) {
   const b = policy.budget;
   const per = (sid) => variantsOf(reg.matrices[reg.screens[sid]?.matrix] ?? []).length;
-  const concepts = conceptTargets(root).reduce((n, t) => n + t.variants.length, 0);
+  const concepts = [...conceptTargets(root), ...systemTargets(root)].reduce((n, t) => n + t.variants.length, 0);
   const tooling = 4 + 2 * reg.groups.length + concepts;
   const rendered = files.filter((f) => f.startsWith(STATES) && f.endsWith('.astro')).map((f) => f.slice(STATES.length).split('/')[0]);
   const live = (inv?.screens ?? []).flatMap((s) => s.states.filter((t) => t.status !== 'not_applicable').map(() => s));
@@ -617,6 +645,7 @@ export function evaluate({ root, files, resultsDir }) {
     } else gap('STATE_PENDING', id, 'not rendered in the preview');
     if (RANK[state.status] > RANK[status[id]]) bad('STATUS_OVERCLAIMED', id, `the inventory says ${state.status}, this run shows ${status[id]}`);
   }
+  if (tracked.has(TOKENS) && tracked.has(TOKENS_CSS)) for (const drift of tokenDrift(readOrNull(path.join(root, TOKENS)) ?? {}, fs.readFileSync(path.join(root, TOKENS_CSS), 'utf8'))) bad('TOKENS_DRIFT', TOKENS, drift);
   const concepts = conceptTargets(root);
   if (concepts.length) {
     gap('DIRECTION_PENDING', 'concepts', 'concept explorations are still in the preview: the owner has not chosen a direction');
@@ -631,10 +660,16 @@ export function evaluate({ root, files, resultsDir }) {
       }
     }
   }
-  for (const t of concepts) {
+  // Both themes are mandatory: each interface page of the system is framed in each at the widths the comparison was held to.
+  const system = systemTargets(root);
+  for (const t of system.filter((x) => x.scope)) for (const width of reg.concepts?.widths ?? []) for (const theme of reg.concepts?.themes ?? []) {
+    const page = t.pair.slice('_system/'.length);
+    if (!t.variants.some((v) => v.width === width && v.theme === theme)) gap('SYSTEM_THEME_MISSING', `${page}/${width}/${theme}`, `the ${page} page has no ${theme} frame at ${width} px`);
+  }
+  for (const t of [...concepts, ...system]) {
     const result = readOrNull(path.join(resultsDir, `${t.pair}.json`));
     if (!result || result.pair !== t.pair) {
-      bad('REPORT_MISSING', t.pair, 'a concept page has no result file from this run');
+      bad('REPORT_MISSING', t.pair, 'a concept or system page has no result file from this run');
       continue;
     }
     framed(t.pair, t.variants, result);
@@ -643,7 +678,7 @@ export function evaluate({ root, files, resultsDir }) {
     const shot = new Map((result.captures ?? []).map((c) => [c.key, c.sha256]));
     for (const v of t.sheet ? [] : t.variants) {
       const light = shot.get(variantKey(v));
-      if (v.theme === 'light' && light && light === shot.get(variantKey({ ...v, theme: 'dark' }))) gap('CONCEPT_THEME_SAME', t.pair, `the light and dark frames of ${variantKey(v)} are the same bytes: the page has one theme`);
+      if (v.theme === 'light' && light && light === shot.get(variantKey({ ...v, theme: 'dark' }))) gap(system.includes(t) ? 'SYSTEM_THEME_SAME' : 'CONCEPT_THEME_SAME', t.pair, `the light and dark frames of ${variantKey(v)} are the same bytes: the page has one theme`);
     }
   }
   // Group indexes are built from the inventory; what the built page shows must be that set, and its links the rendered set.

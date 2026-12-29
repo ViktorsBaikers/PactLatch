@@ -191,6 +191,12 @@
    "date": "2026-12-28",
    "status": "preserved",
    "decision": "Agent routes: asked whether /agents or /me/agents is canonical, the owner answered that what is technically correct holds and left the reading to the migration. It is applied as the 2.1 tree whose paths match the PRD resources: /agents, /consent, /grants/{id}, /connections and /revocations/{id}. The 1.4 cabinet screens for one grant, for linking an agent and for revoking are replaced through id_map; the list of grants at /me/agents stays in the cabinet."
+  },
+  {
+   "id": "OD-14",
+   "date": "2026-12-29",
+   "status": "preserved",
+   "decision": "The visual direction of PactLatch is concept C of the 2.1 round, the seal of woven rings in two inks. The owner chose it on 2026-12-29 after comparing three interactive concepts, and the same day chose Onest as the typeface. Concepts A and B leave the preview and stay in Git history. DESIGN.md, design/tokens.json and design/components/ describe the chosen system. This is the choice of a direction; approval of a version of the whole set is a separate decision through design/handoff.json."
   }
  ],
  "concepts": [
@@ -238,11 +244,6 @@
   "registers": ["ac_evidence for AC-001 to AC-200", "features K01 to K05", "journey:J01 to journey:J10", "journey:R1 to journey:R7", "handoff:H1 to handoff:H6", "release:R01 to release:R26", "packages M00, P00 to P16, I01 to I04, K01 to K05, O01 to O03"]
  },
  "needs_decision": [
-  {
-   "id": "ND-01",
-   "owner": "ViktorsBaikers",
-   "question": "Which of the three new concepts is the visual direction? DESIGN.md is written only after this choice."
-  },
   {
    "id": "ND-02",
    "owner": "ViktorsBaikers",

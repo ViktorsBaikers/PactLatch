@@ -4,7 +4,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { chromium } from 'playwright';
 import * as axe from '@axe-core/playwright';
-import { conceptTargets, sha256, spread, variantKey, variantsOf, walk } from '../check.mjs';
+import { conceptTargets, sha256, spread, systemTargets, variantKey, variantsOf, walk } from '../check.mjs';
 import { serve } from './serve.mjs';
 
 const AxeBuilder = axe.AxeBuilder ?? axe.default;
@@ -22,6 +22,7 @@ const all = [
   ...reg.groups.map((g) => ({ pair: `_preview/g-${g}`, url: `/g/${g}/`, variants: variantsOf([{ width: [320, 1280] }]) })),
   ...rendered.map((pair) => ({ pair, url: `/s/${pair}/`, variants: variantsOf(reg.matrices[reg.screens[pair.split('/')[0]]?.matrix] ?? []) })),
   ...conceptTargets(ROOT),
+  ...systemTargets(ROOT),
 ];
 // Shards are balanced by the number of frames, so one heavy group cannot push a single job past its limit.
 const place = spread(all, shards, (t) => t.variants.length);
@@ -42,7 +43,7 @@ for (const t of targets) {
     const findings = [];
     const find = (code, detail) => findings.push({ code, detail: String(detail).slice(0, 300) });
     const context = await browser.newContext({
-      viewport: { width: v.width ?? PAPER[v.paper] ?? 1280, height: v.width < 600 ? 844 : 800 },
+      viewport: { width: v.width ?? PAPER[v.paper] ?? 1280, height: v.height ?? (v.width < 600 ? 844 : 800) },
       colorScheme: v.theme ?? 'light',
       locale: v.locale ?? 'en',
       timezoneId: 'UTC',
@@ -62,7 +63,7 @@ for (const t of targets) {
     page.on('response', (response) => {
       if (response.request().resourceType() === 'script') scripts.push(response.body().then((body) => zlib.gzipSync(body).length, () => 0));
     });
-    const query = new URLSearchParams(Object.entries(v).filter(([name]) => name !== 'width' && name !== 'locale').map(([name, value]) => [name, String(value)]));
+    const query = new URLSearchParams(Object.entries(v).filter(([name]) => name !== 'width' && name !== 'height' && name !== 'locale').map(([name, value]) => [name, String(value)]));
     const locale = v.locale && v.locale !== 'en' ? `/${v.locale}` : '';
     let frame = null;
     let hash = null;

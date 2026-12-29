@@ -1,0 +1,543 @@
+---
+// Every component of design/components/ in each of its states, on the fixture's one agent. A held state is set with
+// the same data attributes React Aria sets, so what is shown is the rule that runs.
+import './system.css';
+import { copy, say } from '../shared/copy';
+import { AGREED, NOW, SITES, agent, airline, href, money, type Locale } from '../shared/fixture';
+import Foot from '../scenes/Foot.astro';
+import Mast from '../scenes/Mast.astro';
+import Icon from '../Icon.astro';
+import Mark from '../Mark.astro';
+import Status from '../Status.astro';
+import { CopyButton, LiveChoices, LiveDialog, LiveFields, LiveTable, LiveTabs } from './Live.tsx';
+import Spec from './Spec.astro';
+import State from './State.astro';
+import { words } from './words';
+
+interface Props {
+  locale: Locale;
+}
+const { locale } = Astro.props;
+const c = copy(locale);
+const w = words[locale];
+const forum = SITES.forum;
+const GROUPS = ['Actions', 'Fields', 'Choices', 'Values', 'Comparison', 'Tables', 'Messages', 'Navigation', 'Documents', 'Policy', 'Embedded', 'Channels'];
+const slug = (name: string) => name.toLowerCase();
+const held = { hover: { 'data-hovered': '' }, focus: { 'data-focus-visible': '' }, pressed: { 'data-pressed': '' } };
+const outcomes = w.policy.outcomes;
+const moved: [string, string, number][] = [
+  [outcomes.allowed, outcomes.allowed, 60],
+  [outcomes.refused, outcomes.refused, 15],
+  [outcomes.allowed, outcomes.ask, 10],
+  [outcomes.allowed, outcomes.review, 5],
+  [outcomes.allowed, outcomes.unknown, 10],
+];
+const record = JSON.stringify({ operation: 'op_5t1c', revision: NOW.revision, total: { minor: NOW.total, currency: 'EUR' }, recipient: airline.domain, link: airline.link }, null, 2);
+const terminal = `$ pactlatch revoke ${agent.id} --all
+Stopped new access for ${agent.name} at 3 services.
+  ${SITES.forum.domain}      applied, verified 10:00:04 UTC
+  ${SITES.hotel.domain}    notice stored, not applied yet
+  ${SITES.shop.domain}   offline, is told when it is back
+Confirmed at 1 of 3. Nothing is repeated by checking again:
+  pactlatch revocations show rev_3h8d`;
+---
+
+<Mast locale={locale} scene="components" />
+<main id="main" class="container lib">
+  <header class="lib__head">
+    <h1>{w.title}</h1>
+    <p class="lead">{w.lead}</p>
+    <nav class="lib__index" aria-label={w.title}>
+      <ul lang="en">
+        {GROUPS.map((name) => <li><a href={`#${slug(name)}`}>{name}</a></li>)}
+        <li><a href={href(locale, 'brand')} lang={locale}>{w.brandLink}</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <section class="group" id="actions">
+    <h2 lang="en">Actions</h2>
+    <Spec id="button-primary" name="Primary button">
+      <div class="states">
+        <State name="Rest"><button type="button" class="btn btn--primary">{c.hero.register}</button></State>
+        <State name="Hover"><button type="button" class="btn btn--primary" {...held.hover}>{c.hero.register}</button></State>
+        <State name="Focus"><button type="button" class="btn btn--primary" {...held.focus}>{c.hero.register}</button></State>
+        <State name="Pressed"><button type="button" class="btn btn--primary" {...held.pressed}>{c.hero.register}</button></State>
+        <State name="Busy"><button type="button" class="btn btn--primary" aria-busy="true">{w.revoking}</button></State>
+        <State name="Disabled"><button type="button" class="btn btn--primary" disabled>{c.hero.register}</button></State>
+      </div>
+    </Spec>
+    <Spec id="button" name="Button">
+      <div class="states">
+        <State name="Rest"><button type="button" class="btn">{c.hero.signin}</button></State>
+        <State name="Hover"><button type="button" class="btn" {...held.hover}>{c.hero.signin}</button></State>
+        <State name="Focus"><button type="button" class="btn" {...held.focus}>{c.hero.signin}</button></State>
+        <State name="Busy"><button type="button" class="btn" aria-busy="true">{w.revoking}</button></State>
+        <State name="Disabled"><button type="button" class="btn" disabled>{c.hero.signin}</button></State>
+        <State name="Compact"><button type="button" class="btn btn--compact">{c.access.pause}</button></State>
+        <State name="Icon only">
+          <button type="button" class="btn btn--icon" aria-label={w.table.details}><Icon name="menu" /></button>
+        </State>
+      </div>
+    </Spec>
+    <Spec id="button-ink" name="Final button">
+      <div class="states">
+        <State name="Rest"><button type="button" class="btn btn--ink">{c.access.all}</button></State>
+        <State name="Hover"><button type="button" class="btn btn--ink" {...held.hover}>{c.access.all}</button></State>
+        <State name="Disabled"><button type="button" class="btn btn--ink" disabled>{c.access.all}</button></State>
+      </div>
+    </Spec>
+    <Spec id="text-action" name="Text action">
+      <div class="states">
+        <State name="Link"><a class="btn--text" href={href(locale, 'approval')}>{c.hero.demo}</a></State>
+        <State name="Link, hover"><a class="btn--text" href={href(locale, 'approval')} {...held.hover}>{c.hero.demo}</a></State>
+        <State name="Quiet"><button type="button" class="quiet">{c.access.revoke}</button></State>
+        <State name="Quiet, hover"><button type="button" class="quiet" {...held.hover}>{c.access.revoke}</button></State>
+        <State name="Quiet, disabled"><button type="button" class="quiet" disabled>{c.access.revoke}</button></State>
+        <State name="Copy"><CopyButton client:load locale={locale} text={agent.id} /></State>
+      </div>
+    </Spec>
+    <Spec id="decision" name="Decision">
+      <div class="choices">
+        <div class="choice">
+          <button type="button" class="btn btn--primary">{say(c.actions.approve, { now: money(NOW.total, locale) })}</button>
+          <p>{say(c.review.ifApprove, { recipient: airline.name, now: money(NOW.total, locale) })}</p>
+        </div>
+        <div class="choice">
+          <button type="button" class="btn">{c.actions.decline}</button>
+          <p>{say(c.review.ifDecline, { agent: agent.name })}</p>
+        </div>
+      </div>
+    </Spec>
+  </section>
+
+  <section class="group" id="fields">
+    <h2 lang="en">Fields</h2>
+    <Spec id="input" name="Text field">
+      <div class="states states--wide">
+        <State name="Rest">
+          <label class="field"><span class="field__label">{w.name.label}</span><input class="input" type="text" autocomplete="off" /><span class="field__hint">{w.name.hint}</span></label>
+        </State>
+        <State name="Hover">
+          <label class="field"><span class="field__label">{w.name.label}</span><input class="input" type="text" autocomplete="off" {...held.hover} /></label>
+        </State>
+        <State name="Focus">
+          <label class="field"><span class="field__label">{w.name.label}</span><input class="input" type="text" autocomplete="off" value="Atl" {...held.focus} /></label>
+        </State>
+        <State name="Filled">
+          <label class="field"><span class="field__label">{w.name.label}</span><input class="input" type="text" autocomplete="off" value={agent.name} /></label>
+        </State>
+        <State name="Error">
+          <label class="field">
+            <span class="field__label">{w.name.label}</span>
+            <input class="input" type="text" autocomplete="off" aria-invalid="true" aria-describedby="name-error" />
+            <span class="field__error" id="name-error"><Icon name="alert" />{w.name.error}</span>
+          </label>
+        </State>
+        <State name="Read only">
+          <label class="field"><span class="field__label">{w.limit.label}</span><input class="input num" type="text" value="300.00" readonly /><span class="field__hint">{w.limit.locked}</span></label>
+        </State>
+        <State name="Disabled">
+          <label class="field"><span class="field__label">{w.name.label}</span><input class="input" type="text" value={agent.name} disabled /></label>
+        </State>
+        <State name="Code">
+          <label class="field"><span class="field__label">{c.fields.id}</span><input class="input input--code" type="text" autocomplete="off" spellcheck="false" value={agent.id} /></label>
+        </State>
+      </div>
+    </Spec>
+    <Spec id="textarea" name="Text area">
+      <label class="field lib__measure"><span class="field__label">{w.purpose.label}</span><textarea class="input" rows="3">{w.purpose.value}</textarea></label>
+    </Spec>
+    <Spec id="field-live" name="Field and select, live">
+      <LiveFields client:load locale={locale} />
+    </Spec>
+    <Spec id="filter" name="Filter">
+      <form class="filter" role="search" onsubmit="return false">
+        <label class="field"><span class="field__label">{w.search.label}</span><input class="input" type="search" placeholder={w.search.placeholder} /></label>
+        <label class="field">
+          <span class="field__label">{c.fields.status}</span>
+          <select class="input"><option>{c.states.active}</option><option>{c.states.paused}</option><option>{c.states.revoked}</option></select>
+        </label>
+        <label class="field">
+          <span class="field__label">{w.env.label}</span>
+          <select class="input"><option>{w.env.test}</option><option>{w.env.production}</option></select>
+        </label>
+        <p class="filter__said">{w.search.said} <button type="button" class="quiet">{w.search.clear}</button></p>
+      </form>
+    </Spec>
+  </section>
+
+  <section class="group" id="choices">
+    <h2 lang="en">Choices</h2>
+    <Spec id="check" name="Checkbox">
+      <div class="states">
+        <State name="Off"><span class="check"><span class="check__box"><Icon name="check" /></span>{c.rights.publish}</span></State>
+        <State name="On"><span class="check" data-selected><span class="check__box"><Icon name="check" /></span>{c.rights.read}</span></State>
+        <State name="Mixed"><span class="check" data-indeterminate><span class="check__box"><Icon name="minus" /></span>{c.fields.rights}</span></State>
+        <State name="Hover"><span class="check" {...held.hover}><span class="check__box"><Icon name="check" /></span>{c.rights.publish}</span></State>
+        <State name="Focus"><span class="check" data-selected {...held.focus}><span class="check__box"><Icon name="check" /></span>{c.rights.draft}</span></State>
+        <State name="Error"><span class="check" data-invalid><span class="check__box"><Icon name="check" /></span>{c.rights.publish}</span></State>
+        <State name="Disabled"><span class="check" data-selected data-disabled><span class="check__box"><Icon name="check" /></span>{c.rights.read}</span></State>
+      </div>
+    </Spec>
+    <Spec id="radio" name="Radio">
+      <div class="states">
+        <State name="Off"><span class="radio"><span class="radio__ring"></span>{w.ownerKind.org}</span></State>
+        <State name="On"><span class="radio" data-selected><span class="radio__ring"></span>{w.ownerKind.personal}</span></State>
+        <State name="Focus"><span class="radio" data-selected {...held.focus}><span class="radio__ring"></span>{w.ownerKind.personal}</span></State>
+        <State name="Disabled"><span class="radio" data-disabled><span class="radio__ring"></span>{w.ownerKind.org}</span></State>
+      </div>
+    </Spec>
+    <Spec id="latch" name="Switch">
+      <div class="states">
+        <State name="Off"><span class="latch"><span class="latch__track"></span>{c.access.off}</span></State>
+        <State name="On"><span class="latch" data-selected><span class="latch__track"></span>{c.access.on}</span></State>
+        <State name="Pressed"><span class="latch" data-selected data-pressed><span class="latch__track"></span>{c.access.on}</span></State>
+        <State name="Focus"><span class="latch" data-selected {...held.focus}><span class="latch__track"></span>{c.access.on}</span></State>
+        <State name="Disabled"><span class="latch" data-disabled><span class="latch__track"></span>{c.states.revoked}</span></State>
+      </div>
+    </Spec>
+    <Spec id="view" name="View switch">
+      <div class="who">
+        <span class="who__label">{c.view.label}</span>
+        <span class="who__opt" data-selected>Alex</span>
+        <span class="who__opt" {...held.hover}>{forum.name}</span>
+        <span class="who__opt">{SITES.hotel.name}</span>
+        <span class="who__opt" {...held.focus}>{SITES.shop.name}</span>
+      </div>
+    </Spec>
+    <Spec id="choices-live" name="Choices, live">
+      <LiveChoices client:load locale={locale} />
+    </Spec>
+  </section>
+
+  <section class="group" id="values">
+    <h2 lang="en">Values</h2>
+    <Spec id="status" name="Status">
+      <div class="states">
+        <State name="Held"><Status tone="held">{c.signs.owner}</Status></State>
+        <State name="Lit"><Status tone="lit">{c.states.active}</Status></State>
+        <State name="Open"><Status tone="open">{c.signs.version}</Status></State>
+        <State name="Open"><Status tone="open">{c.states.waiting}</Status></State>
+        <State name="Over"><Status tone="over">{w.statuses.expired}</Status></State>
+        <State name="Alert"><Status tone="alert">{w.statuses.conflict}</Status></State>
+      </div>
+    </Spec>
+    <Spec id="amount" name="Amount">
+      <div class="states">
+        <State name="Plain"><span class="amount">{money(NOW.fare, locale)}</span></State>
+        <State name="Was and now">
+          <span><span class="visually-hidden">{c.labels.agreed} </span><span class="amount amount--was">{money(AGREED.total, locale)}</span> <span class="visually-hidden">{c.labels.now} </span><span class="amount amount--now">{money(NOW.total, locale)}</span></span>
+        </State>
+        <State name="Difference"><span class="amount amount--delta">{money(NOW.total - AGREED.total, locale, true)}</span></State>
+      </div>
+    </Spec>
+    <Spec id="deadline" name="Deadline">
+      <div class="states">
+        <State name="Ahead"><span class="deadline">{c.labels.decideBy} <span class="when">{c.times.decideBy}</span></span></State>
+        <State name="Due"><span class="deadline" data-state="due">{c.labels.decideBy} <span class="when">{c.times.decideBy}</span> <span class="deadline__left">{w.left}</span></span></State>
+        <State name="Past"><span class="deadline" data-state="past"><span class="when">{c.times.decideBy}</span> <span class="deadline__left">{w.past}</span></span></State>
+      </div>
+    </Spec>
+    <Spec id="party" name="Recipient">
+      <div class="states">
+        <State name="Confirmed">
+          <span class="party"><span class="party__name">{airline.name}</span><span class="party__domain code">{airline.domain}</span><Status tone="held">{w.domainOk}</Status></span>
+        </State>
+        <State name="Not confirmed">
+          <span class="party"><span class="party__name">{SITES.shop.name}</span><span class="party__domain code">{SITES.shop.domain}</span><Status tone="open">{w.domainNo}</Status></span>
+        </State>
+      </div>
+    </Spec>
+    <Spec id="ident" name="Identifier">
+      <span class="ident"><span class="code">{agent.id}</span><CopyButton client:load locale={locale} text={agent.id} /></span>
+    </Spec>
+  </section>
+
+  <section class="group" id="comparison">
+    <h2 lang="en">Comparison</h2>
+    <Spec id="rights" name="Asked and given">
+      <ul class="rights">
+        {
+          forum.requested.map((right) => (
+            <li data-refused={forum.granted.includes(right) ? undefined : ''}>
+              <span class="rights__name">{c.rights[right]}</span>
+              <span>{forum.granted.includes(right) ? c.grant.granted : c.grant.refused}</span>
+            </li>
+          ))
+        }
+      </ul>
+    </Spec>
+    <Spec id="cmp" name="Agreed and now">
+      <table class="cmp cmp--sum lib__measure">
+        <thead><tr><td></td><th scope="col">{c.labels.agreed}</th><th scope="col">{c.labels.now}</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">{c.terms.fare}</th><td>{money(AGREED.fare, locale)}</td><td>{money(NOW.fare, locale)}</td></tr>
+          <tr data-changed><th scope="row">{c.terms.fee}</th><td>{money(AGREED.fee, locale)}</td><td>{money(NOW.fee, locale)}</td></tr>
+          <tr data-changed><th scope="row">{c.terms.total}</th><td>{money(AGREED.total, locale)}</td><td>{money(NOW.total, locale)}</td></tr>
+        </tbody>
+      </table>
+    </Spec>
+    <Spec id="cmp-three" name="Three sides">
+      <table class="cmp cmp--three">
+        <thead><tr><th scope="col"><span class="visually-hidden">{w.three.right}</span></th><th scope="col">{w.three.owner}</th><th scope="col">{w.three.site}</th><th scope="col">{w.three.now}</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">{c.rights.read}</th><td>{w.three.yes}</td><td>{w.three.yes}</td><td>{w.three.yes}</td></tr>
+          <tr><th scope="row">{c.rights.draft}</th><td>{w.three.yes}</td><td data-differs>{w.three.removed}</td><td data-differs>{w.three.no}</td></tr>
+          <tr><th scope="row">{c.rights.publish}</th><td>{w.three.no}</td><td data-differs>{w.three.yes}</td><td>{w.three.no}</td></tr>
+          <tr><th scope="row">{c.rights.search}</th><td>{w.three.yes}</td><td data-absent>{w.three.unknown}</td><td data-absent>{w.three.unknown}</td></tr>
+        </tbody>
+      </table>
+    </Spec>
+  </section>
+
+  <section class="group" id="tables">
+    <h2 lang="en">Tables</h2>
+    <Spec id="table" name="Work table, live">
+      <LiveTable client:load locale={locale} />
+    </Spec>
+    <Spec id="table-loading" name="Loading">
+      <table class="table" aria-busy="true">
+        <caption>{w.table.loading}</caption>
+        <thead><tr><th scope="col">{w.table.service}</th><th scope="col">{w.table.knownAs}</th><th scope="col">{c.fields.status}</th></tr></thead>
+        <tbody>
+          {[70, 55, 62].map((width) => <tr><td><span class="skeleton" style={`--w:${width}%`}></span></td><td><span class="skeleton"></span></td><td><span class="skeleton" style="--w:40%"></span></td></tr>)}
+        </tbody>
+      </table>
+    </Spec>
+    <Spec id="table-empty" name="Empty">
+      <div class="empty">
+        <h4>{w.table.emptyTitle}</h4>
+        <p>{w.table.emptyText}</p>
+        <button type="button" class="btn btn--primary">{w.table.emptyAct}</button>
+      </div>
+    </Spec>
+    <Spec id="table-failed" name="Failed">
+      <div class="notice" data-tone="alert">
+        <Icon name="alert" />
+        <div class="notice__body"><p class="notice__title">{w.table.failed}</p><button type="button" class="quiet">{w.table.retry}</button></div>
+      </div>
+    </Spec>
+  </section>
+
+  <section class="group" id="messages">
+    <h2 lang="en">Messages</h2>
+    <Spec id="notice" name="Notice">
+      <div class="notice">
+        <Icon name="info" />
+        <div class="notice__body"><p class="notice__title">{c.notice.noCharge}</p><p>{c.notice.needDecision}</p></div>
+      </div>
+      <div class="notice" data-tone="alert">
+        <Icon name="alert" />
+        <div class="notice__body"><p class="notice__title">{w.alert.title}</p><p>{w.alert.text}</p></div>
+      </div>
+    </Spec>
+    <Spec id="toast" name="Toast">
+      <div class="toast lib__toast">{w.toast}<button type="button" class="quiet">{w.undo}</button></div>
+    </Spec>
+    <Spec id="dialog" name="Confirmation, live">
+      <LiveDialog client:load locale={locale} />
+    </Spec>
+    <Spec id="sim" name="Simulation mark">
+      <p class="sim">{say(c.simNote, { agent: agent.name, owner: 'Alex' })}</p>
+    </Spec>
+  </section>
+
+  <section class="group" id="navigation">
+    <h2 lang="en">Navigation</h2>
+    <Spec id="console" name="Work screen">
+      <div class="console">
+        <div class="console__side">
+          <span class="env" data-env="test">{w.env.test}</span>
+          <nav class="console__nav" aria-label={w.console.sections}>
+            <ul>
+              <li><a href="#console">{w.console.agents}</a></li>
+              <li><a href="#console" aria-current="page">{c.fields.connections}</a></li>
+              <li><a href="#console" {...held.hover}>{w.console.activity}</a></li>
+              <li><a href="#console">{w.console.policies}</a></li>
+              <li><a href="#console">{w.console.settings}</a></li>
+            </ul>
+          </nav>
+        </div>
+        <div class="console__main">
+          <nav class="crumbs" aria-label={w.console.path}>
+            <ol>
+              <li><a href="#console">{w.console.agents}</a></li>
+              <li><a href="#console">{agent.name}</a></li>
+              <li aria-current="page">{c.fields.connections}</li>
+            </ol>
+          </nav>
+          <h4 class="console__title">{c.fields.connections}</h4>
+          <LiveTabs client:load locale={locale} />
+          <nav class="pager" aria-label={w.console.pages}>
+            <button type="button" class="btn btn--compact">{w.console.prev}</button>
+            <p>{w.console.page}</p>
+            <button type="button" class="btn btn--compact">{w.console.next}</button>
+          </nav>
+        </div>
+      </div>
+    </Spec>
+    <Spec id="steps" name="Steps">
+      <ol class="steps" aria-label={w.steps.label}>
+        {w.steps.list.map((step, n) => <li data-done={n < 1 ? '' : undefined} aria-current={n === 1 ? 'step' : undefined}>{step}</li>)}
+      </ol>
+    </Spec>
+    <Spec id="env" name="Environment">
+      <div class="states">
+        <State name="Test"><span class="env" data-env="test">{w.env.test}</span></State>
+        <State name="Production"><span class="env" data-env="production">{w.env.production}</span></State>
+      </div>
+    </Spec>
+  </section>
+
+  <section class="group" id="documents">
+    <h2 lang="en">Documents</h2>
+    <Spec id="receipt" name="Receipt">
+      <div class="receipt">
+        <header class="doc__head"><h4>{w.receipt.title}</h4><p>{w.receipt.issued}</p></header>
+        <section class="receipt__part">
+          <header><h4>{w.receipt.action}</h4><Status tone="held">{w.receipt.once}</Status></header>
+          <dl class="facts">
+            <div><dt>{c.labels.flight}</dt><dd>{c.flight.route}</dd></div>
+            <div><dt>{w.receipt.charged}</dt><dd class="amount">{money(NOW.total, locale)}</dd></div>
+            <div><dt>{c.labels.recipient}</dt><dd><span class="party"><span class="party__name">{airline.name}</span><span class="party__domain code">{airline.domain}</span></span></dd></div>
+          </dl>
+        </section>
+        <section class="receipt__part">
+          <header><h4>{w.receipt.facts}</h4><Status tone="held">{w.receipt.atSource}</Status></header>
+          <dl class="facts">
+            <div><dt>{w.receipt.ticket}</dt><dd>{w.receipt.ticketValue}</dd></div>
+            <div data-withheld><dt>{w.evidence.missing}</dt><dd>{w.evidence.missingValue}</dd></div>
+          </dl>
+        </section>
+        <section class="receipt__part">
+          <header><h4>{w.receipt.delivery}</h4><Status tone="open">{w.receipt.notAcked}</Status></header>
+          <dl class="facts">
+            <div><dt>{w.receipt.to}</dt><dd>{agent.name}</dd></div>
+            <div><dt>{w.receipt.attempts}</dt><dd>{w.receipt.attemptsValue}</dd></div>
+          </dl>
+        </section>
+        <section class="receipt__part">
+          <header><h4>{w.receipt.group}</h4><Status tone="held">{w.receipt.single}</Status></header>
+          <dl class="facts"><div><dt>{w.receipt.part}</dt><dd class="num">{w.receipt.partValue}</dd></div></dl>
+        </section>
+        <div class="acts">
+          <a class="btn--text" href="#receipt">{w.receipt.verify}</a>
+          <button type="button" class="quiet"><Icon name="download" />{w.receipt.save}</button>
+        </div>
+      </div>
+    </Spec>
+    <Spec id="history" name="History">
+      <ol class="history lib__measure">
+        {w.history.map((step) => <li><time>{step.time}</time><div class="history__what"><span class="history__who">{step.who}</span><span>{step.what}</span></div></li>)}
+      </ol>
+    </Spec>
+    <Spec id="evidence" name="Evidence">
+      <details class="evidence">
+        <summary>{w.evidence.open}<Icon name="chevron" /></summary>
+        <div class="evidence__body lib__measure">
+          <dl class="facts">
+            <div><dt>{w.receipt.source}</dt><dd class="code">{airline.domain}</dd></div>
+            <div><dt>{w.evidence.age}</dt><dd>{w.evidence.ageValue}</dd></div>
+            <div><dt>{w.evidence.sign}</dt><dd>{w.evidence.signValue}</dd></div>
+            <div data-withheld><dt>{w.evidence.missing}</dt><dd>{w.evidence.missingValue}</dd></div>
+          </dl>
+          <pre class="codeblock" tabindex="0" lang="en">{record}</pre>
+        </div>
+      </details>
+    </Spec>
+    <Spec id="notes" name="Notifications">
+      <ul class="notes lib__measure">
+        {
+          w.notes.list.map((note, n) => (
+            <li data-unread={n === 0 ? '' : undefined}>
+              <span class="notes__title">{n === 0 && <span class="visually-hidden">{w.notes.unread}: </span>}{note.title}</span>
+              <time>{note.time}</time>
+              <span class="notes__text">{note.text}</span>
+            </li>
+          ))
+        }
+      </ul>
+    </Spec>
+    <Spec id="device" name="Device code">
+      <div class="device">
+        <p>{w.device.say} <span class="code">pactlatch.example/device</span></p>
+        <p class="device__code code">WDJB MJHT</p>
+        <p class="deadline" data-state="due"><span class="deadline__left">{w.device.expires}</span> {w.device.alt}</p>
+        <CopyButton client:load locale={locale} text="WDJBMJHT" />
+      </div>
+    </Spec>
+  </section>
+
+  <section class="group" id="policy">
+    <h2 lang="en">Policy</h2>
+    <Spec id="rules" name="Rules">
+      <div class="policy">
+        <p class="note">{w.policy.version}</p>
+        <div>
+          {
+            [0, 1].map((n) => (
+              <fieldset class="policy__rule">
+                <legend class="visually-hidden">{n + 1}</legend>
+                <label class="field"><span class="field__label">{w.policy.when}</span><select class="input">{w.policy.subjects.map((text, i) => <option selected={i === n}>{text}</option>)}</select></label>
+                <label class="field"><span class="field__label">{w.policy.cond}</span><select class="input">{w.policy.conds.map((text, i) => <option selected={i === n}>{text}</option>)}</select></label>
+                <label class="field"><span class="field__label">{w.policy.value}</span><input class="input num" type="text" inputmode="decimal" value={n === 0 ? '300.00' : ''} disabled={n === 1} /></label>
+                <label class="field"><span class="field__label">{w.policy.then}</span><select class="input">{w.policy.effects.map((text, i) => <option selected={i === n}>{text}</option>)}</select></label>
+                <button type="button" class="btn btn--icon" aria-label={say(w.policy.remove, { n: String(n + 1) })}><Icon name="close" /></button>
+              </fieldset>
+            ))
+          }
+        </div>
+        <div class="acts"><button type="button" class="btn"><Icon name="plus" />{w.policy.add}</button></div>
+      </div>
+    </Spec>
+    <Spec id="simulation" name="Simulation">
+      <div class="policy">
+        <div class="notice">
+          <Icon name="info" />
+          <div class="notice__body"><p class="notice__title">{w.policy.unchanged}</p><p>{w.policy.tried}</p></div>
+        </div>
+        <table class="table table--stack lib__measure" role="table">
+          <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">{w.policy.before}</th><th role="columnheader" scope="col">{w.policy.after}</th><th role="columnheader" scope="col" data-num>{w.policy.count}</th></tr></thead>
+          <tbody role="rowgroup">
+            {moved.map(([before, after, count]) => <tr role="row"><td role="cell" data-label={w.policy.before}>{before}</td><td role="cell" data-label={w.policy.after}>{before === after ? after : <strong>{after}</strong>}</td><td role="cell" data-label={w.policy.count} data-num>{count}</td></tr>)}
+          </tbody>
+        </table>
+        <div class="acts">
+          <button type="button" class="btn"><Icon name="copy" />{w.policy.copy}</button>
+          <a class="btn--text" href="#simulation">{w.policy.activate}</a>
+        </div>
+      </div>
+    </Spec>
+  </section>
+
+  <section class="group" id="embedded">
+    <h2 lang="en">Embedded</h2>
+    <Spec id="embed" name="Sign-in buttons">
+      <div class="lib__host">
+        <p class="lib__hostname">{w.embed.host}</p>
+        <label>{w.embed.hostField} <input type="email" autocomplete="off" /></label>
+        <button type="button">{w.embed.hostButton}</button>
+        <div class="pl-embed">
+          <button type="button" class="btn"><Mark />{w.embed.register}</button>
+          <button type="button" class="btn"><Mark />{w.embed.signin}</button>
+          <p class="pl-embed__note">{w.embed.note}</p>
+        </div>
+      </div>
+    </Spec>
+    <Spec id="embed-line" name="Status line">
+      <div class="states">
+        <State name="Active"><span class="pl-embed pl-embed--line"><Mark /><span>{agent.name}</span><span class="code">{forum.link}</span><Status tone="lit">{c.states.active}</Status></span></State>
+        <State name="Paused"><span class="pl-embed pl-embed--line"><Mark /><span>{agent.name}</span><span class="code">{forum.link}</span><Status tone="open">{c.states.paused}</Status></span></State>
+      </div>
+    </Spec>
+  </section>
+
+  <section class="group" id="channels">
+    <h2 lang="en">Channels</h2>
+    <Spec id="terminal" name="Terminal">
+      <pre class="codeblock" tabindex="0" lang="en">{terminal}</pre>
+    </Spec>
+  </section>
+</main>
+<Foot locale={locale} />

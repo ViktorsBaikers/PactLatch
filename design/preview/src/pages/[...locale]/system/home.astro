@@ -1,0 +1,20 @@
+---
+import Layout from '../../../system/shared/Layout.astro';
+import Home from '../../../system/scenes/Home.astro';
+import css from '../../../system/scenes/page.css?raw';
+import { copy } from '../../../system/shared/copy';
+import { LOCALES, type Locale } from '../../../system/shared/fixture';
+
+export function getStaticPaths() {
+  return LOCALES.map((locale) => ({ params: { locale: locale === 'en' ? undefined : locale } }));
+}
+
+const locale = (Astro.params.locale ?? 'en') as Locale;
+// The build strips CSS comments; the Hallmark stamp is served in the page so the detector reads the declared posture and hero.
+const stamp = css.slice(0, css.indexOf('@import'));
+---
+
+<Layout pair={`_system/home`} title={`PactLatch: home`} locale={locale} description={copy(locale).description}>
+  <Fragment slot="head" set:html={`<style>${stamp}</style>`} />
+  <Home locale={locale} />
+</Layout>

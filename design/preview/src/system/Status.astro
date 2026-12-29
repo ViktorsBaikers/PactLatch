@@ -1,0 +1,12 @@
+---
+// A status: the word, and before it the ring that repeats it. held: the fact holds. lit: in force now. open: waited for.
+// over: ended. alert: someone has to act.
+interface Props {
+  tone: 'held' | 'lit' | 'open' | 'over' | 'alert';
+}
+---
+
+<span class="status" data-tone={Astro.props.tone}>
+  <svg class="status__ring" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="5.5"></circle><circle class="status__dot" cx="7" cy="7" r="2"></circle></svg>
+  <slot />
+</span>

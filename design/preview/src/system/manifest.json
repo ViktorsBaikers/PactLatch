@@ -1,0 +1,56 @@
+{
+  "pages": {
+    "home": {
+      "scope": "page",
+      "source": "scenes",
+      "matrix": [
+        {"width": [390, 1280], "theme": ["light", "dark"], "locale": ["en"], "view": ["owner", "site"]},
+        {"width": [320, 768, 1920], "theme": ["light"], "locale": ["en"], "view": ["owner"]},
+        {"width": [390, 1280], "theme": ["light"], "locale": ["ru", "lv"], "view": ["owner"]}
+      ]
+    },
+    "passport": {
+      "scope": "app",
+      "source": "scenes",
+      "matrix": [
+        {"width": [390, 1280], "theme": ["light", "dark"], "locale": ["en"], "view": ["owner", "forum"]},
+        {"width": [320, 768, 1920], "theme": ["light"], "locale": ["en"], "view": ["owner"]},
+        {"width": [390, 1280], "theme": ["light"], "locale": ["en"], "view": ["hotel"]},
+        {"width": [390, 1280], "theme": ["light"], "locale": ["en"], "view": ["owner"], "access": ["paused", "revoked", "all"]},
+        {"width": [390, 1280], "theme": ["light"], "locale": ["ru", "lv"], "view": ["owner"]}
+      ]
+    },
+    "approval": {
+      "scope": "app",
+      "source": "scenes",
+      "matrix": [
+        {"width": [390, 1280], "theme": ["light", "dark"], "locale": ["en"], "step": ["notice", "review"]},
+        {"width": [320, 768, 1920], "theme": ["light"], "locale": ["en"], "step": ["review"]},
+        {"width": [390, 1280], "theme": ["light"], "locale": ["en"], "step": ["approved", "declined"]},
+        {"width": [390, 1280], "theme": ["light"], "locale": ["ru", "lv"], "step": ["review"]}
+      ]
+    },
+    "components": {
+      "scope": "app",
+      "source": "gallery",
+      "matrix": [
+        {"width": [320, 390, 768, 1280, 1920], "theme": ["light", "dark"], "locale": ["en"]},
+        {"width": [390, 1280], "theme": ["light"], "locale": ["ru", "lv"]},
+        {"width": [390, 1280], "theme": ["light", "dark"], "locale": ["en"], "open": ["dialog"]}
+      ]
+    },
+    "brand": {
+      "scope": "app",
+      "source": "gallery",
+      "matrix": [
+        {"width": [390, 1280], "theme": ["light", "dark"], "locale": ["en"]},
+        {"width": [1280], "theme": ["light"], "locale": ["ru", "lv"]}
+      ]
+    },
+    "social": {
+      "matrix": [
+        {"width": [1200], "height": [630], "theme": ["light", "dark"], "locale": ["en"]}
+      ]
+    }
+  }
+}

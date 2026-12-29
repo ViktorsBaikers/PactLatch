@@ -1,0 +1,32 @@
+/* Hallmark · theme: custom · idea: "An agent's identity is a seal of woven rings, each ring drawn from one name. The passport is that seal beside its document; a decision is a second seal, drawn from the terms." · vibe: "banknote engraving, night blue, one lit ring" · job: read and decide
+ * paper: ivory oklch(95.5% 0.015 90) by day, night blue oklch(17% 0.035 262) by night · ink: the same blue and ivory, exchanged · accent: copper oklch(52% 0.17 42), brass oklch(80% 0.14 72) at night, for what a service holds, what changed and the one primary action · faces: Onest, light for heads and a step heavier for reading, Sometype Mono for identifiers only
+ * hero: none, an app screen opens on its task: the document on seven columns, its seal on five and kept in view · nav: masthead, a wordmark and quiet links · footer: one line, the wordmark, three links and the note that all of it is fictional · imagery: the seal of the agent and the seal of the flight's terms, both computed, no photographs · signature: the ring left when a service reads the passport, and the two rings of a changed term that do not match
+ * axes: light/grotesk-sans/chromatic-copper · posture: restrained · modes: light+dark · contrast: pass · fold: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E5 S4 R4 V4 · weakest: S, a document has rows, so the rows are few, unboxed and set in one size, and the seal carries the difference between the two readers */
+@import url("../../../../components/index.css");
+
+.pass, .deal { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--space-xl) var(--space-2xl); align-items: start; padding-block: var(--space-xl) var(--section-gap); }
+.pass__seal, .deal .terms { position: sticky; top: var(--space-xl); }
+/* One column that may shrink: a wide table then wraps inside it and never widens the page. */
+.doc, .doc__rest, .deal__text, .deal__rest { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-xl); align-content: start; justify-items: start; min-width: 0; }
+.doc__top, .deal__head { display: grid; gap: var(--space-md); justify-items: start; }
+.doc > *, .doc__rest > .facts, .doc__rest > .links, .deal__rest > .cmp, .deal__rest > .pairs, .deal__rest > .choices { justify-self: stretch; }
+
+.doc__name { margin-block-start: var(--space-lg); font-family: var(--font-display); font-size: var(--text-display); font-weight: var(--weight-display); line-height: 1; letter-spacing: var(--tracking-display); }
+.doc__id { font-size: var(--text-name); line-height: 1.1; overflow-wrap: anywhere; }
+.doc__id[data-site] { color: var(--color-accent); }
+.doc__note { max-width: 52ch; color: var(--color-muted); }
+
+.deal__head h1 { font-size: var(--text-section); }
+.deal__head p { max-width: 46ch; font-size: var(--text-lead); line-height: 1.45; }
+.deal__route { font-size: var(--text-lg); }
+.deal__by { font-size: var(--text-sm); color: var(--color-muted); }
+.foot { border-top: var(--rule-hair) solid var(--color-rule); }
+
+@media (max-width: 56rem) {
+  /* One column: the head of the document, then its seal, then the rest. */
+  .pass, .deal { display: flex; flex-direction: column; align-items: stretch; }
+  .doc, .deal__text { display: contents; }
+  .pass__seal, .deal .terms { position: relative; top: 0; order: 2; align-self: center; width: min(100%, 24rem); }
+  .doc__rest, .deal__rest { order: 3; }
+}

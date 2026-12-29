@@ -1,0 +1,99 @@
+/* Facts, tables and the values inside them. Rows are divided by hairlines and never boxed. */
+.facts { border-top: var(--rule-hair) solid var(--color-rule); }
+.facts > div { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: var(--space-2xs) var(--space-lg); padding-block: var(--space-sm); border-bottom: var(--rule-hair) solid var(--color-rule); }
+.facts dt { font-size: var(--text-sm); color: var(--color-muted); }
+.facts dd { display: grid; gap: var(--space-2xs); justify-items: start; }
+/* A fact the reader is not given keeps its row and says so. */
+.facts [data-withheld] dd, .facts [data-refused], .note { color: var(--color-muted); }
+.note { font-size: var(--text-sm); }
+
+/* A status is a word. The ring before it repeats the word for a scanning eye: whole when the fact holds, lit when it is in force, open when it is waited for, faint when it is over, struck through the middle when someone has to act. */
+.status { display: inline-flex; align-items: center; gap: var(--space-xs); font-size: var(--text-sm); font-weight: var(--weight-medium); white-space: nowrap; }
+.status__ring { flex: none; width: 0.875em; height: 0.875em; fill: none; stroke: currentColor; stroke-width: 1.75; }
+.status__dot { display: none; fill: currentColor; stroke: none; }
+.status[data-tone="lit"] .status__ring { stroke: var(--color-accent); }
+.status:is([data-tone="open"], [data-tone="over"]) { color: var(--color-muted); font-weight: var(--weight-body); }
+.status[data-tone="open"] .status__ring { stroke-dasharray: 2.2 2.12; }
+.status[data-tone="over"] .status__ring { stroke-dasharray: 0.9 3.42; }
+.status[data-tone="alert"] { color: var(--color-accent); }
+.status[data-tone="alert"] .status__dot { display: inline; }
+
+.ident { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-md); }
+.amount { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.amount--was { color: var(--color-muted); text-decoration-line: line-through; }
+.amount--now { color: var(--color-accent); font-weight: var(--weight-strong); }
+.amount--delta { color: var(--color-muted); }
+.when { font-variant-numeric: tabular-nums; }
+/* A deadline is a moment with its zone and, beside it, how long is left. */
+.deadline { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-sm); font-size: var(--text-sm); color: var(--color-muted); }
+.deadline[data-state="due"] .deadline__left { color: var(--color-accent); font-weight: var(--weight-medium); }
+.deadline[data-state="past"] .when { text-decoration-line: line-through; }
+/* Who receives: the name people know and the domain that was checked. */
+.party { display: grid; gap: var(--space-3xs); justify-items: start; }
+.party__name { font-weight: var(--weight-medium); }
+.party__domain { font-size: var(--text-sm); color: var(--color-muted); }
+
+/* Asked for beside given. */
+.rights { justify-self: stretch; max-width: 30rem; border-top: var(--rule-hair) solid var(--color-rule); }
+.rights li { display: flex; justify-content: space-between; gap: var(--space-2xl); padding-block: var(--space-sm); border-bottom: var(--rule-hair) solid var(--color-rule); }
+.rights li[data-refused] { color: var(--color-muted); }
+.rights li[data-refused] .rights__name { text-decoration-line: line-through; }
+
+/* What was agreed beside what is asked now, one term to a row. With three value columns it sets what the owner allowed beside what the site permits and what holds. */
+.cmp { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.cmp th, .cmp td { padding: var(--space-sm) 0 var(--space-sm) var(--space-lg); border-bottom: var(--rule-hair) solid var(--color-rule); font-weight: var(--weight-body); text-align: end; vertical-align: baseline; }
+.cmp tbody th { padding-inline-start: 0; text-align: start; overflow-wrap: break-word; hyphens: auto; }
+.cmp thead th { font-size: var(--text-sm); color: var(--color-muted); }
+.cmp:not(.cmp--three) [data-changed] td:nth-child(2) { color: var(--color-muted); text-decoration-line: line-through; }
+.cmp:not(.cmp--three) [data-changed] td:last-child, .cmp td[data-differs] { color: var(--color-accent); font-weight: var(--weight-strong); }
+.cmp td[data-absent] { color: var(--color-muted); }
+.cmp--sum tbody tr:last-child > * { border-bottom-color: var(--color-ink); font-size: var(--text-lg); }
+.pairs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-xl) var(--space-2xl); }
+.pairs section { display: grid; gap: var(--space-xs); align-content: start; }
+.pairs .facts > div { grid-template-columns: minmax(0, 1fr); }
+.links h2, .pairs h2 { margin-block-end: var(--space-sm); font-size: var(--text-title); }
+
+/* Connections: a switch, the name the service knows, its state, the way to end it. */
+.links ul { border-top: var(--rule-hair) solid var(--color-rule); }
+.links li { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 3fr) minmax(0, 3fr) auto; align-items: center; gap: 0 var(--space-md); padding-block: var(--space-2xs); border-bottom: var(--rule-hair) solid var(--color-rule); }
+.links__state { font-size: var(--text-sm); color: var(--color-muted); }
+.links__note { grid-column: 1 / -1; max-width: 60ch; padding-block-end: var(--space-xs); font-size: var(--text-sm); color: var(--color-muted); }
+.links__acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm) var(--space-lg); margin-block-start: var(--space-lg); }
+.links__done { min-height: 1.6em; margin-block-start: var(--space-sm); font-size: var(--text-sm); color: var(--color-muted); }
+
+/* A table for work: sorted by its heads, a row can be chosen and can open. On a phone each row becomes a short record with its labels repeated. */
+.table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.table caption { padding-block-end: var(--space-sm); font-size: var(--text-sm); color: var(--color-muted); text-align: start; }
+.table th, .table td { padding: var(--space-sm) var(--space-lg) var(--space-sm) 0; border-bottom: var(--rule-hair) solid var(--color-rule); font-weight: inherit; text-align: start; vertical-align: middle; }
+.table :is(th, td):last-child { padding-inline-end: 0; }
+.table thead th { padding-block: 0; font-size: var(--text-sm); color: var(--color-muted); white-space: nowrap; vertical-align: bottom; }
+.table tbody th { font-weight: var(--weight-medium); }
+.table :is(th, td)[data-num] { text-align: end; }
+.table tbody tr:is(:hover, [data-hovered]), .table tbody tr[data-selected] { background: var(--color-paper-2); }
+.table tfoot :is(th, td) { border-bottom-color: var(--color-ink); font-weight: var(--weight-strong); }
+.table__sort { display: inline-flex; align-items: center; gap: var(--space-2xs); min-height: var(--target); padding: 0; border: 0; background: none; cursor: pointer; }
+.table__sort .icon { opacity: 0.35; transition: transform var(--dur-short) var(--ease-out); }
+.table__sort:is(:hover, [data-hovered]), th[aria-sort] .table__sort { color: var(--color-ink); }
+th[aria-sort] .table__sort { font-weight: var(--weight-medium); }
+th[aria-sort] .table__sort .icon { opacity: 1; }
+th[aria-sort="descending"] .table__sort .icon { transform: rotate(180deg); }
+.table__detail > td { padding-block: var(--space-xs) var(--space-lg); }
+.table__detail .facts { max-width: 40rem; }
+.table__state > td { padding-block: var(--space-xl); }
+.table[aria-busy="true"] tbody { color: var(--color-muted); }
+@media (max-width: 40rem) {
+  .facts > div { grid-template-columns: minmax(0, 1fr); }
+  /* Two amounts and a name share a phone's width: the total keeps the size of the rows and is told apart by its weight. */
+  .cmp th, .cmp td { padding-inline-start: var(--space-sm); }
+  .cmp--sum tbody tr:last-child > * { font-size: inherit; font-weight: var(--weight-strong); }
+  .table--stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .table--stack, .table--stack :is(tbody, tfoot, tr, th, td) { display: block; }
+  .table--stack tr { padding-block: var(--space-sm); border-bottom: var(--rule-hair) solid var(--color-rule); }
+  .table--stack :is(tbody, tfoot) :is(th, td) { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: var(--space-md); align-items: center; padding: var(--space-3xs) 0; border: 0; text-align: start; }
+  .table--stack :is(th, td)[data-label]::before { content: attr(data-label); font-size: var(--text-sm); font-weight: var(--weight-body); color: var(--color-muted); }
+  .table--stack :is(.table__detail, .table__state) > td { display: block; }
+}
+@media (max-width: 56rem) {
+  .links li { grid-template-columns: minmax(0, 1fr) auto; }
+  .pairs { grid-template-columns: minmax(0, 1fr); }
+}

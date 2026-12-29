@@ -1,0 +1,6 @@
+/* The mark is a ring closed by a bolt: a pact, latched. The wordmark is the name in Onest 600, the mark before it. */
+.wordmark { display: inline-flex; align-items: center; gap: 0.4em; font-size: var(--text-lg); font-weight: var(--weight-strong); letter-spacing: var(--tracking-display); line-height: 1; text-decoration: none; white-space: nowrap; }
+.mark { flex: none; width: 1.3em; height: 1.3em; fill: none; stroke: currentColor; stroke-width: 3; }
+.mark__bolt { stroke: var(--color-accent); }
+/* One ink only: print, an engraving, a host that allows a single colour. */
+.mark--mono .mark__bolt { stroke: currentColor; }

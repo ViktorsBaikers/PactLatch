@@ -1,0 +1,8 @@
+---
+// One icon of design/components/icons.svg. It is decoration: the control it sits in carries the name.
+interface Props {
+  name: string;
+}
+---
+
+<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href={`#i-${Astro.props.name}`}></use></svg>

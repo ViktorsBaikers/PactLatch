@@ -1,0 +1,37 @@
+/* What opens over the page. The page fades towards paper, the dialog is a sheet with an ink edge; on a phone it rises from the foot. */
+.scrim { position: fixed; inset: 0; z-index: var(--z-overlay); display: grid; place-items: center; padding: var(--gutter); background: color-mix(in oklch, var(--color-paper) 82%, transparent); }
+.scrim[data-entering] { animation: fade var(--dur-short) linear; }
+.modal { width: min(100%, 34rem); max-height: 100%; overflow: auto; border: var(--rule-hair) solid var(--color-ink); background: var(--color-paper); }
+.modal[data-entering] { animation: rise var(--dur-short) var(--ease-out); }
+.dialog { display: grid; gap: var(--space-lg); padding: var(--space-xl); outline: none; }
+.dialog__title { font-size: var(--text-title); }
+.dialog__acts { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
+/* What an action ends, listed before it is taken. */
+.conseq { border-top: var(--rule-hair) solid var(--color-rule); }
+.conseq li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--space-lg); padding-block: var(--space-xs); border-bottom: var(--rule-hair) solid var(--color-rule); font-size: var(--text-sm); }
+@keyframes fade { from { opacity: 0; } }
+@media (max-width: 40rem) {
+  .scrim { place-items: end stretch; padding: 0; }
+  .modal { width: 100%; border-inline: 0; border-bottom: 0; }
+  .dialog { padding: var(--space-lg) var(--gutter) var(--space-xl); }
+  .dialog__acts .btn { flex: 1 1 100%; }
+}
+
+.popover { min-width: var(--trigger-width, 12rem); max-height: inherit; overflow: auto; border: var(--rule-hair) solid var(--color-ink); background: var(--color-paper); }
+.popover[data-entering] { animation: fade var(--dur-micro) linear; }
+.listbox { outline: none; }
+.option { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); min-height: var(--target); padding: 0 var(--space-sm); font-size: var(--text-sm); cursor: pointer; outline: none; }
+.option:is([data-focused], [data-hovered]) { background: var(--color-paper-2); }
+.option[data-selected] { font-weight: var(--weight-strong); }
+.option[data-focus-visible] { outline: var(--rule-strong) solid var(--color-focus); outline-offset: -2px; }
+.option[data-disabled] { color: var(--color-muted); cursor: not-allowed; }
+.option .icon { visibility: hidden; }
+.option[data-selected] .icon { visibility: visible; }
+
+/* Evidence is one press away and never in the way: the source, its time, what was checked, the record as it was received. */
+.evidence summary { display: inline-flex; align-items: center; gap: var(--space-2xs); min-height: var(--target); font-size: var(--text-sm); font-weight: var(--weight-medium); text-decoration: underline 1px; text-underline-offset: 0.3em; cursor: pointer; list-style: none; }
+.evidence summary::-webkit-details-marker { display: none; }
+.evidence summary .icon { transition: transform var(--dur-short) var(--ease-out); }
+.evidence[open] summary .icon { transform: rotate(180deg); }
+.evidence__body { display: grid; gap: var(--space-md); padding-block: var(--space-xs) var(--space-lg); }
+.codeblock { margin: 0; padding: var(--space-md); overflow-x: auto; background: var(--color-paper-2); font-family: var(--font-outlier); font-size: var(--text-sm); line-height: 1.5; tab-size: 2; }

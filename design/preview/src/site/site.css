@@ -54,7 +54,7 @@ html:not(.js) .search__field { display: none; }
 .ledger__obj { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-lg); justify-items: start; min-width: 0; }
 .ledger__obj > :is(.facts, .table, .cmp, .history, .rights, .sample, .filter, .form, .axes, [aria-busy]), .ledger__obj .work__out { justify-self: stretch; }
 /* The name of a row is one line: the other columns give way to it. */
-@media (min-width: 40.01rem) { .ledger__obj .table td a { white-space: nowrap; } }
+@media (min-width: 40.01rem) { .ledger__obj .table :is(th, td) a { white-space: nowrap; } }
 /* A ledger is read, not scanned: its rows stand further apart than the rows of a table someone works in. */
 @media (min-width: 40.01rem) { .ledger__obj :is(.table tbody :is(th, td), .facts > div) { padding-block: calc(var(--space-md) + var(--space-2xs)); } }
 /* A control built on a native input shows focus around its whole label. */

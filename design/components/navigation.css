@@ -29,7 +29,8 @@
 .env { display: inline-flex; align-items: center; justify-self: start; padding: var(--space-2xs) var(--space-sm); border: var(--rule-hair) dashed var(--color-ink); font-size: var(--text-xs); font-weight: var(--weight-medium); }
 .env[data-env="production"] { border-style: solid; }
 
-.crumbs ol { display: flex; flex-wrap: wrap; gap: 0 var(--space-xs); font-size: var(--text-sm); color: var(--color-muted); }
+.crumbs ol { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-xs); font-size: var(--text-sm); color: var(--color-muted); }
+.crumbs li { display: inline-flex; align-items: center; min-height: var(--target); }
 .crumbs li + li::before { content: "/"; margin-inline-end: var(--space-xs); }
 .crumbs a { display: inline-flex; align-items: center; min-height: var(--target); }
 .crumbs [aria-current] { color: var(--color-ink); }

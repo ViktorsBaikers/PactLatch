@@ -66,7 +66,7 @@
 .table caption { padding-block-end: var(--space-sm); font-size: var(--text-sm); color: var(--color-muted); text-align: start; }
 .table th, .table td { padding: var(--space-sm) var(--space-lg) var(--space-sm) 0; border-bottom: var(--rule-hair) solid var(--color-rule); font-weight: inherit; text-align: start; vertical-align: middle; }
 .table :is(th, td):last-child { padding-inline-end: 0; }
-.table thead th { padding-block: 0; font-size: var(--text-sm); color: var(--color-muted); white-space: nowrap; vertical-align: bottom; }
+.table thead th { padding-block: 0; font-size: var(--text-sm); color: var(--color-muted); white-space: nowrap; height: var(--target); vertical-align: middle; }
 .table tbody th { font-weight: var(--weight-medium); }
 .table :is(th, td)[data-num] { text-align: end; }
 .table tbody tr:is(:hover, [data-hovered]), .table tbody tr[data-selected] { background: var(--color-paper-2); }
@@ -90,6 +90,7 @@ th[aria-sort="descending"] .table__sort .icon { transform: rotate(180deg); }
   .table--stack, .table--stack :is(tbody, tfoot, tr, th, td) { display: block; }
   .table--stack tr { padding-block: var(--space-sm); border-bottom: var(--rule-hair) solid var(--color-rule); }
   .table--stack :is(tbody, tfoot) :is(th, td) { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: var(--space-md); align-items: center; padding: var(--space-3xs) 0; border: 0; text-align: start; }
+  .table--stack :is(th, td)[data-num] { text-align: start; }
   .table--stack :is(th, td)[data-label]::before { content: attr(data-label); font-size: var(--text-sm); font-weight: var(--weight-body); color: var(--color-muted); }
   .table--stack :is(.table__detail, .table__state) > td { display: block; }
 }

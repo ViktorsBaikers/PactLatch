@@ -1,13 +1,17 @@
 ---
-// One component on the components page: its name beside its specimens.
+// One component on the components page: its name and its class beside its specimens.
 interface Props {
   id: string;
   name: string;
+  cls?: string;
 }
-const { id, name } = Astro.props;
+const { id, name, cls } = Astro.props;
 ---
 
 <article class="spec" id={id}>
-  <h3 lang="en">{name}</h3>
+  <header class="spec__head">
+    <h3 lang="en">{name}</h3>
+    {cls && <p class="note code" lang="en">{cls}</p>}
+  </header>
   <div class="spec__stage"><slot /></div>
 </article>

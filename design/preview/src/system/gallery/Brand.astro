@@ -41,7 +41,7 @@ const ICONS = ['check', 'minus', 'plus', 'close', 'chevron', 'sort', 'search', '
 
   <section class="group" id="mark">
     <h2>{w.mark}</h2>
-    <Spec id="mark-forms" name="Mark">
+    <Spec id="mark-forms" name="Mark" cls=".mark">
       <p class="note">{w.markSay}</p>
       <div class="brand__row">
         <State name={w.paper}><span class="brand__big"><Mark label={c.brand} /></span></State>
@@ -49,12 +49,12 @@ const ICONS = ['check', 'minus', 'plus', 'close', 'chevron', 'sort', 'search', '
         <State name={w.oneInk}><span class="brand__big"><Mark label={c.brand} mono /></span></State>
       </div>
     </Spec>
-    <Spec id="mark-sizes" name="Favicon">
+    <Spec id="mark-sizes" name="Favicon" cls="favicon.svg">
       <div class="brand__row">
         {[16, 24, 32, 48, 64].map((size) => <State name={`${size}`}><img src={favicon} width={size} height={size} alt="" /></State>)}
       </div>
     </Spec>
-    <Spec id="wordmark" name="Wordmark">
+    <Spec id="wordmark" name="Wordmark" cls=".wordmark">
       <p class="note">{w.wordmarkSay}</p>
       <div class="brand__row">
         <p class="wordmark" style="font-size:var(--text-section)"><Mark />{c.brand}</p>
@@ -62,11 +62,11 @@ const ICONS = ['check', 'minus', 'plus', 'close', 'chevron', 'sort', 'search', '
       </div>
       <State name={w.file}><img class="brand__file" src={lockup} width="160" height="40" alt={c.brand} /></State>
     </Spec>
-    <Spec id="seal" name="Seal">
+    <Spec id="seal" name="Seal" cls=".seal">
       <p class="note">{w.sealSay}</p>
       <div class="brand__seal"><Seal id="brand-seal" bands={brandBands} /></div>
     </Spec>
-    <Spec id="social" name="Social image">
+    <Spec id="social" name="Social image" cls="/system/social/">
       <p class="note">{w.socialSay}</p>
       <div class="brand__card"><Social id="social-seal" /></div>
     </Spec>
@@ -74,9 +74,9 @@ const ICONS = ['check', 'minus', 'plus', 'close', 'chevron', 'sort', 'search', '
 
   <section class="group" id="colour">
     <h2>{w.colour}</h2>
-    <Spec id="inks" name="Inks">
+    <Spec id="inks" name="Inks" cls="--color-*">
       <p class="note">{w.colourSay}</p>
-      <table class="table table--stack" role="table">
+      <table class="table table--stack brand__inks" role="table">
         <thead role="rowgroup">
           <tr role="row"><th role="columnheader" scope="col">{w.token}</th><td role="cell"></td><th role="columnheader" scope="col">{w.day}</th><th role="columnheader" scope="col">{w.night}</th><th role="columnheader" scope="col">{w.use}</th></tr>
         </thead>
@@ -99,19 +99,19 @@ const ICONS = ['check', 'minus', 'plus', 'close', 'chevron', 'sort', 'search', '
 
   <section class="group" id="type">
     <h2>{w.type}</h2>
-    <Spec id="scale" name="Onest">
+    <Spec id="scale" name="Onest" cls="--text-*">
       <div class="brand__type">
         {SCALE.map((step) => <div><span class="note code">--text-{step}</span><span style={`font-size:var(--text-${step});line-height:1.1;font-weight:${['display', 'section', 'name', 'title'].includes(step) ? 'var(--weight-display)' : 'inherit'};letter-spacing:${['display', 'section', 'name', 'title'].includes(step) ? 'var(--tracking-display)' : 'normal'}`}>{w.sample}</span></div>)}
       </div>
     </Spec>
-    <Spec id="mono" name="Sometype Mono">
+    <Spec id="mono" name="Sometype Mono" cls="--font-outlier">
       <p class="code" style="font-size:var(--text-name)">{w.mono}</p>
     </Spec>
   </section>
 
   <section class="group" id="icons">
     <h2>{w.icons}</h2>
-    <Spec id="icon-set" name="Icons">
+    <Spec id="icon-set" name="Icons" cls=".icon">
       <p class="note">{w.iconsSay}</p>
       <div class="brand__icons">{ICONS.map((name) => <State name={name}><Icon name={name} /></State>)}</div>
     </Spec>

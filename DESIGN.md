@@ -26,7 +26,7 @@ A ring closed by a bolt. On a 32 unit square: a circle of radius 11 around the c
 | File | Use |
 |---|---|
 | [`mark.svg`](design/brand/mark.svg) | On paper, in day inks |
-| [`mark-reversed.svg`](design/brand/mark-reversed.svg) | On ink or night blue |
+| [`mark-reversed.svg`](design/brand/mark-reversed.svg) | On night blue, the dark theme: ivory ring, brass bolt. On a band of ink inside a day page the mark is one ink, the paper colour |
 | [`mark-mono.svg`](design/brand/mark-mono.svg) | One ink, `currentColor`: print, embossing, a host that allows one colour |
 | [`favicon.svg`](design/brand/favicon.svg) | Stroke 4 so the opening survives at 16 px; it follows the system colour scheme by itself |
 | [`lockup.svg`](design/brand/lockup.svg) | Mark and wordmark as one file, with its own copy of the face |
@@ -243,6 +243,7 @@ Each is specified, with its classes, variants, states and accessibility contract
 | Family | Components | File |
 |---|---|---|
 | Brand | Wordmark, mark | `brand.css` |
+| Base | Type, focus ring, container, code, icon, skip link | `base.css` |
 | Actions | Button (primary, plain, final, compact, icon), text action, quiet action, decision | `actions.css`, `documents.css` |
 | Fields | Text field, text area, select, code field, filter | `forms.css` |
 | Choices | Checkbox, radio, switch, view switch | `forms.css` |

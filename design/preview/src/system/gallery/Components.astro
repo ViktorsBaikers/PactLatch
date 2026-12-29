@@ -57,7 +57,7 @@ Confirmed at 1 of 3. Nothing is repeated by checking again:
 
   <section class="group" id="actions">
     <h2 lang="en">Actions</h2>
-    <Spec id="button-primary" name="Primary button">
+    <Spec id="button-primary" name="Primary button" cls=".btn.btn--primary">
       <div class="states">
         <State name="Rest"><button type="button" class="btn btn--primary">{c.hero.register}</button></State>
         <State name="Hover"><button type="button" class="btn btn--primary" {...held.hover}>{c.hero.register}</button></State>
@@ -67,7 +67,7 @@ Confirmed at 1 of 3. Nothing is repeated by checking again:
         <State name="Disabled"><button type="button" class="btn btn--primary" disabled>{c.hero.register}</button></State>
       </div>
     </Spec>
-    <Spec id="button" name="Button">
+    <Spec id="button" name="Button" cls=".btn">
       <div class="states">
         <State name="Rest"><button type="button" class="btn">{c.hero.signin}</button></State>
         <State name="Hover"><button type="button" class="btn" {...held.hover}>{c.hero.signin}</button></State>
@@ -80,14 +80,14 @@ Confirmed at 1 of 3. Nothing is repeated by checking again:
         </State>
       </div>
     </Spec>
-    <Spec id="button-ink" name="Final button">
+    <Spec id="button-ink" name="Final button" cls=".btn.btn--ink">
       <div class="states">
         <State name="Rest"><button type="button" class="btn btn--ink">{c.access.all}</button></State>
         <State name="Hover"><button type="button" class="btn btn--ink" {...held.hover}>{c.access.all}</button></State>
         <State name="Disabled"><button type="button" class="btn btn--ink" disabled>{c.access.all}</button></State>
       </div>
     </Spec>
-    <Spec id="text-action" name="Text action">
+    <Spec id="text-action" name="Text action" cls=".btn--text, .quiet">
       <div class="states">
         <State name="Link"><a class="btn--text" href={href(locale, 'approval')}>{c.hero.demo}</a></State>
         <State name="Link, hover"><a class="btn--text" href={href(locale, 'approval')} {...held.hover}>{c.hero.demo}</a></State>
@@ -97,7 +97,7 @@ Confirmed at 1 of 3. Nothing is repeated by checking again:
         <State name="Copy"><CopyButton client:load locale={locale} text={agent.id} /></State>
       </div>
     </Spec>
-    <Spec id="decision" name="Decision">
+    <Spec id="decision" name="Decision" cls=".choices">
       <div class="choices">
         <div class="choice">
           <button type="button" class="btn btn--primary">{say(c.actions.approve, { now: money(NOW.total, locale) })}</button>
@@ -113,7 +113,7 @@ Confirmed at 1 of 3. Nothing is repeated by checking again:
 
   <section class="group" id="fields">
     <h2 lang="en">Fields</h2>
-    <Spec id="input" name="Text field">
+    <Spec id="input" name="Text field" cls=".field, .input">
       <div class="states states--wide">
         <State name="Rest">
           <label class="field"><span class="field__label">{w.name.label}</span><input class="input" type="text" autocomplete="off" /><span class="field__hint">{w.name.hint}</span></label>
@@ -145,13 +145,13 @@ Confirmed at 1 of 3. Nothing is repeated by checking again:
         </State>
       </div>
     </Spec>
-    <Spec id="textarea" name="Text area">
+    <Spec id="textarea" name="Text area" cls="textarea.input">
       <label class="field lib__measure"><span class="field__label">{w.purpose.label}</span><textarea class="input" rows="3">{w.purpose.value}</textarea></label>
     </Spec>
-    <Spec id="field-live" name="Field and select, live">
+    <Spec id="field-live" name="Field and select, live" cls=".field, button.input">
       <LiveFields client:load locale={locale} />
     </Spec>
-    <Spec id="filter" name="Filter">
+    <Spec id="filter" name="Filter" cls=".filter">
       <form class="filter" role="search" onsubmit="return false">
         <label class="field"><span class="field__label">{w.search.label}</span><input class="input" type="search" placeholder={w.search.placeholder} /></label>
         <label class="field">
@@ -169,7 +169,7 @@ Confirmed at 1 of 3. Nothing is repeated by checking again:
 
   <section class="group" id="choices">
     <h2 lang="en">Choices</h2>
-    <Spec id="check" name="Checkbox">
+    <Spec id="check" name="Checkbox" cls=".check">
       <div class="states">
         <State name="Off"><span class="check"><span class="check__box"><Icon name="check" /></span>{c.rights.publish}</span></State>
         <State name="On"><span class="check" data-selected><span class="check__box"><Icon name="check" /></span>{c.rights.read}</span></State>
@@ -180,7 +180,7 @@ Confirmed at 1 of 3. Nothing is repeated by checking again:
         <State name="Disabled"><span class="check" data-selected data-disabled><span class="check__box"><Icon name="check" /></span>{c.rights.read}</span></State>
       </div>
     </Spec>
-    <Spec id="radio" name="Radio">
+    <Spec id="radio" name="Radio" cls=".radio">
       <div class="states">
         <State name="Off"><span class="radio"><span class="radio__ring"></span>{w.ownerKind.org}</span></State>
         <State name="On"><span class="radio" data-selected><span class="radio__ring"></span>{w.ownerKind.personal}</span></State>
@@ -188,7 +188,7 @@ Confirmed at 1 of 3. Nothing is repeated by checking again:
         <State name="Disabled"><span class="radio" data-disabled><span class="radio__ring"></span>{w.ownerKind.org}</span></State>
       </div>
     </Spec>
-    <Spec id="latch" name="Switch">
+    <Spec id="latch" name="Switch" cls=".latch">
       <div class="states">
         <State name="Off"><span class="latch"><span class="latch__track"></span>{c.access.off}</span></State>
         <State name="On"><span class="latch" data-selected><span class="latch__track"></span>{c.access.on}</span></State>
@@ -197,7 +197,7 @@ Confirmed at 1 of 3. Nothing is repeated by checking again:
         <State name="Disabled"><span class="latch" data-disabled><span class="latch__track"></span>{c.states.revoked}</span></State>
       </div>
     </Spec>
-    <Spec id="view" name="View switch">
+    <Spec id="view" name="View switch" cls=".who">
       <div class="who">
         <span class="who__label">{c.view.label}</span>
         <span class="who__opt" data-selected>Alex</span>
@@ -206,14 +206,14 @@ Confirmed at 1 of 3. Nothing is repeated by checking again:
         <span class="who__opt" {...held.focus}>{SITES.shop.name}</span>
       </div>
     </Spec>
-    <Spec id="choices-live" name="Choices, live">
+    <Spec id="choices-live" name="Choices, live" cls=".options">
       <LiveChoices client:load locale={locale} />
     </Spec>
   </section>
 
   <section class="group" id="values">
     <h2 lang="en">Values</h2>
-    <Spec id="status" name="Status">
+    <Spec id="status" name="Status" cls=".status">
       <div class="states">
         <State name="Held"><Status tone="held">{c.signs.owner}</Status></State>
         <State name="Lit"><Status tone="lit">{c.states.active}</Status></State>
@@ -223,7 +223,7 @@ Confirmed at 1 of 3. Nothing is repeated by checking again:
         <State name="Alert"><Status tone="alert">{w.statuses.conflict}</Status></State>
       </div>
     </Spec>
-    <Spec id="amount" name="Amount">
+    <Spec id="amount" name="Amount" cls=".amount">
       <div class="states">
         <State name="Plain"><span class="amount">{money(NOW.fare, locale)}</span></State>
         <State name="Was and now">
@@ -232,14 +232,14 @@ Confirmed at 1 of 3. Nothing is repeated by checking again:
         <State name="Difference"><span class="amount amount--delta">{money(NOW.total - AGREED.total, locale, true)}</span></State>
       </div>
     </Spec>
-    <Spec id="deadline" name="Deadline">
+    <Spec id="deadline" name="Deadline" cls=".deadline">
       <div class="states">
         <State name="Ahead"><span class="deadline">{c.labels.decideBy} <span class="when">{c.times.decideBy}</span></span></State>
         <State name="Due"><span class="deadline" data-state="due">{c.labels.decideBy} <span class="when">{c.times.decideBy}</span> <span class="deadline__left">{w.left}</span></span></State>
         <State name="Past"><span class="deadline" data-state="past"><span class="when">{c.times.decideBy}</span> <span class="deadline__left">{w.past}</span></span></State>
       </div>
     </Spec>
-    <Spec id="party" name="Recipient">
+    <Spec id="party" name="Recipient" cls=".party">
       <div class="states">
         <State name="Confirmed">
           <span class="party"><span class="party__name">{airline.name}</span><span class="party__domain code">{airline.domain}</span><Status tone="held">{w.domainOk}</Status></span>
@@ -249,14 +249,14 @@ Confirmed at 1 of 3. Nothing is repeated by checking again:
         </State>
       </div>
     </Spec>
-    <Spec id="ident" name="Identifier">
+    <Spec id="ident" name="Identifier" cls=".ident">
       <span class="ident"><span class="code">{agent.id}</span><CopyButton client:load locale={locale} text={agent.id} /></span>
     </Spec>
   </section>
 
   <section class="group" id="comparison">
     <h2 lang="en">Comparison</h2>
-    <Spec id="rights" name="Asked and given">
+    <Spec id="rights" name="Asked and given" cls=".rights">
       <ul class="rights">
         {
           forum.requested.map((right) => (
@@ -268,7 +268,7 @@ Confirmed at 1 of 3. Nothing is repeated by checking again:
         }
       </ul>
     </Spec>
-    <Spec id="cmp" name="Agreed and now">
+    <Spec id="cmp" name="Agreed and now" cls=".cmp.cmp--sum">
       <table class="cmp cmp--sum lib__measure">
         <thead><tr><td></td><th scope="col">{c.labels.agreed}</th><th scope="col">{c.labels.now}</th></tr></thead>
         <tbody>
@@ -278,7 +278,7 @@ Confirmed at 1 of 3. Nothing is repeated by checking again:
         </tbody>
       </table>
     </Spec>
-    <Spec id="cmp-three" name="Three sides">
+    <Spec id="cmp-three" name="Three sides" cls=".cmp.cmp--three">
       <table class="cmp cmp--three">
         <thead><tr><th scope="col"><span class="visually-hidden">{w.three.right}</span></th><th scope="col">{w.three.owner}</th><th scope="col">{w.three.site}</th><th scope="col">{w.three.now}</th></tr></thead>
         <tbody>
@@ -293,10 +293,10 @@ Confirmed at 1 of 3. Nothing is repeated by checking again:
 
   <section class="group" id="tables">
     <h2 lang="en">Tables</h2>
-    <Spec id="table" name="Work table, live">
+    <Spec id="table" name="Work table, live" cls=".table.table--stack">
       <LiveTable client:load locale={locale} />
     </Spec>
-    <Spec id="table-loading" name="Loading">
+    <Spec id="table-loading" name="Loading" cls=".skeleton">
       <table class="table" aria-busy="true">
         <caption>{w.table.loading}</caption>
         <thead><tr><th scope="col">{w.table.service}</th><th scope="col">{w.table.knownAs}</th><th scope="col">{c.fields.status}</th></tr></thead>
@@ -305,14 +305,14 @@ Confirmed at 1 of 3. Nothing is repeated by checking again:
         </tbody>
       </table>
     </Spec>
-    <Spec id="table-empty" name="Empty">
+    <Spec id="table-empty" name="Empty" cls=".empty">
       <div class="empty">
         <h4>{w.table.emptyTitle}</h4>
         <p>{w.table.emptyText}</p>
         <button type="button" class="btn btn--primary">{w.table.emptyAct}</button>
       </div>
     </Spec>
-    <Spec id="table-failed" name="Failed">
+    <Spec id="table-failed" name="Failed" cls=".notice">
       <div class="notice" data-tone="alert">
         <Icon name="alert" />
         <div class="notice__body"><p class="notice__title">{w.table.failed}</p><button type="button" class="quiet">{w.table.retry}</button></div>
@@ -322,7 +322,7 @@ Confirmed at 1 of 3. Nothing is repeated by checking again:
 
   <section class="group" id="messages">
     <h2 lang="en">Messages</h2>
-    <Spec id="notice" name="Notice">
+    <Spec id="notice" name="Notice" cls=".notice">
       <div class="notice">
         <Icon name="info" />
         <div class="notice__body"><p class="notice__title">{c.notice.noCharge}</p><p>{c.notice.needDecision}</p></div>
@@ -332,20 +332,20 @@ Confirmed at 1 of 3. Nothing is repeated by checking again:
         <div class="notice__body"><p class="notice__title">{w.alert.title}</p><p>{w.alert.text}</p></div>
       </div>
     </Spec>
-    <Spec id="toast" name="Toast">
+    <Spec id="toast" name="Toast" cls=".toast">
       <div class="toast lib__toast">{w.toast}<button type="button" class="quiet">{w.undo}</button></div>
     </Spec>
-    <Spec id="dialog" name="Confirmation, live">
+    <Spec id="dialog" name="Confirmation, live" cls=".dialog">
       <LiveDialog client:load locale={locale} />
     </Spec>
-    <Spec id="sim" name="Simulation mark">
+    <Spec id="sim" name="Simulation mark" cls=".sim">
       <p class="sim">{say(c.simNote, { agent: agent.name, owner: 'Alex' })}</p>
     </Spec>
   </section>
 
   <section class="group" id="navigation">
     <h2 lang="en">Navigation</h2>
-    <Spec id="console" name="Work screen">
+    <Spec id="console" name="Work screen" cls=".console">
       <div class="console">
         <div class="console__side">
           <span class="env" data-env="test">{w.env.test}</span>
@@ -377,12 +377,12 @@ Confirmed at 1 of 3. Nothing is repeated by checking again:
         </div>
       </div>
     </Spec>
-    <Spec id="steps" name="Steps">
+    <Spec id="steps" name="Steps" cls=".steps">
       <ol class="steps" aria-label={w.steps.label}>
         {w.steps.list.map((step, n) => <li data-done={n < 1 ? '' : undefined} aria-current={n === 1 ? 'step' : undefined}>{step}</li>)}
       </ol>
     </Spec>
-    <Spec id="env" name="Environment">
+    <Spec id="env" name="Environment" cls=".env">
       <div class="states">
         <State name="Test"><span class="env" data-env="test">{w.env.test}</span></State>
         <State name="Production"><span class="env" data-env="production">{w.env.production}</span></State>
@@ -392,7 +392,7 @@ Confirmed at 1 of 3. Nothing is repeated by checking again:
 
   <section class="group" id="documents">
     <h2 lang="en">Documents</h2>
-    <Spec id="receipt" name="Receipt">
+    <Spec id="receipt" name="Receipt" cls=".receipt">
       <div class="receipt">
         <header class="doc__head"><h4>{w.receipt.title}</h4><p>{w.receipt.issued}</p></header>
         <section class="receipt__part">
@@ -427,12 +427,12 @@ Confirmed at 1 of 3. Nothing is repeated by checking again:
         </div>
       </div>
     </Spec>
-    <Spec id="history" name="History">
+    <Spec id="history" name="History" cls=".history">
       <ol class="history lib__measure">
         {w.history.map((step) => <li><time>{step.time}</time><div class="history__what"><span class="history__who">{step.who}</span><span>{step.what}</span></div></li>)}
       </ol>
     </Spec>
-    <Spec id="evidence" name="Evidence">
+    <Spec id="evidence" name="Evidence" cls=".evidence">
       <details class="evidence">
         <summary>{w.evidence.open}<Icon name="chevron" /></summary>
         <div class="evidence__body lib__measure">
@@ -446,7 +446,7 @@ Confirmed at 1 of 3. Nothing is repeated by checking again:
         </div>
       </details>
     </Spec>
-    <Spec id="notes" name="Notifications">
+    <Spec id="notes" name="Notifications" cls=".notes">
       <ul class="notes lib__measure">
         {
           w.notes.list.map((note, n) => (
@@ -459,7 +459,7 @@ Confirmed at 1 of 3. Nothing is repeated by checking again:
         }
       </ul>
     </Spec>
-    <Spec id="device" name="Device code">
+    <Spec id="device" name="Device code" cls=".device">
       <div class="device">
         <p>{w.device.say} <span class="code">pactlatch.example/device</span></p>
         <p class="device__code code">WDJB MJHT</p>
@@ -471,7 +471,7 @@ Confirmed at 1 of 3. Nothing is repeated by checking again:
 
   <section class="group" id="policy">
     <h2 lang="en">Policy</h2>
-    <Spec id="rules" name="Rules">
+    <Spec id="rules" name="Rules" cls=".policy">
       <div class="policy">
         <p class="note">{w.policy.version}</p>
         <div>
@@ -491,7 +491,7 @@ Confirmed at 1 of 3. Nothing is repeated by checking again:
         <div class="acts"><button type="button" class="btn"><Icon name="plus" />{w.policy.add}</button></div>
       </div>
     </Spec>
-    <Spec id="simulation" name="Simulation">
+    <Spec id="simulation" name="Simulation" cls=".notice, .table">
       <div class="policy">
         <div class="notice">
           <Icon name="info" />
@@ -513,7 +513,7 @@ Confirmed at 1 of 3. Nothing is repeated by checking again:
 
   <section class="group" id="embedded">
     <h2 lang="en">Embedded</h2>
-    <Spec id="embed" name="Sign-in buttons">
+    <Spec id="embed" name="Sign-in buttons" cls=".pl-embed">
       <div class="lib__host">
         <p class="lib__hostname">{w.embed.host}</p>
         <label>{w.embed.hostField} <input type="email" autocomplete="off" /></label>
@@ -525,7 +525,7 @@ Confirmed at 1 of 3. Nothing is repeated by checking again:
         </div>
       </div>
     </Spec>
-    <Spec id="embed-line" name="Status line">
+    <Spec id="embed-line" name="Status line" cls=".pl-embed--line">
       <div class="states">
         <State name="Active"><span class="pl-embed pl-embed--line"><Mark /><span>{agent.name}</span><span class="code">{forum.link}</span><Status tone="lit">{c.states.active}</Status></span></State>
         <State name="Paused"><span class="pl-embed pl-embed--line"><Mark /><span>{agent.name}</span><span class="code">{forum.link}</span><Status tone="open">{c.states.paused}</Status></span></State>
@@ -535,7 +535,7 @@ Confirmed at 1 of 3. Nothing is repeated by checking again:
 
   <section class="group" id="channels">
     <h2 lang="en">Channels</h2>
-    <Spec id="terminal" name="Terminal">
+    <Spec id="terminal" name="Terminal" cls=".codeblock">
       <pre class="codeblock" tabindex="0" lang="en">{terminal}</pre>
     </Spec>
   </section>

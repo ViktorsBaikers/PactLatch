@@ -16,6 +16,7 @@ svg { display: block; }
 [hidden] { display: none !important; }
 button, input, select, textarea { font: inherit; color: inherit; }
 .container { width: 100%; max-width: var(--container); margin-inline: auto; padding-inline: var(--gutter); }
+strong, b { font-weight: var(--weight-strong); }
 .code { font-family: var(--font-outlier); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .num { font-variant-numeric: tabular-nums; }
 /* An icon is drawn on a 24 unit square with one 1.5 unit line, square ends and no fill, like the mark. */

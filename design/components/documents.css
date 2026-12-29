@@ -25,7 +25,7 @@
 
 /* A policy is read as sentences: when this, then that. A draft never changes access; activating it is a decision of its own. */
 .policy { display: grid; gap: var(--space-lg); }
-.policy__rule { min-width: 0; margin: 0; border: 0; display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) minmax(0, 2fr) minmax(0, 3fr) auto; gap: var(--space-sm) var(--space-md); align-items: end; padding: var(--space-sm) 0; border-bottom: var(--rule-hair) solid var(--color-rule); }
+.policy__rule { min-width: 0; margin: 0; border: 0; display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 4fr) minmax(0, 2fr) minmax(0, 4fr) auto; gap: var(--space-sm) var(--space-md); align-items: end; padding: var(--space-sm) 0; border-bottom: var(--rule-hair) solid var(--color-rule); }
 .policy__rule:first-of-type { border-top: var(--rule-hair) solid var(--color-rule); }
 
 .notes { border-top: var(--rule-hair) solid var(--color-rule); }
@@ -37,7 +37,7 @@
 
 /* A code to carry to another device: large, grouped, with the time it has left and the address to type it at. */
 .device { display: grid; gap: var(--space-sm); justify-items: start; }
-.device__code { font-size: var(--text-name); line-height: 1.1; letter-spacing: 0.12em; }
+.device__code { font-size: var(--text-name); line-height: 1.1; word-spacing: 0.25em; }
 @media (max-width: 56rem) {
   .choice { grid-template-columns: minmax(0, 1fr); }
   .choice .btn { justify-self: start; }

@@ -34,4 +34,4 @@
 .evidence summary .icon { transition: transform var(--dur-short) var(--ease-out); }
 .evidence[open] summary .icon { transform: rotate(180deg); }
 .evidence__body { display: grid; gap: var(--space-md); padding-block: var(--space-xs) var(--space-lg); }
-.codeblock { margin: 0; padding: var(--space-md); overflow-x: auto; background: var(--color-paper-2); font-family: var(--font-outlier); font-size: var(--text-sm); line-height: 1.5; tab-size: 2; }
+.codeblock { max-width: 100%; margin: 0; padding: var(--space-md); overflow-x: auto; background: var(--color-paper-2); font-family: var(--font-outlier); font-size: var(--text-sm); line-height: 1.5; tab-size: 2; }

@@ -76,7 +76,7 @@ export function LiveFields({ locale }: { locale: Locale }) {
       <Select className="field" defaultSelectedKey="test">
         <Label className="field__label">{w.env.label}</Label>
         <Button className="input">
-          <SelectValue />
+          <SelectValue className="input__value" />
           <Icon name="chevron" />
         </Button>
         <Popover className="popover">

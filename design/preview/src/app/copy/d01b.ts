@@ -557,7 +557,7 @@ const group: AppBuild = (state, locale, w) => {
   const page = (lead: string, of: Marks, caption: string, flight: Item, hotel: Item, book: Item, rows: Rows, more: Partial<AppSpec> = {}, tail: Block[] = []): AppSpec => ({
     title,
     lead,
-    marks: axes(d, of),
+    marks: [[d.axes.group, mark(of.group ?? d.group.none)]],
     blocks: [
       {
         kind: 'table',
@@ -822,7 +822,6 @@ const receipt: AppBuild = (state, locale, w) => {
       title: L.receipt,
       crumb: d.what,
       lead,
-      marks: axes(d, of),
       blocks: [
         {
           kind: 'parts',

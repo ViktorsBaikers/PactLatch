@@ -78,7 +78,7 @@ const print: AppBuild = (state, locale) => {
   const name = d.recipient.name;
   const charged = money(CHARGED, locale);
   const total = ITEMS.flight + ITEMS.hotel + ITEMS.book;
-  const done = ITEMS.flight + ITEMS.book;
+  const done = ITEMS.hotel + ITEMS.book;
   const offline = x('Verify offline', 'Проверка без сети', 'Pārbaude bez tīkla');
   const l = {
     receipt: x('Receipt', 'Квитанция', 'Kvīts'),
@@ -287,7 +287,7 @@ const print: AppBuild = (state, locale) => {
                   [x('Mode', 'Режим', 'Režīms'), x('Partial: you agreed that a part may be done', 'Частичный: вы согласились, что выполнена может быть часть', 'Daļējs: jūs piekritāt, ka var tikt izpildīta daļa')],
                   [x('Agreed for the group', 'Согласовано для группы', 'Saskaņots grupai'), money(total, locale)],
                   [t.charged, money(done, locale)],
-                  [x('Not charged', 'Не списано', 'Nav iekasēts'), { text: money(ITEMS.hotel, locale), note: d.items.hotel }],
+                  [x('Not charged', 'Не списано', 'Nav iekasēts'), { text: money(ITEMS.flight, locale), note: d.items.flight }],
                   [t.issuer, code(ISSUER)],
                   [t.key, code(IDS.key)],
                   [d.axes.signature, mark(d.signature.signed)],
@@ -299,10 +299,10 @@ const print: AppBuild = (state, locale) => {
                 head,
                 num: [3],
                 rows: [
-                  item(d.items.flight, name, d.action.committed, ITEMS.flight),
+                  item(d.items.flight, name, d.action.review, ITEMS.flight, l.notCharged),
                   fee(d.c.terms.fare, NOW.fare),
                   fee(d.c.terms.fee, NOW.fee),
-                  item(d.items.hotel, d.hotel.name, d.action.review, ITEMS.hotel, l.notCharged),
+                  item(d.items.hotel, d.hotel.name, d.action.committed, ITEMS.hotel),
                   fee(x('Room, 3 nights', 'Номер, 3 ночи', 'Numurs, 3 naktis'), 28500),
                   fee(x('City tax', 'Городской налог', 'Pilsētas nodeva'), 1400),
                   totals,
@@ -313,9 +313,9 @@ const print: AppBuild = (state, locale) => {
               {
                 kind: 'text',
                 text: x(
-                  'The hotel changed its cancellation terms, so it waits for a decision of its own. The group is never run again as a whole.',
-                  'Гостиница изменила условия отмены, поэтому ждёт отдельного решения. Группа никогда не запускается заново целиком.',
-                  'Viesnīca mainīja atcelšanas noteikumus, tāpēc gaida atsevišķu lēmumu. Grupa nekad netiek palaista no jauna visa.',
+                  'The airline raised its fee before anything was sent, so the flight waits for a decision of its own. The group is never run again as a whole.',
+                  'Авиакомпания повысила сбор до отправки, поэтому рейс ждёт отдельного решения. Группа никогда не запускается заново целиком.',
+                  'Aviokompānija paaugstināja maksu, pirms kaut kas tika nosūtīts, tāpēc lidojums gaida atsevišķu lēmumu. Grupa nekad netiek palaista no jauna visa.',
                 ),
               },
               {

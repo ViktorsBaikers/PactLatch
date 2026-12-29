@@ -638,10 +638,12 @@ const cases = {
     broken((x) => { drop(x.reg.transitions, 'D12-GRANT/active,D12-GRANT/paused'); }, 'REGISTRY_WEAKENED', 'transitions: D12-GRANT/active > D12-GRANT/paused');
     broken((x) => { x.inv.screens.push({ ...screen(x, 'D04-AGENTS'), screen_id: 'D04-GRANT' }); }, 'ID_REUSED', 'D04-GRANT');
   },
-  'real inventory: D01 to D16 pass with every state pending; D09 and D16 are counted': () => {
+  'real inventory: D01 to D16 pass, a status earned in CI is the only violation where nothing is rendered; D09 and D16 are counted': () => {
     const k = realKit();
     const r = k.run();
-    assert.deepEqual(r.violations.slice(0, 5), []);
+    // The kit renders no state, so each status above pending in the real inventory must be reported here, and nothing else may be.
+    const claimed = k.inventory.screens.flatMap((s) => s.states.filter((t) => ['ready', 'verified'].includes(t.status)).map((t) => `STATUS_OVERCLAIMED ${s.screen_id}/${t.state_id}`));
+    assert.deepEqual(r.violations.map((v) => `${v.code} ${v.id}`).sort(), claimed.sort());
     assert.deepEqual([r.totals.screens, r.totals.states, r.totals.verified], [k.inventory.screens.length, r.totals.pending, 0]);
     assert.equal(Object.keys(r.groups).length, 16);
     assert.ok(r.groups.D09.states > 0 && r.groups.D16.states > 0);

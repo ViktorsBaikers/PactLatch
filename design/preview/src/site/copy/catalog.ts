@@ -78,11 +78,11 @@ export const integrations: Build = (state, locale) => {
       facts('levels', {
         title: x('What the levels mean', 'Что значат уровни', 'Ko nozīmē līmeņi'),
         rows: [
-          [level.template, x('Written by the service owner, not checked by us', 'Написан владельцем сервиса, нами не проверен', 'Rakstījis pakalpojuma īpašnieks, mēs neesam pārbaudījuši')],
-          [level.local, x('Passed on our own stand, with a date and a version', 'Прошёл на нашем стенде, с датой и версией', 'Izturēts mūsu stendā, ar datumu un versiju')],
-          [level.sandbox, x("Passed in the vendor's official test environment", 'Прошёл в официальной тестовой среде поставщика', 'Izturēts piegādātāja oficiālajā testa vidē')],
+          [level.template, x('Written by the owner, unchecked', 'Написан владельцем, не проверен', 'Rakstījis īpašnieks, nav pārbaudīts')],
+          [level.local, x('Passed on our stand, dated', 'Прошёл на нашем стенде, с датой', 'Izturēts mūsu stendā, ar datumu')],
+          [level.sandbox, x("Passed in the vendor's sandbox", 'Прошёл в песочнице поставщика', 'Izturēts piegādātāja smilškastē')],
           [level.live, x('Passed on a confirmed live environment', 'Прошёл в подтверждённой живой среде', 'Izturēts apstiprinātā dzīvā vidē')],
-          [level.contract, x('Only the contract was tested. No certified status', 'Проверен только контракт. Сертифицированного статуса нет', 'Pārbaudīts tikai līgums. Sertificēta statusa nav')],
+          [level.contract, x('Contract only. No certified status', 'Только контракт. Сертифицированного статуса нет', 'Tikai līgums. Sertificēta statusa nav')],
         ],
       }),
     ],
@@ -194,8 +194,8 @@ export const integration: Build = (state, locale) => {
       x('Airline carriers', 'Авиаперевозчики', 'Aviopārvadātāji'),
       x('Only reading and handing off are possible. PactLatch does not write here.', 'Возможны только чтение и передача пользователю. PactLatch здесь ничего не записывает.', 'Iespējama tikai lasīšana un nodošana lietotājam. PactLatch šeit neko neraksta.'),
       [
-        evidence('template', notChecked, x('Template 2.1', 'Шаблон 2.1', 'Veidne 2.1'), x('Nothing yet', 'Пока ничего', 'Vēl neko'), x('Holding a seat, paying and ticketing are three separate facts', 'Бронь, оплата и выпуск билета — три отдельных факта', 'Rezervācija, apmaksa un biļetes izdošana ir trīs atsevišķi fakti')),
-        ops([[x('Read a booking', 'Прочитать бронь', 'Nolasīt rezervāciju'), 'observe', x('Match or mismatch when read', 'Совпадение или расхождение на момент чтения', 'Sakritība vai nesakritība lasīšanas brīdī')], [x('Book a seat', 'Забронировать место', 'Rezervēt vietu'), 'assisted', x('A hand-off is never shown as success', 'Передача не показывается как успех', 'Nodošana nekad netiek rādīta kā veiksme')], [x('Issue a ticket', 'Выпустить билет', 'Izdot biļeti'), '', x('The carrier offers no write API', 'У перевозчика нет API записи', 'Pārvadātājam nav rakstīšanas API')]]),
+        evidence('template', notChecked, x('Template 2.1', 'Шаблон 2.1', 'Veidne 2.1'), x('Nothing yet', 'Пока ничего', 'Vēl neko'), x('Holding, paying and ticketing are separate facts', 'Бронь, оплата и выпуск билета — отдельные факты', 'Rezervācija, apmaksa un biļete ir atsevišķi fakti')),
+        ops([[x('Read a booking', 'Прочитать бронь', 'Nolasīt rezervāciju'), 'observe', x('Match or mismatch', 'Совпадение или расхождение', 'Sakritība vai nesakritība')], [x('Book a seat', 'Забронировать место', 'Rezervēt vietu'), 'assisted', x('A hand-off is never shown as success', 'Передача не показывается как успех', 'Nodošana nekad netiek rādīta kā veiksme')], [x('Issue a ticket', 'Выпустить билет', 'Izdot biļeti'), '', x('The carrier offers no write API', 'У перевозчика нет API записи', 'Pārvadātājam nav rakstīšanas API')]]),
       ],
       [{ kind: 'notice', text: x('No execute is offered for this profile.', 'Для этого профиля исполнение не предлагается.', 'Šim profilam izpilde netiek piedāvāta.') }],
     );
@@ -246,11 +246,11 @@ export const compatibility: Build = (state, locale) => {
   if (state === 'matrix') {
     const pick = (name: string, label: string, list: [string, string][]): Field => ({ name, label, options: options(x, list) });
     const rows: Row[] = [
-      { keys: { version: '6.7', platform: 'wordpress', db: 'mariadb', action: 'signin', model: 'member', level: 'reference' }, cells: [{ text: x('WordPress 6.7, plugin 2.1.0', 'WordPress 6.7, плагин 2.1.0', 'WordPress 6.7, spraudnis 2.1.0'), href: to(locale, `${COMPAT}/detail`) }, stand, d.nov, r.pass, x('Sign-in only, no purchases', 'Только вход, без покупок', 'Tikai pierakstīšanās, bez pirkumiem')] },
+      { keys: { version: '6.7', platform: 'wordpress', db: 'mariadb', action: 'signin', model: 'member', level: 'reference' }, cells: [{ text: x('WordPress 6.7, plugin 2.1.0', 'WordPress 6.7, плагин 2.1.0', 'WordPress 6.7, spraudnis 2.1.0'), href: to(locale, `${COMPAT}/detail`) }, stand, d.nov, r.pass, x('Sign-in only', 'Только вход', 'Tikai pierakstīšanās')] },
       { keys: { version: '6.7', platform: 'woocommerce', db: 'mariadb', action: 'order', model: 'linked', level: 'reference' }, cells: [{ text: x('WooCommerce 9.4, plugin 2.1.0', 'WooCommerce 9.4, плагин 2.1.0', 'WooCommerce 9.4, spraudnis 2.1.0'), href: to(locale, `${COMPAT}/reference`) }, stand, d.nov, r.pass, x('HPOS stores only', 'Только магазины с HPOS', 'Tikai veikali ar HPOS')] },
       { keys: { version: '6.7', platform: 'wordpress', db: 'mariadb', action: 'signin', model: 'member', level: 'live-verified' }, cells: [{ text: x('WordPress 6.7, live site', 'WordPress 6.7, живой сайт', 'WordPress 6.7, dzīva vietne'), href: to(locale, `${COMPAT}/live-verified`) }, x('quayforum.example, fictional', 'quayforum.example, вымышленный', 'quayforum.example, izdomāta'), d.dec, r.pass, x('This site only', 'Только этот сайт', 'Tikai šī vietne')] },
       { keys: { version: '6.6', platform: 'wordpress', db: 'mysql', action: 'signin', model: 'member', level: 'reference' }, cells: [{ text: x('WordPress 6.6, plugin 2.0.4', 'WordPress 6.6, плагин 2.0.4', 'WordPress 6.6, spraudnis 2.0.4'), href: to(locale, `${COMPAT}/stale`) }, x('Project stand, MySQL 8.4', 'Стенд проекта, MySQL 8.4', 'Projekta stends, MySQL 8.4'), x('2 Sep 2026', '2 сентября 2026', '2026. gada 2. septembrī'), r.stale, x('Proof expired 1 Dec 2026', 'Доказательство истекло 1 декабря 2026', 'Pierādījums beidzās 2026. gada 1. decembrī')] },
-      { keys: { version: '6.7', platform: 'woocommerce', db: 'mariadb', action: 'order', model: 'linked', level: 'reference' }, cells: [{ text: x('WooCommerce 9.5, plugin 2.1.0', 'WooCommerce 9.5, плагин 2.1.0', 'WooCommerce 9.5, spraudnis 2.1.0'), href: to(locale, `${COMPAT}/pending`) }, stand, x('Expected', 'Ожидается', 'Gaidāms'), r.pending, x('No claim until it runs', 'Нет обещаний до запуска', 'Nav solījumu līdz palaišanai')] },
+      { keys: { version: '6.7', platform: 'woocommerce', db: 'mariadb', action: 'order', model: 'linked', level: 'reference' }, cells: [{ text: x('WooCommerce 9.5, plugin 2.1.0', 'WooCommerce 9.5, плагин 2.1.0', 'WooCommerce 9.5, spraudnis 2.1.0'), href: to(locale, `${COMPAT}/pending`) }, stand, x('Expected', 'Ожидается', 'Gaidāms'), r.pending, x('No claim yet', 'Обещаний пока нет', 'Solījumu vēl nav')] },
       { keys: { version: '6.8', platform: 'wordpress', db: '', action: 'signin', model: 'member', level: '' }, cells: [{ text: 'WordPress 6.8', href: to(locale, `${COMPAT}/unsupported-version`) }, x('Not tested', 'Не проверялось', 'Nav pārbaudīts'), '', r.unsupported, x('Last verified: 6.7', 'Последняя проверенная: 6.7', 'Pēdējā pārbaudītā: 6.7')] },
     ];
     return {
@@ -282,7 +282,7 @@ export const compatibility: Build = (state, locale) => {
             example,
           ],
         },
-        facts('read', { title: x('How to read a row', 'Как читать строку', 'Kā lasīt rindu'), rows: [[x('Result', 'Результат', 'Rezultāts'), x('Of the test, for exactly this combination', 'Теста, ровно для этого сочетания', 'Testa, tieši šai kombinācijai')], [x('Partnership', 'Партнёрство', 'Partnerība'), x('A separate status. A test never implies it', 'Отдельный статус. Из теста он не следует', 'Atsevišķs statuss. No testa tas neizriet')], [x('Expiry', 'Срок', 'Termiņš'), x('30 days for changing services, 90 for pinned packages', '30 дней для меняющихся сервисов, 90 для закреплённых пакетов', '30 dienas mainīgiem pakalpojumiem, 90 fiksētām pakotnēm')]] }),
+        facts('read', { title: x('How to read a row', 'Как читать строку', 'Kā lasīt rindu'), rows: [[x('Result', 'Результат', 'Rezultāts'), x('For exactly this combination', 'Ровно для этого сочетания', 'Tieši šai kombinācijai')], [x('Partnership', 'Партнёрство', 'Partnerība'), x('Separate. A test never implies it', 'Отдельно. Из теста оно не следует', 'Atsevišķi. No testa tā neizriet')], [x('Expiry', 'Срок', 'Termiņš'), x('30 days for changing services, 90 for pinned packages', '30 дней для меняющихся сервисов, 90 для закреплённых пакетов', '30 dienas mainīgiem pakalpojumiem, 90 fiksētām pakotnēm')]] }),
       ],
     };
   }

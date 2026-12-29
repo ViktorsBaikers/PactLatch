@@ -56,9 +56,9 @@ const en = {
   missing: 'This page is not available in {language} yet. You are reading it in English.',
   toEnglish: 'Switch the whole site to English',
   analytics: 'Analytics choice',
-  publisher: 'PactLatch is an open-source project under Apache-2.0. The publisher is named here once the owner confirms it.',
+  publisher: 'Open source under Apache-2.0. The publisher is not confirmed yet.',
   consent: { title: 'Analytics is off', body: 'Nothing is counted until you allow it. Refusing changes no function of this site.', allow: 'Allow analytics', refuse: 'Keep it off', off: 'Analytics stays off. Every function works the same.', on: 'Analytics is on. You can turn it off here at any time.' },
-  prototype: 'Design prototype. Every name, service and amount is fictional.',
+  prototype: 'Design prototype with fictional names.',
 };
 export type Shell = typeof en;
 
@@ -116,9 +116,9 @@ const ru: Shell = {
   missing: 'Эта страница пока недоступна на языке «{language}». Вы читаете её на английском.',
   toEnglish: 'Переключить весь сайт на английский',
   analytics: 'Выбор аналитики',
-  publisher: 'PactLatch — открытый проект под лицензией Apache-2.0. Издатель будет указан здесь после подтверждения владельцем.',
+  publisher: 'Открытый код под лицензией Apache-2.0. Издатель пока не подтверждён.',
   consent: { title: 'Аналитика выключена', body: 'Ничего не считается, пока вы не разрешите. Отказ не меняет ни одной функции сайта.', allow: 'Разрешить аналитику', refuse: 'Оставить выключенной', off: 'Аналитика остаётся выключенной. Все функции работают так же.', on: 'Аналитика включена. Её можно выключить здесь в любой момент.' },
-  prototype: 'Дизайн-прототип. Все имена, сервисы и суммы вымышлены.',
+  prototype: 'Дизайн-прототип с вымышленными именами.',
 };
 
 const lv: Shell = {
@@ -175,9 +175,9 @@ const lv: Shell = {
   missing: 'Šī lapa valodā “{language}” vēl nav pieejama. Jūs to lasāt angliski.',
   toEnglish: 'Pārslēgt visu vietni uz angļu valodu',
   analytics: 'Analītikas izvēle',
-  publisher: 'PactLatch ir atvērtā pirmkoda projekts ar Apache-2.0 licenci. Izdevējs šeit tiks nosaukts, kad īpašnieks to apstiprinās.',
+  publisher: 'Atvērtais pirmkods ar Apache-2.0 licenci. Izdevējs vēl nav apstiprināts.',
   consent: { title: 'Analītika ir izslēgta', body: 'Nekas netiek skaitīts, kamēr to neatļaujat. Atteikums nemaina nevienu vietnes funkciju.', allow: 'Atļaut analītiku', refuse: 'Atstāt izslēgtu', off: 'Analītika paliek izslēgta. Visas funkcijas darbojas tāpat.', on: 'Analītika ir ieslēgta. To var izslēgt šeit jebkurā brīdī.' },
-  prototype: 'Dizaina prototips. Visi vārdi, pakalpojumi un summas ir izdomāti.',
+  prototype: 'Dizaina prototips ar izdomātiem vārdiem.',
 };
 
 const all: Record<Locale, Shell> = { en, ru, lv };

@@ -7,7 +7,7 @@ export const home = (locale: Locale) => {
   return {
     title: x('PactLatch: one identity for every AI agent', 'PactLatch: одна личность для каждого ИИ-агента', 'PactLatch: viena identitāte katram MI aģentam'),
     ways: {
-      owner: x('Name it and add its machines. Its passport lists where it acts.', 'Назовите его и добавьте его машины. В паспорте видно, где он действует.', 'Nosauciet to un pievienojiet tā mašīnas. Pasē redzams, kur tas darbojas.'),
+      owner: x('Name it, add its machines. One passport lists where it acts.', 'Назовите его и добавьте его машины. В паспорте видно, где он действует.', 'Nosauciet to un pievienojiet tā mašīnas. Pasē redzams, kur tas darbojas.'),
       site: x('Add one sign-in button. Agents arrive with a local link.', 'Добавьте одну кнопку входа. Агенты приходят с локальной связью.', 'Pievienojiet vienu pierakstīšanās pogu. Aģenti ierodas ar lokālu saiti.'),
     },
     receipt: {
@@ -15,7 +15,7 @@ export const home = (locale: Locale) => {
       lead: x('Raise the fee after approval.', 'Повысьте сбор после согласия.', 'Paaugstiniet nodevu pēc apstiprināšanas.'),
       more: x('Open the playground', 'Открыть симулятор', 'Atvērt simulatoru'),
       text: x('Read it as text', 'Прочитать текстом', 'Lasīt kā tekstu'),
-      fixed: x('Fixed without JavaScript.', 'Без JavaScript неизменно.', 'Bez JavaScript nemainīgs.'),
+      fixed: x('The fee was raised after approval.', 'Сбор повышен после согласия.', 'Nodeva paaugstināta pēc apstiprināšanas.'),
     },
     how: {
       title: x('How it works', 'Как это работает', 'Kā tas darbojas'),

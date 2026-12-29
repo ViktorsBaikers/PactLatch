@@ -4,7 +4,7 @@ Transitions between screens and systems, including refusal, errors and recovery.
 [`inventory.json`](inventory.json); each pair keeps its meaning across theme, language and width. Flows F-01 to F-12 are the eleven
 journeys of AC-081 (lost response and lost ACK are separate flows).
 
-Status: design in progress. No flow has been rendered or checked in CI yet. F-01 to F-36 are the flows of the 1.4 inventory with the same IDs, titles and steps; the steps of F-04 and F-17 that stood on the three replaced cabinet screens are written with their successors in D12 and D13 (`migration.json` → `id_map`). The journeys and handoff paths of 2.1 follow them.
+Status: design in progress. The states of D02 and D03 are drawn in the preview and checked by CI on every push; the states of the other fourteen groups are not drawn yet, so a flow that leaves D02 and D03 is drawn only as far as its last state there ([what is drawn](#what-is-drawn)). F-01 to F-36 are the flows of the 1.4 inventory with the same IDs, titles and steps; the steps of F-04 and F-17 that stood on the three replaced cabinet screens are written with their successors in D12 and D13 (`migration.json` → `id_map`). The journeys and handoff paths of 2.1 follow them.
 
 ## Rules that hold in every flow
 
@@ -19,6 +19,26 @@ Status: design in progress. No flow has been rendered or checked in CI yet. F-01
 9. Redelivery resends a receipt; reconcile only reads; a dispute opens a case; compensation and "new operation" are new operations with their own decision. Each has its own label and screen.
 10. External services: PactLatch designs its own side of the handoff, the return, the interruption and the error (`D07-EXT-CARRIER/handoff`). Their screens are not reproduced.
 11. Every simulated state carries the Simulation mark, and every demo number is labeled as a demo number.
+
+<a id="what-is-drawn"></a>
+
+## What is drawn
+
+Every state of D02 (public site and demo) and D03 (documentation, catalogue and verification) has a page in the preview at `s/{screen_id}/{state_id}/`. Inside these two groups each action of the inventory leads to the state it names. Where an action names a state of a group that is not drawn yet, the page links to the nearest drawn page and says so here:
+
+| From | Action | State the inventory names | Where the drawn page leads | Why |
+|---|---|---|---|---|
+| `D02-HOME` (every state) | Register an agent | `D09-AGENTS/first-run` | The reference scene `/system/passport/` | D09 is not drawn |
+| `D02-HOME` (every state) | Add agent sign-in | `D16-AGENT-LOGIN/choose` | `D03-QUICKSTART/l1-forum` | D16 is not drawn |
+| `D02-HOME/what-the-site-sees` | Open the passport as the forum sees it | `D10-PASSPORT/recipient-forum` | The switch "Who is looking" on the page itself | D10 is not drawn |
+| `D03-QUICKSTART/l1-forum` | Register the site | `D16-AGENT-LOGIN/choose` | `D03-DOCS/article` | D16 is not drawn |
+| `D02-SUPPORT/channels` | Open a case | `D06-SUPPORT-CASE/…` | `D02-REPORT-ABUSE/form` | D06 is not drawn |
+
+The home page links "Try a transaction" to `D02-PLAYGROUND/flight` and "Open the playground" under the receipt to `D02-PLAYGROUND/flight-fee-changed`; `D02-HOME/default` and `D02-HOME/two-paths` name one each for the same link, and both are reachable from every state of the page.
+
+Three states of the home page are one frame: `D02-HOME/default`, `D02-HOME/two-paths` and `D02-HOME/reduced-motion`. The first two describe the same first screen, and CI always captures with reduced motion. They are declared as twins in `checks/coverage.json`, so the check for one page standing in for another does not fire on them and fires on every other pair.
+
+Every scenario is synthetic. The playground computes its decisions in the browser from four fictional deals; the verifier checks Ed25519 signatures in the browser against demo keys that anyone can derive, in a simplified format that is not the product's JCS and JWS; the benchmark pages show the method and a computed series in which every figure carries the word "demo". No page shows a customer, a partner, a review or a measured result.
 
 ## Flow index
 

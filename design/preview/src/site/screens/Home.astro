@@ -26,6 +26,7 @@ const view = state === 'what-the-site-sees' ? 'forum' : undefined;
 const changed = state === 'receipt-changed' || !live;
 const signin = to(locale, 'D03-QUICKSTART/l1-forum');
 const playground = to(locale, 'D02-PLAYGROUND/flight-fee-changed');
+const start = to(locale, 'D02-PLAYGROUND/flight');
 const catalogue = integrations('all', locale).sections[0].blocks.flatMap((block) => (block.kind === 'table' ? [{ ...block, rows: block.rows.slice(0, 4) }] : block.kind === 'text' ? [block] : []));
 ---
 
@@ -38,7 +39,7 @@ const catalogue = integrations('all', locale).sections[0].blocks.flatMap((block)
         <div class="hero__acts">
           <a class="btn btn--primary" href={passport(locale)}>{c.hero.register}</a>
           <a class="btn" href={signin}>{c.hero.signin}</a>
-          <a class="btn--text" href={playground}>{c.hero.demo}</a>
+          <a class="btn--text" href={start}>{c.hero.demo}</a>
         </div>
       </div>
       <div class="hero__seal">
@@ -72,11 +73,10 @@ const catalogue = integrations('all', locale).sections[0].blocks.flatMap((block)
   <section class="container sec ledger" aria-labelledby="receipt">
     <div class="sec__say">
       <h2 id="receipt">{h.receipt.title}</h2>
-      <p class="lead">{h.receipt.lead}</p>
-      {!live && <p class="note">{h.receipt.fixed} <a href={to(locale, 'D02-PLAYGROUND/text-walkthrough')}>{h.receipt.text}</a></p>}
+      <p class="lead">{live ? h.receipt.lead : h.receipt.fixed}</p>
     </div>
     <div class="ledger__obj">
-      {live ? <Receipt client:visible locale={locale} change={changed} more={h.receipt.more} href={playground} /> : <Receipt locale={locale} change={changed} more={h.receipt.more} href={playground} />}
+      {live ? <Receipt client:visible locale={locale} change={changed} more={h.receipt.more} href={playground} /> : <Receipt locale={locale} change={changed} more={h.receipt.text} href={to(locale, 'D02-PLAYGROUND/text-walkthrough')} />}
     </div>
   </section>
 

@@ -169,7 +169,6 @@ export default function Playground({ locale, scenario: first, knobs: preset, jso
             </pre>
           </div>
         </details>
-        <p className="sim">{c.sim}</p>
       </div>
     </div>
   );

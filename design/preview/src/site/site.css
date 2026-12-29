@@ -52,7 +52,9 @@ html:not(.js) .search__field { display: none; }
 .sec:last-child { padding-block-end: var(--section-gap); }
 .ledger { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: var(--space-xl) var(--space-2xl); align-items: start; }
 .ledger__obj { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-lg); justify-items: start; min-width: 0; }
-.ledger__obj > :is(.facts, .table, .cmp, .history, .rights, .sample, .filter, .form, .axes), .ledger__obj .work__out { justify-self: stretch; }
+.ledger__obj > :is(.facts, .table, .cmp, .history, .rights, .sample, .filter, .form, .axes, [aria-busy]), .ledger__obj .work__out { justify-self: stretch; }
+/* The name of a row is one line: the other columns give way to it. */
+@media (min-width: 40.01rem) { .ledger__obj .table td a { white-space: nowrap; } }
 /* A ledger is read, not scanned: its rows stand further apart than the rows of a table someone works in. */
 @media (min-width: 40.01rem) { .ledger__obj :is(.table tbody :is(th, td), .facts > div) { padding-block: calc(var(--space-md) + var(--space-2xs)); } }
 /* A control built on a native input shows focus around its whole label. */
@@ -97,9 +99,13 @@ html:not(.js) [data-filter] { display: none; }
 .axes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-md) var(--space-lg); }
 .axes > div { display: grid; gap: var(--space-3xs); align-content: start; padding-block-start: var(--space-sm); border-top: var(--rule-hair) solid var(--color-ink); }
 .axes dt { font-size: var(--text-sm); color: var(--color-muted); }
+.axes dd { display: grid; gap: var(--space-3xs); justify-items: start; min-width: 0; }
+.axes .status { align-items: baseline; white-space: normal; }
 .axes--five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .drop { display: grid; gap: var(--space-sm); justify-items: start; justify-self: stretch; padding: var(--space-xl) var(--space-lg); border: var(--rule-hair) dashed var(--color-ink); }
 .work input[type="file"] { width: 100%; min-width: 0; font-size: var(--text-sm); }
+.work input[type="file"]::file-selector-button { min-height: var(--control-compact); margin-inline-end: var(--space-sm); padding: 0 var(--space-md); border: var(--rule-hair) solid var(--color-ink); border-radius: var(--radius-pill); background: none; color: inherit; font: inherit; font-weight: var(--weight-medium); cursor: pointer; }
+.work input[type="file"]:focus-visible { outline: var(--rule-strong) solid var(--color-focus); outline-offset: 2px; }
 .walk { display: grid; gap: var(--space-xl); max-width: 44rem; padding-block: var(--space-xl) var(--section-gap); }
 .walk section { display: grid; gap: var(--space-sm); }
 

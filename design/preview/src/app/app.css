@@ -133,9 +133,8 @@ table.cmp.cmp--pair [data-changed] td:nth-child(2) { text-decoration-line: none;
   :is(.console__main, .gate, .channel) .receipt__part > header { flex-direction: column; }
   .console__main .notes li { grid-template-columns: minmax(0, 1fr); }
 }
-/* A notice that arrives while a screen is open rests at the foot of the window, over the page, and leaves the focus alone. */
-.console__main .toasts { position: sticky; inset-inline: auto; }
-.console__main .toast a { padding-block: var(--space-xs); }
+/* A notice that arrives while a screen is open is drawn in the flow of the page here, so it never covers a control of the state it is shown with. */
+.console__main .toasts { position: static; }
 
 /* Channels without a screen: one message on a page that says which channel it is. */
 .channel { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-lg); align-content: start; padding-block: var(--space-xl) var(--section-gap); }

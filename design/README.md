@@ -1,6 +1,6 @@
 # PactLatch · Design index
 
-Status: **design in progress, not accepted**. This folder holds the information architecture and user experience of every PactLatch surface, the isolated preview and the design checks, for specification 2.1 (`../PRD.md`) and design brief 2.1 (`../HALLMARK.md`). No state is rendered yet, no visual direction is selected and there is no `DESIGN.md`. Check results are never written into this file: they live in the summary and artifacts of each `ci` run.
+Status: **design in progress, not accepted**. This folder holds the information architecture and user experience of every PactLatch surface, the isolated preview and the design checks, for specification 2.1 (`../PRD.md`) and design brief 2.1 (`../HALLMARK.md`). The visual direction is concept C (OD-14) and its system is in `../DESIGN.md`. The states of D02 and D03 are drawn in the preview with that system; the states of the other fourteen groups are not drawn yet. Check results are never written into this file: they live in the summary and artifacts of each `ci` run.
 
 ## Migration from 1.4 to 2.1
 
@@ -68,7 +68,8 @@ Waiting for the owner:
 | [`tokens.json`](tokens.json) | The tokens. `components/tokens.css` is the same values as custom properties, and CI fails on a difference (`TOKENS_DRIFT`) |
 | [`components/`](components/) | The component styles and the icon sprite, indexed in its `README.md` |
 | [`brand/`](brand/) | The mark, its reversed and one-ink forms, the favicon and the lockup |
-| `evidence/`, `handoff.json` | Not created yet. CI lists each one as a missing source |
+| [`evidence/`](evidence/) | The index of what was checked and how, the critique, the audit and the Hallmark record. Written by the author of the design, not by an independent reviewer; each file says so |
+| `handoff.json` | Not created. Only the owner's approval creates it |
 
 How the inventory was produced: compact screen and flow definitions were written by hand and expanded with a throwaway script that keeps the 1.4 records byte for byte and stops on a duplicate ID or a reference to a state that does not exist. That is authoring, not verification. Verification is the `ci` workflow described below.
 
@@ -76,7 +77,7 @@ How the inventory was produced: compact screen and flow definitions were written
 
 - `screen_id` is `Dnn-NAME`; `nn` is the surface group, `01` to `16`. `state_id` is lowercase kebab-case, unique inside its screen.
 - The pair `screen_id/state_id` names one state. It does not change with theme, language or width; those are parameters of the preview.
-- Every pair has a planned preview path `s/{screen_id}/{state_id}/` and a planned result path `evidence/results/{screen_id}/{state_id}.json`. All pairs are `pending`.
+- Every pair has a planned preview path `s/{screen_id}/{state_id}/` and a planned result path `evidence/results/{screen_id}/{state_id}.json`. The `status` field of a pair never says more than the last CI run showed: the pairs of D02 and D03 are `ready` or `verified`, every other pair is `pending`.
 - A screen may list `variants`: route variants that share its states and differ in data (43 integration slugs, 20 documentation sections).
 - D07 host states carry a `lifecycle` step. Each of the ten hosts covers all ten steps: install, configure, permissions, connection, operation, result, recheck, log, update, disable.
 - A state of one of the five 2.1 functions carries `feature` (K01 to K05) and, for a mandatory state, `feature_state`.
@@ -400,9 +401,10 @@ What the automated checks do not cover: keyboard order, focus return, screen rea
 
 ## Not done in this step
 
-- No state mockups: the direction, the tokens and the components exist, and no inventory state is drawn with them yet.
-- No owner approval of a version of the whole set, no `handoff.json`, no `evidence/`.
-- No rendered state, so every pair is `pending`.
+- The states of D01 and D04 to D16 are not drawn, so their pairs are `pending`. Where a page of D02 or D03 leads into one of these groups, [`flows.md`](flows.md#what-is-drawn) names the drawn page it leads to instead.
+- No owner approval of a version of the whole set and no `handoff.json`.
+- No independent review and no manual pass with a keyboard, a screen reader or 200% zoom. [`evidence/`](evidence/) records this as open.
+- The legal pages of D02 are drafts that show "pending owner review"; the publisher, the production address (`pactlatch.example` stands in for it) and the support channels are not confirmed by the owner.
 - `HALLMARK.md` and `PRD.md` are not in the repository. Both are required sources, so a candidate run stays blocked until the owner adds them.
 - The screens, states, routes and permissions of D09 to D16 are an information-architecture draft that the owner has not reviewed (ND-03).
-- Human-facing labels in EN, RU and LV are not written yet; state titles in the inventory describe what a state must convey, not its final copy.
+- Human-facing labels in EN, RU and LV are written for D02 and D03 only, and the RU and LV texts are drafts no native editor has read. For the other groups the state titles in the inventory describe what a state must convey, not its final copy.

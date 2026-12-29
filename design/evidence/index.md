@@ -1,0 +1,67 @@
+# Design evidence · index
+
+Written by the author of the design (an AI coding assistant working for the owner in this repository). Nobody independent of the author has reviewed the design, and no person has tested it by hand. Where a model in a fresh context read the frames, the text says so; that is not an independent human review.
+
+This folder says what was checked, by what, and what was not. The numbers come from CI run [52486999356](https://github.com/ViktorsBaikers/PactLatch/actions/runs/52486999356) on commit `7c0f5e2`; a later run supersedes them, and its summary is on the run's page. Results by ID are run artifacts and are not committed: `results/{screen_id}/{state_id}.json` in the artifact `design-report`, and the frames `frames/{screen_id}/{state_id}/{width}_{theme}_{locale}.png` in the encrypted artifacts `review-N` (how to open them is in [`../README.md`](../README.md)).
+
+| File | Holds |
+|---|---|
+| [`critique.md`](critique.md) | What the design does well and badly, by group D01 to D16, with findings P0 to P3 |
+| [`audit.md`](audit.md) | What the automated checks cover and found, by group D01 to D16, and what only a person can check |
+| [`hallmark.md`](hallmark.md) | The Hallmark record: the locked system, the picks for the site, the detector's gates run by run, twins and answers to its warnings |
+
+## Runs
+
+Every automated check ran in GitHub Actions. Nothing was built, rendered, linted or tested on a workstation.
+
+| Run | Commit | What it showed |
+|---|---|---|
+| [52473644486](https://github.com/ViktorsBaikers/PactLatch/actions/runs/52473644486) | `cc4fb39` | First render of all 149 states. Build passed, so no internal link pointed at a missing state. 145 ready, 4 verified. Found F-01 to F-07 |
+| [52477961251](https://github.com/ViktorsBaikers/PactLatch/actions/runs/52477961251) | `10164de` | 133 verified, 16 ready. F-01, F-03 and F-04 gone; F-05, F-06, F-07 partly |
+| [52481724212](https://github.com/ViktorsBaikers/PactLatch/actions/runs/52481724212) | `c48faee` | 146 verified, 3 ready. F-05 and F-06 gone. The frames of this run were read by the fresh reviewer |
+| [52485393060](https://github.com/ViktorsBaikers/PactLatch/actions/runs/52485393060) | `b8925a8` | Cancelled by the next push before it reported: no result. Its changes (F-02, F-07) are checked by the next run |
+| [52486999356](https://github.com/ViktorsBaikers/PactLatch/actions/runs/52486999356) | `7c0f5e2` | The run these files describe: 74 of 74 states of D02 and 75 of 75 of D03 verified. Not verified: none |
+
+## Status by group
+
+A state is `ready` when it is rendered and `verified` when every frame of its matrix exists with no finding. The `status` field in [`../inventory.json`](../inventory.json) repeats this run and never says more.
+
+| Group | Name | Applicable states | Verified | Ready | Pending |
+|---|---|---|---|---|---|
+| D01 | Approval and receipt | 167 | 0 | 0 | 167 |
+| D02 | Public site and demo | 74 | 74 | 0 | 0 |
+| D03 | Documentation, catalogue and verification | 75 | 75 | 0 | 0 |
+| D04 | Sign-in and cabinet | 135 | 0 | 0 | 135 |
+| D05 | Developer and administrator | 269 | 0 | 0 | 269 |
+| D06 | Operations, support and cloud | 273 | 0 | 0 | 273 |
+| D07 | Embedding and CMS | 916 | 0 | 0 | 916 |
+| D08 | Notifications, export and terminal | 155 | 0 | 0 | 155 |
+| D09 | Registry and registration wizard | 70 | 0 | 0 | 70 |
+| D10 | Passport, publisher and instances | 94 | 0 | 0 | 94 |
+| D11 | Registration at a service and sign-in | 83 | 0 | 0 | 83 |
+| D12 | Permissions and delegation | 54 | 0 | 0 | 54 |
+| D13 | Access center and history | 67 | 0 | 0 | 67 |
+| D14 | Trust, reputation and appeals | 79 | 0 | 0 | 79 |
+| D15 | Organizations and federation | 68 | 0 | 0 | 68 |
+| D16 | Integration for the service owner | 62 | 0 | 0 | 62 |
+
+D02 and D03 produced 4470 frames in this run: every applicable state at 320, 390, 768, 1280 and 1920 px, in the light and the dark theme, in EN, RU and LV.
+
+## Manual checks
+
+| Check | State |
+|---|---|
+| Keyboard order and focus return in the menu, the search, the language list, the playground and the verifier | Not done |
+| Screen reader output (NVDA, VoiceOver) | Not done |
+| 200% zoom and text spacing | Not done |
+| RU and LV copy read by a native editor | Not done; both are the author's drafts |
+| Review by a person independent of the author | Not done |
+| The owner's review of a version of the whole set | Not done; there is no `handoff.json` |
+| Legal texts (security, privacy, terms, subprocessors, support policy) checked by the owner | Not done; each has a "pending owner review" state |
+
+## Open for the owner
+
+- `PRD.md` and `HALLMARK.md` are not in the repository. CI lists both as missing sources, so a candidate run stays blocked until they are added or the registry changes.
+- The publisher, the production address (the prototype uses `pactlatch.example`), the contact channels and the legal texts are not confirmed.
+- The open findings in [`critique.md`](critique.md), first of all C-05 to C-13.
+- `D02-HOME/default`, `D02-HOME/two-paths` and `D02-HOME/reduced-motion` are declared one frame in `checks/coverage.json` (`twins`). The declaration is the author's and can be withdrawn.

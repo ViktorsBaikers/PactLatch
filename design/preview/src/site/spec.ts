@@ -5,10 +5,15 @@ export type Tone = 'held' | 'lit' | 'open' | 'over' | 'alert';
 export interface Link {
   text: string;
   href: string;
-  kind?: 'primary' | 'quiet' | 'plain';
+  // ink: a final action that is hard to undo.
+  kind?: 'primary' | 'quiet' | 'plain' | 'ink';
+  // Why the action cannot be taken now: it is drawn disabled with this sentence beside it.
+  off?: string;
+  // In a dialog: the action that has the focus when it opens. It is the refusal.
+  focus?: boolean;
 }
 // One value: plain words, a status with its ring, an identifier, a link, or a number that says it is a demonstration.
-export type Cell = string | { text: string; tone?: Tone; code?: boolean; href?: string; note?: string; demo?: string };
+export type Cell = string | { text: string; tone?: Tone; code?: boolean; href?: string; note?: string; demo?: string; withheld?: boolean };
 export interface Row {
   cells: Cell[];
   // What a filter matches the row by.
@@ -24,6 +29,14 @@ export interface Field {
   hint?: string;
   required?: boolean;
   type?: string;
+  // A group of radio buttons when it has choices: the value, its label, and a sentence under the label.
+  choices?: [value: string, label: string, hint?: string][];
+  // What is wrong with the value and what to do: it replaces the hint.
+  error?: string;
+  // Set by somebody else: shown as plain text with the hint saying who set it.
+  readonly?: boolean;
+  // An identifier or a code, in the mono face.
+  code?: boolean;
 }
 export type Block =
   | { kind: 'facts'; rows: [string, Cell | Cell[]][] }
@@ -31,13 +44,30 @@ export type Block =
   | { kind: 'code'; text: string; label: string; tabs?: { text: string; href: string; current?: boolean }[]; copy?: { action: string; done: string; failed: string; said?: string } }
   | { kind: 'notice'; title?: string; text: string; alert?: boolean; action?: Link; lang?: Locale }
   | { kind: 'filter'; label: string; fields: Field[]; said: string; clear: Link; none: { title: string; text: string; action: Link }; cols?: 'three' | 'four' }
-  | { kind: 'form'; fields: Field[]; action: string; submit: string; note?: string }
+  | { kind: 'form'; fields: Field[]; action: string; submit: string; note?: string; cancel?: Link; off?: string }
   | { kind: 'acts'; links: Link[] }
   | { kind: 'text'; text: string; sim?: boolean }
   | { kind: 'history'; items: { time: string; who: string; what: string }[] }
   | { kind: 'toc'; summary: string; open?: boolean; links: Link[] }
   | { kind: 'axes'; items: [string, Cell][] }
-  | { kind: 'busy'; text: string; rows: number };
+  | { kind: 'busy'; text: string; rows: number }
+  // The steps of a wizard: the ones before `at` are done, `at` is the present one.
+  | { kind: 'steps'; label: string; items: string[]; at: number }
+  // A decision: each button with the sentence that says what follows from it.
+  | { kind: 'choices'; items: { link: Link; says: string }[] }
+  | { kind: 'empty'; title: string; text: string; links?: Link[] }
+  // Asked and given: each right ends in the word that says whether it was granted.
+  | { kind: 'rights'; label: string; items: { name: string; said: string; refused?: boolean }[] }
+  // Two readers of the same facts, side by side.
+  | { kind: 'pairs'; sides: { title: string; rows: [string, Cell | Cell[]][] }[] }
+  // A code to carry to another device, with its address, the time it has left and the words that replace the QR code.
+  | { kind: 'device'; address: string; code: string; left: string; alt: string; copy: { action: string; done: string; failed: string } }
+  // The passport document with its seal, opened as the owner or as one receiving service.
+  | { kind: 'passport'; view: 'owner' | 'forum' | 'hotel' }
+  // What a host site embeds beside its own sign-in. line: a single status line in place of the buttons.
+  | { kind: 'embed'; buttons: { text: string; href: string }[]; note?: string; line?: Cell; narrow?: boolean }
+  // A head inside the body, for a second group of facts on one work screen.
+  | { kind: 'head'; text: string };
 export interface Section {
   id: string;
   title: string;

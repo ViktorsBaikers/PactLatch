@@ -1,0 +1,108 @@
+// The words every work screen shares: the frame, the standard states, the marks of a demonstration. All people, services and dates are fictional.
+import type { Locale } from '../../system/shared/fixture';
+import { say3 } from '../../site/spec';
+
+export const LANGUAGES: Record<Locale, string> = { en: 'English', ru: 'Русский', lv: 'Latviešu' };
+
+// The synthetic people, services and moments of the work screens. The agent, its instances and its three services come from system/shared/fixture.ts.
+export const PEOPLE = { owner: 'Alex Morgan', curator: 'Mara Lind', receiver: 'Noor Haddad', admin: 'Idris Vale' };
+export const ORG = { name: 'Fernhill Labs', slug: 'fernhill', domain: 'fernhill.example' };
+export const TRACE = 'trc_7f3a91c2';
+export const when = (locale: Locale) => {
+  const x = say3(locale);
+  return {
+    now: x('29 Dec 2026, 14:10 EET', '29 декабря 2026, 14:10 EET', '2026. gada 29. decembrī, 14:10 EET'),
+    earlier: x('29 Dec 2026, 13:23 EET', '29 декабря 2026, 13:23 EET', '2026. gada 29. decembrī, 13:23 EET'),
+    yesterday: x('28 Dec 2026, 09:40 EET', '28 декабря 2026, 09:40 EET', '2026. gada 28. decembrī, 09:40 EET'),
+    registered: x('3 Nov 2026', '3 ноября 2026', '2026. gada 3. novembrī'),
+    until: x('5 Jan 2027, 14:10 EET', '5 января 2027, 14:10 EET', '2027. gada 5. janvārī, 14:10 EET'),
+  };
+};
+
+export const frame = (locale: Locale) => {
+  const x = say3(locale);
+  return {
+    brand: 'PactLatch',
+    skip: x('Skip to content', 'Перейти к содержимому', 'Pāriet uz saturu'),
+    nav: x('Cabinet', 'Кабинет', 'Kabinets'),
+    account: x('Account', 'Учётная запись', 'Konts'),
+    items: {
+      home: x('Home', 'Главная', 'Sākums'),
+      agents: x('Agents', 'Агенты', 'Aģenti'),
+      connections: x('Connections', 'Подключения', 'Savienojumi'),
+      access: x('Access', 'Доступ', 'Piekļuve'),
+      history: x('History', 'История', 'Vēsture'),
+      publishers: x('Publishers', 'Издатели', 'Izdevēji'),
+      devices: x('Devices', 'Устройства', 'Ierīces'),
+      settings: x('Settings', 'Настройки', 'Iestatījumi'),
+    },
+    menu: x('Sections', 'Разделы', 'Sadaļas'),
+    path: x('You are here', 'Вы здесь', 'Jūs esat šeit'),
+    personal: x('Personal', 'Личный кабинет', 'Personīgais'),
+    org: x('Organization', 'Организация', 'Organizācija'),
+    orgs: x('All organizations', 'Все организации', 'Visas organizācijas'),
+    env: { test: x('Test', 'Тест', 'Tests'), live: x('Live', 'Боевая', 'Darba') },
+    envLabel: x('Environment', 'Среда', 'Vide'),
+    signedIn: x('Signed in as', 'Вы вошли как', 'Pierakstījies kā'),
+    signOut: x('Sign out', 'Выйти', 'Izrakstīties'),
+    language: x('Language', 'Язык', 'Valoda'),
+    theme: x('Dark', 'Тёмная', 'Tumšs'),
+    themeLabel: x('Dark theme', 'Тёмная тема', 'Tumšs motīvs'),
+    legal: x('Design prototype with fictional names.', 'Дизайн-прототип с вымышленными именами.', 'Dizaina prototips ar izdomātiem vārdiem.'),
+    foot: { privacy: x('Privacy', 'Конфиденциальность', 'Privātums'), terms: x('Terms', 'Условия', 'Noteikumi'), support: x('Support', 'Поддержка', 'Atbalsts'), status: x('Status', 'Состояние', 'Statuss') },
+    returns: x('You came from', 'Вы пришли с', 'Jūs atnācāt no'),
+    next: x('Simulation. What the system does next:', 'Симуляция. Что система делает дальше:', 'Simulācija. Ko sistēma dara tālāk:'),
+    host: x('This page belongs to the service. Only the marked part is PactLatch.', 'Эта страница принадлежит сервису. PactLatch — только отмеченная часть.', 'Šī lapa pieder pakalpojumam. PactLatch ir tikai atzīmētā daļa.'),
+  };
+};
+
+// The standard states, said once for every screen. {noun} and {part} come from the screen's entry.
+export const standard = (locale: Locale) => {
+  const x = say3(locale);
+  return {
+    loading: x('Loading {noun}.', 'Загружаем: {noun}.', 'Ielādē: {noun}.'),
+    partial: {
+      title: x('Part of this page did not load', 'Часть страницы не загрузилась', 'Daļa lapas netika ielādēta'),
+      text: x('{part} did not load. Everything else on this page is current.', 'Не загрузилось: {part}. Всё остальное на странице актуально.', 'Netika ielādēts: {part}. Viss pārējais šajā lapā ir aktuāls.'),
+    },
+    stale: {
+      title: x('This is 47 minutes old', 'Этим данным 47 минут', 'Šie dati ir 47 minūtes veci'),
+      text: x('The limit is 15 minutes. Refresh before you change anything.', 'Предел — 15 минут. Обновите страницу, прежде чем что-то менять.', 'Robeža ir 15 minūtes. Atsvaidziniet, pirms kaut ko maināt.'),
+      off: x('Refresh first', 'Сначала обновите', 'Vispirms atsvaidziniet'),
+    },
+    forbidden: {
+      title: x('Not available', 'Недоступно', 'Nav pieejams'),
+      lead: x('This page does not exist, or you have no access to it. Nothing more is shown.', 'Такой страницы нет, либо у вас нет к ней доступа. Больше ничего не показано.', 'Šādas lapas nav, vai jums nav tai piekļuves. Vairāk nekas netiek rādīts.'),
+      address: x('Address', 'Адрес', 'Adrese'),
+      asked: x('Asked', 'Запрошено', 'Pieprasīts'),
+    },
+    error: {
+      title: x('Nothing was accepted', 'Ничего не принято', 'Nekas netika pieņemts'),
+      text: x('The request failed before anything changed.', 'Запрос не прошёл, и ничего не изменилось.', 'Pieprasījums neizdevās, un nekas nemainījās.'),
+      reason: x('Reason', 'Причина', 'Iemesls'),
+      timeout: x('No answer in 10 seconds', 'Нет ответа за 10 секунд', 'Nav atbildes 10 sekunžu laikā'),
+      trace: x('Trace ID', 'Идентификатор запроса', 'Pieprasījuma ID'),
+      changed: x('Changed', 'Изменено', 'Mainīts'),
+      nothing: x('Nothing', 'Ничего', 'Nekas'),
+    },
+    offline: {
+      title: x('No connection', 'Нет соединения', 'Nav savienojuma'),
+      text: x('This was loaded at 14:10 EET and is not current. Nothing is sent until the connection returns.', 'Это загружено в 14:10 EET и уже не актуально. Ничего не отправляется, пока соединение не вернётся.', 'Tas ielādēts 14:10 EET un vairs nav aktuāls. Nekas netiek sūtīts, līdz savienojums atgriežas.'),
+      off: x('No connection', 'Нет соединения', 'Nav savienojuma'),
+    },
+    reopen: {
+      title: x('Opened again', 'Открыто снова', 'Atvērts atkārtoti'),
+      text: x('You signed in again on another device. This is the saved state: nothing was lost and nothing was sent twice.', 'Вы снова вошли на другом устройстве. Это сохранённое состояние: ничего не потеряно и ничего не отправлено дважды.', 'Jūs atkal pierakstījāties citā ierīcē. Šis ir saglabātais stāvoklis: nekas nav zaudēts un nekas nav nosūtīts divreiz.'),
+    },
+    // Default labels for the actions the inventory gives a standard state.
+    acts: {
+      retry: x('Retry', 'Повторить', 'Mēģināt vēlreiz'),
+      'retry-part': x('Retry this part', 'Повторить эту часть', 'Atkārtot šo daļu'),
+      'try-again': x('Try again', 'Попробовать снова', 'Mēģināt vēlreiz'),
+      refresh: x('Refresh', 'Обновить', 'Atsvaidzināt'),
+      back: x('Back', 'Назад', 'Atpakaļ'),
+      status: x('Service status', 'Состояние сервиса', 'Pakalpojuma statuss'),
+      continue: x('Continue', 'Продолжить', 'Turpināt'),
+    } as Record<string, string>,
+  };
+};

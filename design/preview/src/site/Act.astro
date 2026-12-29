@@ -8,6 +8,20 @@ interface Props {
 }
 const { link, lead = false } = Astro.props;
 const kind = link.kind ?? (lead ? 'primary' : 'plain');
+const look = { plain: 'btn--text', quiet: 'btn', primary: 'btn btn--primary', ink: 'btn btn--ink' }[kind];
 ---
 
-<a class={kind === 'plain' ? 'btn--text' : kind === 'quiet' ? 'btn' : 'btn btn--primary'} href={link.href}>{link.text}</a>
+{
+  link.off ? (
+    <span class="off">
+      <button class={kind === 'plain' ? 'btn' : look} type="button" disabled>
+        {link.text}
+      </button>
+      <span class="note">{link.off}</span>
+    </span>
+  ) : (
+    <a class={look} href={link.href} autofocus={link.focus}>
+      {link.text}
+    </a>
+  )
+}

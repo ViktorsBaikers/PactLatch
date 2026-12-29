@@ -1,0 +1,23 @@
+---
+// One state of one work screen. Every file under src/states for D04, D09, D10 and D11 is this component with two names.
+import type { Locale } from '../system/shared/fixture';
+import { frame as words } from './copy/common';
+import Frame from './Frame.astro';
+import { draw } from './screens';
+import View from './View.astro';
+import { NAV, at } from './wire';
+
+interface Props {
+  screen: string;
+  state: string;
+  locale: Locale;
+}
+const { screen, state, locale } = Astro.props;
+const { entry, spec, links } = draw(screen, state, locale);
+const kind = spec.surface ?? entry.frame;
+const section = kind === 'console' && entry.nav ? { text: words(locale).items[entry.nav], href: at(locale, NAV[entry.nav]) } : undefined;
+---
+
+<Frame kind={kind} locale={locale} pair={`${screen}/${state}`} nav={entry.nav} frame={spec.frame}>
+  <View spec={spec} links={links} locale={locale} section={section} />
+</Frame>

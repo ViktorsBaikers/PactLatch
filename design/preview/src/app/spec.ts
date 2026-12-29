@@ -1,0 +1,69 @@
+// What a work screen is made of. A screen describes one of its states as data; View.astro draws it inside its frame.
+import type { Locale } from '../system/shared/fixture';
+import type { Block, Cell, Link } from '../site/spec';
+import type { NavId, Wire } from './wire';
+
+// The words for one action of the inventory: the label, how the button looks, and for a decision the sentence that says what follows.
+export type Say = string | { text: string; kind?: Link['kind']; says?: string; off?: string; focus?: boolean };
+
+// What the frame around the screen shows.
+export interface Frame {
+  env?: 'test' | 'live';
+  // The organization named in the frame; without one the frame says the cabinet is personal.
+  org?: string;
+  // One message of the frame itself: writes paused, support present, the session about to end.
+  banner?: Block;
+  // A list of the frame drawn open.
+  open?: 'org' | 'nav';
+  // Gate only: the service the person came from and will return to.
+  party?: { name: string; domain: string; status: Cell };
+  // Gate only: the owner is signed in on this page, so the frame names them.
+  signed?: boolean;
+  // Host only: the name of the site whose page this is.
+  host?: string;
+}
+
+export interface AppSpec {
+  title: string;
+  lead?: string;
+  // The object in the path above the head, such as the agent's name.
+  crumb?: string;
+  // Facts about the object that are never merged into one mark, each with its own ring.
+  marks?: [string, Cell][];
+  // Messages above the body.
+  top?: Block[];
+  blocks: Block[];
+  // A label for each action the inventory gives this state. An action a block already used through w.to() needs none.
+  acts?: Record<string, Say>;
+  // A sentence for each event the inventory gives this state: what the system does next. Drawn as a marked simulation.
+  events?: Record<string, string>;
+  // Links the inventory does not list: a retry in a standard state, a tab of the same object.
+  extra?: Link[];
+  // The actions stand under the head, before the body: the one way forward from a list.
+  actsAt?: 'head';
+  // The body draws its own head (the passport).
+  bare?: boolean;
+  // This state is seen by somebody who is not signed in to the cabinet: it is drawn in the gate, whatever the frame of its screen.
+  surface?: 'gate';
+  // A final action asked again over the screen: what it ends, then the actions of the state, with the focus on the refusal.
+  dialog?: { title: string; text?: string; ends?: [what: string, result: string][] };
+  frame?: Frame;
+}
+// Returns nothing for a state it does not draw itself: a standard state is then derived from the screen's base state.
+export type AppBuild = (state: string, locale: Locale, w: Wire) => AppSpec | undefined;
+
+export const STANDARD = ['loading', 'partial', 'stale', 'forbidden', 'error', 'offline', 'reopen'] as const;
+export type Standard = (typeof STANDARD)[number];
+
+export type Three = [en: string, ru: string, lv: string];
+export interface Entry {
+  build: AppBuild;
+  frame: 'console' | 'gate' | 'host';
+  // Which item of the side navigation is the present one.
+  nav?: NavId;
+  // The state a standard state is derived from, and the one a retry leads to.
+  base: string;
+  // What is loading, and the part that is named when it fails to load.
+  noun: Three;
+  part: Three;
+}

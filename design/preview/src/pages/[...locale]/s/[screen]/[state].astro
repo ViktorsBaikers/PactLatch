@@ -1,5 +1,7 @@
 ---
 import favicon from '../../../../../../brand/favicon.svg?url';
+import appCss from '../../../../app/app.css?raw';
+import { APP, audit, draw } from '../../../../app/screens';
 import Preview from '../../../../layouts/Preview.astro';
 import { LOCALES, canonical } from '../../../../site/routes';
 import { seo } from '../../../../site/screens';
@@ -7,7 +9,9 @@ import css from '../../../../site/site.css?raw';
 import type { Locale } from '../../../../system/shared/fixture';
 
 export function getStaticPaths() {
-  return Object.keys(import.meta.glob('../../../../states/*/*.astro')).flatMap((file) => {
+  const files = Object.keys(import.meta.glob('../../../../states/*/*.astro'));
+  audit(files.map((file) => file.split('/').slice(-2).join('/').slice(0, -'.astro'.length)));
+  return files.flatMap((file) => {
     const [screen, name] = file.split('/').slice(-2);
     const state = name.slice(0, -'.astro'.length);
     return ['en', 'ru', 'lv'].map((locale) => ({ params: { locale: locale === 'en' ? undefined : locale, screen, state } }));
@@ -21,10 +25,12 @@ const State = states[`../../../../states/${screen}/${state}.astro`].default;
 const meta = seo(screen, state, locale as Locale);
 const url = meta && canonical(screen, locale as Locale);
 // The build drops comments from stylesheets, so the Hallmark stamp of the site's stylesheet is carried in the page.
-const stamp = css.slice(0, css.indexOf('@import'));
+const sheet = APP[screen] ? appCss : meta ? css : '';
+const stamp = sheet.slice(0, sheet.indexOf('@import'));
+const title = APP[screen] ? `${draw(screen, state, locale as Locale).spec.title} | PactLatch` : (meta?.title ?? `${screen}/${state}`);
 ---
 
-<Preview pair={`${screen}/${state}`} title={meta?.title ?? `${screen}/${state}`} locale={locale}>
+<Preview pair={`${screen}/${state}`} title={title} locale={locale}>
   <Fragment slot="head">
     {
       meta && (
@@ -54,6 +60,6 @@ const stamp = css.slice(0, css.indexOf('@import'));
       )
     }
   </Fragment>
-  <Fragment slot="head" set:html={meta ? `<style>${stamp}</style>` : ''} />
+  <Fragment slot="head" set:html={stamp ? `<style>${stamp}</style>` : ''} />
   <State locale={locale} />
 </Preview>

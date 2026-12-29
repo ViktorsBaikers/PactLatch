@@ -1,0 +1,86 @@
+/* Hallmark · theme: custom · shape: app screen · idea: "An agent's identity is a seal of woven rings, each ring drawn from one name. The cabinet is where that identity is made, shown to one service at a time, and stopped; every screen says what exists now and the one thing to do next." · vibe: "banknote engraving, night blue, one lit ring" · job: register, connect and stop an agent
+ * paper: ivory oklch(95.5% 0.015 90) by day, night blue oklch(17% 0.035 262) by night · ink: the same blue and ivory, exchanged · accent: copper oklch(52% 0.17 42), brass oklch(80% 0.14 72) at night, for what a service holds, what changed and the one primary action · faces: Onest, light for heads and a step heavier for reading, Sometype Mono for identifiers and codes only
+ * hero: none, a work screen opens on its task: the path, the name of the thing, its separate marks, then its records · nav: a bar that names the organization and the environment in words, and the sections down the side · footer: one line, the trust pages and the note that all of it is fictional · imagery: the seal, on the passport only, computed, no photographs · signature: the passport read as its owner and as one service, with what that service never receives left blank
+ * axes: light/grotesk-sans/chromatic-copper · posture: restrained · modes: light+dark · contrast: pass · fold: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V3 · weakest: V, three hundred states share one frame, so a state is told apart by its first sentence and its one action, never by decoration */
+@import url("../system/scenes/app.css");
+@import url("../site/blocks.css");
+
+/* The bar of a work screen: where you are (organization, environment) beside the name, who you are at the far end. */
+.appbar { border-bottom: var(--rule-hair) solid var(--color-rule); }
+.appbar .wordmark { margin-inline-end: 0; }
+.appbar__where { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-md); margin-inline-end: auto; }
+.appbar__where .pick > ul { inset-inline: 0 auto; }
+.mast__tools { display: flex; align-items: center; gap: 0 var(--space-md); }
+.pick > ul :is(button, p) { display: flex; align-items: center; min-height: var(--target); font-size: var(--text-sm); white-space: nowrap; }
+.pick > ul p { color: var(--color-muted); }
+
+.console { padding-block: var(--space-xl) var(--section-gap); }
+.console__main > *, .gate > *, .host > * { justify-self: stretch; }
+.console__main > :is(.acts, .steps, .notice, .crumbs, .empty, .device, .choices, .rights, .next, .form, .status), .gate > :is(.acts, .notice, .next), .host > :is(.acts, .notice, .next) { justify-self: start; }
+.console__main > .form, .gate > .form { width: min(100%, 34rem); }
+.console__main > .notice { width: min(100%, 44rem); }
+/* The sections as one closed list on a phone, so the work is the first thing on the screen. */
+.console__menu { display: none; }
+.console__menu > ul { position: static; min-width: 0; padding: 0; border: 0; border-top: var(--rule-hair) solid var(--color-rule); }
+.console__nav h2 { margin-block-start: var(--space-lg); font-family: var(--font-body); font-size: var(--text-xs); font-weight: var(--weight-medium); letter-spacing: 0; color: var(--color-muted); }
+
+.work__head { display: grid; gap: var(--space-sm); justify-items: start; }
+.work__head .lead { max-width: 60ch; font-size: var(--text-lg); line-height: 1.5; }
+.work__head .axes { justify-self: stretch; margin-block-start: var(--space-sm); }
+.work__h { margin-block-start: var(--space-lg); font-size: var(--text-title); line-height: 1.2; }
+.console__title, .work__h { overflow-wrap: anywhere; }
+.empty h2 { font-size: var(--text-title); }
+/* Beside a side list a table has little room: a long word breaks inside its cell, a status wraps, and the page never grows wider. */
+:is(.console__main, .gate) .table tbody :is(th, td) { overflow-wrap: anywhere; }
+:is(.console__main, .gate, .host) .status { align-items: baseline; white-space: normal; }
+.form input[type="file"] { height: auto; padding-block: var(--space-xs); font-size: var(--text-sm); }
+.form input[type="file"]::file-selector-button { min-height: var(--control-compact); margin-inline-end: var(--space-sm); padding: 0 var(--space-md); border: var(--rule-hair) solid var(--color-ink); border-radius: var(--radius-pill); background: none; color: inherit; font: inherit; font-weight: var(--weight-medium); cursor: pointer; }
+.off { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs) var(--space-sm); }
+/* What the system does next, offered as links so that every transition of the prototype can be walked. */
+.next { display: grid; gap: var(--space-2xs); padding-block-start: var(--space-md); border-top: var(--rule-hair) dashed var(--color-rule); }
+.next ul { display: flex; flex-wrap: wrap; gap: 0 var(--space-lg); }
+.next .quiet { min-height: var(--target); }
+.options label.radio { align-items: flex-start; padding-block: var(--space-xs); }
+.options .radio__ring { margin-block-start: 0.1em; }
+.options__hint { display: block; font-weight: var(--weight-body); color: var(--color-muted); }
+.options label.radio:has(:checked) .radio__ring { border: 6px solid var(--color-accent); }
+.device .sample__copy { margin-inline-start: 0; }
+/* A final action asked again: a sheet with an ink edge over the screen it belongs to, each button stacked over its sentence. */
+dialog.modal { margin: auto; padding: 0; width: min(100% - 2 * var(--gutter), 34rem); color: inherit; }
+dialog.modal::backdrop { background: color-mix(in oklch, var(--color-paper) 82%, transparent); }
+.dialog .choice { grid-template-columns: minmax(0, 1fr); gap: var(--space-2xs); }
+.dialog .choice .btn { justify-self: start; }
+
+/* A page before sign-in, and a decision asked by a service: one narrow column and nothing else to press. */
+.gate { display: grid; grid-template-columns: minmax(0, 40rem); gap: var(--space-lg); align-content: start; padding-block: var(--space-2xl) var(--section-gap); }
+.gate .console__title { font-size: var(--text-section); }
+.gate__party { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-sm); padding-block-end: var(--space-sm); border-bottom: var(--rule-hair) solid var(--color-rule); font-size: var(--text-sm); color: var(--color-muted); }
+.gate__party b { font-weight: var(--weight-medium); color: var(--color-ink); }
+
+/* A page of somebody else's site. Its own parts are plain; the part that is PactLatch has an edge around it. */
+.host__name { font-size: var(--text-lg); font-weight: var(--weight-strong); }
+.host { display: grid; grid-template-columns: minmax(0, 24rem); gap: var(--space-lg); align-content: start; padding-block: var(--space-2xl) var(--section-gap); }
+.host .console__title { font-size: var(--text-title); }
+.host .pl-embed { border: var(--rule-hair) solid var(--color-ink); }
+.host .pl-embed[data-narrow] { max-width: 15rem; }
+.host .pl-embed .btn { white-space: normal; text-align: start; min-height: var(--control); height: auto; padding-block: var(--space-xs); }
+.appfoot .foot__in { justify-content: space-between; }
+.appfoot .foot__legal { flex-basis: auto; }
+
+/* The theme is changed from the bar where there is room for it, and from the foot where there is not. */
+@media (max-width: 60rem) {
+  .appbar .mast__tools .mast__theme { display: none; }
+}
+@media (min-width: 60.01rem) {
+  .appfoot .mast__theme { display: none; }
+}
+@media (max-width: 40rem) {
+  .appbar { gap: 0 var(--space-sm); }
+  .appbar .mast__tools { margin-inline-start: auto; gap: 0 var(--space-sm); }
+  .appbar__where { order: 3; flex-basis: 100%; }
+  .console__nav > :is(ul, h2) { display: none; }
+  .console__menu { display: block; }
+  .console__menu > ul { display: grid; }
+  .gate { padding-block-start: var(--space-xl); }
+}

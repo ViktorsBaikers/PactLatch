@@ -1,6 +1,11 @@
 ---
 // The objects a ledger can hold: facts, a table, a sample of code, a notice, a filter, a form.
 import Icon from '../system/Icon.astro';
+import Mark from '../system/Mark.astro';
+import Pass from '../system/scenes/Pass.tsx';
+import Seal from '../system/scenes/Seal.astro';
+import { bands } from '../system/scenes/seal';
+import type { Locale } from '../system/shared/fixture';
 import Act from './Act.astro';
 import Cell from './Cell.astro';
 import type { Block } from './spec';
@@ -8,8 +13,10 @@ import type { Block } from './spec';
 interface Props {
   blocks: Block[];
   id: string;
+  // Needed only by the blocks that carry words of their own: the passport.
+  locale?: Locale;
 }
-const { blocks, id } = Astro.props;
+const { blocks, id, locale = 'en' } = Astro.props;
 ---
 
 {
@@ -18,7 +25,7 @@ const { blocks, id } = Astro.props;
       return (
         <dl class="facts">
           {b.rows.map(([name, value]) => (
-            <div>
+            <div data-withheld={[value].flat().every((v) => typeof v !== 'string' && v.withheld) ? '' : undefined}>
               <dt>{name}</dt>
               <dd>
                 <Cell value={value} />
@@ -151,31 +158,63 @@ const { blocks, id } = Astro.props;
         <form class="form" action={b.action} method="get">
           {b.fields.map((field) => (
             <div class="field">
-              <label class="field__label" for={`${id}-${field.name}`}>
-                {field.label}
-              </label>
-              {field.options ? (
+              {!field.choices && !field.readonly && (
+                <label class="field__label" for={`${id}-${field.name}`}>
+                  {field.label}
+                </label>
+              )}
+              {field.choices ? (
+                <fieldset class="options" aria-describedby={field.hint || field.error ? `${id}-${field.name}-hint` : undefined}>
+                  <legend class="field__label">{field.label}</legend>
+                  {field.choices.map(([value, label, hint]) => (
+                    <label class="radio">
+                      <input class="visually-hidden" type="radio" name={field.name} value={value} checked={value === field.value} required={field.required} />
+                      <span class="radio__ring" aria-hidden="true" />
+                      <span>
+                        {label}
+                        {hint && <span class="options__hint">{hint}</span>}
+                      </span>
+                    </label>
+                  ))}
+                </fieldset>
+              ) : field.readonly ? (
+                <>
+                  <p class="field__label">{field.label}</p>
+                  <p class:list={[field.code && 'code']}>{field.value}</p>
+                </>
+              ) : field.options ? (
                 <select class="input" id={`${id}-${field.name}`} name={field.name} required={field.required}>
                   {field.options.map(([value, label]) => (
-                    <option value={value}>{label}</option>
+                    <option value={value} selected={value === field.value}>
+                      {label}
+                    </option>
                   ))}
                 </select>
               ) : field.area ? (
-                <textarea class="input" id={`${id}-${field.name}`} name={field.name} required={field.required} aria-describedby={field.hint ? `${id}-${field.name}-hint` : undefined} />
+                <textarea class="input" id={`${id}-${field.name}`} name={field.name} required={field.required} aria-invalid={field.error ? 'true' : undefined} aria-describedby={field.hint || field.error ? `${id}-${field.name}-hint` : undefined}>{field.value}</textarea>
               ) : (
-                <input class="input" id={`${id}-${field.name}`} name={field.name} type={field.type ?? 'text'} required={field.required} autocomplete={field.type === 'email' ? 'email' : 'off'} aria-describedby={field.hint ? `${id}-${field.name}-hint` : undefined} />
+                <input class:list={['input', field.code && 'input--code']} id={`${id}-${field.name}`} name={field.name} type={field.type ?? 'text'} value={field.value} required={field.required} autocomplete={field.type === 'email' ? 'email' : 'off'} aria-invalid={field.error ? 'true' : undefined} aria-describedby={field.hint || field.error ? `${id}-${field.name}-hint` : undefined} />
               )}
-              {field.hint && (
-                <p class="field__hint" id={`${id}-${field.name}-hint`}>
-                  {field.hint}
+              {field.error ? (
+                <p class="field__error" id={`${id}-${field.name}-hint`}>
+                  <Icon name="alert" />
+                  {field.error}
                 </p>
+              ) : (
+                field.hint && (
+                  <p class="field__hint" id={`${id}-${field.name}-hint`}>
+                    {field.hint}
+                  </p>
+                )
               )}
             </div>
           ))}
           <div class="acts">
-            <button class="btn btn--primary" type="submit">
+            <button class="btn btn--primary" type="submit" disabled={Boolean(b.off)}>
               {b.submit}
             </button>
+            {b.cancel && <Act link={b.cancel} />}
+            {b.off && <span class="note">{b.off}</span>}
           </div>
           {b.note && <p class="note">{b.note}</p>}
         </form>
@@ -232,6 +271,123 @@ const { blocks, id } = Astro.props;
           ))}
         </dl>
       );
+    if (b.kind === 'steps')
+      return (
+        <ol class="steps" aria-label={b.label}>
+          {b.items.map((text, i) => (
+            <li data-done={i < b.at ? '' : undefined} aria-current={i === b.at ? 'step' : undefined}>
+              {text}
+            </li>
+          ))}
+        </ol>
+      );
+    if (b.kind === 'choices')
+      return (
+        <div class="choices">
+          {b.items.map((item, i) => (
+            <div class="choice">
+              <Act link={{ ...item.link, kind: item.link.kind ?? (i === 0 ? 'primary' : 'quiet') }} />
+              <p>{item.says}</p>
+            </div>
+          ))}
+        </div>
+      );
+    if (b.kind === 'empty')
+      return (
+        <div class="empty">
+          <h2>{b.title}</h2>
+          <p>{b.text}</p>
+          {b.links && (
+            <div class="acts">
+              {b.links.map((link, i) => (
+                <Act link={link} lead={i === 0} />
+              ))}
+            </div>
+          )}
+        </div>
+      );
+    if (b.kind === 'rights')
+      return (
+        <ul class="rights" aria-label={b.label}>
+          {b.items.map((item) => (
+            <li data-refused={item.refused ? '' : undefined}>
+              <span class="rights__name">{item.name}</span>
+              <span>{item.said}</span>
+            </li>
+          ))}
+        </ul>
+      );
+    if (b.kind === 'pairs')
+      return (
+        <div class="pairs">
+          {b.sides.map((side) => (
+            <section>
+              <h2>{side.title}</h2>
+              <dl class="facts">
+                {side.rows.map(([name, value]) => (
+                  <div data-withheld={[value].flat().every((v) => typeof v !== 'string' && v.withheld) ? '' : undefined}>
+                    <dt>{name}</dt>
+                    <dd>
+                      <Cell value={value} />
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          ))}
+        </div>
+      );
+    if (b.kind === 'device')
+      return (
+        <div class="device sample">
+          <p class="code">{b.address}</p>
+          <p class="device__code code">
+            <code>{b.code}</code>
+          </p>
+          <p class="deadline" data-state="due">
+            <span class="deadline__left">{b.left}</span>
+          </p>
+          <div class="sample__copy">
+            <button class="quiet" type="button" data-copy={b.copy.done} data-failed={b.copy.failed}>
+              <Icon name="copy" />
+              {b.copy.action}
+            </button>
+            <span class="said" role="status" data-copied />
+          </div>
+          <p class="note">{b.alt}</p>
+        </div>
+      );
+    if (b.kind === 'passport')
+      return (
+        <div class="pass">
+          <Pass client:load locale={locale} first={b.view} />
+          <div class="pass__seal">
+            <Seal id="seal" bands={bands} />
+          </div>
+        </div>
+      );
+    if (b.kind === 'embed')
+      return (
+        <div class:list={['pl-embed', b.line && 'pl-embed--line']} data-narrow={b.narrow ? '' : undefined}>
+          {b.line ? (
+            <>
+              <Mark />
+              <Cell value={b.line} />
+            </>
+          ) : (
+            <>
+              {b.buttons.map((button) => (
+                <a class="btn" href={button.href}>
+                  <Mark />
+                  {button.text}
+                </a>
+              ))}
+              {b.note && <p class="pl-embed__note">{b.note}</p>}
+            </>
+          )}
+        </div>
+      );
+    if (b.kind === 'head') return <h2 class="work__h">{b.text}</h2>;
     return (
       <div aria-busy="true">
         <p class="note">{b.text}</p>

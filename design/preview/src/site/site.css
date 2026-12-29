@@ -4,18 +4,11 @@
  * axes: light/grotesk-sans/chromatic-copper · posture: restrained · modes: light+dark · contrast: pass · fold: pass · v2.0.0 */
 /* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V4 · weakest: S, thirty routes share one ledger grammar, so a page is told apart by its object: a table, a sample, a row of verdicts */
 @import url("../system/scenes/page.css");
+@import url("./blocks.css");
 
 /* The masthead of the site: the wordmark, four links, then search, the menu, the language and the theme. */
 .mast__tools { display: flex; align-items: center; gap: 0 var(--space-md); }
 .mast__tool { gap: var(--space-2xs); cursor: pointer; }
-.pick { position: relative; }
-.pick > summary { display: inline-flex; align-items: center; gap: var(--space-3xs); min-height: var(--target); font-size: var(--text-sm); font-weight: var(--weight-medium); white-space: nowrap; cursor: pointer; list-style: none; }
-.pick > summary::-webkit-details-marker { display: none; }
-.pick > summary .icon { width: 1em; height: 1em; transition: transform var(--dur-short) var(--ease-out); }
-.pick[open] > summary .icon { transform: rotate(180deg); }
-.pick > ul { position: absolute; inset-inline-end: 0; top: 100%; z-index: var(--z-overlay); display: grid; gap: 0; min-width: 11rem; padding: var(--space-xs) var(--space-md); border: var(--rule-hair) solid var(--color-ink); background: var(--color-paper); }
-.pick > ul a { display: flex; align-items: center; min-height: var(--target); font-size: var(--text-sm); font-weight: var(--weight-medium); text-decoration-line: none; white-space: nowrap; }
-.pick > ul a:is(:hover, [aria-current]) { text-decoration-line: underline; }
 /* Under the masthead of a documentation page: its four parts and the version being read. */
 .docnav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--space-lg); border-top: var(--rule-hair) solid var(--color-rule); }
 .docnav > ul { display: flex; flex-wrap: wrap; gap: 0 var(--space-lg); }
@@ -57,35 +50,11 @@ html:not(.js) .search__field { display: none; }
 @media (min-width: 40.01rem) { .ledger__obj .table :is(th, td) a { white-space: nowrap; } }
 /* A ledger is read, not scanned: its rows stand further apart than the rows of a table someone works in. */
 @media (min-width: 40.01rem) { .ledger__obj :is(.table tbody :is(th, td), .facts > div) { padding-block: calc(var(--space-md) + var(--space-2xs)); } }
-/* A control built on a native input shows focus around its whole label. */
-label:is(.radio, .latch):has(:focus-visible) { outline: var(--rule-strong) solid var(--color-focus); outline-offset: 2px; }
-label:is(.radio, .latch):has(:focus-visible) :is(.radio__ring, .latch__track) { outline: 0; }
 .ledger__obj .rights { max-width: none; }
 .ledger__obj > :is(.sim, .note) { padding-block-start: var(--space-2xs); }
 /* Without scripting a control that needs it is not shown; what it would have changed is drawn in its fixed state. */
 html:not(.js) :is(.who, .reader__acts, .work__out > .latch) { display: none; }
-fieldset.options { min-width: 0; margin: 0; padding: 0; border: 0; }
-fieldset.options legend { padding: 0; }
-.said { min-height: 1.6em; font-size: var(--text-sm); color: var(--color-muted); }
-/* A number that comes from a demonstration says so beside itself. */
-.demo { margin-inline-start: var(--space-2xs); font-size: var(--text-xs); color: var(--color-muted); }
 
-/* A sample of code: which runtime, the way to copy it, the block. */
-.sample { display: grid; gap: var(--space-2xs); min-width: 0; }
-.sample__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--space-lg); }
-.sample__bar .tabs__list { border-bottom: 0; }
-.sample a.tab { text-decoration-line: underline; }
-.sample__copy { display: flex; align-items: center; gap: var(--space-md); margin-inline-start: auto; }
-.codeblock code { font: inherit; }
-.toc summary { justify-self: start; }
-.toc:not([open]) > ol { display: none; }
-.toc ol { display: grid; counter-reset: toc; }
-.toc a { display: inline-flex; align-items: center; min-height: var(--target); }
-.form { display: grid; gap: var(--space-lg); }
-/* Without script a filter cannot filter: it is left out and the table shows every row. */
-html:not(.js) [data-filter] { display: none; }
-.filter--four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.filter--three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .top h1, .apphead h1 { hyphens: auto; overflow-wrap: anywhere; }
 
 /* A screen that is worked in: what can be changed on the left, what it comes to on the right. */
@@ -95,13 +64,6 @@ html:not(.js) [data-filter] { display: none; }
 .work__in, .work__out { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-lg); justify-items: start; min-width: 0; }
 .work__out > * { justify-self: stretch; }
 .work h2 { font-size: var(--text-title); }
-/* The answers that are never merged into one: each has its own word and its own ring. */
-.axes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-md) var(--space-lg); }
-.axes > div { display: grid; gap: var(--space-3xs); align-content: start; padding-block-start: var(--space-sm); border-top: var(--rule-hair) solid var(--color-ink); }
-.axes dt { font-size: var(--text-sm); color: var(--color-muted); }
-.axes dd { display: grid; gap: var(--space-3xs); justify-items: start; min-width: 0; }
-.axes .status { align-items: baseline; white-space: normal; }
-.axes--five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .drop { display: grid; gap: var(--space-sm); justify-items: start; justify-self: stretch; padding: var(--space-xl) var(--space-lg); border: var(--rule-hair) dashed var(--color-ink); }
 .work input[type="file"] { width: 100%; min-width: 0; font-size: var(--text-sm); }
 .work input[type="file"]::file-selector-button { min-height: var(--control-compact); margin-inline-end: var(--space-sm); padding: 0 var(--space-md); border: var(--rule-hair) solid var(--color-ink); border-radius: var(--radius-pill); background: none; color: inherit; font: inherit; font-weight: var(--weight-medium); cursor: pointer; }
@@ -127,8 +89,6 @@ html:not(.js) [data-filter] { display: none; }
 @media (max-width: 56rem) {
   .top { padding-block-start: var(--space-2xl); }
   .ledger, .work { grid-template-columns: minmax(0, 1fr); }
-  .axes, .axes--five { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .filter--four, .filter--three { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 40rem) {
   .mast { gap: 0 var(--space-xs); }

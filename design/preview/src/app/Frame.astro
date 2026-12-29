@@ -1,0 +1,237 @@
+---
+// What stands around a work screen. console: the bar that names the organization and the environment, the sections down the side.
+// gate: a page before sign-in or a decision asked by a service, one column. host: a page of somebody else's site with the PactLatch part marked.
+import '@fontsource-variable/onest/wght.css';
+import '@fontsource-variable/sometype-mono/wght.css';
+import './app.css';
+import icons from '../../../components/icons.svg?raw';
+import Blocks from '../site/Blocks.astro';
+import Cell from '../site/Cell.astro';
+import { LOCALES, PAGES, prefix, to } from '../site/routes';
+import Icon from '../system/Icon.astro';
+import Mark from '../system/Mark.astro';
+import type { Locale } from '../system/shared/fixture';
+import { LANGUAGES, ORG, PEOPLE, frame as words } from './copy/common';
+import type { Frame } from './spec';
+import { NAV, at, type NavId } from './wire';
+
+interface Props {
+  kind: 'console' | 'gate' | 'host';
+  locale: Locale;
+  pair: string;
+  nav?: NavId;
+  frame?: Frame;
+}
+const { kind, locale, pair, nav, frame = {} } = Astro.props;
+const c = words(locale);
+const env = frame.env ?? 'test';
+const signed = kind === 'console' || frame.signed;
+const items = Object.keys(NAV) as NavId[];
+---
+
+<Fragment set:html={icons} />
+<script is:inline>
+  document.documentElement.classList.add('js');
+</script>
+<a class="skip" href="#main">{c.skip}</a>
+<header>
+  <div class="container mast appbar">
+    {
+      kind === 'host' ? (
+        <p class="host__name">{frame.host}</p>
+      ) : (
+        <a class="wordmark" href={kind === 'console' ? at(locale, NAV.home) : to(locale, PAGES.home.pair)}>
+          <Mark />
+          {c.brand}
+        </a>
+      )
+    }
+    <div class="appbar__where">
+      {
+        kind === 'console' && (
+          <>
+            <details class="pick" open={frame.open === 'org'}>
+              <summary>
+                <span class="visually-hidden">{c.org}: </span>
+                {frame.org ?? c.personal}
+                <Icon name="chevron" />
+              </summary>
+              <ul>
+                <li>
+                  <a href={at(locale, NAV.home)} aria-current={frame.org ? undefined : 'true'}>
+                    {c.personal}
+                  </a>
+                </li>
+                <li>
+                  <a href={at(locale, 'D04-SHELL/test')} aria-current={frame.org ? 'true' : undefined}>
+                    {ORG.name}
+                  </a>
+                </li>
+                <li>
+                  <a href={at(locale, 'D04-ORG-SELECT/list')}>{c.orgs}</a>
+                </li>
+              </ul>
+            </details>
+            <span class="env" data-env={env === 'live' ? 'production' : 'test'}>
+              {c.envLabel}: {c.env[env]}
+            </span>
+          </>
+        )
+      }
+    </div>
+    <div class="mast__tools">
+      <details class="pick">
+        <summary><span class="visually-hidden">{c.language}: </span>{locale.toUpperCase()}<Icon name="chevron" /></summary>
+        <ul>
+          {
+            LOCALES.map((each) => (
+              <li>
+                <a href={`${prefix(each)}/s/${pair}/`} hreflang={each} lang={each} aria-current={each === locale ? 'true' : undefined}>
+                  {LANGUAGES[each]}
+                </a>
+              </li>
+            ))
+          }
+        </ul>
+      </details>
+      <button class="mast__theme" type="button" data-theme-toggle aria-pressed="false" aria-label={c.themeLabel}>{c.theme}</button>
+      {
+        signed && (
+          <details class="pick">
+            <summary>
+              <span class="visually-hidden">{c.signedIn} </span>
+              {PEOPLE.owner}
+              <Icon name="chevron" />
+            </summary>
+            <ul>
+              <li>
+                <a href={at(locale, NAV.settings)}>{c.items.settings}</a>
+              </li>
+              <li>
+                <a href={at(locale, 'D04-SIGNIN/signed-out')}>{c.signOut}</a>
+              </li>
+            </ul>
+          </details>
+        )
+      }
+    </div>
+  </div>
+</header>
+{
+  kind === 'console' ? (
+    <div class="container console">
+      <aside class="console__side">
+        <nav class="console__nav" aria-label={c.nav}>
+          <details class="pick console__menu" open={frame.open === 'nav'}>
+            <summary>
+              {c.menu}
+              {nav && `: ${c.items[nav]}`}
+              <Icon name="chevron" />
+            </summary>
+            <ul>
+              {items.map((id) => (
+                <li>
+                  <a href={at(locale, NAV[id])} aria-current={id === nav ? 'page' : undefined}>
+                    {c.items[id]}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </details>
+          <ul>
+            {items.map((id) => (
+              <li>
+                <a href={at(locale, NAV[id])} aria-current={id === nav ? 'page' : undefined}>
+                  {c.items[id]}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </aside>
+      <main class="console__main" id="main" tabindex="-1">
+        {frame.banner && <Blocks blocks={[frame.banner]} id="frame" />}
+        <slot />
+      </main>
+    </div>
+  ) : (
+    <main class:list={['container', kind]} id="main" tabindex="-1">
+      {kind === 'host' && <p class="sim">{c.host}</p>}
+      {frame.party && (
+        <p class="gate__party">
+          {c.returns} <b>{frame.party.name}</b>
+          <span class="code">{frame.party.domain}</span>
+          <Cell value={frame.party.status} />
+        </p>
+      )}
+      {frame.banner && <Blocks blocks={[frame.banner]} id="frame" />}
+      <slot />
+    </main>
+  )
+}
+<footer class="foot appfoot">
+  <div class="container foot__in">
+    <ul>
+      {
+        (['privacy', 'terms', 'support', 'status'] as const).map((id) => (
+          <li>
+            <a href={to(locale, PAGES[id].pair)}>{c.foot[id]}</a>
+          </li>
+        ))
+      }
+    </ul>
+    <button class="mast__theme" type="button" data-theme-toggle aria-pressed="false" aria-label={c.themeLabel}>{c.theme}</button>
+    <p class="foot__legal">{c.legal}</p>
+  </div>
+</footer>
+<script is:inline>
+  {
+    const root = document.documentElement;
+    const dark = () => (root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches);
+    const press = () => document.querySelectorAll('[data-theme-toggle]').forEach((button) => button.setAttribute('aria-pressed', String(dark())));
+    press();
+    // A question the server drew open becomes a modal one: focus goes to its refusal and stays inside it.
+    for (const ask of document.querySelectorAll('dialog[open]')) {
+      ask.close();
+      ask.showModal();
+    }
+    document.addEventListener('click', async (event) => {
+      const at = event.target.closest('[data-theme-toggle], [data-copy]');
+      if (!at) return;
+      if (at.hasAttribute('data-theme-toggle')) {
+        root.dataset.theme = dark() ? 'light' : 'dark';
+        press();
+        return;
+      }
+      // Copy a code. When the clipboard is refused the code is selected, so the keyboard can copy it.
+      const sample = at.closest('.sample');
+      const code = sample.querySelector('code');
+      const said = sample.querySelector('[data-copied]');
+      try {
+        await navigator.clipboard.writeText(code.textContent);
+        said.textContent = at.dataset.copy;
+      } catch {
+        getSelection().selectAllChildren(code);
+        said.textContent = at.dataset.failed;
+      }
+    });
+    // A filter above a table: rows that do not match are hidden and the sentence says what is left.
+    for (const form of document.querySelectorAll('[data-filter]')) {
+      const empty = form.nextElementSibling;
+      const table = empty.nextElementSibling;
+      const rows = [...table.querySelectorAll('tbody tr')];
+      const count = form.querySelector('[data-filter-said]');
+      form.addEventListener('change', () => {
+        const want = [...new FormData(form)].filter(([, value]) => value);
+        let shown = 0;
+        for (const row of rows) {
+          row.hidden = !want.every(([name, value]) => row.dataset[name] === value);
+          if (!row.hidden) shown += 1;
+        }
+        count.textContent = count.dataset.filterSaid.replace('{n}', shown).replace('{all}', rows.length);
+        empty.hidden = shown > 0;
+        table.hidden = shown === 0;
+      });
+    }
+  }
+</script>

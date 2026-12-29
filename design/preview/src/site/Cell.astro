@@ -10,7 +10,7 @@ const values = [Astro.props.value].flat().map((value) => (typeof value === 'stri
 
 {
   values.map((v) => (
-    <span>
+    <span data-withheld={v.withheld ? '' : undefined}>
       {v.tone ? (
         <Status tone={v.tone}>{v.text}</Status>
       ) : v.href ? (

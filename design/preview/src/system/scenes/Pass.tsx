@@ -2,7 +2,7 @@
 import { Switch } from 'react-aria-components';
 import { copy, say } from '../shared/copy';
 import { SITES, SITE_IDS, agent, type Locale } from '../shared/fixture';
-import { useView } from '../shared/flow';
+import { useView, type View } from '../shared/flow';
 import { accessOf, useLatches } from '../shared/latches';
 import { explain, passport, right, type Fact, type FactKey, type Line } from '../shared/passport';
 import { Who, useSeal } from './sealing';
@@ -11,9 +11,9 @@ import { Who, useSeal } from './sealing';
 const OWNER_ROWS: FactKey[] = ['owner', 'publisher', 'version', 'instances'];
 const SITE_ROWS: FactKey[] = [...OWNER_ROWS, 'connections', 'role', 'rights', 'status'];
 
-export default function Pass({ locale }: { locale: Locale }) {
+export default function Pass({ locale, first }: { locale: Locale; first?: View }) {
   const c = copy(locale);
-  const { value: view, go } = useView();
+  const { value: view, go } = useView(first);
   const { latches, set, stopAll, reset, allOff, moved } = useLatches();
   useSeal('seal', { view, latches });
   const id = view === 'owner' ? null : view;

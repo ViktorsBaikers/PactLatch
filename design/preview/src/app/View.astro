@@ -1,0 +1,126 @@
+---
+// The body of one state: the path, the head with its separate marks, the messages, the records, then the ways forward the inventory gives it.
+import type { Locale } from '../system/shared/fixture';
+import Act from '../site/Act.astro';
+import Blocks from '../site/Blocks.astro';
+import Cell from '../site/Cell.astro';
+import type { Link } from '../site/spec';
+import { frame } from './copy/common';
+import type { AppSpec } from './spec';
+import type { Resolved } from './wire';
+
+interface Props {
+  spec: AppSpec;
+  links: Resolved;
+  locale: Locale;
+  // The section of the cabinet this screen belongs to, for the path.
+  section?: Link;
+}
+const { spec, links, locale, section } = Astro.props;
+const c = frame(locale);
+const acts = [...links.acts, ...(spec.extra ?? [])];
+// A form or a decision already holds the main action of the screen.
+const lead = links.choices.length === 0 && !spec.blocks.some((block) => block.kind === 'form');
+// The head of a section's own list would repeat the section in the path.
+const path = section && (spec.crumb || section.text !== spec.title);
+---
+
+{
+  section && path && (
+    <nav class="crumbs" aria-label={c.path}>
+      <ol>
+        <li>
+          <a href={section.href}>{section.text}</a>
+        </li>
+        {spec.crumb && <li>{spec.crumb}</li>}
+        <li aria-current="page">{spec.title}</li>
+      </ol>
+    </nav>
+  )
+}
+{
+  !spec.bare && (
+    <header class="work__head">
+      <h1 class="console__title">{spec.title}</h1>
+      {spec.lead && <p class="lead">{spec.lead}</p>}
+      {spec.marks && (
+        <dl class:list={['axes', spec.marks.length === 5 && 'axes--five']}>
+          {spec.marks.map(([name, value]) => (
+            <div>
+              <dt>{name}</dt>
+              <dd>
+                <Cell value={value} />
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {spec.actsAt === 'head' && acts.length > 0 && (
+        <div class="acts">
+          {acts.map((link, n) => (
+            <Act link={link} lead={lead && n === 0} />
+          ))}
+        </div>
+      )}
+    </header>
+  )
+}
+{spec.top && <Blocks blocks={spec.top} id="top" locale={locale} />}
+<Blocks blocks={spec.blocks} id="body" locale={locale} />
+{!spec.dialog && links.choices.length > 0 && <Blocks blocks={[{ kind: 'choices', items: links.choices }]} id="decide" />}
+{
+  spec.dialog && (
+    <dialog class="modal" role="alertdialog" open aria-labelledby="ask-title" aria-describedby={spec.dialog.text ? 'ask-text' : undefined}>
+      <div class="dialog">
+        <h2 class="dialog__title" id="ask-title">
+          {spec.dialog.title}
+        </h2>
+        {spec.dialog.text && <p id="ask-text">{spec.dialog.text}</p>}
+        {spec.dialog.ends && (
+          <ul class="conseq">
+            {spec.dialog.ends.map(([what, result]) => (
+              <li>
+                <span>{what}</span>
+                <span>{result}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {links.choices.length > 0 ? (
+          <Blocks blocks={[{ kind: 'choices', items: links.choices }]} id="ask" />
+        ) : (
+          <div class="dialog__acts">
+            {acts.map((link) => (
+              <Act link={link} />
+            ))}
+          </div>
+        )}
+      </div>
+    </dialog>
+  )
+}
+{
+  !spec.dialog && spec.actsAt !== 'head' && acts.length > 0 && (
+    <div class="acts">
+      {acts.map((link, n) => (
+        <Act link={link} lead={lead && n === 0} />
+      ))}
+    </div>
+  )
+}
+{
+  links.events.length > 0 && (
+    <div class="next">
+      <p class="sim">{c.next}</p>
+      <ul>
+        {links.events.map((link) => (
+          <li>
+            <a class="quiet" href={link.href}>
+              {link.text}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}

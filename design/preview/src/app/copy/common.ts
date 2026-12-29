@@ -56,6 +56,39 @@ export const frame = (locale: Locale) => {
   };
 };
 
+// The words of the channels that have no screen, and of the page that shows one of their messages.
+export const channel = (locale: Locale) => {
+  const x = say3(locale);
+  return {
+    names: {
+      email: x('Email', 'Письмо', 'E-pasts'),
+      print: x('Printed document', 'Печатный документ', 'Drukāts dokuments'),
+      cli: x('Terminal', 'Терминал', 'Terminālis'),
+      agent: x('Agent message', 'Сообщение агента', 'Aģenta ziņa'),
+    },
+    notes: {
+      email: x('A message as a mail program shows it. Both renderings carry the same words in the same order.', 'Письмо так, как его показывает почтовая программа. В обоих вариантах те же слова в том же порядке.', 'Vēstule tā, kā to rāda pasta programma. Abos veidos ir tie paši vārdi tajā pašā secībā.'),
+      print: x('A page as it leaves the printer, in the day inks.', 'Страница так, как она выходит из принтера, в дневных красках.', 'Lapa tā, kā tā iznāk no printera, dienas krāsās.'),
+      cli: x('The output of one command. State is carried by words; colour only repeats them.', 'Вывод одной команды. Состояние передают слова, цвет их только повторяет.', 'Vienas komandas izvade. Stāvokli pasaka vārdi, krāsa tos tikai atkārto.'),
+      agent: x('Plain text an agent shows to a person. There is no ring and no colour: the words carry the state.', 'Простой текст, который агент показывает человеку. Нет ни кольца, ни цвета: состояние передают слова.', 'Vienkāršs teksts, ko aģents rāda cilvēkam. Nav ne gredzena, ne krāsas: stāvokli pasaka vārdi.'),
+    },
+    views: x('Show as', 'Показать как', 'Rādīt kā'),
+    html: 'HTML',
+    text: x('Plain text', 'Простой текст', 'Vienkāršs teksts'),
+    columns: x('columns', 'колонок', 'kolonnas'),
+    color: x('colour', 'цвет', 'krāsa'),
+    noColor: x('no colour', 'без цвета', 'bez krāsas'),
+    from: x('From', 'От', 'No'),
+    to: x('To', 'Кому', 'Kam'),
+    subject: x('Subject', 'Тема', 'Temats'),
+    preheader: x('Preview line', 'Строка предпросмотра', 'Priekšskatījuma rinda'),
+    orOpen: x('Or open:', 'Или откройте:', 'Vai atveriet:'),
+    exit: x('Exit code', 'Код выхода', 'Izejas kods'),
+    page: x('Page', 'Страница', 'Lapa'),
+    of: x('of', 'из', 'no'),
+  };
+};
+
 // The standard states, said once for every screen. {noun} and {part} come from the screen's entry.
 export const standard = (locale: Locale) => {
   const x = say3(locale);

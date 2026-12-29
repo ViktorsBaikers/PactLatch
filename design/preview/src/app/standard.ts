@@ -11,6 +11,7 @@ const fill = (text: string, tokens: Record<string, string>) => text.replace(/\{(
 export function standard(kind: Standard, base: AppSpec, links: Resolved, entry: Entry, locale: Locale, w: Wire): AppSpec {
   const t = words(locale);
   const at = { en: 0, ru: 1, lv: 2 }[locale];
+  if (!entry.noun || !entry.part) throw new Error(`${w.pair}: the screen names neither what loads nor its part`);
   const tokens = { noun: entry.noun[at], part: entry.part[at] };
   // The inventory may give a standard state actions of its own (retry, refresh, back): they get their usual words.
   const acts = Object.fromEntries(

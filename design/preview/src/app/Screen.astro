@@ -1,5 +1,5 @@
 ---
-// One state of one work screen. Every file under src/states for D04, D09, D10 and D11 is this component with two names.
+// One state of one work screen. Every file under src/states for D01, D04, D08, D09, D10 and D11 is this component with two names.
 import type { Locale } from '../system/shared/fixture';
 import { frame as words } from './copy/common';
 import Frame from './Frame.astro';
@@ -18,6 +18,6 @@ const kind = spec.surface ?? entry.frame;
 const section = kind === 'console' && entry.nav ? { text: words(locale).items[entry.nav], href: at(locale, NAV[entry.nav]) } : undefined;
 ---
 
-<Frame kind={kind} locale={locale} pair={`${screen}/${state}`} nav={entry.nav} frame={spec.frame}>
+<Frame kind={kind} locale={locale} pair={`${screen}/${state}`} nav={entry.nav} frame={spec.frame} channel={entry.channel}>
   <View spec={spec} links={links} locale={locale} section={section} />
 </Frame>

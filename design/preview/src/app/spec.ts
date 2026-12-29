@@ -60,12 +60,14 @@ export type Standard = (typeof STANDARD)[number];
 export type Three = [en: string, ru: string, lv: string];
 export interface Entry {
   build: AppBuild;
-  frame: 'console' | 'gate' | 'host';
+  frame: 'console' | 'gate' | 'host' | 'channel';
+  // A channel without a screen: which one this message belongs to.
+  channel?: 'email' | 'print' | 'cli' | 'agent';
   // Which item of the side navigation is the present one.
   nav?: NavId;
   // The state a standard state is derived from, and the one a retry leads to.
   base: string;
-  // What is loading, and the part that is named when it fails to load.
-  noun: Three;
-  part: Three;
+  // What is loading, and the part that is named when it fails to load. A channel without a screen has no standard states and needs neither.
+  noun?: Three;
+  part?: Three;
 }

@@ -100,3 +100,71 @@ dialog.modal::backdrop { background: color-mix(in oklch, var(--color-paper) 82%,
   .crumbs li[aria-current] { display: none; }
   .granted .rights li { flex-direction: column; gap: 0; }
 }
+
+/* The four parts of a result, and the stages of a deal, are read apart: each under its own rule, with its own status. */
+.receipt__part h2 { font-size: var(--text-lg); line-height: 1.3; font-weight: var(--weight-body); }
+.receipt__part + .receipt__part { padding-block-start: var(--space-lg); border-top: var(--rule-hair) solid var(--color-rule); }
+.receipt--stages { margin: 0; padding: 0; list-style: none; }
+.cmp__why { display: block; }
+/* Only the agreed value is struck, never the label that names it on a phone. */
+table.cmp.cmp--pair [data-changed] td:nth-child(2) { text-decoration-line: none; }
+.cmp--pair [data-changed] td:nth-child(2) .cmp__v { text-decoration-line: line-through; }
+.cmp--pair td .status { white-space: normal; }
+/* On a phone each term carries its own pair: the name, then what was agreed and what holds now under their labels. */
+@media (max-width: 40rem) {
+  .cmp--pair thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .cmp--pair, .cmp--pair :is(tbody, tr, th, td) { display: block; }
+  .cmp--pair tr { padding-block: var(--space-sm); border-bottom: var(--rule-hair) solid var(--color-rule); }
+  .cmp--pair.cmp--sum tbody tr:last-child { border-bottom-color: var(--color-ink); }
+  .cmp--pair tbody :is(th, td) { padding: var(--space-3xs) 0; border: 0; text-align: start; }
+  .cmp--pair tbody td { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: var(--space-md); }
+  .cmp--pair tbody td::before { content: attr(data-label); font-size: var(--text-sm); font-weight: var(--weight-body); color: var(--color-muted); }
+}
+/* The seal of the terms stands between the sentence and the decision, no wider than a hand. */
+:is(.gate, .console__main) > .terms { justify-self: center; width: min(100%, 20rem); }
+/* A notice that arrives while a screen is open rests at the foot of the window, over the page, and leaves the focus alone. */
+.console__main .toasts { position: sticky; inset-inline: auto; }
+
+/* Channels without a screen: one message on a page that says which channel it is. */
+.channel { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-lg); align-content: start; padding-block: var(--space-xl) var(--section-gap); }
+.channel > * { justify-self: stretch; min-width: 0; }
+.channel__what { font-size: var(--text-sm); color: var(--color-muted); }
+.variants { display: flex; flex-wrap: wrap; gap: 0 var(--space-lg); }
+/* An email is at most 600 px wide and has one action. The text rendering says the same in the same order. */
+.mail { display: grid; gap: var(--space-xl); }
+.mail__part { display: grid; gap: var(--space-sm); max-width: 37.5rem; }
+.mail__body { display: grid; gap: var(--space-md); justify-items: start; padding: var(--space-lg); border: var(--rule-hair) solid var(--color-ink); }
+.mail__body > .facts, .mail__foot { justify-self: stretch; }
+.mail .facts dd { overflow-wrap: anywhere; }
+.mail__brand { display: inline-flex; align-items: center; gap: var(--space-xs); font-weight: var(--weight-strong); }
+.mail__head { font-size: var(--text-title); line-height: 1.2; }
+.mail__foot { display: grid; gap: var(--space-2xs); padding-block-start: var(--space-sm); border-top: var(--rule-hair) solid var(--color-rule); font-size: var(--text-xs); color: var(--color-muted); }
+:is(.mail__text, .msg__text, .term__out) { margin: 0; padding: var(--space-md); background: var(--color-paper-2); font-family: var(--font-outlier); font-size: var(--text-sm); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+[data-rendering="html"] .mail__part[data-part="text"], [data-rendering="text"] .mail__part[data-part="html"] { display: none; }
+.msg { display: grid; gap: var(--space-xs); max-width: 44rem; margin: 0; }
+.msg figcaption { font-size: var(--text-sm); font-weight: var(--weight-medium); }
+/* A terminal is as wide as its columns. A long identifier wraps and is never cut. Colour only repeats what the words say. */
+.term { display: grid; gap: var(--space-sm); justify-items: start; }
+.term > .facts { justify-self: stretch; }
+.term__out { box-sizing: content-box; width: 80ch; max-width: calc(100% - 2 * var(--space-md)); }
+[data-columns="120"] .term__out { width: 120ch; }
+.term__cmd, .term [data-mark="strong"] { font-weight: var(--weight-strong); }
+.term [data-mark="alert"] { color: var(--color-accent); font-weight: var(--weight-strong); }
+.term [data-mark="muted"] { color: var(--color-muted); }
+[data-color="no-color"] .term :is(.term__cmd, [data-mark]) { color: inherit; font-weight: inherit; }
+/* A printed page has the paper's own size, and its head and foot repeat on every page. */
+.sheets { display: grid; gap: var(--space-xl); justify-items: start; }
+.sheet { box-sizing: border-box; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: var(--space-lg); width: 794px; max-width: 100%; min-height: 1123px; padding: var(--space-2xl); border: var(--rule-hair) solid var(--color-rule); page: sheet; }
+[data-paper="Letter"] .sheet { width: 816px; min-height: 1056px; page: letter; }
+.sheet__head, .sheet__body { display: grid; gap: var(--space-lg); align-content: start; }
+.sheet__title { font-size: var(--text-title); }
+.sheet__body .table { font-variant-numeric: normal; }
+.sheet__foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-xs) var(--space-lg); padding-block-start: var(--space-sm); border-top: var(--rule-hair) solid var(--color-rule); font-size: var(--text-xs); color: var(--color-muted); }
+@page sheet { size: A4; margin: 0; }
+@page letter { size: letter; margin: 0; }
+@media print {
+  .container.channel { max-width: none; padding: 0; gap: 0; }
+  .channel > .sim, .variants { display: none; }
+  .sheets { gap: 0; }
+  .sheet { border: 0; break-after: page; }
+}

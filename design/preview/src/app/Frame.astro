@@ -11,19 +11,31 @@ import { LOCALES, PAGES, prefix, to } from '../site/routes';
 import Icon from '../system/Icon.astro';
 import Mark from '../system/Mark.astro';
 import type { Locale } from '../system/shared/fixture';
-import { LANGUAGES, ORG, PEOPLE, frame as words } from './copy/common';
+import { LANGUAGES, ORG, PEOPLE, channel as channels, frame as words } from './copy/common';
 import type { Frame } from './spec';
 import { NAV, at, type NavId } from './wire';
 
 interface Props {
-  kind: 'console' | 'gate' | 'host';
+  kind: 'console' | 'gate' | 'host' | 'channel';
   locale: Locale;
   pair: string;
   nav?: NavId;
   frame?: Frame;
+  // channel only: which channel without a screen the page shows a message of.
+  channel?: 'email' | 'print' | 'cli' | 'agent';
 }
-const { kind, locale, pair, nav, frame = {} } = Astro.props;
+const { kind, locale, pair, nav, frame = {}, channel } = Astro.props;
 const c = words(locale);
+const ch = channels(locale);
+// The other ways one message is rendered: each is the same page with the rendering named in the address.
+const views: [string, string][] =
+  channel === 'email'
+    ? [['?rendering=html', ch.html], ['?rendering=text', ch.text]]
+    : channel === 'print'
+      ? [['?paper=A4', 'A4'], ['?paper=Letter', 'Letter']]
+      : channel === 'cli'
+        ? ['80', '120'].flatMap((n): [string, string][] => [[`?columns=${n}&color=color`, `${n} ${ch.columns}, ${ch.color}`], [`?columns=${n}&color=no-color`, `${n} ${ch.columns}, ${ch.noColor}`]])
+        : [];
 const env = frame.env ?? 'test';
 const signed = kind === 'console' || frame.signed;
 const items = Object.keys(NAV) as NavId[];
@@ -32,6 +44,8 @@ const items = Object.keys(NAV) as NavId[];
 <Fragment set:html={icons} />
 <script is:inline>
   document.documentElement.classList.add('js');
+  // A message of a channel without a screen is shown in the rendering its address names.
+  for (const [name, value] of new URLSearchParams(location.search)) if (/^(rendering|paper|columns|color)$/.test(name) && /^[\w-]{1,12}$/.test(value)) document.documentElement.dataset[name] = value;
 </script>
 <a class="skip" href="#main">{c.skip}</a>
 <header>
@@ -47,6 +61,7 @@ const items = Object.keys(NAV) as NavId[];
       )
     }
     <div class="appbar__where">
+      {channel && <p class="channel__what">{ch.names[channel]}</p>}
       {
         kind === 'console' && (
           <>
@@ -157,6 +172,18 @@ const items = Object.keys(NAV) as NavId[];
   ) : (
     <main class:list={['container', kind]} id="main" tabindex="-1">
       {kind === 'host' && <p class="sim">{c.host}</p>}
+      {channel && <p class="sim">{ch.notes[channel]}</p>}
+      {
+        views.length > 0 && (
+          <nav class="variants" aria-label={ch.views}>
+            {views.map(([href, text]) => (
+              <a class="quiet" href={href}>
+                {text}
+              </a>
+            ))}
+          </nav>
+        )
+      }
       {frame.party && (
         <p class="gate__party">
           {c.returns} <b>{frame.party.name}</b>

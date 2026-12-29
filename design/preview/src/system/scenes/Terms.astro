@@ -8,12 +8,14 @@ import { termBands } from './seal';
 interface Props {
   id: string;
   locale: Locale;
+  // What the decision ended with, when the page is drawn after it.
+  step?: 'approved' | 'declined';
 }
-const { id, locale } = Astro.props;
+const { id, locale, step } = Astro.props;
 const c = copy(locale);
 ---
 
-<figure class="terms" id={id}>
+<figure class="terms" id={id} data-step={step}>
   <Seal id={`${id}-seal`} bands={termBands} />
   <figcaption class="sum">
     <span class="sum__was">

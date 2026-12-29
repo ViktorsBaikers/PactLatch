@@ -1,0 +1,1728 @@
+// D01, after the decision: the result of an operation, a group, the receipt, the history, the evidence and a dispute.
+// Action, fact check, delivery and group are four facts and are never merged. Every name, amount and moment is fictional.
+import { AGREED, CURRENCY, DELTA, NOW, agent, airline, amount, money, type Locale } from '../../system/shared/fixture';
+import { say3, type Block, type Cell, type Row } from '../../site/spec';
+import type { AppBuild, AppSpec, Entry } from '../spec';
+import { at } from '../wire';
+import { PEOPLE, when } from './common';
+import { IDS, ITEMS, axes, deal, mark, type State } from './deal';
+
+// The mismatch scene: what the airline's own record shows against the approved total.
+const CHARGED = NOW.total + DELTA;
+const OVER = CHARGED - NOW.total;
+// The cheapest candidate of the scene in which nothing fits the limit.
+const TOO_DEAR = 26200;
+const ISSUER = 'pactlatch.example';
+
+type Rows = [string, Cell | Cell[]][];
+type Marks = Parameters<typeof axes>[1];
+
+const kit = (locale: Locale) => {
+  const x = say3(locale);
+  const d = deal(locale);
+  const m = (minor: number) => money(minor, locale);
+  const id = (text: string): Cell => ({ text, code: true });
+  // A moment of the same day that the deal does not name.
+  const day = (hm: string) => x(`29 Dec 2026, ${hm} EET`, `29 декабря 2026, ${hm} EET`, `2026. gada 29. decembrī, ${hm} EET`);
+  const rev = (n: number) => x(`revision ${n}`, `версия условий ${n}`, `noteikumu ${n}. versija`);
+  return {
+    x,
+    d,
+    m,
+    id,
+    day,
+    rev,
+    over: money(OVER, locale, true),
+    // Said in every state whose outcome is not known.
+    calm: x(
+      'Nothing is repeated. A time-out is not a refusal: sending again could book twice.',
+      'Ничего не повторяется. Тайм-аут — это не отказ: повторная отправка могла бы создать вторую бронь.',
+      'Nekas netiek atkārtots. Noildze nav atteikums: atkārtota sūtīšana varētu izveidot otru rezervāciju.',
+    ),
+    L: {
+      operation: x('Operation', 'Операция', 'Operācija'),
+      receipt: x('Receipt', 'Квитанция', 'Kvīts'),
+      booking: x('Booking reference', 'Номер брони', 'Rezervācijas numurs'),
+      request: x('Request at Linnet Air', 'Запрос у Linnet Air', 'Pieprasījums Linnet Air'),
+      approved: x('You approved', 'Вы одобрили', 'Jūs apstiprinājāt'),
+      charged: x('Charged', 'Списано', 'Iekasēts'),
+      charge: x('Observed charge', 'Наблюдаемое списание', 'Novērotais maksājums'),
+      nothing: x('Nothing', 'Ничего', 'Nekas'),
+      none: x('None', 'Нет', 'Nav'),
+      observed: x('Observed', 'Наблюдение', 'Novērots'),
+      source: x('Source', 'Источник', 'Avots'),
+      sent: x('Sent', 'Отправлено', 'Nosūtīts'),
+      reason: x('Reason', 'Причина', 'Iemesls'),
+      incident: x('Incident', 'Инцидент', 'Incidents'),
+      open: x('Open', 'Открыт', 'Atvērts'),
+      reserve: x('Reserve', 'Резерв', 'Rezerve'),
+      released: x(`${d.now} released`, `${d.now} освобождены`, `${d.now} atbrīvoti`),
+      effect: x('Effect', 'Эффект', 'Ietekme'),
+      mode: x('Mode', 'Режим', 'Režīms'),
+      compensation: x('Compensation', 'Компенсация', 'Kompensācija'),
+      laptop: x('Laptop', 'Ноутбук', 'Klēpjdators'),
+      reference: x('Reference', 'Номер спора', 'Strīda numurs'),
+      state: x('State', 'Состояние', 'Stāvoklis'),
+    },
+    A: {
+      receipt: x('Open the receipt', 'Открыть квитанцию', 'Atvērt kvīti'),
+      history: x('Open the history', 'Открыть историю', 'Atvērt vēsturi'),
+      reread: x('Read the status again', 'Перечитать статус', 'Nolasīt statusu vēlreiz'),
+      dispute: x('Open a dispute', 'Открыть спор', 'Pieteikt strīdu'),
+      diff: x('See the difference', 'Показать расхождение', 'Skatīt atšķirību'),
+      changes: x('Review the changes', 'Посмотреть изменения', 'Izskatīt izmaiņas'),
+      export: x('Export', 'Экспортировать', 'Eksportēt'),
+      print: x('Print', 'Напечатать', 'Drukāt'),
+      verify: x('Verify the receipt', 'Проверить квитанцию', 'Pārbaudīt kvīti'),
+      cancel: x('Cancel the operation', 'Отменить операцию', 'Atcelt operāciju'),
+      newTerms: x('Ask for new terms', 'Запросить новые условия', 'Lūgt jaunus noteikumus'),
+      compensation: x('Open the compensation', 'Открыть компенсацию', 'Atvērt kompensāciju'),
+    },
+  };
+};
+
+const result: AppBuild = (state, locale, w) => {
+  const { x, d, m, id, day, rev, over, calm, L, A } = kit(locale);
+  const pay = d.stages.record.payment;
+  // The states differ in the marks, the lead, a few facts and the ways forward.
+  const page = (lead: string, of: Marks, rows: Rows, more: Partial<AppSpec> = {}, tail: Block[] = []): AppSpec => ({
+    title: d.what,
+    lead,
+    marks: axes(d, of),
+    blocks: [{ kind: 'facts', rows: [[L.operation, id(IDS.operation)], [d.c.labels.recipient, [d.recipient.name, id(d.recipient.domain)]], [d.c.labels.flight, d.route], ...rows] }, ...tail],
+    ...more,
+  });
+  const done: Marks = { action: d.action.committed, check: d.check.match, delivery: d.delivery.acknowledged };
+  // No effect: there is nothing to check against what was agreed.
+  const none = (action: State, delivery: State = d.delivery.acknowledged): Marks => ({ action, check: d.check.none, delivery });
+  const open = (action: State, check: State = d.check.pending): Marks => ({ action, check, delivery: d.delivery.pending });
+  const approved: Rows[number] = [L.approved, [d.now, rev(2), d.at.decided]];
+  const booking: Rows[number] = [L.booking, id(IDS.booking)];
+  const observed: Rows[number] = [L.observed, [d.at.observed, d.stages.record.booking]];
+  const request: Rows[number] = [L.request, id(IDS.request)];
+  const sent: Rows[number] = [L.sent, d.at.sent];
+  const nothing: Rows[number] = [L.charged, L.nothing];
+  const charge: Rows[number] = [L.charge, [m(CHARGED), pay, d.at.observed]];
+  const reserved: Rows[number] = [L.reserve, x(`${d.now} stays reserved until the outcome is established`, `${d.now} остаются в резерве, пока исход не установлен`, `${d.now} paliek rezervē, līdz iznākums ir noskaidrots`)];
+  const record = (name: string) => x(`System of record: ${name}`, `Система учёта: ${name}`, `Uzskaites sistēma: ${name}`);
+  const timeout = x('The reconciliation deadline passed', 'Срок сверки истёк', 'Salīdzināšanas termiņš beidzās');
+  const states: Record<string, () => AppSpec> = {
+    'committed-match': () =>
+      page(
+        x(
+          `Linnet Air booked the flight for ${d.now}. The airline's own record matches what you approved, and the receipt was delivered.`,
+          `Linnet Air забронировала рейс за ${d.now}. Запись самой авиакомпании совпадает с тем, что вы одобрили, квитанция доставлена.`,
+          `Linnet Air rezervēja lidojumu par ${d.now}. Aviokompānijas ieraksts sakrīt ar jūsu apstiprināto, un kvīts ir piegādāta.`,
+        ),
+        done,
+        [approved, booking, observed, [L.receipt, [id(IDS.receipt), x(`acknowledged by Linnet Air, ${d.at.acked}`, `получение подтвердила Linnet Air, ${d.at.acked}`, `saņemšanu apstiprināja Linnet Air, ${d.at.acked}`)]]],
+        { acts: { receipt: A.receipt, history: A.history }, extra: [{ text: x('Booking, payment and ticket', 'Бронь, оплата и билет', 'Rezervācija, maksājums un biļete'), href: at(locale, 'D01-RESULT/stages'), kind: 'quiet' }] },
+      ),
+    'committed-ack-pending': () =>
+      page(
+        x(`${d.action.committed.text}. Delivery confirmation pending.`, `${d.action.committed.text}. Подтверждение доставки ожидается.`, `${d.action.committed.text}. Piegādes apstiprinājums tiek gaidīts.`),
+        { ...done, delivery: d.delivery.retry_wait },
+        [approved, booking, observed, [x('Receipt delivery', 'Доставка квитанции', 'Kvīts piegāde'), x(`Sent ${d.at.acked}; Linnet Air has not acknowledged it yet`, `Отправлена ${d.at.acked}; Linnet Air пока не подтвердила получение`, `Nosūtīta ${d.at.acked}; Linnet Air saņemšanu vēl nav apstiprinājusi`)]],
+        {
+          top: [
+            {
+              kind: 'notice',
+              title: x('The booking is not repeated', 'Бронь не повторяется', 'Rezervācija netiek atkārtota'),
+              text: x(
+                'Only the same receipt is delivered again. A redelivery is not a new order.',
+                'Повторно доставляется только та же квитанция. Повторная доставка — это не новый заказ.',
+                'Atkārtoti tiek piegādāta tikai tā pati kvīts. Atkārtota piegāde nav jauns pasūtījums.',
+              ),
+            },
+          ],
+          acts: { receipt: A.receipt, history: A.history },
+          events: { acked: x('Linnet Air acknowledged the receipt', 'Linnet Air подтвердила получение квитанции', 'Linnet Air apstiprināja kvīts saņemšanu') },
+        },
+      ),
+    queued: () =>
+      page(
+        x(
+          `You approved ${d.now} at 14:12 EET. The command waits for admission, and nothing has been sent to Linnet Air.`,
+          `Вы одобрили ${d.now} в 14:12 EET. Команда ждёт допуска, в Linnet Air ничего не отправлено.`,
+          `Jūs apstiprinājāt ${d.now} plkst. 14:12 EET. Komanda gaida pielaidi, un uz Linnet Air nekas nav nosūtīts.`,
+        ),
+        open(d.action.queued),
+        [
+          approved,
+          [x('Before sending', 'Перед отправкой', 'Pirms nosūtīšanas'), x('The grant, the limit and the terms are checked again', 'Поручение, лимит и условия проверяются ещё раз', 'Pilnvarojums, limits un noteikumi tiek pārbaudīti vēlreiz')],
+          nothing,
+        ],
+        {
+          acts: {
+            cancel: {
+              text: A.cancel,
+              kind: 'quiet',
+              says: x(
+                'Nothing is sent. The operation closes as cancelled, with no effect and no charge.',
+                'Ничего не отправляется. Операция закрывается как отменённая: без эффекта и без списания.',
+                'Nekas netiek nosūtīts. Operācija tiek slēgta kā atcelta: bez ietekmes un bez maksājuma.',
+              ),
+            },
+            revoke: {
+              text: x('Revoke this access', 'Отозвать этот доступ', 'Atsaukt šo piekļuvi'),
+              kind: 'ink',
+              says: x(
+                'You are asked once more. Then the access of Atlas at Linnet Air ends, and this operation ends as revoked with nothing sent.',
+                'Вас спросят ещё раз. Затем доступ Atlas к Linnet Air прекращается, а эта операция завершается как отозванная: ничего не отправлено.',
+                'Jums pajautās vēlreiz. Pēc tam Atlas piekļuve Linnet Air beidzas, un šī operācija beidzas kā atsaukta: nekas nav nosūtīts.',
+              ),
+            },
+          },
+          events: { executing: x('The command was admitted', 'Команда допущена', 'Komanda pielaista') },
+        },
+      ),
+    executing: () =>
+      page(
+        x('The command is being executed at Linnet Air. Nothing on this page is a result yet.', 'Команда исполняется в Linnet Air. На этой странице пока нет результата.', 'Komanda tiek izpildīta Linnet Air. Šajā lapā vēl nav rezultāta.'),
+        open(d.action.executing),
+        [approved, [x('Started', 'Начато', 'Sākts'), d.at.sent]],
+        {
+          events: {
+            committed: x('The effect is confirmed and the facts match', 'Эффект подтверждён, факты совпадают', 'Ietekme apstiprināta, fakti sakrīt'),
+            sent: x('Linnet Air accepted the request; the readback is not current yet', 'Linnet Air приняла запрос; независимое чтение ещё не актуально', 'Linnet Air pieņēma pieprasījumu; neatkarīgā nolasīšana vēl nav aktuāla'),
+            lost: x('Linnet Air did not answer after sending', 'Linnet Air не ответила после отправки', 'Linnet Air pēc nosūtīšanas neatbildēja'),
+            changed: x('The terms changed before any effect', 'Условия изменились до какого-либо эффекта', 'Noteikumi mainījās pirms jebkādas ietekmes'),
+          },
+        },
+        [{ kind: 'busy', text: x('Waiting for the result from Linnet Air.', 'Ждём результат от Linnet Air.', 'Gaida rezultātu no Linnet Air.'), rows: 1 }],
+      ),
+    'pending-verification': () =>
+      page(
+        x(
+          'Linnet Air accepted the request at 14:12 EET. Its own record has not been read back yet, so this is not a result.',
+          'Linnet Air приняла запрос в 14:12 EET. Её собственная запись ещё не перечитана, поэтому это пока не результат.',
+          'Linnet Air pieņēma pieprasījumu plkst. 14:12 EET. Tās ieraksts vēl nav nolasīts atkārtoti, tāpēc tas vēl nav rezultāts.',
+        ),
+        open(d.action.pending_verification),
+        [
+          approved,
+          request,
+          sent,
+          [x('Readback', 'Независимое чтение', 'Neatkarīgā nolasīšana'), x('Not current: the last reading is older than the request', 'Неактуально: последнее чтение старше запроса', 'Nav aktuāla: pēdējā nolasīšana ir vecāka par pieprasījumu')],
+          [L.charged, x('Not known yet', 'Пока неизвестно', 'Vēl nav zināms')],
+        ],
+        {
+          top: [{ kind: 'notice', title: x('An accepted request is not a booking', 'Принятый запрос — это ещё не бронь', 'Pieņemts pieprasījums vēl nav rezervācija'), text: calm }],
+          acts: { reread: A.reread, history: A.history },
+          extra: [{ text: x('Booking, payment and ticket', 'Бронь, оплата и билет', 'Rezervācija, maksājums un biļete'), href: at(locale, 'D01-RESULT/stages'), kind: 'quiet' }],
+          events: { verified: x('The readback found one booking that fits the approval', 'Чтение нашло одну бронь, она соответствует одобренному', 'Nolasīšana atrada vienu rezervāciju, kas atbilst apstiprinātajam'), timeout },
+        },
+      ),
+    indeterminate: () =>
+      page(
+        x(
+          'The command was sent at 14:12 EET and Linnet Air did not answer. Whether a booking exists is not known yet.',
+          'Команда отправлена в 14:12 EET, Linnet Air не ответила. Существует ли бронь, пока неизвестно.',
+          'Komanda nosūtīta plkst. 14:12 EET, un Linnet Air neatbildēja. Vai rezervācija pastāv, vēl nav zināms.',
+        ),
+        open(d.action.indeterminate, d.check.unknown),
+        [approved, sent, [x('Answer', 'Ответ', 'Atbilde'), x('None received', 'Не получен', 'Nav saņemta')], reserved, [x('Reconciliation until', 'Сверка до', 'Salīdzināšana līdz'), day('14:42')]],
+        {
+          top: [{ kind: 'notice', title: x('The outcome is being established', 'Исход устанавливается', 'Iznākums tiek noskaidrots'), text: calm }],
+          acts: { reread: A.reread, history: A.history },
+          events: {
+            verified: x('One booking found: the same operation, the same receipt', 'Найдена одна бронь: та же операция, та же квитанция', 'Atrasta viena rezervācija: tā pati operācija, tā pati kvīts'),
+            'no-effect': x('Proven: no booking and no charge exist', 'Доказано: нет ни брони, ни списания', 'Pierādīts: nav ne rezervācijas, ne maksājuma'),
+            timeout,
+          },
+        },
+      ),
+    investigating: () =>
+      page(
+        x(
+          'The reconciliation deadline passed at 14:42 EET without a verifiable fact. PactLatch and Linnet Air, the owner of the service, are establishing what happened.',
+          'Срок сверки истёк в 14:42 EET без проверяемого факта. PactLatch и Linnet Air, владелец сервиса, выясняют, что произошло.',
+          'Salīdzināšanas termiņš beidzās plkst. 14:42 EET bez pārbaudāma fakta. PactLatch un Linnet Air, pakalpojuma īpašnieks, noskaidro, kas notika.',
+        ),
+        open(d.action.investigating, d.check.unknown),
+        [
+          approved,
+          sent,
+          [x('Last reading', 'Последнее чтение', 'Pēdējā nolasīšana'), [day('14:42'), x(`no answer: ${d.stages.record.booking}`, `нет ответа: ${d.stages.record.booking}`, `nav atbildes: ${d.stages.record.booking}`)]],
+          reserved,
+          [x('Closing by hand', 'Закрытие вручную', 'Slēgšana ar roku'), x('Not possible without a proven fact', 'Невозможно без доказанного факта', 'Nav iespējama bez pierādīta fakta')],
+        ],
+        {
+          top: [{ kind: 'notice', title: x('The outcome is still not known', 'Исход всё ещё неизвестен', 'Iznākums joprojām nav zināms'), text: calm }],
+          acts: { history: A.history, dispute: A.dispute },
+          events: { facts: x('Verifiable facts arrived', 'Получены проверяемые факты', 'Saņemti pārbaudāmi fakti') },
+        },
+      ),
+    'committed-mismatch': () =>
+      page(
+        x(
+          `The booking happened. The airline's own record shows a charge of ${m(CHARGED)}, and you approved ${d.now}.`,
+          `Бронирование состоялось. Запись самой авиакомпании показывает списание ${m(CHARGED)}, а вы одобрили ${d.now}.`,
+          `Rezervācija ir notikusi. Aviokompānijas ieraksts rāda maksājumu ${m(CHARGED)}, bet jūs apstiprinājāt ${d.now}.`,
+        ),
+        { ...done, check: d.check.mismatch },
+        [approved, charge, [d.c.labels.difference, over], booking, [L.incident, [{ text: L.open, tone: 'alert' }, d.at.observed]]],
+        {
+          top: [
+            {
+              kind: 'notice',
+              alert: true,
+              title: x('An incident is open', 'Открыт инцидент', 'Ir atvērts incidents'),
+              text: x(
+                'The booking is not undone and is not run again. To contest the charge, open a dispute: the facts are attached for you.',
+                'Бронь не отменяется и не выполняется повторно. Чтобы оспорить списание, откройте спор: факты будут приложены за вас.',
+                'Rezervācija netiek atsaukta un netiek izpildīta vēlreiz. Lai apstrīdētu maksājumu, piesakiet strīdu: fakti tiks pievienoti jūsu vietā.',
+              ),
+            },
+          ],
+          acts: { diff: { text: A.diff, kind: 'quiet' }, dispute: { text: A.dispute, kind: 'primary' }, receipt: A.receipt },
+        },
+      ),
+    review: () =>
+      page(
+        x(
+          `The airport fee rose before anything was sent. Nothing was booked or charged, and your consent to ${d.agreed} no longer applies.`,
+          `Аэропортовый сбор вырос до отправки. Ничего не забронировано и не списано, ваше согласие на ${d.agreed} больше не действует.`,
+          `Lidostas nodeva pieauga, pirms kaut kas tika nosūtīts. Nekas nav rezervēts vai iekasēts, un jūsu piekrišana summai ${d.agreed} vairs nav spēkā.`,
+        ),
+        { action: d.action.review, check: d.check.mismatch, delivery: d.delivery.acknowledged },
+        [
+          [d.c.labels.agreed, [d.agreed, rev(1), d.at.offered]],
+          [d.c.labels.now, [d.now, rev(2), d.at.changed]],
+          [d.c.labels.difference, [d.delta, d.c.terms.fee]],
+          nothing,
+          [x('New decision', 'Новое решение', 'Jauns lēmums'), [x('Needed for this flight only', 'Нужно только для этого рейса', 'Vajadzīgs tikai šim lidojumam'), x(`by ${d.at.decideBy}`, `до ${d.at.decideBy}`, `līdz ${d.at.decideBy}`), d.at.left]],
+        ],
+        { acts: { 'review-changes': { text: A.changes, kind: 'primary' }, receipt: A.receipt, dismiss: x('Decide later', 'Решить позже', 'Izlemt vēlāk') } },
+      ),
+    hold: () =>
+      page(
+        x('A required fact is missing, so nothing was executed and nothing was charged.', 'Не хватает обязательного факта, поэтому ничего не исполнено и не списано.', 'Trūkst obligāta fakta, tāpēc nekas nav izpildīts un nekas nav iekasēts.'),
+        { action: d.action.hold, check: d.check.unknown, delivery: d.delivery.not_required },
+        [
+          [x('Missing fact', 'Недостающий факт', 'Trūkstošais fakts'), x(`${d.c.terms.cancellation}: Linnet Air did not return the terms`, `${d.c.terms.cancellation}: Linnet Air не вернула условия`, `${d.c.terms.cancellation}: Linnet Air neatgrieza noteikumus`)],
+          [x('Known', 'Известно', 'Zināms'), `${d.c.terms.total}: ${d.now}, ${rev(2)}`],
+          nothing,
+        ],
+        { acts: { refresh: { text: x('Refresh the facts', 'Обновить факты', 'Atjaunināt faktus'), kind: 'primary' }, cancel: A.cancel } },
+      ),
+    superseded: () =>
+      page(
+        x(
+          'This attempt is closed as cancelled. After the facts were refreshed, a new operation with a new offer replaced it; nothing was executed here.',
+          'Эта попытка закрыта как отменённая. После обновления фактов её заменила новая операция с новым предложением; здесь ничего не исполнено.',
+          'Šis mēģinājums ir slēgts kā atcelts. Pēc faktu atjaunināšanas to aizstāja jauna operācija ar jaunu piedāvājumu; šeit nekas nav izpildīts.',
+        ),
+        { action: d.action.cancelled, check: d.check.unknown, delivery: d.delivery.not_required },
+        [
+          [L.reason, [id('superseded'), x('replaced after the facts were refreshed', 'заменена после обновления фактов', 'aizstāta pēc faktu atjaunināšanas')]],
+          [x('Replaced by', 'Заменена на', 'Aizstāta ar'), [x('A new operation', 'Новая операция', 'Jauna operācija'), id(IDS.offer), rev(2)]],
+          nothing,
+        ],
+        { acts: { 'open-new': x('Open the new operation', 'Открыть новую операцию', 'Atvērt jauno operāciju') } },
+      ),
+    'sold-out': () =>
+      page(
+        x(
+          'Linnet Air confirmed that no seat is left on this flight. Nothing was booked and nothing was charged.',
+          'Linnet Air подтвердила, что мест на этот рейс не осталось. Ничего не забронировано и не списано.',
+          'Linnet Air apstiprināja, ka šajā lidojumā vairs nav vietu. Nekas nav rezervēts un nekas nav iekasēts.',
+        ),
+        none(d.action.sold_out),
+        [
+          [x('Seats left', 'Осталось мест', 'Atlikušās vietas'), ['0', d.stages.record.booking, d.at.observed]],
+          [x('What this is', 'Что это значит', 'Ko tas nozīmē'), x('A confirmed zero, not a source that did not answer', 'Подтверждённый ноль, а не источник, который не ответил', 'Apstiprināta nulle, nevis avots, kas neatbildēja')],
+          nothing,
+        ],
+        { acts: { receipt: A.receipt } },
+      ),
+    unavailable: () =>
+      page(
+        x(
+          'No flight fits both your limit and the required terms. Nothing was done.',
+          'Ни один рейс не подходит одновременно под ваш лимит и обязательные условия. Ничего не сделано.',
+          'Neviens lidojums neatbilst gan jūsu limitam, gan obligātajiem noteikumiem. Nekas nav izdarīts.',
+        ),
+        none(d.action.unavailable),
+        [
+          [L.reason, x(`The cheapest candidate costs ${m(TOO_DEAR)}; your grant allows flights up to ${m(airline.limit)}`, `Самый дешёвый вариант стоит ${m(TOO_DEAR)}; поручение разрешает рейсы до ${m(airline.limit)}`, `Lētākais variants maksā ${m(TOO_DEAR)}; pilnvarojums atļauj lidojumus līdz ${m(airline.limit)}`)],
+          [x('Candidates read', 'Прочитано вариантов', 'Nolasītie varianti'), ['3', d.at.offered]],
+          nothing,
+        ],
+        { acts: { receipt: A.receipt } },
+      ),
+    expired: () =>
+      page(
+        x(
+          'The offer expired at 14:40 EET with no decision. Nothing was sent to Linnet Air and nothing was charged.',
+          'Срок предложения истёк в 14:40 EET без решения. В Linnet Air ничего не отправлено, ничего не списано.',
+          'Piedāvājuma termiņš beidzās plkst. 14:40 EET bez lēmuma. Uz Linnet Air nekas nav nosūtīts, un nekas nav iekasēts.',
+        ),
+        none(d.action.expired, d.delivery.not_required),
+        [
+          [d.c.labels.decideBy, d.at.decideBy],
+          [x('Decision', 'Решение', 'Lēmums'), x('None was made, and none was made for you', 'Не принято, и за вас его никто не принял', 'Nav pieņemts, un neviens to nav pieņēmis jūsu vietā')],
+          nothing,
+        ],
+        { acts: { 'request-new-terms': A.newTerms } },
+      ),
+    denied: () =>
+      page(
+        x('You refused at 14:12 EET. Nothing was sent to Linnet Air and nothing was charged.', 'Вы отказали в 14:12 EET. В Linnet Air ничего не отправлено, ничего не списано.', 'Jūs atteicāt plkst. 14:12 EET. Uz Linnet Air nekas nav nosūtīts, un nekas nav iekasēts.'),
+        none(d.action.denied),
+        [
+          [x('Refused by', 'Отказал', 'Atteica'), [PEOPLE.owner, d.at.decided]],
+          [agent.name, x('Was told of the refusal. It cannot decide for you.', 'Узнал об отказе. Решать за вас он не может.', 'Uzzināja par atteikumu. Lemt jūsu vietā tas nevar.')],
+          [L.receipt, x('A refusal has a receipt too', 'У отказа тоже есть квитанция', 'Arī atteikumam ir kvīts')],
+        ],
+        { acts: { receipt: x('Open the refusal receipt', 'Открыть квитанцию отказа', 'Atvērt atteikuma kvīti') } },
+      ),
+    'revoked-before-send': () =>
+      page(
+        x(
+          'You revoked the grant before the command was admitted. Nothing was sent, nothing was booked and nothing was spent.',
+          'Вы отозвали поручение до допуска команды. Ничего не отправлено, не забронировано и не потрачено.',
+          'Jūs atsaucāt pilnvarojumu, pirms komanda tika pielaista. Nekas nav nosūtīts, rezervēts vai iztērēts.',
+        ),
+        none(d.action.revoked),
+        [[x('Revoked by', 'Отозвал', 'Atsauca'), [PEOPLE.owner, d.at.decided]], [L.sent, L.nothing], [L.reserve, L.released]],
+        { acts: { grant: x('Open the grant', 'Открыть поручение', 'Atvērt pilnvarojumu'), receipt: A.receipt } },
+      ),
+    'revoked-after-send': () =>
+      page(
+        x(
+          'You revoked the grant at 14:13 EET, after the command was sent at 14:12 EET. Whether a booking exists is still being established.',
+          'Вы отозвали поручение в 14:13 EET, уже после отправки команды в 14:12 EET. Существует ли бронь, ещё выясняется.',
+          'Jūs atsaucāt pilnvarojumu plkst. 14:13 EET, kad komanda jau bija nosūtīta plkst. 14:12 EET. Vai rezervācija pastāv, vēl tiek noskaidrots.',
+        ),
+        open(d.action.indeterminate, d.check.unknown),
+        [
+          [x('Grant', 'Поручение', 'Pilnvarojums'), [{ text: d.action.revoked.text, tone: 'over' }, day('14:13')]],
+          [x('New actions', 'Новые действия', 'Jaunas darbības'), x('Refused from now on', 'С этого момента запрещены', 'No šī brīža aizliegtas')],
+          [x('The command already sent', 'Уже отправленная команда', 'Jau nosūtītā komanda'), x('Not cancelled automatically', 'Автоматически не отменяется', 'Netiek atcelta automātiski')],
+          sent,
+          reserved,
+        ],
+        {
+          top: [{ kind: 'notice', title: x('Revoking cannot recall what was sent', 'Отзыв не возвращает уже отправленное', 'Atsaukšana neatsauc jau nosūtīto'), text: calm }],
+          acts: { reread: A.reread, history: A.history },
+        },
+      ),
+    cancelled: () =>
+      page(
+        x(
+          'You cancelled at 14:12 EET, before the command was sent. Nothing reached Linnet Air and nothing was charged.',
+          'Вы отменили операцию в 14:12 EET, до отправки команды. До Linnet Air ничего не дошло, ничего не списано.',
+          'Jūs atcēlāt operāciju plkst. 14:12 EET, pirms komanda tika nosūtīta. Linnet Air neko nesaņēma, un nekas nav iekasēts.',
+        ),
+        none(d.action.cancelled, d.delivery.not_required),
+        [[x('Cancelled by', 'Отменил', 'Atcēla'), [PEOPLE.owner, d.at.decided]], [L.sent, L.nothing], [L.reserve, L.released]],
+        { acts: { history: A.history } },
+      ),
+    failed: () =>
+      page(
+        x(
+          'Proven: no booking and no charge exist. The records of Linnet Air were read at 14:20 EET and hold nothing for this request.',
+          'Доказано: ни брони, ни списания нет. Записи Linnet Air прочитаны в 14:20 EET, по этому запросу в них ничего нет.',
+          'Pierādīts: nav ne rezervācijas, ne maksājuma. Linnet Air ieraksti nolasīti plkst. 14:20 EET, un par šo pieprasījumu tajos nekā nav.',
+        ),
+        none(d.action.failed),
+        [request, [x('Proof', 'Доказательство', 'Pierādījums'), [d.stages.record.booking, pay, day('14:20')]], [L.reserve, L.released]],
+        { acts: { receipt: A.receipt, history: A.history } },
+      ),
+    'signature-pending': () =>
+      page(
+        x(
+          'The outcome is recorded and does not change. The receipt is not signed yet, and nothing is repeated.',
+          'Исход записан и не меняется. Квитанция ещё не подписана, ничего не повторяется.',
+          'Iznākums ir ierakstīts un nemainās. Kvīts vēl nav parakstīta, un nekas netiek atkārtots.',
+        ),
+        { ...done, delivery: d.delivery.pending },
+        [
+          approved,
+          booking,
+          [d.axes.signature, [mark(d.signature.pending), x('the signing service did not answer', 'сервис подписи не ответил', 'parakstīšanas pakalpojums neatbildēja')]],
+          [x('What will be signed', 'Что будет подписано', 'Kas tiks parakstīts'), x('This same result, once', 'Этот же результат, один раз', 'Šis pats rezultāts, vienreiz')],
+        ],
+        { acts: { receipt: A.receipt } },
+      ),
+    'compensation-linked': () =>
+      page(
+        x(
+          `This booking stands as it was observed. The refund of ${m(OVER)} is a separate linked operation with its own status.`,
+          `Эта бронь остаётся такой, какой её наблюдали. Возврат ${m(OVER)} — отдельная связанная операция со своим статусом.`,
+          `Šī rezervācija paliek tāda, kāda tā tika novērota. ${m(OVER)} atmaksa ir atsevišķa saistīta operācija ar savu statusu.`,
+        ),
+        { ...done, check: d.check.mismatch, group: d.group.compensated },
+        [
+          approved,
+          charge,
+          [x('Linked compensation', 'Связанная компенсация', 'Saistītā kompensācija'), [x(`Refund of ${m(OVER)} by Linnet Air`, `Возврат ${m(OVER)} от Linnet Air`, `${m(OVER)} atmaksa no Linnet Air`), mark(d.stages.refunded), day('15:20')]],
+          [x('This result', 'Этот результат', 'Šis rezultāts'), x('Not changed by the compensation', 'Компенсация его не меняет', 'Kompensācija to nemaina')],
+        ],
+        { acts: { 'open-compensation': A.compensation, group: x('Open the group', 'Открыть группу', 'Atvērt grupu') } },
+      ),
+    stages: () =>
+      page(
+        x(
+          `The charge of ${d.now} is confirmed and the ticket is not: ticketing at Linnet Air did not answer.`,
+          `Списание ${d.now} подтверждено, а билет — нет: система выпуска билетов Linnet Air не ответила.`,
+          `Maksājums ${d.now} ir apstiprināts, bet biļete nav: Linnet Air biļešu sistēma neatbildēja.`,
+        ),
+        open(d.action.pending_verification, d.check.unknown),
+        [],
+        { extra: [{ text: A.history, href: at(locale, 'D01-HISTORY/timeline'), kind: 'quiet' }] },
+        [
+          {
+            kind: 'parts',
+            ordered: true,
+            items: [
+              {
+                title: d.stages.booking,
+                status: mark(d.stages.held),
+                by: record(d.stages.record.booking),
+                rows: [booking, [L.observed, d.at.observed], [x('Seat held until', 'Место удержано до', 'Vieta rezervēta līdz'), day('15:12')]],
+              },
+              { title: d.stages.payment, status: mark(d.stages.paid), by: record(pay), rows: [request, [L.charged, d.now], [L.observed, d.at.observed]] },
+              {
+                title: d.stages.ticket,
+                status: mark(d.stages.ticket_unknown),
+                by: record(d.stages.record.ticket),
+                rows: [
+                  [x('Ticket number', 'Номер билета', 'Biļetes numurs'), x('None received', 'Не получен', 'Nav saņemts')],
+                  [x('Last asked', 'Последний запрос', 'Pēdējais pieprasījums'), d.at.issued],
+                ],
+                note: x(
+                  'Paying is not holding a ticket. The ticketing record is read again; nothing is bought again.',
+                  'Оплата — это ещё не билет. Запись о выпуске билета читается снова; повторно ничего не покупается.',
+                  'Samaksa vēl nav biļete. Biļešu ieraksts tiek nolasīts vēlreiz; nekas netiek pirkts atkārtoti.',
+                ),
+              },
+              {
+                title: d.stages.cancellation,
+                status: mark(d.stages.not_started),
+                by: record(d.stages.record.booking),
+                rows: [[d.c.terms.cancellation, d.c.termValues.cancellation]],
+                note: x('A separate linked operation that you approve.', 'Отдельная связанная операция, которую одобряете вы.', 'Atsevišķa saistīta operācija, ko apstiprināt jūs.'),
+              },
+              {
+                title: d.stages.refund,
+                status: mark(d.stages.not_started),
+                by: record(pay),
+                note: x('Follows a cancellation, with its own evidence and its own status.', 'Следует за отменой, со своим доказательством и своим статусом.', 'Seko atcelšanai, ar savu pierādījumu un savu statusu.'),
+              },
+            ],
+          },
+        ],
+      ),
+    reopen: () => {
+      const opened = when(locale).until;
+      return page(
+        x(`This is the original outcome of ${d.at.observed}, shown as it was recorded.`, `Это исходный результат от ${d.at.observed}, показанный так, как он был записан.`, `Šis ir sākotnējais iznākums (${d.at.observed}), parādīts tā, kā tas tika ierakstīts.`),
+        done,
+        [
+          approved,
+          booking,
+          observed,
+          [L.receipt, id(IDS.receipt)],
+          [x('Since then', 'С тех пор', 'Kopš tā laika'), x('The fare at Linnet Air changed and the offer expired. Neither changes this result.', 'Тариф Linnet Air изменился, срок предложения истёк. Этот результат от этого не меняется.', 'Linnet Air tarifs ir mainījies, un piedāvājuma termiņš ir beidzies. Šo rezultātu tas nemaina.')],
+        ],
+        {
+          top: [
+            {
+              kind: 'notice',
+              title: x('Opened again later', 'Открыто снова позже', 'Atvērts atkārtoti vēlāk'),
+              text: x(
+                `You opened this on ${opened}. Nothing was sent again, and the receipt has the same identifier.`,
+                `Вы открыли это ${opened}. Повторно ничего не отправлено, идентификатор квитанции тот же.`,
+                `Jūs to atvērāt ${opened}. Nekas nav nosūtīts atkārtoti, un kvīts identifikators ir tas pats.`,
+              ),
+            },
+          ],
+          acts: { receipt: A.receipt },
+        },
+      );
+    },
+  };
+  return states[state]?.();
+};
+
+const group: AppBuild = (state, locale, w) => {
+  const { x, d, m, id, day, L, A } = kit(locale);
+  const pay = d.stages.record.payment;
+  const title = x('Group of three operations', 'Группа из трёх операций', 'Trīs operāciju grupa');
+  // One item: its action, its fact check, where its name leads, and an amount that differs from the fixture's.
+  type Item = [action: State, check: State, href?: string, sum?: Cell];
+  const item = (name: string, site: string, minor: number, [action, check, href, sum]: Item): Row => ({ cells: [href ? { text: name, href } : name, site, sum ?? m(minor), mark(action), mark(check)] });
+  const page = (lead: string, of: Marks, caption: string, flight: Item, hotel: Item, book: Item, rows: Rows, more: Partial<AppSpec> = {}, tail: Block[] = []): AppSpec => ({
+    title,
+    lead,
+    marks: axes(d, of),
+    blocks: [
+      {
+        kind: 'table',
+        caption,
+        head: [x('Item', 'Позиция', 'Pozīcija'), x('Service', 'Сервис', 'Pakalpojums'), x('Amount', 'Сумма', 'Summa'), d.axes.action, d.axes.check],
+        num: [2],
+        rows: [item(d.items.flight, d.recipient.name, ITEMS.flight, flight), item(d.items.hotel, d.hotel.name, ITEMS.hotel, hotel), item(d.items.book, d.shop.name, ITEMS.book, book)],
+      },
+      { kind: 'facts', rows: [[d.axes.group, id(IDS.group)], ...rows] },
+      ...tail,
+    ],
+    ...more,
+  });
+  const ok = (href?: string): Item => [d.action.committed, d.check.match, href];
+  const changed: Item = [d.action.review, d.check.mismatch];
+  const off: Item = [d.action.cancelled, d.check.none];
+  // The flight as the airline's record shows it in the mismatch scene.
+  const charged = (href?: string): Item => [d.action.committed, d.check.mismatch, href, { text: m(CHARGED), note: x(`approved ${d.now}`, `одобрено ${d.now}`, `apstiprināts ${d.now}`) }];
+  const disputed: Marks = { action: d.action.committed, check: d.check.mismatch, delivery: d.delivery.acknowledged };
+  const refund = x(`Refund of ${m(OVER)} by Linnet Air`, `Возврат ${m(OVER)} от Linnet Air`, `${m(OVER)} atmaksa no Linnet Air`);
+  const whole: Rows[number] = [x('The whole group', 'Вся группа', 'Visa grupa'), x('Is never run again', 'Никогда не выполняется повторно', 'Nekad netiek izpildīta atkārtoti')];
+  const states: Record<string, () => AppSpec> = {
+    'partial-two-one': () =>
+      page(
+        x(
+          `The hotel and the guidebook are done. The flight is in review: its fee rose by ${m(DELTA)} before anything was sent, and nothing was charged for it.`,
+          `Отель и путеводитель выполнены. Рейс на пересмотре: сбор вырос на ${m(DELTA)} до отправки, за рейс ничего не списано.`,
+          `Viesnīca un ceļvedis ir izpildīti. Lidojums ir pārskatāms: nodeva pieauga par ${m(DELTA)}, pirms kaut kas tika nosūtīts, un par lidojumu nekas nav iekasēts.`,
+        ),
+        { action: d.action.review, check: d.check.mismatch, delivery: d.delivery.acknowledged, group: d.group.partial },
+        x('3 items: 2 done, 1 in review', '3 позиции: 2 выполнены, 1 на пересмотре', '3 pozīcijas: 2 izpildītas, 1 pārskatāma'),
+        [d.action.review, d.check.mismatch, undefined, { text: d.now, note: x(`agreed ${d.agreed}`, `согласовано ${d.agreed}`, `saskaņots ${d.agreed}`) }],
+        ok(w.to('item')),
+        ok(w.to('item')),
+        [
+          [L.mode, x('Partial: you agreed that items may complete apart', 'Частичный: вы согласились, что позиции могут завершаться по отдельности', 'Daļējs: jūs piekritāt, ka pozīcijas var pabeigt atsevišķi')],
+          [x('Difference in the flight', 'Расхождение по рейсу', 'Atšķirība lidojumā'), x(`${d.c.terms.fee}: ${m(AGREED.fee)} agreed, ${m(NOW.fee)} now`, `${d.c.terms.fee}: согласовано ${m(AGREED.fee)}, сейчас ${m(NOW.fee)}`, `${d.c.terms.fee}: saskaņots ${m(AGREED.fee)}, tagad ${m(NOW.fee)}`)],
+          [L.charged, x(`${m(ITEMS.hotel + ITEMS.book)} for two items, nothing for the flight`, `${m(ITEMS.hotel + ITEMS.book)} за две позиции, за рейс ничего`, `${m(ITEMS.hotel + ITEMS.book)} par divām pozīcijām, par lidojumu nekas`)],
+          [L.compensation, x('Not needed: two items stand as done, and the flight had no effect', 'Не нужна: две позиции остаются выполненными, по рейсу эффекта не было', 'Nav vajadzīga: divas pozīcijas paliek izpildītas, lidojumam ietekmes nebija')],
+          whole,
+        ],
+        { acts: { 'review-item': { text: x('Review the flight', 'Пересмотреть рейс', 'Izskatīt lidojumu'), kind: 'primary' }, diff: A.diff } },
+      ),
+    'all-review': () =>
+      page(
+        x(
+          'The terms of all three items changed before anything was sent. Nothing is reserved and nothing was charged.',
+          'Условия всех трёх позиций изменились до отправки. Ничего не зарезервировано и не списано.',
+          'Visu triju pozīciju noteikumi mainījās, pirms kaut kas tika nosūtīts. Nekas nav rezervēts un nekas nav iekasēts.',
+        ),
+        { action: d.action.review, check: d.check.mismatch, delivery: d.delivery.acknowledged, group: d.group.pending },
+        x('3 items, all in review', '3 позиции, все на пересмотре', '3 pozīcijas, visas pārskatāmas'),
+        changed,
+        changed,
+        changed,
+        [
+          [d.items.flight, `${d.c.terms.fee}: ${d.delta}`],
+          [d.items.hotel, x('Free cancellation was removed; the price is the same', 'Бесплатная отмена убрана; цена прежняя', 'Bezmaksas atcelšana ir noņemta; cena tā pati')],
+          [d.items.book, x('Delivery moved from 4 Jan to 11 Jan 2027', 'Доставка перенесена с 4 на 11 января 2027', 'Piegāde pārcelta no 2027. gada 4. uz 11. janvāri')],
+          [x('Reserved', 'Зарезервировано', 'Rezervēts'), L.nothing],
+          [L.charged, L.nothing],
+        ],
+        { acts: { review: { text: A.changes, kind: 'primary' }, diff: x('See all differences', 'Показать все расхождения', 'Skatīt visas atšķirības') } },
+      ),
+    'two-done-one-disputed': () =>
+      page(
+        x(
+          `The hotel and the guidebook are done and match. The flight is done too, and its charge of ${m(CHARGED)} differs from the ${d.now} you approved.`,
+          `Отель и путеводитель выполнены, факты совпадают. Рейс тоже выполнен, но списание ${m(CHARGED)} отличается от одобренных вами ${d.now}.`,
+          `Viesnīca un ceļvedis ir izpildīti, un fakti sakrīt. Arī lidojums ir izpildīts, taču maksājums ${m(CHARGED)} atšķiras no jūsu apstiprinātajiem ${d.now}.`,
+        ),
+        { ...disputed, group: d.group.partial },
+        x('3 items: 2 done, 1 disputed', '3 позиции: 2 выполнены, 1 спорная', '3 pozīcijas: 2 izpildītas, 1 apstrīdama'),
+        charged(),
+        ok(w.to('item')),
+        ok(w.to('item')),
+        [
+          [x('Compensation covers', 'Компенсация покрывает', 'Kompensācija sedz'), x(`The difference on the flight: ${m(OVER)}, refunded by Linnet Air`, `Разницу по рейсу: ${m(OVER)}, возвращает Linnet Air`, `Lidojuma starpību: ${m(OVER)}, atmaksā Linnet Air`)],
+          [x('It does not cover', 'Не покрывает', 'Tā nesedz'), x('The hotel and the guidebook: both are done and stay done', 'Отель и путеводитель: обе позиции выполнены и остаются выполненными', 'Viesnīcu un ceļvedi: abas pozīcijas ir izpildītas un tādas paliek')],
+          [x('How it runs', 'Как она проходит', 'Kā tā notiek'), x('As a separate linked operation that you approve, with its own receipt', 'Отдельной связанной операцией, которую одобряете вы, со своей квитанцией', 'Kā atsevišķa saistīta operācija, ko apstiprināt jūs, ar savu kvīti')],
+          whole,
+        ],
+        { acts: { 'dispute-item': { text: x('Dispute the flight', 'Оспорить рейс', 'Apstrīdēt lidojumu'), kind: 'primary' }, compensation: x('Review the compensation', 'Рассмотреть компенсацию', 'Izskatīt kompensāciju') } },
+      ),
+    'all-or-none-rejected': () =>
+      page(
+        x(
+          'The guidebook is out of stock at Paper Lantern, and this group runs whole or not at all. Nothing was reserved and nothing was spent on any item.',
+          'Путеводителя нет в наличии в Paper Lantern, а эта группа выполняется только целиком. Ни по одной позиции ничего не зарезервировано и не потрачено.',
+          'Ceļveža Paper Lantern noliktavā nav, un šī grupa tiek izpildīta tikai visa kopā. Nevienai pozīcijai nekas nav rezervēts vai iztērēts.',
+        ),
+        { action: d.action.sold_out, check: d.check.none, delivery: d.delivery.not_required, group: d.group.rejected },
+        x('3 items, none done', '3 позиции, ни одна не выполнена', '3 pozīcijas, neviena nav izpildīta'),
+        off,
+        off,
+        [d.action.sold_out, d.check.none],
+        [
+          [L.mode, x('All or none', 'Всё или ничего', 'Viss vai nekas')],
+          [L.reason, x(`${d.items.book}: stock at Paper Lantern is 0, read at 14:12 EET`, `${d.items.book}: остаток в Paper Lantern равен 0, прочитано в 14:12 EET`, `${d.items.book}: atlikums Paper Lantern ir 0, nolasīts plkst. 14:12 EET`)],
+          [x('Spent', 'Потрачено', 'Iztērēts'), L.nothing],
+        ],
+        { acts: { 'request-new-terms': A.newTerms } },
+      ),
+    'independent-mixed': () =>
+      page(
+        x(
+          'These items are independent: each has its own outcome and its own receipt. The flight and the guidebook are done; the hotel changed its terms and nothing was done there.',
+          'Эти позиции независимы: у каждой свой исход и своя квитанция. Рейс и путеводитель выполнены; отель изменил условия, и там ничего не сделано.',
+          'Šīs pozīcijas ir neatkarīgas: katrai ir savs iznākums un sava kvīts. Lidojums un ceļvedis ir izpildīti; viesnīca mainīja noteikumus, un tur nekas nav izdarīts.',
+        ),
+        { action: d.action.review, check: d.check.mismatch, delivery: d.delivery.acknowledged, group: d.group.partial },
+        x('3 independent items: 2 done, 1 in review', '3 независимые позиции: 2 выполнены, 1 на пересмотре', '3 neatkarīgas pozīcijas: 2 izpildītas, 1 pārskatāma'),
+        ok(w.to('item')),
+        changed,
+        ok(w.to('item')),
+        [
+          [L.mode, x('Independent: no item waits for another', 'Независимый: ни одна позиция не ждёт другую', 'Neatkarīgs: neviena pozīcija negaida citu')],
+          [d.items.hotel, x(`Free cancellation was removed. The price is still ${m(ITEMS.hotel)}, and that is a material change.`, `Бесплатная отмена убрана. Цена по-прежнему ${m(ITEMS.hotel)}, и это существенное изменение.`, `Bezmaksas atcelšana ir noņemta. Cena joprojām ir ${m(ITEMS.hotel)}, un tās ir būtiskas izmaiņas.`)],
+          [x('Receipts', 'Квитанции', 'Kvītis'), x('One per item', 'По одной на позицию', 'Pa vienai katrai pozīcijai')],
+          whole,
+        ],
+      ),
+    'pending-items': () =>
+      page(
+        x(
+          'The hotel is done. The flight was sent and is not verified yet, and the guidebook waits for admission.',
+          'Отель выполнен. Рейс отправлен и ещё не проверен, путеводитель ждёт допуска.',
+          'Viesnīca ir izpildīta. Lidojums ir nosūtīts un vēl nav pārbaudīts, bet ceļvedis gaida pielaidi.',
+        ),
+        { action: d.action.pending_verification, check: d.check.pending, delivery: d.delivery.pending, group: d.group.pending },
+        x('3 items: 1 done, 2 open', '3 позиции: 1 выполнена, 2 не завершены', '3 pozīcijas: 1 izpildīta, 2 nepabeigtas'),
+        [d.action.pending_verification, d.check.pending, w.to('item')],
+        ok(),
+        [d.action.queued, d.check.pending],
+        [
+          [d.items.flight, x('Linnet Air accepted the request; its record is not read back yet', 'Linnet Air приняла запрос; её запись ещё не перечитана', 'Linnet Air pieņēma pieprasījumu; tās ieraksts vēl nav nolasīts')],
+          [d.items.book, x('Approved, waits for admission at Paper Lantern', 'Одобрено, ждёт допуска в Paper Lantern', 'Apstiprināts, gaida pielaidi Paper Lantern')],
+          [x('Meanwhile', 'Тем временем', 'Pa to laiku'), x('Nothing is sent again while an item is open', 'Пока позиция не завершена, повторно ничего не отправляется', 'Kamēr pozīcija nav pabeigta, nekas netiek sūtīts atkārtoti')],
+        ],
+        { acts: { reread: A.reread } },
+      ),
+    compensating: () =>
+      page(
+        x(
+          `Linnet Air accepted the refund of ${m(OVER)}, and it is not confirmed yet. All three completed items stay as they are.`,
+          `Linnet Air приняла возврат ${m(OVER)}, но он ещё не подтверждён. Все три выполненные позиции остаются как есть.`,
+          `Linnet Air pieņēma ${m(OVER)} atmaksu, taču tā vēl nav apstiprināta. Visas trīs izpildītās pozīcijas paliek, kā ir.`,
+        ),
+        { ...disputed, group: d.group.compensating },
+        x('3 items, all done; 1 being compensated', '3 позиции, все выполнены; по 1 идёт компенсация', '3 pozīcijas, visas izpildītas; 1 tiek kompensēta'),
+        charged(),
+        ok(),
+        ok(),
+        [
+          [L.compensation, refund],
+          [x('Approved by you', 'Одобрено вами', 'Jūsu apstiprināts'), day('14:50')],
+          [x('Accepted by Linnet Air', 'Принято Linnet Air', 'Pieņēma Linnet Air'), day('14:52')],
+          [x('Refund in the payment record', 'Возврат в платёжной записи', 'Atmaksa maksājumu ierakstā'), mark(d.check.pending)],
+          [x('Completed items', 'Выполненные позиции', 'Izpildītās pozīcijas'), x('Stay visible and unchanged while the compensation runs', 'Остаются видимыми и неизменными, пока идёт компенсация', 'Paliek redzamas un nemainīgas, kamēr notiek kompensācija')],
+        ],
+        { acts: { history: A.history } },
+        [{ kind: 'busy', text: x(`Waiting for the refund. Source: ${pay}.`, `Ждём возврат. Источник: ${pay}.`, `Gaida atmaksu. Avots: ${pay}.`), rows: 1 }],
+      ),
+    compensated: () =>
+      page(
+        x(
+          `The refund of ${m(OVER)} is confirmed in the payment record of Linnet Air. The three original results are unchanged.`,
+          `Возврат ${m(OVER)} подтверждён платёжной записью Linnet Air. Три исходных результата не изменились.`,
+          `${m(OVER)} atmaksa ir apstiprināta Linnet Air maksājumu ierakstā. Trīs sākotnējie rezultāti nav mainījušies.`,
+        ),
+        { ...disputed, group: d.group.compensated },
+        x('3 items, all done; 1 compensated', '3 позиции, все выполнены; 1 компенсирована', '3 pozīcijas, visas izpildītas; 1 kompensēta'),
+        charged(w.to('item')),
+        ok(),
+        ok(),
+        [
+          [d.stages.refund, [mark(d.stages.refunded), m(OVER), day('15:20')]],
+          [L.source, pay],
+          [x('Paid for the flight after the refund', 'Оплачено за рейс после возврата', 'Par lidojumu samaksāts pēc atmaksas'), d.now],
+          [x('The first result', 'Первый результат', 'Pirmais rezultāts'), x('Kept as observed; the compensation has its own receipt', 'Сохранён таким, каким его наблюдали; у компенсации своя квитанция', 'Saglabāts tāds, kāds tika novērots; kompensācijai ir sava kvīts')],
+        ],
+      ),
+    'needs-attention': () =>
+      page(
+        x(
+          `The refund of ${m(OVER)} is not confirmed. The charge of ${m(CHARGED)} stays shown as it was observed until there is a proven result.`,
+          `Возврат ${m(OVER)} не подтверждён. Списание ${m(CHARGED)} остаётся показанным так, как его наблюдали, пока нет доказанного результата.`,
+          `${m(OVER)} atmaksa nav apstiprināta. Maksājums ${m(CHARGED)} paliek redzams tāds, kāds tika novērots, līdz būs pierādīts rezultāts.`,
+        ),
+        { ...disputed, group: d.group.needs_attention },
+        x('3 items, all done; 1 compensation not confirmed', '3 позиции, все выполнены; 1 компенсация не подтверждена', '3 pozīcijas, visas izpildītas; 1 kompensācija nav apstiprināta'),
+        charged(),
+        ok(),
+        ok(),
+        [
+          [L.compensation, refund],
+          [d.stages.refund, [mark(d.check.unknown), x(`${pay}: not shown by 15:20 EET`, `${pay}: к 15:20 EET возврата нет`, `${pay}: līdz plkst. 15:20 EET atmaksas nav`)]],
+          [L.incident, [{ text: L.open, tone: 'alert' }, day('15:20')]],
+          [x('Not assumed', 'Не предполагается', 'Netiek pieņemts'), x('Neither that the refund arrived nor that it failed', 'Ни то, что возврат пришёл, ни то, что он не удался', 'Ne tas, ka atmaksa pienāca, ne tas, ka tā neizdevās')],
+          whole,
+        ],
+        { acts: { history: { text: A.history, kind: 'quiet' }, dispute: { text: A.dispute, kind: 'primary' } } },
+      ),
+    completed: () =>
+      page(
+        x('All three items are done, and each matches what you approved.', 'Все три позиции выполнены, и каждая совпадает с тем, что вы одобрили.', 'Visas trīs pozīcijas ir izpildītas, un katra sakrīt ar jūsu apstiprināto.'),
+        { action: d.action.committed, check: d.check.match, delivery: d.delivery.acknowledged, group: d.group.completed },
+        x('3 items, all done', '3 позиции, все выполнены', '3 pozīcijas, visas izpildītas'),
+        ok(),
+        ok(),
+        ok(),
+        [
+          [d.c.terms.total, m(ITEMS.flight + ITEMS.hotel + ITEMS.book)],
+          [x('Receipts', 'Квитанции', 'Kvītis'), x('One per item, each checked apart', 'По одной на позицию, каждая проверена отдельно', 'Pa vienai katrai pozīcijai, katra pārbaudīta atsevišķi')],
+        ],
+        { acts: { receipt: A.receipt } },
+      ),
+    cancelled: () =>
+      page(
+        x(
+          'You cancelled the group at 14:12 EET, before any item was sent. Nothing was reserved and nothing was charged.',
+          'Вы отменили группу в 14:12 EET, до отправки первой позиции. Ничего не зарезервировано и не списано.',
+          'Jūs atcēlāt grupu plkst. 14:12 EET, pirms tika nosūtīta kāda pozīcija. Nekas nav rezervēts un nekas nav iekasēts.',
+        ),
+        { action: d.action.cancelled, check: d.check.none, delivery: d.delivery.not_required, group: d.group.cancelled },
+        x('3 items, all cancelled', '3 позиции, все отменены', '3 pozīcijas, visas atceltas'),
+        off,
+        off,
+        off,
+        [[x('Cancelled by', 'Отменил', 'Atcēla'), [PEOPLE.owner, d.at.decided]], [L.sent, L.nothing], [L.charged, L.nothing]],
+        { acts: { history: A.history } },
+      ),
+  };
+  return states[state]?.();
+};
+
+const receipt: AppBuild = (state, locale, w) => {
+  const { x, d, m, id, day, rev, over, calm, L, A } = kit(locale);
+  const pay = d.stages.record.payment;
+  type Axis = 'action' | 'check' | 'delivery' | 'group';
+  type Part = { by?: string; rows?: Rows; note?: string };
+  interface Opt {
+    // What a state says in a part instead of the usual rows.
+    parts?: Partial<Record<Axis, Part>>;
+    sig?: State;
+    seq?: [seq: string, previous: string];
+    key?: Cell;
+    // More rows of the envelope, and blocks after it.
+    env?: Rows;
+    tail?: Block[];
+    more?: Partial<AppSpec>;
+  }
+  const operation: Rows[number] = [L.operation, id(IDS.operation)];
+  const decided: Rows[number] = [x('Decided', 'Решение', 'Lēmums'), [PEOPLE.owner, d.at.decided]];
+  const booking: Rows[number] = [L.booking, id(IDS.booking)];
+  const observed: Rows[number] = [L.observed, [d.at.observed, d.stages.record.booking]];
+  const acked: Rows[number] = [x('Acknowledged', 'Подтверждено', 'Apstiprināts'), d.at.acked];
+  const page = (lead: string, of: Marks, opt: Opt = {}): AppSpec => {
+    const part = (key: Axis, status: State, by?: string, rows?: Rows) => ({ title: d.axes[key], status: mark(status), by, rows, ...opt.parts?.[key] });
+    const [seq, previous] = opt.seq ?? ['4', x(`3: your approval of ${rev(2)}`, `3: ваше одобрение, ${rev(2)}`, `3: jūsu apstiprinājums, ${rev(2)}`)];
+    return {
+      title: L.receipt,
+      crumb: d.what,
+      lead,
+      marks: axes(d, of),
+      blocks: [
+        {
+          kind: 'parts',
+          items: [
+            part('action', of.action, x('Recorded by PactLatch', 'Записано PactLatch', 'Ierakstījis PactLatch'), [operation, decided]),
+            part('check', of.check, x(`Read from the airline's own record`, 'Прочитано из записи самой авиакомпании', 'Nolasīts no aviokompānijas ieraksta'), [booking, observed]),
+            part('delivery', of.delivery, x('To Linnet Air, the audience of this receipt', 'Для Linnet Air, адресата этой квитанции', 'Linnet Air, šīs kvīts adresātam'), [acked]),
+            part('group', of.group ?? d.group.none),
+          ],
+        },
+        {
+          kind: 'facts',
+          rows: [
+            [L.receipt, id(IDS.receipt)],
+            [x('Issuer', 'Издающий узел', 'Izdevējmezgls'), id(ISSUER)],
+            [x('Audience', 'Адресат', 'Adresāts'), [d.recipient.name, id(d.recipient.domain)]],
+            [x('Sequence', 'Порядковый номер', 'Kārtas numurs'), seq],
+            [x('Previous event', 'Предыдущее событие', 'Iepriekšējais notikums'), previous],
+            [x('Signing key', 'Ключ подписи', 'Parakstīšanas atslēga'), opt.key ?? id(IDS.key)],
+            [d.axes.signature, mark(opt.sig ?? d.signature.signed)],
+            ...(opt.env ?? []),
+          ],
+        },
+        ...(opt.tail ?? []),
+      ],
+      ...opt.more,
+    };
+  };
+  const done: Marks = { action: d.action.committed, check: d.check.match, delivery: d.delivery.acknowledged };
+  const hidden: Cell = { text: x('Withheld', 'Скрыто', 'Slēpts'), withheld: true };
+  const removed = x('Removed by retention', 'Удалено по сроку хранения', 'Dzēsts pēc glabāšanas termiņa');
+  const sentOnly: Rows = [operation, [L.sent, d.at.sent]];
+  const states: Record<string, () => AppSpec> = {
+    'effect-match': () =>
+      page(
+        x(
+          `One booking at Linnet Air for ${d.now}. What was done, whether the facts match, the delivery and the group are stated apart.`,
+          `Одна бронь в Linnet Air на ${d.now}. Что сделано, совпадают ли факты, доставка и группа указаны раздельно.`,
+          `Viena rezervācija Linnet Air par ${d.now}. Kas izdarīts, vai fakti sakrīt, piegāde un grupa ir norādīti atsevišķi.`,
+        ),
+        done,
+        {
+          parts: {
+            action: { rows: [operation, decided, [x('History', 'История', 'Vēsture'), { text: A.history, href: w.to('history') }]] },
+            check: { rows: [booking, [L.charged, d.now], observed, [x('Evidence', 'Доказательства', 'Pierādījumi'), { text: x('Open the evidence', 'Открыть доказательства', 'Atvērt pierādījumus'), href: w.to('evidence') }]] },
+          },
+          more: { acts: { export: A.export, print: A.print, verify: A.verify } },
+        },
+      ),
+    refusal: () =>
+      page(
+        x(
+          'This receipt records your refusal. A receipt confirms a decision, not a deal: nothing was sent to Linnet Air and nothing was charged.',
+          'Эта квитанция фиксирует ваш отказ. Квитанция подтверждает решение, а не сделку: в Linnet Air ничего не отправлено и ничего не списано.',
+          'Šī kvīts fiksē jūsu atteikumu. Kvīts apliecina lēmumu, nevis darījumu: uz Linnet Air nekas nav nosūtīts un nekas nav iekasēts.',
+        ),
+        { action: d.action.denied, check: d.check.none, delivery: d.delivery.acknowledged },
+        {
+          parts: {
+            action: { rows: [operation, [x('Refused by', 'Отказал', 'Atteica'), [PEOPLE.owner, d.at.decided]]] },
+            check: { by: x('Nothing was sent, so there is nothing to read back', 'Ничего не отправлено, поэтому перечитывать нечего', 'Nekas nav nosūtīts, tāpēc nav ko nolasīt'), rows: [[L.effect, L.none], [L.charged, L.nothing]] },
+          },
+          seq: ['3', x(`2: ${rev(2)} shown, 14:06 EET`, `2: показана ${rev(2)}, 14:06 EET`, `2: parādīta ${rev(2)}, 14:06 EET`)],
+          more: { acts: { export: A.export, print: A.print, verify: A.verify } },
+        },
+      ),
+    'review-no-effect': () =>
+      page(
+        x(
+          'This receipt records an outcome without effect: the terms changed before anything was sent. The reason and the difference are attached.',
+          'Эта квитанция фиксирует исход без эффекта: условия изменились до отправки. Причина и расхождение приложены.',
+          'Šī kvīts fiksē iznākumu bez ietekmes: noteikumi mainījās, pirms kaut kas tika nosūtīts. Iemesls un atšķirība ir pievienoti.',
+        ),
+        { action: d.action.review, check: d.check.mismatch, delivery: d.delivery.acknowledged },
+        {
+          parts: {
+            action: { rows: [operation, [x('Closed', 'Закрыта', 'Slēgta'), d.at.changed]] },
+            check: {
+              by: x('Compared before anything was sent', 'Сравнение сделано до отправки', 'Salīdzināts, pirms kaut kas tika nosūtīts'),
+              rows: [[L.effect, L.none], [d.c.labels.agreed, [d.agreed, rev(1)]], [d.c.labels.now, [d.now, rev(2)]], [d.c.labels.difference, [d.delta, d.c.terms.fee]], [L.reason, id('fee_changed')]],
+            },
+          },
+          seq: ['2', x(`1: ${rev(1)} shown, 14:02 EET`, `1: показана ${rev(1)}, 14:02 EET`, `1: parādīta ${rev(1)}, 14:02 EET`)],
+          more: { acts: { export: A.export, history: A.history } },
+        },
+      ),
+    mismatch: () =>
+      page(
+        x(
+          'The booking happened, and the observed charge differs from what you approved. An incident is linked to this receipt.',
+          'Бронирование состоялось, но наблюдаемое списание отличается от одобренного вами. С этой квитанцией связан инцидент.',
+          'Rezervācija ir notikusi, taču novērotais maksājums atšķiras no jūsu apstiprinātā. Ar šo kvīti ir saistīts incidents.',
+        ),
+        { ...done, check: d.check.mismatch },
+        {
+          parts: { check: { rows: [booking, [L.approved, d.now], [L.charge, [m(CHARGED), pay, d.at.observed]], [d.c.labels.difference, over], [L.incident, [{ text: L.open, tone: 'alert' }, d.at.observed]]] } },
+          more: { acts: { dispute: { text: A.dispute, kind: 'primary' }, diff: A.diff, print: A.print } },
+        },
+      ),
+    unknown: () =>
+      page(
+        x(
+          'The fact check is not known: two required facts are missing. The difference already found stays listed.',
+          'Проверка фактов неизвестна: не хватает двух обязательных фактов. Уже найденное расхождение остаётся в списке.',
+          'Faktu pārbaude nav zināma: trūkst divu obligātu faktu. Jau atrastā atšķirība paliek sarakstā.',
+        ),
+        { action: d.action.pending_verification, check: d.check.unknown, delivery: d.delivery.pending },
+        {
+          parts: {
+            action: { rows: sentOnly },
+            check: {
+              by: x('With a required fact missing there is no final verdict', 'Пока не хватает обязательного факта, окончательного вывода нет', 'Kamēr trūkst obligāta fakta, galīga slēdziena nav'),
+              rows: [
+                [x('Missing: the booking', 'Не хватает: бронь', 'Trūkst: rezervācija'), x(`${d.stages.record.booking}: not read back yet`, `${d.stages.record.booking}: ещё не перечитана`, `${d.stages.record.booking}: vēl nav nolasīta`)],
+                [x('Missing: the charge', 'Не хватает: списание', 'Trūkst: maksājums'), x(`${pay}: not read back yet`, `${pay}: ещё не перечитана`, `${pay}: vēl nav nolasīta`)],
+                [x('Known difference', 'Известное расхождение', 'Zināmā atšķirība'), x(`Linnet Air accepted ${m(CHARGED)}; you approved ${d.now}`, `Linnet Air приняла ${m(CHARGED)}; вы одобрили ${d.now}`, `Linnet Air pieņēma ${m(CHARGED)}; jūs apstiprinājāt ${d.now}`)],
+              ],
+              note: calm,
+            },
+            delivery: { rows: [[L.sent, x('Not yet: there is no outcome to deliver', 'Ещё нет: исхода для доставки пока нет', 'Vēl nav: nav iznākuma, ko piegādāt')]] },
+          },
+          sig: d.signature.pending,
+          more: { acts: { reread: A.reread } },
+        },
+      ),
+    'delivery-pending': () =>
+      page(x(`${d.action.committed.text}. Delivery confirmation pending.`, `${d.action.committed.text}. Подтверждение доставки ожидается.`, `${d.action.committed.text}. Piegādes apstiprinājums tiek gaidīts.`), { ...done, delivery: d.delivery.retry_wait }, {
+        parts: {
+          delivery: {
+            rows: [
+              [x('Attempts', 'Попытки', 'Mēģinājumi'), x('2, the last at 14:13 EET', '2, последняя в 14:13 EET', '2, pēdējais plkst. 14:13 EET')],
+              [x('Next attempt', 'Следующая попытка', 'Nākamais mēģinājums'), day('14:15')],
+              [x('Acknowledgment', 'Подтверждение', 'Apstiprinājums'), x('None yet', 'Пока нет', 'Vēl nav')],
+            ],
+            note: x(
+              'The same receipt is sent again. A redelivery never runs the order again, and the booking is unchanged.',
+              'Повторно отправляется та же квитанция. Повторная доставка никогда не выполняет заказ заново, бронь не меняется.',
+              'Atkārtoti tiek sūtīta tā pati kvīts. Atkārtota piegāde nekad neizpilda pasūtījumu vēlreiz, un rezervācija nemainās.',
+            ),
+          },
+        },
+        more: { acts: { history: A.history } },
+      }),
+    'sent-unconfirmed': () =>
+      page(
+        x(
+          'The receipt went to a plain webhook that has no acknowledgment contract. It was sent; whether Linnet Air stored it is not confirmed.',
+          'Квитанция ушла на простой webhook без контракта подтверждения. Она отправлена; сохранила ли её Linnet Air, не подтверждено.',
+          'Kvīts nosūtīta uz vienkāršu webhook bez apstiprinājuma līguma. Tā ir nosūtīta; vai Linnet Air to saglabāja, nav apstiprināts.',
+        ),
+        { ...done, delivery: d.delivery.sent_unconfirmed },
+        {
+          parts: {
+            delivery: {
+              by: x('To a plain webhook of Linnet Air', 'На простой webhook Linnet Air', 'Uz vienkāršu Linnet Air webhook'),
+              rows: [
+                [x('Endpoint', 'Адрес', 'Adrese'), id(`https://${d.recipient.domain}/hooks/pactlatch`)],
+                [L.sent, d.at.acked],
+                [x('Reply', 'Ответ', 'Atbilde'), x('HTTP 200, without the event ID and the digest', 'HTTP 200, без идентификатора события и дайджеста', 'HTTP 200, bez notikuma ID un jaucējvērtības')],
+              ],
+              note: x(
+                'A reply of 200 is not an acknowledgment. For a webhook without the contract this is the regular final state.',
+                'Ответ 200 — это не подтверждение. Для webhook без контракта это штатное конечное состояние.',
+                'Atbilde 200 nav apstiprinājums. Webhook bez līguma tas ir parastais galīgais stāvoklis.',
+              ),
+            },
+          },
+          more: { acts: { history: A.history } },
+        },
+      ),
+    'dead-letter': () =>
+      page(
+        x(
+          'Delivery attempts are exhausted, and Linnet Air has not received this receipt. The booking itself is unchanged.',
+          'Попытки доставки исчерпаны, Linnet Air эту квитанцию не получила. Сама бронь не изменилась.',
+          'Piegādes mēģinājumi ir izsmelti, un Linnet Air šo kvīti nav saņēmusi. Pati rezervācija nav mainījusies.',
+        ),
+        { ...done, delivery: d.delivery.dead_letter },
+        {
+          parts: {
+            delivery: {
+              rows: [
+                [x('Attempts', 'Попытки', 'Mēģinājumi'), x('Exhausted after 24 hours', 'Исчерпаны за 24 часа', 'Izsmelti 24 stundu laikā')],
+                [x('Last attempt', 'Последняя попытка', 'Pēdējais mēģinājums'), x('30 Dec 2026, 14:13 EET', '30 декабря 2026, 14:13 EET', '2026. gada 30. decembrī, 14:13 EET')],
+                [x('Redelivery', 'Повторная доставка', 'Atkārtota piegāde'), x('An operator sends this same receipt again', 'Оператор отправляет эту же квитанцию ещё раз', 'Operators nosūta šo pašu kvīti vēlreiz')],
+              ],
+              note: x('A redelivery never runs the order.', 'Повторная доставка никогда не выполняет заказ.', 'Atkārtota piegāde nekad neizpilda pasūtījumu.'),
+            },
+          },
+          more: { acts: { 'open-ops': x('Open in operations', 'Открыть в операциях', 'Atvērt operācijās') } },
+        },
+      ),
+    'signature-pending': () =>
+      page(
+        x(
+          'The outcome is recorded. The signature is pending, and the same result will be signed once.',
+          'Исход записан. Подпись ожидается, и этот же результат будет подписан один раз.',
+          'Iznākums ir ierakstīts. Paraksts tiek gaidīts, un šis pats rezultāts tiks parakstīts vienreiz.',
+        ),
+        { ...done, delivery: d.delivery.pending },
+        {
+          parts: { delivery: { rows: [[L.sent, x('After the signature', 'После подписи', 'Pēc paraksta')]] } },
+          sig: d.signature.pending,
+          env: [[x('Signing', 'Подписание', 'Parakstīšana'), x('The signing service did not answer. The order is not repeated.', 'Сервис подписи не ответил. Заказ не повторяется.', 'Parakstīšanas pakalpojums neatbildēja. Pasūtījums netiek atkārtots.')]],
+          more: { acts: { history: A.history } },
+        },
+      ),
+    'legacy-unsigned': () =>
+      page(
+        x(
+          'This result was imported from an earlier system and was never signed. It can be read, and it is not primary evidence.',
+          'Этот результат импортирован из прежней системы и никогда не был подписан. Его можно читать, но это не первичное доказательство.',
+          'Šis rezultāts ir importēts no agrākas sistēmas un nekad nav parakstīts. To var lasīt, taču tas nav primārs pierādījums.',
+        ),
+        { action: d.action.committed, check: d.check.pending, delivery: d.delivery.not_required },
+        {
+          parts: {
+            action: { by: x('Imported, not recorded by PactLatch', 'Импортировано, записано не PactLatch', 'Importēts, to nav ierakstījis PactLatch'), rows: [operation, [x('Imported', 'Импортировано', 'Importēts'), when(locale).registered]] },
+            check: { by: x('PactLatch never read this result back', 'PactLatch этот результат не перечитывал', 'PactLatch šo rezultātu nav nolasījis'), rows: [[x('Use', 'Назначение', 'Lietojums'), x('For reading only', 'Только для чтения', 'Tikai lasīšanai')]] },
+            delivery: { by: x('The import carried no delivery', 'Доставки в импорте не было', 'Importā piegādes nebija'), rows: [[L.sent, L.nothing]] },
+          },
+          sig: d.signature.legacy,
+          key: L.none,
+          seq: ['1', L.none],
+          more: { acts: { history: A.history } },
+        },
+      ),
+    masked: () =>
+      page(
+        x(
+          'This is the masked copy of the receipt. The marked values are withheld, and the copy carries its own signature.',
+          'Это маскированная копия квитанции. Отмеченные значения скрыты, у копии собственная подпись.',
+          'Šī ir kvīts maskētā kopija. Atzīmētās vērtības ir slēptas, un kopijai ir savs paraksts.',
+        ),
+        done,
+        {
+          parts: {
+            action: { rows: [operation, [x('Decided by', 'Кто решил', 'Kas izlēma'), hidden]] },
+            check: { rows: [[L.booking, hidden], [L.charged, hidden], observed] },
+          },
+          sig: d.signature.masked,
+          env: [
+            [x('Masked fields', 'Скрытые поля', 'Maskētie lauki'), x('Who decided, booking reference, amount', 'Кто решил, номер брони, сумма', 'Kas izlēma, rezervācijas numurs, summa')],
+            [x('The original', 'Оригинал', 'Oriģināls'), x('Unchanged, under its own signature', 'Не изменён, под собственной подписью', 'Nav mainīts, ar savu parakstu')],
+          ],
+          more: { acts: { export: x('Export the masked copy', 'Экспорт копии с маской', 'Eksportēt maskēto kopiju'), print: A.print } },
+        },
+      ),
+    chain: () =>
+      page(
+        x(
+          'This receipt is one link of a chain. The previous event and the later revision are named, and neither replaces the other.',
+          'Эта квитанция — одно звено цепочки. Предыдущее событие и более поздняя версия названы, и ни одно не заменяет другое.',
+          'Šī kvīts ir viens ķēdes posms. Iepriekšējais notikums un vēlākā versija ir nosaukti, un neviens neaizstāj otru.',
+        ),
+        done,
+        {
+          env: [[x('Later revision', 'Более поздняя версия', 'Vēlāka versija'), x('5: adds the ticket issue and links back to this receipt', '5: добавляет выпуск билета и ссылается на эту квитанцию', '5: pievieno biļetes izdošanu un atsaucas uz šo kvīti')]],
+          tail: [
+            {
+              kind: 'table',
+              caption: x('5 events of this operation, in order', '5 событий этой операции по порядку', '5 šīs operācijas notikumi secībā'),
+              head: [x('No.', '№', 'Nr.'), x('Event', 'Событие', 'Notikums'), x('Time', 'Время', 'Laiks')],
+              rows: [
+                { cells: ['1', x(`Offer shown: ${rev(1)}, ${d.agreed}`, `Показано предложение: ${rev(1)}, ${d.agreed}`, `Parādīts piedāvājums: ${rev(1)}, ${d.agreed}`), d.at.offered] },
+                { cells: ['2', x('Terms changed: closed with nothing done', 'Условия изменились: закрыто, ничего не сделано', 'Noteikumi mainījās: slēgts, nekas nav izdarīts'), d.at.changed] },
+                { cells: ['3', x(`Your approval: ${rev(2)}, ${d.now}`, `Ваше одобрение: ${rev(2)}, ${d.now}`, `Jūsu apstiprinājums: ${rev(2)}, ${d.now}`), d.at.decided] },
+                { cells: ['4', x('This receipt: the result', 'Эта квитанция: результат', 'Šī kvīts: rezultāts'), d.at.observed] },
+                { cells: ['5', x('Later revision: ticket issue recorded', 'Более поздняя версия: записан выпуск билета', 'Vēlāka versija: ierakstīta biļetes izdošana'), d.at.issued] },
+              ],
+            },
+          ],
+          more: { acts: { history: A.history } },
+        },
+      ),
+    'payload-deleted': () =>
+      page(
+        x(
+          'The details of this receipt were removed when the retention period ended. A minimal marker remains, and the used key cannot create a new effect.',
+          'Подробности этой квитанции удалены по окончании срока хранения. Остаётся минимальная отметка, а использованный ключ не может создать новый эффект.',
+          'Šīs kvīts detaļas ir dzēstas, beidzoties glabāšanas termiņam. Paliek minimāla atzīme, un izmantotā atslēga nevar radīt jaunu ietekmi.',
+        ),
+        done,
+        {
+          parts: { action: { rows: [operation, [x('Details', 'Подробности', 'Detaļas'), removed]] }, check: { rows: [[L.booking, removed], [L.observed, d.at.observed]] } },
+          env: [
+            [x('The marker keeps', 'Отметка хранит', 'Atzīme glabā'), x('Operation, outcome, digest, sequence and signature', 'Операцию, исход, дайджест, порядковый номер и подпись', 'Operāciju, iznākumu, jaucējvērtību, kārtas numuru un parakstu')],
+            [x('The used request key', 'Использованный ключ запроса', 'Izmantotā pieprasījuma atslēga'), x('Cannot create a new effect: a repeat returns this marker', 'Не может создать новый эффект: повтор возвращает эту отметку', 'Nevar radīt jaunu ietekmi: atkārtojums atgriež šo atzīmi')],
+          ],
+          more: { acts: { verify: A.verify } },
+        },
+      ),
+    'basis-link': () =>
+      page(
+        x(
+          'This receipt names which instance acted, under which local connection and on what authority.',
+          'Эта квитанция называет, какой экземпляр действовал, под каким локальным подключением и на каком основании.',
+          'Šī kvīts nosauc, kurš eksemplārs rīkojās, ar kuru lokālo savienojumu un uz kāda pamata.',
+        ),
+        done,
+        {
+          parts: {
+            action: {
+              rows: [
+                operation,
+                [d.c.labels.agent, agent.name],
+                [d.c.labels.instance, L.laptop],
+                [x('Local connection', 'Локальное подключение', 'Lokālais savienojums'), [id(d.recipient.local), x('the only name Linnet Air has for Atlas', 'единственное имя Atlas для Linnet Air', 'vienīgais Atlas vārds, ko zina Linnet Air')]],
+                [x('Basis of authority', 'Основание полномочия', 'Pilnvaru pamats'), [x(`Standing grant: flights up to ${m(airline.limit)}`, `Поручение: рейсы до ${m(airline.limit)}`, `Pilnvarojums: lidojumi līdz ${m(airline.limit)}`), x(`your decision on ${rev(2)}, ${d.at.decided}`, `ваше решение: ${rev(2)}, ${d.at.decided}`, `jūsu lēmums: ${rev(2)}, ${d.at.decided}`)]],
+              ],
+            },
+          },
+          more: { acts: { history: x('Open the access history', 'Открыть историю доступа', 'Atvērt piekļuves vēsturi') } },
+        },
+      ),
+  };
+  return states[state]?.();
+};
+
+const history: AppBuild = (state, locale, w) => {
+  const { x, d, m, id, day, rev, L, A } = kit(locale);
+  const title = x('Operation history', 'История операции', 'Operācijas vēsture');
+  type Entry1 = { time: string; who: string; what: string };
+  const e = (time: string, who: string, what: string): Entry1 => ({ time, who, what });
+  const us = 'PactLatch';
+  const asked = e(d.at.offered, agent.name, x('Asked Linnet Air for a flight from Riga to Lisbon under your grant.', 'Запросил у Linnet Air рейс из Риги в Лиссабон по вашему поручению.', 'Lūdza Linnet Air lidojumu no Rīgas uz Lisabonu saskaņā ar jūsu pilnvarojumu.'));
+  const offered = e(d.at.offered, d.recipient.name, x(`Offered ${rev(1)}: ${d.agreed}. Source: offer ${IDS.offer}.`, `Предложила: ${rev(1)}, ${d.agreed}. Источник: предложение ${IDS.offer}.`, `Piedāvāja: ${rev(1)}, ${d.agreed}. Avots: piedāvājums ${IDS.offer}.`));
+  const covered = e(d.at.offered, us, x(`Found that ${rev(1)} fits your grant: flights up to ${m(airline.limit)}.`, `Установил, что ${rev(1)} укладывается в поручение: рейсы до ${m(airline.limit)}.`, `Konstatēja, ka ${rev(1)} iekļaujas pilnvarojumā: lidojumi līdz ${m(airline.limit)}.`));
+  const raised = e(d.at.changed, d.recipient.name, x(`Raised the airport fee: ${rev(2)}, ${d.now}. Source: offer ${IDS.offer}.`, `Подняла аэропортовый сбор: ${rev(2)}, ${d.now}. Источник: предложение ${IDS.offer}.`, `Paaugstināja lidostas nodevu: ${rev(2)}, ${d.now}. Avots: piedāvājums ${IDS.offer}.`));
+  const voided = e(d.at.changed, us, x(`Closed ${rev(1)} as superseded. The earlier consent is void, and nothing was charged.`, `Закрыл как заменённую: ${rev(1)}. Прежнее согласие недействительно, ничего не списано.`, `Slēdza kā aizstātu: ${rev(1)}. Iepriekšējā piekrišana nav spēkā, un nekas nav iekasēts.`));
+  const need = e(d.at.now, us, x(`Asked you for a new decision, to be made by ${d.at.decideBy}.`, `Запросил у вас новое решение со сроком до ${d.at.decideBy}.`, `Lūdza jums jaunu lēmumu līdz ${d.at.decideBy}.`));
+  const approved = e(d.at.decided, PEOPLE.owner, x(`Approved ${rev(2)} at ${d.now}, once.`, `Одобрил один раз: ${rev(2)}, ${d.now}.`, `Apstiprināja vienreiz: ${rev(2)}, ${d.now}.`));
+  const sent = e(d.at.sent, us, x(`Sent the command to Linnet Air. Its request: ${IDS.request}.`, `Отправил команду в Linnet Air. Её запрос: ${IDS.request}.`, `Nosūtīja komandu Linnet Air. Tās pieprasījums: ${IDS.request}.`));
+  const read = e(
+    d.at.observed,
+    us,
+    x(
+      `Read the booking ${IDS.booking} back for ${d.now}. Source: ${d.stages.record.booking}. ${d.check.match.text}.`,
+      `Перечитал бронь ${IDS.booking} на ${d.now}. Источник: ${d.stages.record.booking}. ${d.check.match.text}.`,
+      `Nolasīja rezervāciju ${IDS.booking} par ${d.now}. Avots: ${d.stages.record.booking}. ${d.check.match.text}.`,
+    ),
+  );
+  const acked = e(d.at.acked, d.recipient.name, x(`Acknowledged the receipt ${IDS.receipt}.`, `Подтвердила получение квитанции ${IDS.receipt}.`, `Apstiprināja kvīts ${IDS.receipt} saņemšanu.`));
+  const issued = e(d.at.issued, d.recipient.name, x(`Issued the ticket. Source: ${d.stages.record.ticket}.`, `Выпустила билет. Источник: ${d.stages.record.ticket}.`, `Izdeva biļeti. Avots: ${d.stages.record.ticket}.`));
+  const full = [offered, raised, need, approved, sent, read, acked, issued];
+  const page = (lead: string, items: Entry1[], more: Partial<AppSpec> = {}, head: Block[] = []): AppSpec => ({ title, crumb: d.what, lead, blocks: [...head, { kind: 'history', items }], ...more });
+  const updates = x('Updates', 'Обновления', 'Atjauninājumi');
+  const states: Record<string, () => AppSpec> = {
+    timeline: () =>
+      page(
+        x(
+          'Terms, decisions, result and delivery in the order they happened. Each entry names who observed it and from which source.',
+          'Условия, решения, результат и доставка в том порядке, в каком они происходили. В каждой записи указано, кто это наблюдал и по какому источнику.',
+          'Noteikumi, lēmumi, rezultāts un piegāde tādā secībā, kādā tie notika. Katrā ierakstā norādīts, kas to novēroja un no kura avota.',
+        ),
+        full,
+        { acts: { receipt: A.receipt, evidence: x('Open the evidence', 'Открыть доказательства', 'Atvērt pierādījumus') } },
+      ),
+    live: () =>
+      page(
+        x(
+          'Live updates are connected. A new event is announced as text and added at the end; the focus stays where it is.',
+          'Обновления в реальном времени подключены. Новое событие объявляется текстом и добавляется в конец; фокус остаётся на месте.',
+          'Tiešie atjauninājumi ir pieslēgti. Jauns notikums tiek paziņots kā teksts un pievienots beigās; fokuss paliek savā vietā.',
+        ),
+        full.slice(0, 6),
+        {
+          marks: [[updates, { text: x('Connected', 'Подключены', 'Pieslēgti'), tone: 'lit' }]],
+          top: [
+            {
+              kind: 'notice',
+              title: x('New event', 'Новое событие', 'Jauns notikums'),
+              text: x('14:13 EET: PactLatch read the booking back from the record of Linnet Air.', '14:13 EET: PactLatch перечитал бронь из записи Linnet Air.', '14:13 EET: PactLatch nolasīja rezervāciju no Linnet Air ieraksta.'),
+            },
+          ],
+          acts: { receipt: A.receipt },
+        },
+      ),
+    offline: () =>
+      page(
+        x(
+          'The event stream is lost and is being reconnected. The entries below are the ones known up to 14:12 EET.',
+          'Поток событий потерян и переподключается. Ниже записи, известные на 14:12 EET.',
+          'Notikumu plūsma ir zudusi un tiek atjaunota. Zemāk ir ieraksti, kas zināmi līdz plkst. 14:12 EET.',
+        ),
+        full.slice(0, 5).concat(e(day('14:16'), us, x('Lost the event stream on this device. Nothing in the log is lost.', 'Потерял поток событий на этом устройстве. В журнале ничего не потеряно.', 'Zaudēja notikumu plūsmu šajā ierīcē. Žurnālā nekas nav zudis.'))),
+        {
+          marks: [
+            [updates, { text: x('Reconnecting', 'Переподключение', 'Savienojums tiek atjaunots'), tone: 'open' }],
+            [x('Last known event', 'Последнее известное событие', 'Pēdējais zināmais notikums'), d.at.sent],
+          ],
+          top: [
+            {
+              kind: 'notice',
+              alert: true,
+              title: x('Later events are not shown yet', 'Более поздние события пока не показаны', 'Vēlāki notikumi vēl nav parādīti'),
+              text: x(
+                'This page may be behind the log. Nothing here says that the operation stopped at 14:12 EET.',
+                'Эта страница может отставать от журнала. Здесь ничто не говорит, что операция остановилась в 14:12 EET.',
+                'Šī lapa var atpalikt no žurnāla. Nekas šeit nenozīmē, ka operācija apstājās plkst. 14:12 EET.',
+              ),
+            },
+          ],
+          acts: { retry: x('Reconnect now', 'Подключиться снова', 'Savienot vēlreiz') },
+        },
+      ),
+    replayed: () =>
+      page(
+        x(
+          'The connection was away from 14:12 to 14:16 EET. The three events missed in that gap are restored from the log, in their order.',
+          'Соединения не было с 14:12 до 14:16 EET. Три события, пропущенные за это время, восстановлены из журнала по порядку.',
+          'Savienojuma nebija no plkst. 14:12 līdz 14:16 EET. Trīs šajā laikā izlaistie notikumi ir atjaunoti no žurnāla to secībā.',
+        ),
+        full,
+        { acts: { receipt: A.receipt } },
+        [
+          {
+            kind: 'facts',
+            rows: [
+              [x('Restored from the log', 'Восстановлено из журнала', 'Atjaunots no žurnāla'), x('3 events: readback, acknowledgment, ticket issue', '3 события: независимое чтение, подтверждение, выпуск билета', '3 notikumi: nolasīšana, apstiprinājums, biļetes izdošana')],
+              [x('Order', 'Порядок', 'Secība'), x('By sequence number, not by arrival', 'По порядковому номеру, а не по времени прихода', 'Pēc kārtas numura, nevis pēc pienākšanas laika')],
+              [x('Sent twice', 'Отправлено дважды', 'Nosūtīts divreiz'), L.nothing],
+            ],
+          },
+        ],
+      ),
+    'agent-attempt-ignored': () =>
+      page(
+        x(
+          'Atlas tried to pass an approval flag. It was ignored: the decision is still yours, and nothing was sent.',
+          'Atlas попытался передать флаг одобрения. Он проигнорирован: решение по-прежнему за вами, ничего не отправлено.',
+          'Atlas mēģināja nodot apstiprinājuma karodziņu. Tas tika ignorēts: lēmums joprojām ir jūsu, un nekas nav nosūtīts.',
+        ),
+        [
+          asked,
+          offered,
+          raised,
+          need,
+          e(
+            day('14:11'),
+            agent.name,
+            x(
+              'Sent the request again with the flag approved=true. Ignored: an agent cannot approve for a person.',
+              'Отправил запрос повторно с флагом approved=true. Проигнорировано: агент не может одобрить за человека.',
+              'Nosūtīja pieprasījumu vēlreiz ar karodziņu approved=true. Ignorēts: aģents nevar apstiprināt cilvēka vietā.',
+            ),
+          ),
+          e(day('14:11'), us, x('Still waiting for your decision. Nothing was sent to Linnet Air.', 'По-прежнему ждёт вашего решения. В Linnet Air ничего не отправлено.', 'Joprojām gaida jūsu lēmumu. Uz Linnet Air nekas nav nosūtīts.')),
+        ],
+        { marks: [[d.axes.action, mark(d.action.awaiting_approval)]], acts: { decide: x('Open the decision', 'Открыть решение', 'Atvērt lēmumu') } },
+      ),
+    revisions: () =>
+      page(
+        x(
+          'The offer has two revisions. Revision 1 is superseded; revision 2 is the current one and waits for your decision.',
+          'У предложения две версии условий. Версия 1 заменена; версия 2 действует сейчас и ждёт вашего решения.',
+          'Piedāvājumam ir divas noteikumu versijas. 1. versija ir aizstāta; 2. versija ir pašreizējā un gaida jūsu lēmumu.',
+        ),
+        [asked, offered, covered, raised, voided, need],
+        { acts: { 'open-current': x('Open revision 2', 'Открыть версию 2', 'Atvērt 2. versiju') } },
+        [
+          {
+            kind: 'table',
+            caption: x(`2 revisions of the offer ${IDS.offer}`, `2 версии условий предложения ${IDS.offer}`, `Piedāvājuma ${IDS.offer} 2 noteikumu versijas`),
+            head: [d.c.labels.revision, d.c.terms.total, x('Shown', 'Показана', 'Parādīta'), L.state],
+            num: [1],
+            rows: [
+              { cells: ['1', d.agreed, d.at.offered, { text: x('Superseded', 'Заменена', 'Aizstāta'), tone: 'over' }] },
+              { cells: ['2', d.now, d.at.changed, { text: x('Current', 'Действует', 'Pašreizējā'), tone: 'lit' }] },
+            ],
+          },
+        ],
+      ),
+    basis: () =>
+      page(
+        x(
+          'What allowed this action: the standing grant, the policy version in force and your own decision.',
+          'Что разрешило это действие: поручение, действующая версия политики и ваше собственное решение.',
+          'Kas atļāva šo darbību: pilnvarojums, spēkā esošā politikas versija un jūsu paša lēmums.',
+        ),
+        full,
+        { acts: { grant: x('Open the grant', 'Открыть поручение', 'Atvērt pilnvarojumu') } },
+        [
+          {
+            kind: 'facts',
+            rows: [
+              [x('Grant', 'Поручение', 'Pilnvarojums'), d.c.labels.authorityValue],
+              [x('Policy version', 'Версия политики', 'Politikas versija'), x(`3, in force since ${when(locale).registered}`, `3, действует с ${when(locale).registered}`, `3, spēkā kopš ${when(locale).registered}`)],
+              [x('Decision', 'Решение', 'Lēmums'), [PEOPLE.owner, x(`approved ${rev(2)} once`, `одобрил один раз: ${rev(2)}`, `apstiprināja vienreiz: ${rev(2)}`), d.at.decided]],
+              [d.c.labels.instance, [agent.name, L.laptop]],
+              [x('Local connection', 'Локальное подключение', 'Lokālais savienojums'), id(d.recipient.local)],
+            ],
+          },
+        ],
+      ),
+    reopen: () =>
+      page(
+        x(
+          'The history is kept on the server. It is the same after you sign in again and on another device.',
+          'История хранится на сервере. Она та же после повторного входа и на другом устройстве.',
+          'Vēsture tiek glabāta serverī. Tā ir tāda pati pēc atkārtotas pierakstīšanās un citā ierīcē.',
+        ),
+        full,
+        {
+          top: [
+            {
+              kind: 'notice',
+              title: x('Opened again', 'Открыто снова', 'Atvērts atkārtoti'),
+              text: x(
+                `You signed in again on ${when(locale).until}. All 8 entries are here, and nothing was sent twice.`,
+                `Вы снова вошли ${when(locale).until}. Все 8 записей на месте, ничего не отправлено дважды.`,
+                `Jūs atkal pierakstījāties ${when(locale).until}. Visi 8 ieraksti ir šeit, un nekas nav nosūtīts divreiz.`,
+              ),
+            },
+          ],
+          acts: { receipt: A.receipt },
+        },
+      ),
+  };
+  return states[state]?.();
+};
+
+const evidence: AppBuild = (state, locale, w) => {
+  const { x, d, m, id, day, rev, L } = kit(locale);
+  const pay = d.stages.record.payment;
+  const title = x('Evidence', 'Доказательства', 'Pierādījumi');
+  const page = (lead: string, blocks: Block[], more: Partial<AppSpec> = {}): AppSpec => ({ title, crumb: d.what, lead, blocks, ...more });
+  const reread = x('Read the source again', 'Прочитать источник снова', 'Nolasīt avotu vēlreiz');
+  const toFacts = x('Back to the facts', 'Назад к фактам', 'Atpakaļ pie faktiem');
+  const hidden: Cell = { text: x('Masked', 'Скрыто', 'Maskēts'), withheld: true };
+  // What a record holds, where it was read, when, and under which external ID.
+  const rows = (ref: Cell, sum: Cell): Rows => [
+    [d.stages.booking, [ref, d.stages.record.booking, d.at.observed]],
+    [d.stages.payment, [sum, id(IDS.request), pay, d.at.observed]],
+    [d.stages.ticket, [mark(d.stages.issued), d.stages.record.ticket, d.at.issued]],
+    [x('Offer', 'Предложение', 'Piedāvājums'), [id(IDS.offer), rev(2), d.recipient.name, d.at.changed]],
+    [x('Delivery of the receipt', 'Доставка квитанции', 'Kvīts piegāde'), [id(IDS.receipt), d.recipient.name, d.at.acked]],
+  ];
+  const raw = JSON.stringify(
+    {
+      operation: IDS.operation,
+      receipt: IDS.receipt,
+      issuer: ISSUER,
+      audience: d.recipient.domain,
+      subject: d.recipient.local,
+      action: d.action.committed.code,
+      fact_check: d.check.match.code,
+      delivery: d.delivery.acknowledged.code,
+      observed: {
+        source: `${d.recipient.domain}/reservations`,
+        at: d.at.utc,
+        booking: IDS.booking,
+        request: IDS.request,
+        total: { amount: amount(NOW.total, 'en'), currency: CURRENCY },
+        passenger_name: '[masked]',
+        payment_card: '[masked]',
+      },
+      kid: IDS.key,
+    },
+    null,
+    2,
+  );
+  const states: Record<string, () => AppSpec> = {
+    facts: () =>
+      page(
+        x(
+          'Each fact with its source, the time it was observed and the identifier it has there.',
+          'Каждый факт с его источником, временем наблюдения и идентификатором в этом источнике.',
+          'Katrs fakts ar tā avotu, novērošanas laiku un identifikatoru šajā avotā.',
+        ),
+        [
+          { kind: 'facts', rows: rows(id(IDS.booking), d.now) },
+          {
+            kind: 'text',
+            text: x(
+              'A signature shows who wrote a record and that it was not changed. Whether a fact is true depends on its source.',
+              'Подпись показывает, кто написал запись и что её не меняли. Истинность факта зависит от его источника.',
+              'Paraksts rāda, kas uzrakstīja ierakstu un ka tas nav mainīts. Tas, vai fakts ir patiess, ir atkarīgs no tā avota.',
+            ),
+          },
+        ],
+        {
+          acts: { json: { text: x('Show the raw JSON', 'Показать исходный JSON', 'Rādīt neapstrādāto JSON'), kind: 'quiet' }, back: x('Back to the result', 'Назад к результату', 'Atpakaļ pie rezultāta') },
+          extra: [{ text: x('Why this flight', 'Почему этот рейс', 'Kāpēc šis lidojums'), href: w.state('selection-reason') }],
+        },
+      ),
+    json: () => {
+      // The copy button of the sample is the action; it leads nowhere.
+      w.to('copy');
+      return page(
+        x(
+          'The raw record, shown because you asked for it. Sensitive fields are masked here and in every copy made from here.',
+          'Исходная запись, показанная по вашему запросу. Чувствительные поля скрыты здесь и в каждой сделанной отсюда копии.',
+          'Neapstrādātais ieraksts, parādīts pēc jūsu lūguma. Sensitīvie lauki ir maskēti šeit un katrā no šejienes veidotā kopijā.',
+        ),
+        [
+          {
+            kind: 'code',
+            label: x('Evidence record, JSON', 'Запись доказательства, JSON', 'Pierādījuma ieraksts, JSON'),
+            text: raw,
+            copy: {
+              action: x('Copy the JSON', 'Скопировать JSON', 'Kopēt JSON'),
+              done: x('Copied.', 'Скопировано.', 'Nokopēts.'),
+              failed: x('Not copied. The text is selected: press Ctrl+C.', 'Не скопировано. Текст выделен: нажмите Ctrl+C.', 'Nav nokopēts. Teksts ir iezīmēts: nospiediet Ctrl+C.'),
+            },
+          },
+          { kind: 'facts', rows: [[x('Masked fields', 'Скрытые поля', 'Maskētie lauki'), [id('passenger_name'), id('payment_card')]]] },
+        ],
+        { acts: { back: toFacts } },
+      );
+    },
+    'selection-reason': () =>
+      page(
+        x(
+          'Atlas asked for the cheapest flight that fits your terms. Two candidates cost the same, so the order Linnet Air declared decided.',
+          'Atlas запросил самый дешёвый рейс, подходящий под ваши условия. Два варианта стоят одинаково, поэтому решил порядок, объявленный Linnet Air.',
+          'Atlas lūdza lētāko lidojumu, kas atbilst jūsu noteikumiem. Divi varianti maksā vienādi, tāpēc izšķīra Linnet Air deklarētā secība.',
+        ),
+        [
+          {
+            kind: 'table',
+            caption: x('3 candidates, 1 selected', '3 варианта, выбран 1', '3 varianti, izvēlēts 1'),
+            head: [x('Candidate', 'Вариант', 'Variants'), d.c.terms.total, x('Fits the terms', 'Подходит под условия', 'Atbilst noteikumiem'), x('Selected', 'Выбран', 'Izvēlēts')],
+            num: [1],
+            rows: [
+              { cells: [x('Departs 06:40 EET', 'Вылет 06:40 EET', 'Izlido 06:40 EET'), d.agreed, x('Yes', 'Да', 'Jā'), { text: x('Yes: cheapest, first in the order', 'Да: самый дешёвый, первый по порядку', 'Jā: lētākais, pirmais secībā'), tone: 'held' }] },
+              { cells: [x('Departs 11:15 EET', 'Вылет 11:15 EET', 'Izlido 11:15 EET'), d.agreed, x('Yes', 'Да', 'Jā'), x('No: same price, later in the order', 'Нет: та же цена, позже по порядку', 'Nē: tā pati cena, vēlāk secībā')] },
+              { cells: [x('Departs 17:50 EET', 'Вылет 17:50 EET', 'Izlido 17:50 EET'), m(TOO_DEAR), x(`No: above ${m(airline.limit)}`, `Нет: выше ${m(airline.limit)}`, `Nē: virs ${m(airline.limit)}`), x('No', 'Нет', 'Nē')] },
+            ],
+          },
+          {
+            kind: 'facts',
+            rows: [
+              [x('Rule', 'Правило', 'Noteikums'), x('The cheapest candidate that fits', 'Самый дешёвый подходящий вариант', 'Lētākais atbilstošais variants')],
+              [x('On a tie', 'При равенстве', 'Vienādības gadījumā'), x('The order the service declared, never a random pick', 'Порядок, объявленный сервисом, никогда не случайный выбор', 'Pakalpojuma deklarētā secība, nekad nejauša izvēle')],
+              [L.observed, [d.at.offered, d.recipient.name]],
+            ],
+          },
+        ],
+        { acts: { back: toFacts } },
+      ),
+    'source-unavailable': () =>
+      page(
+        x(
+          'The source did not answer the last reading. The last observation is shown with its age and is not treated as current.',
+          'Источник не ответил на последнее чтение. Последнее наблюдение показано с его возрастом и не считается актуальным.',
+          'Avots neatbildēja uz pēdējo nolasīšanu. Pēdējais novērojums ir parādīts ar tā vecumu un netiek uzskatīts par aktuālu.',
+        ),
+        [
+          {
+            kind: 'facts',
+            rows: [
+              [L.source, [d.stages.record.booking, { text: x('Did not answer', 'Не ответил', 'Neatbildēja'), tone: 'alert' }]],
+              [x('Last attempt', 'Последняя попытка', 'Pēdējais mēģinājums'), day('14:25')],
+              [x('Last observation', 'Последнее наблюдение', 'Pēdējais novērojums'), [d.at.observed, x('12 minutes old', 'возраст 12 минут', '12 minūtes vecs')]],
+              [L.booking, id(IDS.booking)],
+              [x('What no answer means', 'Что значит отсутствие ответа', 'Ko nozīmē atbildes trūkums'), x('Neither that the booking is gone nor that it was refused', 'Ни того, что брони больше нет, ни того, что в ней отказано', 'Ne to, ka rezervācijas vairs nav, ne to, ka tā ir atteikta')],
+            ],
+          },
+        ],
+        { acts: { reread } },
+      ),
+    stale: () =>
+      page(
+        x(
+          'The readback is older than the write, so it says nothing about it. The fact check stays pending.',
+          'Независимое чтение старше записи, поэтому о ней оно ничего не говорит. Проверка фактов остаётся в ожидании.',
+          'Nolasījums ir vecāks par ierakstīšanu, tāpēc par to neko nepasaka. Faktu pārbaude paliek gaidīšanā.',
+        ),
+        [
+          {
+            kind: 'facts',
+            rows: [
+              [x('Write sent', 'Запись отправлена', 'Ierakstīšana nosūtīta'), d.at.sent],
+              [x('Readback observed', 'Чтение наблюдалось', 'Nolasījums novērots'), [day('14:11'), d.stages.record.booking]],
+              [d.axes.check, mark(d.check.pending)],
+              [x('Needed', 'Нужно', 'Vajadzīgs'), x('A reading made after 14:12 EET', 'Чтение, сделанное после 14:12 EET', 'Nolasījums, kas veikts pēc plkst. 14:12 EET')],
+            ],
+          },
+        ],
+        { acts: { reread } },
+      ),
+    masked: () =>
+      page(
+        x(
+          'Sensitive values are masked in this view. Unmasking needs a separate right, and each use of it is written to the audit log.',
+          'Чувствительные значения в этом виде скрыты. Для раскрытия нужно отдельное право, и каждое его применение записывается в журнал аудита.',
+          'Sensitīvās vērtības šajā skatā ir maskētas. Atklāšanai vajadzīgas atsevišķas tiesības, un katra to izmantošana tiek ierakstīta audita žurnālā.',
+        ),
+        [
+          { kind: 'facts', rows: [...rows(hidden, hidden), [d.c.terms.passenger, hidden]] },
+        ],
+        { frame: { user: PEOPLE.admin }, acts: { unmask: x('Unmask the values', 'Раскрыть значения', 'Atklāt vērtības') } },
+      ),
+  };
+  return states[state]?.();
+};
+
+const dispute: AppBuild = (state, locale, w) => {
+  const { x, d, m, id, day, rev, over, L, A } = kit(locale);
+  const pay = d.stages.record.payment;
+  const page = (title: string, lead: string, blocks: Block[], more: Partial<AppSpec> = {}): AppSpec => ({ title, crumb: d.what, lead, blocks, ...more });
+  const reference: Rows[number] = [L.reference, id(IDS.dispute)];
+  const about: Rows[number] = [x('Disputed', 'Оспаривается', 'Tiek apstrīdēts'), x(`The charge: ${m(CHARGED)} observed, ${d.now} approved`, `Списание: наблюдается ${m(CHARGED)}, одобрено ${d.now}`, `Maksājums: novērots ${m(CHARGED)}, apstiprināts ${d.now}`)];
+  const states: Record<string, () => AppSpec> = {
+    compose: () =>
+      page(
+        x('Open a dispute', 'Открыть спор', 'Pieteikt strīdu'),
+        x(
+          'Say what is wrong with this operation. A dispute never starts a new operation and never runs this one again.',
+          'Опишите, что не так с этой операцией. Спор никогда не запускает новую операцию и не выполняет эту повторно.',
+          'Aprakstiet, kas šajā operācijā nav kārtībā. Strīds nekad nesāk jaunu operāciju un neizpilda šo vēlreiz.',
+        ),
+        [
+          { kind: 'head', text: x('Attached automatically', 'Прикладывается автоматически', 'Tiek pievienots automātiski') },
+          {
+            kind: 'facts',
+            rows: [
+              [L.operation, id(IDS.operation)],
+              [L.receipt, id(IDS.receipt)],
+              [L.approved, [d.now, rev(2), d.at.decided]],
+              [L.charge, [m(CHARGED), pay, d.at.observed]],
+              [d.c.labels.difference, over],
+              [L.booking, id(IDS.booking)],
+              [x('Your other services', 'Ваши другие сервисы', 'Jūsu citi pakalpojumi'), { text: x('Never attached', 'Никогда не прикладываются', 'Nekad netiek pievienoti'), withheld: true }],
+            ],
+          },
+          {
+            kind: 'form',
+            action: w.to('submit'),
+            submit: x('Send the dispute', 'Отправить спор', 'Nosūtīt strīdu'),
+            cancel: { text: x('Back to the result', 'Назад к результату', 'Atpakaļ pie rezultāta'), href: w.to('back'), kind: 'quiet' },
+            note: x(
+              'Sending opens a dispute with a reference. Nothing is booked, charged or cancelled by it.',
+              'Отправка открывает спор с номером. Она ничего не бронирует, не списывает и не отменяет.',
+              'Nosūtīšana atver strīdu ar numuru. Tā neko nerezervē, neiekasē un neatceļ.',
+            ),
+            fields: [
+              {
+                name: 'about',
+                label: x('What you dispute', 'Что вы оспариваете', 'Ko jūs apstrīdat'),
+                value: 'charge',
+                choices: [
+                  ['charge', x('The amount charged', 'Сумму списания', 'Iekasēto summu'), x(`${m(CHARGED)} was observed; you approved ${d.now}.`, `Наблюдается ${m(CHARGED)}; вы одобрили ${d.now}.`, `Novērots ${m(CHARGED)}; jūs apstiprinājāt ${d.now}.`)],
+                  ['terms', x('Another term', 'Другое условие', 'Citu noteikumu'), x('Passenger, baggage or cancellation differ from what was agreed.', 'Пассажир, багаж или отмена отличаются от согласованного.', 'Pasažieris, bagāža vai atcelšana atšķiras no saskaņotā.')],
+                  ['decision', x('The decision itself', 'Само решение', 'Pašu lēmumu'), x('You did not approve this operation.', 'Вы не одобряли эту операцию.', 'Jūs šo operāciju neapstiprinājāt.')],
+                ],
+              },
+              {
+                name: 'text',
+                label: x('What happened', 'Что произошло', 'Kas notika'),
+                area: true,
+                required: true,
+                value: x(`I approved ${d.now}. The airline charged ${m(CHARGED)}.`, `Я одобрил ${d.now}. Авиакомпания списала ${m(CHARGED)}.`, `Es apstiprināju ${d.now}. Aviokompānija iekasēja ${m(CHARGED)}.`),
+                hint: x('Plain words are enough. The facts above do not need to be copied.', 'Достаточно простых слов. Факты выше переписывать не нужно.', 'Pietiek ar vienkāršiem vārdiem. Augstāk esošie fakti nav jāpārraksta.'),
+              },
+            ],
+          },
+        ],
+      ),
+    submitted: () =>
+      page(
+        x('Dispute opened', 'Спор открыт', 'Strīds ir pieteikts'),
+        x(
+          `Your dispute is open under the reference ${IDS.dispute}. No operation was started, and the booking is unchanged.`,
+          `Ваш спор открыт под номером ${IDS.dispute}. Никакая операция не запущена, бронь не изменилась.`,
+          `Jūsu strīds ir pieteikts ar numuru ${IDS.dispute}. Neviena operācija nav sākta, un rezervācija nav mainījusies.`,
+        ),
+        [
+          {
+            kind: 'facts',
+            rows: [
+              reference,
+              [L.state, { text: x('Open, not yet taken up', 'Открыт, ещё не взят в работу', 'Pieteikts, vēl nav sākts izskatīt'), tone: 'open' }],
+              [x('Opened', 'Открыт', 'Pieteikts'), [PEOPLE.owner, day('14:20')]],
+              about,
+              [x('Attached', 'Приложено', 'Pievienots'), x('Operation, receipt, approved and observed terms', 'Операция, квитанция, одобренные и наблюдаемые условия', 'Operācija, kvīts, apstiprinātie un novērotie noteikumi')],
+            ],
+          },
+        ],
+        { acts: { history: A.history } },
+      ),
+    'in-investigation': () =>
+      page(
+        x('Dispute in investigation', 'Спор расследуется', 'Strīds tiek izmeklēts'),
+        x(
+          'PactLatch and Linnet Air, the owner of the service, are investigating. The booking and the charge stay as observed until there is a proven result.',
+          'PactLatch и Linnet Air, владелец сервиса, ведут расследование. Бронь и списание остаются такими, какими их наблюдали, пока нет доказанного результата.',
+          'PactLatch un Linnet Air, pakalpojuma īpašnieks, veic izmeklēšanu. Rezervācija un maksājums paliek tādi, kādi tika novēroti, līdz būs pierādīts rezultāts.',
+        ),
+        [
+          {
+            kind: 'facts',
+            rows: [
+              reference,
+              [L.state, { text: x('In investigation', 'Расследуется', 'Tiek izmeklēts'), tone: 'alert' }],
+              [x('With', 'Вместе с', 'Kopā ar'), [d.recipient.name, x('the owner of the service', 'владелец сервиса', 'pakalpojuma īpašnieks')]],
+              [x('Asked of Linnet Air', 'Запрошено у Linnet Air', 'Pieprasīts no Linnet Air'), [x('The payment record for', 'Платёжная запись по запросу', 'Maksājuma ieraksts pieprasījumam'), id(IDS.request)]],
+              [x('Next update by', 'Следующее обновление до', 'Nākamais atjauninājums līdz'), x('30 Dec 2026, 14:20 EET', '30 декабря 2026, 14:20 EET', '2026. gada 30. decembrī, 14:20 EET')],
+              about,
+            ],
+          },
+        ],
+        { acts: { history: A.history } },
+      ),
+    'resolved-compensated': () =>
+      page(
+        x('Dispute resolved, compensated', 'Спор решён с компенсацией', 'Strīds atrisināts ar kompensāciju'),
+        x(
+          `Linnet Air refunded the difference of ${m(OVER)}, and the refund is confirmed in its payment record. The booking stands.`,
+          `Linnet Air вернула разницу ${m(OVER)}, возврат подтверждён её платёжной записью. Бронь остаётся в силе.`,
+          `Linnet Air atmaksāja starpību ${m(OVER)}, un atmaksa ir apstiprināta tās maksājumu ierakstā. Rezervācija paliek spēkā.`,
+        ),
+        [
+          {
+            kind: 'facts',
+            rows: [
+              reference,
+              [L.state, { text: x('Resolved with compensation', 'Решён с компенсацией', 'Atrisināts ar kompensāciju'), tone: 'held' }],
+              [d.stages.refund, [mark(d.stages.refunded), m(OVER), day('15:20')]],
+              [L.source, pay],
+              [L.compensation, x('A separate linked operation with its own receipt', 'Отдельная связанная операция со своей квитанцией', 'Atsevišķa saistīta operācija ar savu kvīti')],
+              [x('The first result', 'Первый результат', 'Pirmais rezultāts'), x('Kept as it was observed', 'Сохранён таким, каким его наблюдали', 'Saglabāts tāds, kāds tika novērots')],
+            ],
+          },
+        ],
+        { acts: { open: A.compensation } },
+      ),
+    'resolved-unchanged': () =>
+      page(
+        x('Dispute resolved, no change', 'Спор решён без изменений', 'Strīds atrisināts bez izmaiņām'),
+        x(
+          'The dispute is closed and nothing was changed. The reason and the facts it rests on are below.',
+          'Спор закрыт, ничего не изменено. Причина и факты, на которых она основана, ниже.',
+          'Strīds ir slēgts, un nekas nav mainīts. Iemesls un fakti, uz kuriem tas balstās, ir zemāk.',
+        ),
+        [
+          {
+            kind: 'facts',
+            rows: [
+              reference,
+              [L.state, { text: x('Closed without change', 'Закрыт без изменений', 'Slēgts bez izmaiņām'), tone: 'over' }],
+              [L.reason, x('The settled charge equals what you approved', 'Итоговое списание равно одобренному вами', 'Galīgais maksājums ir vienāds ar jūsu apstiprināto')],
+              [x('Settled charge', 'Итоговое списание', 'Galīgais maksājums'), [d.now, pay, x('31 Dec 2026, 10:05 EET', '31 декабря 2026, 10:05 EET', '2026. gada 31. decembrī, 10:05 EET')]],
+              [x('The earlier reading', 'Прежнее чтение', 'Agrākais nolasījums'), x(`${m(CHARGED)} was a hold on the card, released on settlement`, `${m(CHARGED)} были блокировкой на карте, снятой при расчёте`, `${m(CHARGED)} bija rezervācija kartē, kas atbrīvota norēķinā`)],
+              [x('If you disagree', 'Если вы не согласны', 'Ja nepiekrītat'), x('Assemble a packet of these facts for another recipient', 'Соберите пакет этих фактов для другого получателя', 'Sagatavojiet šo faktu paketi citam saņēmējam')],
+            ],
+          },
+        ],
+        { acts: { history: A.history }, extra: [{ text: x('Assemble a packet', 'Собрать пакет', 'Sagatavot paketi'), href: w.state('packet'), kind: 'quiet' }] },
+      ),
+    packet: () =>
+      page(
+        x('Dispute packet', 'Пакет спора', 'Strīda pakete'),
+        x(
+          'A packet is a signed copy of the facts of this dispute. It is assembled for one recipient you choose, and for one purpose.',
+          'Пакет — это подписанная копия фактов этого спора. Он собирается для одного выбранного вами получателя и для одной цели.',
+          'Pakete ir parakstīta šī strīda faktu kopija. Tā tiek sagatavota vienam jūsu izvēlētam saņēmējam un vienam mērķim.',
+        ),
+        [
+          {
+            kind: 'facts',
+            rows: [
+              reference,
+              [
+                x('What goes in', 'Что входит', 'Kas tajā ir'),
+                x(
+                  'The authority at that time, the terms revision, your consent, the result, the observed facts, the receipt, the acknowledgment, the gaps and the disputed fields',
+                  'Полномочие на тот момент, версия условий, ваше согласие, результат, наблюдаемые факты, квитанция, подтверждение приёма, пропуски и спорные поля',
+                  'Tā brīža pilnvaras, noteikumu versija, jūsu piekrišana, rezultāts, novērotie fakti, kvīts, saņemšanas apstiprinājums, iztrūkumi un apstrīdētie lauki',
+                ),
+              ],
+              [x('Recipient', 'Получатель', 'Saņēmējs'), x('One, chosen at the next step', 'Один, выбирается на следующем шаге', 'Viens, izvēlas nākamajā solī')],
+              [x('Left out', 'Не входит', 'Netiek iekļauts'), { text: x('Other services, other connections, personal contacts', 'Другие сервисы, другие подключения, личные контакты', 'Citi pakalpojumi, citi savienojumi, personiskie kontakti'), withheld: true }],
+              [x('The original', 'Оригинал', 'Oriģināls'), x('Not changed: the packet is a derived statement with its own signature', 'Не меняется: пакет — производное утверждение с собственной подписью', 'Netiek mainīts: pakete ir atvasināts apgalvojums ar savu parakstu')],
+              [x('The recipient checks', 'Получатель проверяет', 'Saņēmējs pārbauda'), x('Integrity, trust in the source, completeness, freshness and result, each apart', 'Целостность, доверие к источнику, полноту, свежесть и результат, каждое отдельно', 'Veselumu, uzticēšanos avotam, pilnīgumu, aktualitāti un rezultātu, katru atsevišķi')],
+              [x('The download', 'Выгрузка', 'Lejupielāde'), x('Available for 24 hours', 'Доступна 24 часа', 'Pieejama 24 stundas')],
+            ],
+          },
+          {
+            kind: 'notice',
+            title: x('A downloaded copy cannot be revoked', 'Скачанную копию нельзя отозвать', 'Lejupielādētu kopiju nevar atsaukt'),
+            text: x(
+              'Withdrawing a packet stops further downloads. It does not remove a copy the recipient already has.',
+              'Отзыв пакета прекращает дальнейшую выдачу. Копию, которая уже у получателя, он не удаляет.',
+              'Paketes atsaukšana pārtrauc turpmāku izsniegšanu. Kopiju, kas saņēmējam jau ir, tā nedzēš.',
+            ),
+          },
+        ],
+        { acts: { assemble: x('Choose the recipient', 'Выбрать получателя', 'Izvēlēties saņēmēju') } },
+      ),
+  };
+  return states[state]?.();
+};
+
+export const d01b: Record<string, Entry> = {
+  'D01-RESULT': { build: result, frame: 'console', nav: 'history', base: 'committed-match', noun: ['the result', 'результат операции', 'operācijas rezultāts'], part: ['The delivery status', 'статус доставки', 'piegādes statuss'] },
+  'D01-GROUP': { build: group, frame: 'console', nav: 'history', base: 'partial-two-one', noun: ['the group', 'группа операций', 'operāciju grupa'], part: ['The status of one item', 'статус одной позиции', 'vienas pozīcijas statuss'] },
+  'D01-RECEIPT': { build: receipt, frame: 'console', nav: 'history', base: 'effect-match', noun: ['the receipt', 'квитанция', 'kvīts'], part: ['The delivery status', 'статус доставки', 'piegādes statuss'] },
+  'D01-HISTORY': { build: history, frame: 'console', nav: 'history', base: 'timeline', noun: ['the history', 'история операции', 'operācijas vēsture'], part: ['The latest events', 'последние события', 'jaunākie notikumi'] },
+  'D01-EVIDENCE': { build: evidence, frame: 'console', nav: 'history', base: 'facts', noun: ['the evidence', 'доказательства', 'pierādījumi'], part: ['One source', 'один источник', 'viens avots'] },
+  'D01-DISPUTE': { build: dispute, frame: 'console', nav: 'history', base: 'compose', noun: ['the dispute', 'спор', 'strīds'], part: ['The facts of the operation', 'факты операции', 'operācijas fakti'] },
+};

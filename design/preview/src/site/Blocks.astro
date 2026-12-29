@@ -4,10 +4,12 @@ import Icon from '../system/Icon.astro';
 import Mark from '../system/Mark.astro';
 import Pass from '../system/scenes/Pass.tsx';
 import Seal from '../system/scenes/Seal.astro';
+import Terms from '../system/scenes/Terms.astro';
 import { bands } from '../system/scenes/seal';
 import type { Locale } from '../system/shared/fixture';
 import Act from './Act.astro';
 import Cell from './Cell.astro';
+import { channel } from '../app/copy/common';
 import type { Block } from './spec';
 
 interface Props {
@@ -17,6 +19,8 @@ interface Props {
   locale?: Locale;
 }
 const { blocks, id, locale = 'en' } = Astro.props;
+const w = channel(locale);
+const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 ---
 
 {
@@ -394,6 +398,206 @@ const { blocks, id, locale = 'en' } = Astro.props;
         </div>
       );
     if (b.kind === 'head') return <h2 class="work__h">{b.text}</h2>;
+    if (b.kind === 'compare')
+      return (
+        <table class:list={['cmp', 'cmp--pair', b.sum && 'cmp--sum']}>
+          <caption class="visually-hidden">{b.caption}</caption>
+          <thead>
+            <tr>
+              <td />
+              <th scope="col">{b.cols[0]}</th>
+              <th scope="col">{b.cols[1]}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {b.rows.map((row) => (
+              <tr data-changed={row.changed ? '' : undefined}>
+                <th scope="row">
+                  {row.term}
+                  {row.why && <span class="note cmp__why">{row.why}</span>}
+                </th>
+                {row.both !== undefined ? (
+                  <td colspan="2" data-label={b.same}>
+                    <span class="cmp__v">
+                      <Cell value={row.both} />
+                    </span>
+                  </td>
+                ) : (
+                  <>
+                    <td data-label={b.cols[0]} data-absent={row.missing === 'a' ? '' : undefined}>
+                      <span class="cmp__v">
+                        <Cell value={row.a ?? ''} />
+                      </span>
+                    </td>
+                    <td data-label={b.cols[1]} data-absent={row.missing === 'b' ? '' : undefined}>
+                      <span class="cmp__v">
+                        <Cell value={row.b ?? ''} />
+                      </span>
+                    </td>
+                  </>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      );
+    if (b.kind === 'parts') {
+      const List = b.ordered ? 'ol' : 'div';
+      const Part = b.ordered ? 'li' : 'section';
+      return (
+        <List class:list={['receipt', b.ordered && 'receipt--stages']} role={b.ordered ? 'list' : undefined}>
+          {b.items.map((item, i) => (
+            <Part class="receipt__part">
+              <header>
+                <h2>
+                  {b.ordered && `${i + 1}. `}
+                  {item.title}
+                </h2>
+                <Cell value={item.status} />
+              </header>
+              {item.by && <p class="note">{item.by}</p>}
+              {item.rows && <Astro.self blocks={[{ kind: 'facts', rows: item.rows }]} id={`${id}-part-${n}-${i}`} />}
+              {item.note && <p class="note">{item.note}</p>}
+            </Part>
+          ))}
+        </List>
+      );
+    }
+    if (b.kind === 'notes')
+      return (
+        <ul class="notes" aria-label={b.label}>
+          {b.items.map((item) => (
+            <li data-unread={item.unread ? '' : undefined}>
+              <span class="notes__title">
+                {item.href ? <a href={item.href}>{item.title}</a> : item.title}
+                {item.count && <span class="note"> {item.count}</span>}
+              </span>
+              <span>
+                {item.unread && <span class="note">{item.unread}, </span>}
+                <time>{item.time}</time>
+              </span>
+              {item.text && <span class="notes__text">{item.text}</span>}
+            </li>
+          ))}
+        </ul>
+      );
+    if (b.kind === 'toast')
+      return (
+        <div class="toasts">
+          <div class="toast" role="status">
+            <span>{b.text}</span>
+            {b.action && (
+              <a class="quiet" href={b.action.href}>
+                {b.action.text}
+              </a>
+            )}
+          </div>
+        </div>
+      );
+    if (b.kind === 'mail') {
+      const text = [
+        `${w.subject}: ${b.subject}`,
+        `${w.from}: ${b.from}`,
+        `${w.to}: ${b.to}`,
+        '',
+        b.head,
+        '',
+        ...b.paras.flatMap((para) => [para, '']),
+        ...(b.rows ? [...b.rows.map(([name, value]) => `${name}: ${value}`), ''] : []),
+        ...(b.action ? [`${b.action.text}: ${b.action.url}`, ''] : []),
+        '-- ',
+        ...b.foot,
+      ].join('\n');
+      return (
+        <div class="mail">
+          <section class="mail__part" data-part="html" aria-labelledby={`${id}-html-${n}`}>
+            <h2 class="work__h" id={`${id}-html-${n}`}>
+              {w.html}
+            </h2>
+            <Astro.self blocks={[{ kind: 'facts', rows: [[w.from, b.from], [w.to, b.to], [w.subject, b.subject], [w.preheader, b.preheader]] }]} id={`${id}-env-${n}`} />
+            <article class="mail__body">
+              <p class="mail__brand">
+                <Mark />
+                PactLatch
+              </p>
+              <h3 class="mail__head">{b.head}</h3>
+              {b.paras.map((para) => (
+                <p>{para}</p>
+              ))}
+              {b.rows && <Astro.self blocks={[{ kind: 'facts', rows: b.rows }]} id={`${id}-rows-${n}`} />}
+              {b.action && (
+                <>
+                  <a class="btn btn--primary" href={b.action.href}>
+                    {b.action.text}
+                  </a>
+                  <p class="note">
+                    {w.orOpen} <span class="code">{b.action.url}</span>
+                  </p>
+                </>
+              )}
+              <footer class="mail__foot">
+                {b.foot.map((line) => (
+                  <p>{line}</p>
+                ))}
+              </footer>
+            </article>
+          </section>
+          <section class="mail__part" data-part="text" aria-labelledby={`${id}-text-${n}`}>
+            <h2 class="work__h" id={`${id}-text-${n}`}>
+              {w.text}
+            </h2>
+            <pre class="mail__text">{text}</pre>
+          </section>
+        </div>
+      );
+    }
+    if (b.kind === 'term') {
+      const out = [`<span class="term__cmd">$ ${esc(b.command)}</span>`, ...b.lines.map((line) => (typeof line === 'string' ? esc(line) : `<span data-mark="${line.mark}">${esc(line.text)}</span>`))].join('\n');
+      return (
+        <div class="term">
+          <pre class="term__out" set:html={out} />
+          <Astro.self blocks={[{ kind: 'facts', rows: [[w.exit, [{ text: String(b.exit), code: true }, b.means]]] }]} id={`${id}-exit-${n}`} />
+        </div>
+      );
+    }
+    if (b.kind === 'sheet')
+      return (
+        <div class="sheets">
+          {b.pages.map((page, i) => (
+            <section class="sheet" aria-label={`${w.page} ${i + 1}`}>
+              <header class="sheet__head">
+                <p class="mail__brand">
+                  <Mark />
+                  PactLatch
+                </p>
+                <div class="doc__head">
+                  {i === 0 ? <h1>{b.title}</h1> : <p class="sheet__title">{b.title}</p>}
+                  <p>
+                    <span class="code">{b.id}</span> {b.issued}
+                  </p>
+                </div>
+              </header>
+              <div class="sheet__body">
+                <Astro.self blocks={page} id={`${id}-page-${i}`} locale={locale} />
+              </div>
+              <footer class="sheet__foot">
+                <p>{b.foot}</p>
+                <p>
+                  {w.page} {i + 1} {w.of} {b.pages.length}
+                </p>
+              </footer>
+            </section>
+          ))}
+        </div>
+      );
+    if (b.kind === 'terms') return <Terms id={`${id}-terms-${n}`} locale={locale} step={b.step} />;
+    if (b.kind === 'msg')
+      return (
+        <figure class="msg">
+          <figcaption>{b.from}</figcaption>
+          <pre class="msg__text">{b.lines.join('\n')}</pre>
+        </figure>
+      );
     return (
       <div aria-busy="true">
         <p class="note">{b.text}</p>

@@ -1,17 +1,33 @@
-// Every work screen of D04, D09, D10 and D11: which builder draws it and inside which frame.
+// Every work screen of D01, D04, D08, D09, D10 and D11: which builder draws it and inside which frame.
 import { LOCALES, type Locale } from '../system/shared/fixture';
+import { d01a } from './copy/d01a';
+import { d01b } from './copy/d01b';
 import { d04 } from './copy/d04';
+import { d08a } from './copy/d08a';
+import { d08b } from './copy/d08b';
 import { d09 } from './copy/d09';
 import { d10 } from './copy/d10';
 import { d11 } from './copy/d11';
+import { deal } from './copy/deal';
 import { STANDARD, type AppSpec, type Entry, type Standard } from './spec';
 import { standard } from './standard';
 import { resolve, wire, type Resolved } from './wire';
 
-export const APP: Record<string, Entry> = { ...d04, ...d09, ...d10, ...d11 };
+export const APP: Record<string, Entry> = { ...d01a, ...d01b, ...d04, ...d08a, ...d08b, ...d09, ...d10, ...d11 };
+
+// States in which the outcome is not known. None of them may carry the word or the ring of a done one, in any channel.
+const UNKNOWN = /\/(indeterminate|unknown|pending-verification|investigating|sent-unknown|revoked-after-send)$/;
+function honest(pair: string, spec: AppSpec, locale: Locale) {
+  if (!/^D0[18]-/.test(pair) || !UNKNOWN.test(pair)) return;
+  const d = deal(locale);
+  const head = JSON.stringify([spec.title, spec.lead, spec.marks]);
+  if (/"tone":"(held|lit)"/.test(head)) throw new Error(`${pair}: the outcome is not known, so the head carries no ring of a fact that holds`);
+  const said = JSON.stringify([spec.title, spec.lead, spec.marks, spec.top, spec.blocks]);
+  for (const done of [d.action.committed.text, d.check.match.text]) if (said.includes(`"${done}"`) || said.includes(`${done} (`)) throw new Error(`${pair}: the outcome is not known, yet the page says "${done}"`);
+}
 
 // Where an action with no target of its own leads: the first page of the frame.
-const HOME = { console: 'D04-HOME/default', gate: 'D04-SIGNIN/default', host: 'D11-EMBED/both' };
+const HOME = { console: 'D04-HOME/default', gate: 'D04-SIGNIN/default', host: 'D11-EMBED/both', channel: 'D08-LINK/continue' };
 
 export function draw(screen: string, state: string, locale: Locale): { entry: Entry; spec: AppSpec; links: Resolved } {
   const entry = APP[screen];
@@ -34,7 +50,7 @@ export function audit(pairs: string[]) {
     if (!APP[screen]) continue;
     for (const locale of LOCALES)
       try {
-        draw(screen, state, locale);
+        honest(pair, draw(screen, state, locale).spec, locale);
       } catch (error) {
         errors.add(`${pair}: ${(error as Error).message}`);
       }

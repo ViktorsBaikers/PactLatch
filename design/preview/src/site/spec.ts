@@ -67,7 +67,26 @@ export type Block =
   // What a host site embeds beside its own sign-in. line: a single status line in place of the buttons.
   | { kind: 'embed'; buttons: { text: string; href: string }[]; note?: string; line?: Cell; narrow?: boolean }
   // A head inside the body, for a second group of facts on one work screen.
-  | { kind: 'head'; text: string };
+  | { kind: 'head'; text: string }
+  // What was agreed beside what holds now, one term to a row; on a phone each term carries its own pair.
+  // both: the two sides are equal. missing: the side that has no value. why: the reason of a change, said in words.
+  | { kind: 'compare'; caption: string; cols: [string, string]; same: string; rows: { term: string; a?: Cell; b?: Cell; both?: Cell; changed?: boolean; missing?: 'a' | 'b'; why?: string }[]; sum?: boolean }
+  // Parts of one result that are never merged: each has its own status, its own source and its own facts. ordered: stages in time.
+  | { kind: 'parts'; ordered?: boolean; items: { title: string; status: Cell; by?: string; rows?: [string, Cell | Cell[]][]; note?: string }[] }
+  // Notifications: what happened, to what, when. unread: the word that says so. count: how many repeated events one entry stands for.
+  | { kind: 'notes'; label: string; items: { title: string; text?: string; time: string; unread?: string; href?: string; count?: string }[] }
+  // A notice that arrives while a screen is open: said as text, with no sound, and the focus stays where it was.
+  | { kind: 'toast'; text: string; action?: Link }
+  // One email in its two renderings, both made from the same words in the same order. url: the address as plain text shows it.
+  | { kind: 'mail'; from: string; to: string; subject: string; preheader: string; head: string; paras: string[]; rows?: [string, string][]; action?: { text: string; href: string; url: string }; foot: string[] }
+  // One run of a command: what was typed, what was printed, the exit code. A marked line is coloured only when colour is on.
+  | { kind: 'term'; command: string; lines: (string | { text: string; mark: 'alert' | 'muted' | 'strong' })[]; exit: number; means: string }
+  // Printed pages: the head and the foot repeat on each page, the body of a page is ordinary blocks.
+  | { kind: 'sheet'; title: string; id: string; issued: string; foot: string; pages: Block[][] }
+  // The terms of the flight as a seal with the amount at its centre: agreed, now and the difference. step: after the decision.
+  | { kind: 'terms'; step?: 'approved' | 'declined' }
+  // What an agent says to a person, as plain text.
+  | { kind: 'msg'; from: string; lines: string[] };
 export interface Section {
   id: string;
   title: string;

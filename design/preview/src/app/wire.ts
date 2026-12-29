@@ -3,6 +3,7 @@ import inventory from '../../../inventory.json';
 import { agent, type Locale } from '../system/shared/fixture';
 import { prefix } from '../site/routes';
 import type { Link } from '../site/spec';
+import { IDS } from './ids';
 import type { AppSpec, Say } from './spec';
 
 interface Step {
@@ -60,7 +61,7 @@ export function wire(locale: Locale, screen: string, state: string, home: string
   return {
     pair: `${screen}/${state}`,
     // The frame and the embedded buttons have no route of their own: they are shown at the organization's first page.
-    path: (route.startsWith('/') ? route.split(',')[0] : '/org/{org}/{env}').replace('{id}', agent.id).replace('{code}', 'K7QF-2M9X').replace('{token}', 'inv_4t8w').replace('{org}', 'fernhill').replace('{env}', 'test'),
+    path: (route.startsWith('/') ? route.split(',')[0] : '/org/{org}/{env}').replace('{id}', agent.id).replace('{offer_id}', IDS.offer).replace('{operation_id}', IDS.operation).replace('{receipt_id}', IDS.receipt).replace('{group_id}', IDS.group).replace('/l/{token}', '/l/lnk_8q2v5n').replace('{code}', 'K7QF-2M9X').replace('{token}', 'inv_4t8w').replace('{org}', 'fernhill').replace('{env}', 'test'),
     home: at(locale, home),
     steps,
     to,

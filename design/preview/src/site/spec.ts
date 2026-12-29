@@ -29,7 +29,7 @@ export type Block =
   | { kind: 'facts'; rows: [string, Cell | Cell[]][] }
   | { kind: 'table'; caption: string; head: string[]; rows: Row[]; num?: number[] }
   | { kind: 'code'; text: string; label: string; tabs?: { text: string; href: string; current?: boolean }[]; copy?: { action: string; done: string; failed: string; said?: string } }
-  | { kind: 'notice'; title?: string; text: string; alert?: boolean; action?: Link }
+  | { kind: 'notice'; title?: string; text: string; alert?: boolean; action?: Link; lang?: Locale }
   | { kind: 'filter'; label: string; fields: Field[]; said: string; clear: Link; none: { title: string; text: string; action: Link }; cols?: 'three' | 'four' }
   | { kind: 'form'; fields: Field[]; action: string; submit: string; note?: string }
   | { kind: 'acts'; links: Link[] }

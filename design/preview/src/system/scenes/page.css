@@ -10,6 +10,8 @@
 .hero__top { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--space-xl) var(--space-2xl); align-items: center; overflow-y: clip; }
 .hero__say { display: grid; gap: var(--space-lg); padding-block: var(--space-xl); }
 .hero h1 { text-wrap: balance; }
+/* The Russian head has one twelve-letter word: a step smaller, it fits the five columns unbroken. */
+.hero h1:lang(ru) { font-size: calc(var(--text-display) * 0.8); }
 .hero__acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs) var(--space-sm); margin-block-start: var(--space-xs); }
 .hero__acts .btn--text { flex-basis: 100%; }
 .hero__seal { position: relative; align-self: stretch; min-height: 22rem; }

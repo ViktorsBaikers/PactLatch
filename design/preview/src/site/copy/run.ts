@@ -134,10 +134,11 @@ export const status: Build = (state, locale) => {
   if (state === 'loading') return { ...head, acts: [self], sections: [{ id: 'checks', title: t.checks, blocks: [{ kind: 'busy', text: t.busy, rows: 6 }] }] };
   const failing = state === 'degraded' || state === 'incident';
   const result = (n: number): Cell => (n === 3 && failing ? { text: t.fail, tone: 'alert' } : n === 3 && state === 'partial' ? { text: t.unknown, tone: 'open' } : state === 'stale' || state === 'offline' ? { text: t.old, tone: 'over' } : { text: t.pass, tone: 'held' });
-  const table: Section = { id: 'checks', title: t.checks, blocks: [{ kind: 'table', caption: t.caption, head: t.head, rows: t.names.map((name, n) => ({ cells: [name, result(n), n === 3 && state === 'partial' ? '' : state === 'stale' ? t.late : t.at] })) }, { kind: 'text', text: t.sim, sim: true }] };
+  const sim: Block = { kind: 'text', text: t.sim, sim: true };
+  const table: Section = { id: 'checks', title: t.checks, blocks: [{ kind: 'table', caption: t.caption, head: t.head, rows: t.names.map((name, n) => ({ cells: [name, result(n), n === 3 && state === 'partial' ? '' : state === 'stale' ? t.late : t.at] })) }, ...(state === 'incident' ? [] : [sim])] };
   const note = { partial: t.partialNote, stale: t.staleNote, offline: t.offlineNote }[state as string];
   const more: Block[] | undefined = note ? [{ kind: 'notice', alert: state !== 'offline', text: note }] : undefined;
-  const sections = state === 'incident' ? [{ id: 'incident', title: t.incident, blocks: [{ kind: 'history', items: t.updates } as Block] }, table] : [table];
+  const sections = state === 'incident' ? [{ id: 'incident', title: t.incident, blocks: [sim, { kind: 'history', items: t.updates }] }, table] : [table];
   return { ...head, acts: note ? [again, self] : [self], more, sections };
 };
 

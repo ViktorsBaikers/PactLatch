@@ -200,7 +200,9 @@ const API = {
   errorsLead: 'Every error says whether to retry and what you may do next.', codes: 'Codes', codesCaption: 'Problem codes', codesHead: ['Code', 'Status', 'Retry'], codeRows: [['terms_changed', '409', 'No: ask for a new offer'], ['grant_revoked', '403', 'No'], ['rate_limited', '429', 'Yes, after Retry-After'], ['source_unavailable', '503', 'Yes']],
   body: { title: 'Fields of a problem', rows: [['type, title, status', 'As in RFC 9457'], ['code', 'Stable, for programs'], ['retryable', 'Whether the same call may succeed'], ['trace_id', 'Quote it to support']] } as Listed,
 };
-export const api: Build = (state, locale) => {
+const ENGLISH = { ru: 'Справочник API ведётся только на английском языке.', lv: 'API uzziņa ir tikai angļu valodā.' };
+export const api: Build = (state, locale) => ({ ...reference(state, locale), more: locale === 'en' ? undefined : [{ kind: 'notice', text: ENGLISH[locale], lang: locale }] });
+const reference: Build = (state, locale) => {
   const t = API;
   const overview: Link = { text: t.overview, href: to(locale, 'D03-API/overview'), kind: 'quiet' };
   const mono = (list: string[][]): Row[] => list.map(([first, ...rest]) => ({ cells: [{ text: first, code: true }, ...rest] }));

@@ -5,7 +5,7 @@ import { say3 } from '../spec';
 export const home = (locale: Locale) => {
   const x = say3(locale);
   return {
-    title: x('PactLatch: one identity for every AI agent', 'PactLatch: одна личность для каждого ИИ-агента', 'PactLatch: viena identitāte katram MI aģentam'),
+    title: x('PactLatch: one identity for every AI agent', 'PactLatch: одна идентичность для каждого ИИ-агента', 'PactLatch: viena identitāte katram MI aģentam'),
     ways: {
       owner: x('Name it, add its machines. One passport lists where it acts.', 'Назовите его и добавьте его машины. В паспорте видно, где он действует.', 'Nosauciet to un pievienojiet tā mašīnas. Pasē redzams, kur tas darbojas.'),
       site: x('Add one sign-in button. Agents arrive with a local link.', 'Добавьте одну кнопку входа. Агенты приходят с локальной связью.', 'Pievienojiet vienu pierakstīšanās pogu. Aģenti ierodas ar lokālu saiti.'),
@@ -20,7 +20,7 @@ export const home = (locale: Locale) => {
     how: {
       title: x('How it works', 'Как это работает', 'Kā tas darbojas'),
       rows: [
-        [x('Register', 'Регистрация', 'Reģistrācija'), x('Your agent gets one identity and a passport', 'Агент получает одну личность и паспорт', 'Aģents saņem vienu identitāti un pasi')],
+        [x('Register', 'Регистрация', 'Reģistrācija'), x('Your agent gets one identity and a passport', 'Агент получает одну идентичность и паспорт', 'Aģents saņem vienu identitāti un pasi')],
         [x('Connect', 'Подключение', 'Savienošana'), x('Each service sees only its own local link', 'Каждый сервис видит только свою локальную связь', 'Katrs pakalpojums redz tikai savu lokālo saiti')],
         [x('Agree', 'Согласие', 'Vienošanās'), x('Terms are fixed before anything happens', 'Условия фиксируются до любого действия', 'Nosacījumi tiek fiksēti pirms jebkuras darbības')],
         [x('Verify', 'Проверка', 'Pārbaude'), x('A signed receipt is checked on your device', 'Подписанная квитанция проверяется на вашем устройстве', 'Parakstīta kvīts tiek pārbaudīta jūsu ierīcē')],

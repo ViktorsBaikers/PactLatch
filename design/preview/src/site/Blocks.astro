@@ -94,7 +94,7 @@ const { blocks, id } = Astro.props;
       );
     if (b.kind === 'notice')
       return (
-        <div class="notice" data-tone={b.alert ? 'alert' : undefined}>
+        <div class="notice" data-tone={b.alert ? 'alert' : undefined} lang={b.lang}>
           <Icon name={b.alert ? 'alert' : 'info'} />
           <div class="notice__body">
             {b.title && <p class="notice__title">{b.title}</p>}

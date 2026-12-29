@@ -7,7 +7,7 @@ import { facts, say3, type Block, type Build, type Cell, type Field, type Link, 
 type Say = ReturnType<typeof say3>;
 const CARD = 'D03-INTEGRATION';
 const COMPAT = 'D03-COMPATIBILITY';
-const sim = (x: Say): Block => ({ kind: 'text', sim: true, text: x('Example entries. No partnership is claimed.', 'Примеры записей. Партнёрство не заявляется.', 'Piemēra ieraksti. Partnerība netiek apgalvota.') });
+const sim = (x: Say): Block => ({ kind: 'text', sim: true, text: x('Demonstration data: nothing was tested, no partnership is claimed.', 'Демонстрационные данные: ничего не проверялось, партнёрство не заявляется.', 'Demonstrācijas dati: nekas nav pārbaudīts, partnerība netiek apgalvota.') });
 const levels = (x: Say) => ({
   template: x('Owner template', 'Шаблон владельца', 'Īpašnieka veidne'),
   local: x('Verified locally', 'Проверено локально', 'Pārbaudīts lokāli'),
@@ -71,7 +71,7 @@ export const integrations: Build = (state, locale) => {
             clear: { text: x('Clear filters', 'Сбросить фильтры', 'Notīrīt filtrus'), href: to(locale, 'D03-INTEGRATIONS/all') },
             none: { title: x('No integration matches', 'Ничего не подходит', 'Nekas neatbilst'), text: x('Clear the filters, or generate an adapter for a service that is not listed.', 'Сбросьте фильтры или сгенерируйте адаптер для сервиса, которого нет в списке.', 'Notīriet filtrus vai ģenerējiet adapteri pakalpojumam, kura nav sarakstā.'), action: generate },
           },
-          { kind: 'table', caption: x('Integrations and how far each was checked', 'Интеграции и насколько каждая проверена', 'Integrācijas un cik tālu katra pārbaudīta'), head: [x('Integration', 'Интеграция', 'Integrācija'), x('Guarantee', 'Гарантия', 'Garantija'), x('Evidence', 'Доказательство', 'Pierādījums')], rows },
+          { kind: 'table', caption: x('Demonstration entries. Nothing here was tested.', 'Демонстрационные записи. Ничего из этого не проверялось.', 'Demonstrācijas ieraksti. Nekas no tā nav pārbaudīts.'), head: [x('Integration', 'Интеграция', 'Integrācija'), x('Guarantee', 'Гарантия', 'Garantija'), x('Evidence', 'Доказательство', 'Pierādījums')], rows },
           sim(x),
         ],
       },
@@ -248,7 +248,7 @@ export const compatibility: Build = (state, locale) => {
     const rows: Row[] = [
       { keys: { version: '6.7', platform: 'wordpress', db: 'mariadb', action: 'signin', model: 'member', level: 'reference' }, cells: [{ text: x('WordPress 6.7, plugin 2.1.0', 'WordPress 6.7, плагин 2.1.0', 'WordPress 6.7, spraudnis 2.1.0'), href: to(locale, `${COMPAT}/detail`) }, stand, d.nov, r.pass, x('Sign-in only', 'Только вход', 'Tikai pierakstīšanās')] },
       { keys: { version: '6.7', platform: 'woocommerce', db: 'mariadb', action: 'order', model: 'linked', level: 'reference' }, cells: [{ text: x('WooCommerce 9.4, plugin 2.1.0', 'WooCommerce 9.4, плагин 2.1.0', 'WooCommerce 9.4, spraudnis 2.1.0'), href: to(locale, `${COMPAT}/reference`) }, stand, d.nov, r.pass, x('HPOS stores only', 'Только магазины с HPOS', 'Tikai veikali ar HPOS')] },
-      { keys: { version: '6.7', platform: 'wordpress', db: 'mariadb', action: 'signin', model: 'member', level: 'live-verified' }, cells: [{ text: x('WordPress 6.7, live site', 'WordPress 6.7, живой сайт', 'WordPress 6.7, dzīva vietne'), href: to(locale, `${COMPAT}/live-verified`) }, x('quayforum.example, fictional', 'quayforum.example, вымышленный', 'quayforum.example, izdomāta'), d.dec, r.pass, x('This site only', 'Только этот сайт', 'Tikai šī vietne')] },
+      { keys: { version: '6.7', platform: 'wordpress', db: 'mariadb', action: 'signin', model: 'member', level: 'live-verified' }, cells: [{ text: x('WordPress 6.7, live site', 'WordPress 6.7, живой сайт', 'WordPress 6.7, dzīva vietne'), href: to(locale, `${COMPAT}/live-verified`) }, 'quayforum.example', d.dec, r.pass, x('This site only', 'Только этот сайт', 'Tikai šī vietne')] },
       { keys: { version: '6.6', platform: 'wordpress', db: 'mysql', action: 'signin', model: 'member', level: 'reference' }, cells: [{ text: x('WordPress 6.6, plugin 2.0.4', 'WordPress 6.6, плагин 2.0.4', 'WordPress 6.6, spraudnis 2.0.4'), href: to(locale, `${COMPAT}/stale`) }, x('Project stand, MySQL 8.4', 'Стенд проекта, MySQL 8.4', 'Projekta stends, MySQL 8.4'), x('2 Sep 2026', '2 сентября 2026', '2026. gada 2. septembrī'), r.stale, x('Proof expired 1 Dec 2026', 'Доказательство истекло 1 декабря 2026', 'Pierādījums beidzās 2026. gada 1. decembrī')] },
       { keys: { version: '6.7', platform: 'woocommerce', db: 'mariadb', action: 'order', model: 'linked', level: 'reference' }, cells: [{ text: x('WooCommerce 9.5, plugin 2.1.0', 'WooCommerce 9.5, плагин 2.1.0', 'WooCommerce 9.5, spraudnis 2.1.0'), href: to(locale, `${COMPAT}/pending`) }, stand, x('Expected', 'Ожидается', 'Gaidāms'), r.pending, x('No claim yet', 'Обещаний пока нет', 'Solījumu vēl nav')] },
       { keys: { version: '6.8', platform: 'wordpress', db: '', action: 'signin', model: 'member', level: '' }, cells: [{ text: 'WordPress 6.8', href: to(locale, `${COMPAT}/unsupported-version`) }, x('Not tested', 'Не проверялось', 'Nav pārbaudīts'), '', r.unsupported, x('Last verified: 6.7', 'Последняя проверенная: 6.7', 'Pēdējā pārbaudītā: 6.7')] },
@@ -278,7 +278,7 @@ export const compatibility: Build = (state, locale) => {
               clear: { text: x('Clear filters', 'Сбросить фильтры', 'Notīrīt filtrus'), href: to(locale, `${COMPAT}/matrix`) },
               none: { title: x('Nothing was tested like this', 'Такое сочетание не проверялось', 'Šāda kombinācija nav pārbaudīta'), text: x('A pass is never carried over to a combination that was not tested.', 'Проход не переносится на сочетание, которое не проверялось.', 'Veiksme netiek pārnesta uz kombināciju, kas nav pārbaudīta.'), action: submit },
             },
-            { kind: 'table', caption: x('Each row is one tested combination', 'Каждая строка — одно проверенное сочетание', 'Katra rinda ir viena pārbaudīta kombinācija'), head: [x('Combination', 'Сочетание', 'Kombinācija'), x('Environment', 'Среда', 'Vide'), x('Checked', 'Проверено', 'Pārbaudīts'), x('Result', 'Результат', 'Rezultāts'), x('Limit', 'Ограничение', 'Ierobežojums')], rows },
+            { kind: 'table', caption: x('Demonstration rows. Nothing here was tested.', 'Демонстрационные строки. Ничего из этого не проверялось.', 'Demonstrācijas rindas. Nekas no tā nav pārbaudīts.'), head: [x('Combination', 'Сочетание', 'Kombinācija'), x('Environment', 'Среда', 'Vide'), x('Checked', 'Проверено', 'Pārbaudīts'), x('Result', 'Результат', 'Rezultāts'), x('Limit', 'Ограничение', 'Ierobežojums')], rows },
             example,
           ],
         },

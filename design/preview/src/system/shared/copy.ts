@@ -88,7 +88,7 @@ const en = {
   },
   open: {
     head: 'Open source, yours to run',
-    body: 'The core is Apache-2.0. Host it yourself or use the cloud, from one codebase. It needs no AI key.',
+    body: 'The core is Apache-2.0. Host it yourself, with no AI key. The managed cloud is not launched.',
     action: 'Read the source',
   },
   footer: { legal: 'Design prototype. Every name, service and amount is fictional.' },
@@ -227,7 +227,7 @@ const ru: Copy = {
   },
   open: {
     head: 'Открытый код, запуск у себя',
-    body: 'Ядро распространяется по Apache-2.0. Разверните его у себя или используйте облако: кодовая база одна. Ключ ИИ не нужен.',
+    body: 'Ядро распространяется по Apache-2.0. Разверните его у себя, ключ ИИ не нужен. Управляемое облако не запущено.',
     action: 'Читать исходный код',
   },
   footer: { legal: 'Прототип дизайна. Все имена, сервисы и суммы вымышлены.' },
@@ -365,7 +365,7 @@ const lv: Copy = {
   },
   open: {
     head: 'Atvērtais kods, darbināms pašiem',
-    body: 'Kodols ir licencēts ar Apache-2.0. Izvietojiet to paši vai izmantojiet mākoni: koda bāze ir viena. MI atslēga nav vajadzīga.',
+    body: 'Kodols ir licencēts ar Apache-2.0. Izvietojiet to paši, MI atslēga nav vajadzīga. Pārvaldītais mākonis nav palaists.',
     action: 'Lasīt pirmkodu',
   },
   footer: { legal: 'Dizaina prototips. Visi vārdi, pakalpojumi un summas ir izdomāti.' },

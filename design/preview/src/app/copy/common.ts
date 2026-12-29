@@ -41,7 +41,7 @@ export const frame = (locale: Locale) => {
     personal: x('Personal', 'Личный кабинет', 'Personīgais'),
     org: x('Organization', 'Организация', 'Organizācija'),
     orgs: x('All organizations', 'Все организации', 'Visas organizācijas'),
-    env: { test: x('Test', 'Тест', 'Tests'), live: x('Live', 'Боевая', 'Darba') },
+    env: { test: x('Test', 'Тест', 'Tests'), live: x('Live', 'Рабочая', 'Darba') },
     envLabel: x('Environment', 'Среда', 'Vide'),
     signedIn: x('Signed in as', 'Вы вошли как', 'Pierakstījies kā'),
     signOut: x('Sign out', 'Выйти', 'Izrakstīties'),

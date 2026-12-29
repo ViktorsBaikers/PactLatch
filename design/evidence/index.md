@@ -2,7 +2,7 @@
 
 Written by the author of the design (an AI coding assistant working for the owner in this repository). Nobody independent of the author has reviewed the design, and no person has tested it by hand. Where a model in a fresh context read the frames, the text says so; that is not an independent human review.
 
-This folder says what was checked, by what, and what was not. The numbers come from CI run [52486999356](https://github.com/ViktorsBaikers/PactLatch/actions/runs/52486999356) on commit `7c0f5e2`; a later run supersedes them, and its summary is on the run's page. Results by ID are run artifacts and are not committed: `results/{screen_id}/{state_id}.json` in the artifact `design-report`, and the frames `frames/{screen_id}/{state_id}/{width}_{theme}_{locale}.png` in the encrypted artifacts `review-N` (how to open them is in [`../README.md`](../README.md)).
+This folder says what was checked, by what, and what was not. The numbers come from CI run [52523980514](https://github.com/ViktorsBaikers/PactLatch/actions/runs/52523980514) on commit `6d9a395`; a later run supersedes them, and its summary is on the run's page. Results by ID are run artifacts and are not committed: `results/{screen_id}/{state_id}.json` in the artifact `design-report`, and the frames `frames/{screen_id}/{state_id}/{width}_{theme}_{locale}.png` in the encrypted artifacts `review-N` (how to open them is in [`../README.md`](../README.md)).
 
 | File | Holds |
 |---|---|
@@ -23,6 +23,10 @@ Every automated check ran in GitHub Actions. Nothing was built, rendered, linted
 | [52486999356](https://github.com/ViktorsBaikers/PactLatch/actions/runs/52486999356) | `7c0f5e2` | The run these files describe: 74 of 74 states of D02 and 75 of 75 of D03 verified. Not verified: none |
 | [52490972635](https://github.com/ViktorsBaikers/PactLatch/actions/runs/52490972635) | `189ac0c` | Failed. The checker's self-test still expected every state of the real inventory to be `pending`, so the statuses written from the run above failed it and the report job was skipped. The site was unchanged |
 | [52494746578](https://github.com/ViktorsBaikers/PactLatch/actions/runs/52494746578) | `56b1faf` | Passed. The self-test now expects the statuses earned in CI to be the only violations of a tree with nothing rendered, over the whole list. Report: 149 verified, no violations; gaps are 2 missing sources (`HALLMARK.md`, `PRD.md`) and 2,492 pending states |
+| [52509169216](https://github.com/ViktorsBaikers/PactLatch/actions/runs/52509169216) | `b42a53c` | The frame of the work screens and D09. Build passed, so every transition of D09 matched the inventory. All 70 states of D09 without a finding. The report failed: the new stylesheet reached the site pages and wrapped the masthead of `D02-SHELL/skip-link` at 320 px (F-08) |
+| [52513684852](https://github.com/ViktorsBaikers/PactLatch/actions/runs/52513684852) | `832c8a5` | First render of all 382 states of D04, D09, D10 and D11: 11,460 frames, no axe finding. 369 without a finding, 13 with one (F-09, F-10). The report failed: a new link on `D02-HOME/what-the-site-sees` wrapped at 320 px (F-09). The frames of this run were read by the second fresh reviewer |
+| [52519826747](https://github.com/ViktorsBaikers/PactLatch/actions/runs/52519826747) | `2a3d50d` | The fixes for F-09, F-10 and for the fresh read. 381 of 382 verified; `D11-EMBED/narrow` was the same frame as `D11-EMBED/both` at 320 px (F-11). D02 and D03 verified again, 149 of 149 |
+| [52523980514](https://github.com/ViktorsBaikers/PactLatch/actions/runs/52523980514) | `6d9a395` | The run these files describe. The inventory carries the statuses of the run above and the report passed with no violation: 135 of 135 states of D04, 70 of 70 of D09, 94 of 94 of D10 and 83 of 83 of D11 verified. Not verified: none |
 
 ## Status by group
 
@@ -33,27 +37,29 @@ A state is `ready` when it is rendered and `verified` when every frame of its ma
 | D01 | Approval and receipt | 167 | 0 | 0 | 167 |
 | D02 | Public site and demo | 74 | 74 | 0 | 0 |
 | D03 | Documentation, catalogue and verification | 75 | 75 | 0 | 0 |
-| D04 | Sign-in and cabinet | 135 | 0 | 0 | 135 |
+| D04 | Sign-in and cabinet | 135 | 135 | 0 | 0 |
 | D05 | Developer and administrator | 269 | 0 | 0 | 269 |
 | D06 | Operations, support and cloud | 273 | 0 | 0 | 273 |
 | D07 | Embedding and CMS | 916 | 0 | 0 | 916 |
 | D08 | Notifications, export and terminal | 155 | 0 | 0 | 155 |
-| D09 | Registry and registration wizard | 70 | 0 | 0 | 70 |
-| D10 | Passport, publisher and instances | 94 | 0 | 0 | 94 |
-| D11 | Registration at a service and sign-in | 83 | 0 | 0 | 83 |
+| D09 | Registry and registration wizard | 70 | 70 | 0 | 0 |
+| D10 | Passport, publisher and instances | 94 | 94 | 0 | 0 |
+| D11 | Registration at a service and sign-in | 83 | 83 | 0 | 0 |
 | D12 | Permissions and delegation | 54 | 0 | 0 | 54 |
 | D13 | Access center and history | 67 | 0 | 0 | 67 |
 | D14 | Trust, reputation and appeals | 79 | 0 | 0 | 79 |
 | D15 | Organizations and federation | 68 | 0 | 0 | 68 |
 | D16 | Integration for the service owner | 62 | 0 | 0 | 62 |
 
-D02 and D03 produced 4470 frames in this run: every applicable state at 320, 390, 768, 1280 and 1920 px, in the light and the dark theme, in EN, RU and LV.
+The six drawn groups produced 15,930 frames in this run (4,470 of D02 and D03, 11,460 of D04, D09, D10 and D11): every applicable state at 320, 390, 768, 1280 and 1920 px, in the light and the dark theme, in EN, RU and LV.
 
 ## Manual checks
 
 | Check | State |
 |---|---|
 | Keyboard order and focus return in the menu, the search, the language list, the playground and the verifier | Not done |
+| Work screens: the focus on the refusal when a confirmation opens and its return when it closes, Escape, the order inside a wizard step, the lists of the bar | Not done. The build only proves the refusal carries `autofocus` |
+| Work screens: a path walked by hand from registration to revocation, and from a button on a service to a signed-in agent | Not done by a person. The build proves every transition leads to the state the inventory names |
 | Screen reader output (NVDA, VoiceOver) | Not done |
 | 200% zoom and text spacing | Not done |
 | RU and LV copy read by a native editor | Not done; both are the author's drafts |
@@ -65,5 +71,8 @@ D02 and D03 produced 4470 frames in this run: every applicable state at 320, 390
 
 - `PRD.md` and `HALLMARK.md` are not in the repository. CI lists both as missing sources, so a candidate run stays blocked until they are added or the registry changes.
 - The publisher, the production address (the prototype uses `pactlatch.example`), the contact channels and the legal texts are not confirmed.
-- The open findings in [`critique.md`](critique.md), first of all C-05 to C-13.
+- The open findings in [`critique.md`](critique.md), first of all C-05 to C-13 and C-30 to C-36.
+- What the author assumed for the work screens, listed in [`critique.md`](critique.md#assumed-for-the-work-screens): invented names and figures, where the side list leads, the links the inventory does not model.
+- One capture job of the last run ran over its time budget (1,554 s against 1,440 s). With ten groups still to draw, the plan of shards in `checks/` will need more of them.
+- `components/embed.css` changed: the embedded buttons start at the left edge with the mark before the label, and the block carries the name PactLatch. A change to a component of the system, made for `D11-EMBED`.
 - `D02-HOME/default`, `D02-HOME/two-paths` and `D02-HOME/reduced-motion` are declared one frame in `checks/coverage.json` (`twins`). The declaration is the author's and can be withdrawn.

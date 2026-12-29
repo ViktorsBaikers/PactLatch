@@ -3540,7 +3540,7 @@
       {"state_id": "register-only", "kind": "normal", "title": "The site allows registration only", "actions": [], "ac": [], "preview": "s/D11-EMBED/register-only/", "check": "evidence/results/D11-EMBED/register-only.json", "status": "verified"},
       {"state_id": "sign-in-only", "kind": "normal", "title": "The site allows sign-in of known agents only", "actions": [], "ac": [], "preview": "s/D11-EMBED/sign-in-only/", "check": "evidence/results/D11-EMBED/sign-in-only.json", "status": "verified"},
       {"state_id": "unavailable", "kind": "normal", "title": "The identity module is switched off: the buttons are absent and discovery no longer announces them", "actions": [], "ac": [], "preview": "s/D11-EMBED/unavailable/", "check": "evidence/results/D11-EMBED/unavailable.json", "status": "verified"},
-      {"state_id": "narrow", "kind": "normal", "title": "The same buttons in a narrow host column", "actions": [], "ac": [], "preview": "s/D11-EMBED/narrow/", "check": "evidence/results/D11-EMBED/narrow.json", "status": "ready"},
+      {"state_id": "narrow", "kind": "normal", "title": "The same buttons in a narrow host column", "actions": [], "ac": [], "preview": "s/D11-EMBED/narrow/", "check": "evidence/results/D11-EMBED/narrow.json", "status": "verified"},
       {"state_id": "empty", "kind": "empty", "status": "not_applicable", "reason": "component"},
       {"state_id": "loading", "kind": "loading", "title": "Loading: layout is reserved and critical data is never covered by a spinner", "actions": [], "ac": [], "preview": "s/D11-EMBED/loading/", "check": "evidence/results/D11-EMBED/loading.json", "status": "verified"},
       {"state_id": "partial", "kind": "partial", "status": "not_applicable", "reason": "component"},

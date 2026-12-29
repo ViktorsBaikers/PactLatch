@@ -24,19 +24,34 @@ Status: design in progress. The states of D02 and D03 are drawn in the preview a
 
 ## What is drawn
 
-Every state of D02 (public site and demo) and D03 (documentation, catalogue and verification) has a page in the preview at `s/{screen_id}/{state_id}/`. Inside these two groups each action of the inventory leads to the state it names. Where an action names a state of a group that is not drawn yet, the page links to the nearest drawn page and says so here:
+Every state of D02 (public site and demo), D03 (documentation, catalogue and verification), D04 (sign-in and cabinet), D09 (registry and registration wizard), D10 (passport, publisher and instances) and D11 (registration at a service and sign-in) has a page in the preview at `s/{screen_id}/{state_id}/`. Inside these six groups each action of the inventory leads to the state it names. Where an action names a state of a group that is not drawn yet, the page links elsewhere and says so here:
 
 | From | Action | State the inventory names | Where the drawn page leads | Why |
 |---|---|---|---|---|
-| `D02-HOME` (every state) | Register an agent | `D09-AGENTS/first-run` | The reference scene `/system/passport/` | D09 is not drawn |
 | `D02-HOME` (every state) | Add agent sign-in | `D16-AGENT-LOGIN/choose` | `D03-QUICKSTART/l1-forum` | D16 is not drawn |
-| `D02-HOME/what-the-site-sees` | Open the passport as the forum sees it | `D10-PASSPORT/recipient-forum` | The switch "Who is looking" on the page itself | D10 is not drawn |
 | `D03-QUICKSTART/l1-forum` | Register the site | `D16-AGENT-LOGIN/choose` | `D03-DOCS/article` | D16 is not drawn |
 | `D02-SUPPORT/channels` | Open a case | `D06-SUPPORT-CASE/…` | `D02-REPORT-ABUSE/form` | D06 is not drawn |
+| D04, D09, D10 and D11 | 32 of their 255 transitions: 7 into D01, 6 into D05, 2 into D06, 1 into D08, 5 into D12, 6 into D13, 2 into D14, 2 into D15, 1 into D16 | The state named | The index of that group, `/g/Dnn/`, which lists the state as planned | The group is not drawn |
+| The cabinet's side list | Connections | `D13-CONNECTIONS/by-agent` | `/g/D13/` | D13 is not drawn |
+
+"Register an agent" on the home page now opens `D09-AGENTS/first-run`, and `D02-HOME/what-the-site-sees` links to `D10-PASSPORT/recipient-forum`.
+
+### Work screens (D04, D09, D10, D11)
+
+- The transitions come from `inventory.json`, not from the page. A state names an action or an event by its ID and the build looks up where it leads. The build stops, listing every case at once, when a state draws a transition the inventory does not give it or leaves one out. Of the 255 transitions of these groups 229 are actions a person takes and 26 are events the system produces.
+- An event is drawn as a link under the words "Simulation. What the system does next", so each path can be walked by hand: for example `D09-NEW/instance-proof` offers "The installation proved its key" and "Another instance answered".
+- The seven standard states (loading, partial, stale, forbidden, error, offline, reopen) are derived from the screen's base state by one rule each, in `preview/src/app/standard.ts`, unless the inventory gives that state a requirement or an action of its own. A partial state adds the part that did not load as a named row; stale and offline keep the data readable and switch the form's submit off with the reason beside it; forbidden shows the address and nothing about the object.
+- A state whose ID ends in `-confirm` is the question asked over the screen it belongs to: a modal sheet that lists what ends, with the focus on the refusal. The final action is the ink button.
+- Links the inventory does not model are few: a cancel link on a form, a way out of a closed result (back to the list or to the service), the switch between active and ended grants, and "Withdraw the request" in `D11-REGISTER/moderation`. They never stand for a transition the inventory has.
+- Three frames. The cabinet (the bar that names the organization and the environment in words, the sections down the side). The gate: one column for pages before sign-in and for a decision a service asked for, with that service and its confirmed domain named above the head. The host page: `D11-EMBED` shows the two buttons inside a page that says it belongs to the service.
+- A state that somebody outside the cabinet sees is drawn in the gate even when its screen is a cabinet screen: the installation's own view in `D09-CLAIM` (`waiting`, `cancelled`, `expired`, `code-used`, `quota`).
+- Every decision page of D11 lists what that one service receives (the name made for it, the publisher, the version) and what it never receives (the owner's name, the agent's identifier, the other instances, the other connections), and then the rights, none of which is granted by registering or signing in.
 
 The home page links "Try a transaction" to `D02-PLAYGROUND/flight` and "Open the playground" under the receipt to `D02-PLAYGROUND/flight-fee-changed`; `D02-HOME/default` and `D02-HOME/two-paths` name one each for the same link, and both are reachable from every state of the page.
 
 Three states of the home page are one frame: `D02-HOME/default`, `D02-HOME/two-paths` and `D02-HOME/reduced-motion`. The first two describe the same first screen, and CI always captures with reduced motion. They are declared as twins in `checks/coverage.json`, so the check for one page standing in for another does not fire on them and fires on every other pair.
+
+The work screens use one synthetic world: the owner Alex Morgan, the organization Fernhill Labs, the agent Atlas with the instances Laptop and Server, and the services Quay Forum, Hotel Linden, Paper Lantern and Linnet Air, all on `.example` domains. No request is sent anywhere: a form leads to the state its action names.
 
 Every scenario is synthetic. The playground computes its decisions in the browser from four fictional deals; the verifier checks Ed25519 signatures in the browser against demo keys that anyone can derive, in a simplified format that is not the product's JCS and JWS; the benchmark pages show the method and a computed series in which every figure carries the word "demo". No page shows a customer, a partner, a review or a measured result.
 

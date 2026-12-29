@@ -20,7 +20,7 @@ const words = (locale: Locale) => {
   return {
     home: x('Home', 'Главная', 'Sākums'),
     test: x('Test environment', 'Тестовая среда', 'Testa vide'),
-    live: x('Live environment', 'Боевая среда', 'Darba vide'),
+    live: x('Live environment', 'Рабочая среда', 'Darba vide'),
     signIn: x('Sign in', 'Войти', 'Pierakstīties'),
     toSignIn: x('Go to sign-in', 'Перейти ко входу', 'Uz pierakstīšanos'),
     signedAs: x('Signed in as', 'Вы вошли как', 'Pierakstījies kā'),
@@ -515,7 +515,7 @@ const invite: AppBuild = (state, locale) => {
       frame: signed,
       lead: x(
         'Your role covers the test environment. Access to the live environment is given separately.',
-        'Ваша роль действует в тестовой среде. Доступ к боевой среде выдаётся отдельно.',
+        'Ваша роль действует в тестовой среде. Доступ к рабочей среде выдаётся отдельно.',
         'Jūsu loma darbojas testa vidē. Piekļuve darba videi tiek piešķirta atsevišķi.',
       ),
       marks: [
@@ -562,7 +562,7 @@ const orgs: AppBuild = (state, locale, w) => {
           head: [x('Cabinet', 'Кабинет', 'Kabinets'), t.yourRole, x('Environments', 'Среды', 'Vides')],
           rows: [
             { cells: [{ text: x('Personal cabinet', 'Личный кабинет', 'Personīgais kabinets'), href: w.to('open') }, t.owner, x('Set per agent', 'У каждого агента своя', 'Katram aģentam sava')] },
-            { cells: [{ text: ORG.name, href: w.to('env') }, t.developer, x('Test, live', 'Тестовая, боевая', 'Testa, darba')] },
+            { cells: [{ text: ORG.name, href: w.to('env') }, t.developer, x('Test, live', 'Тестовая, рабочая', 'Testa, darba')] },
           ],
         },
       ],
@@ -587,7 +587,7 @@ const orgs: AppBuild = (state, locale, w) => {
               label: t.env,
               value: 'test',
               choices: [
-                ['test', t.test, x('Trial services and trial data. Nothing here reaches a live service.', 'Пробные сервисы и пробные данные. Отсюда ничто не попадает в боевой сервис.', 'Izmēģinājuma pakalpojumi un dati. No šejienes nekas nenonāk darba pakalpojumā.')],
+                ['test', t.test, x('Trial services and trial data. Nothing here reaches a live service.', 'Пробные сервисы и пробные данные. Отсюда ничто не попадает в настоящий сервис.', 'Izmēģinājuma pakalpojumi un dati. No šejienes nekas nenonāk darba pakalpojumā.')],
                 ['live', t.live, x('Real services. An action approved here has a real effect.', 'Настоящие сервисы. У действия, одобренного здесь, настоящие последствия.', 'Īsti pakalpojumi. Šeit apstiprinātai darbībai ir īstas sekas.')],
               ],
             },
@@ -675,7 +675,7 @@ const orgCreate: AppBuild = (state, locale, w) => {
       label: x('First environment', 'Первая среда', 'Pirmā vide'),
       value: t.test,
       readonly: true,
-      hint: x('Set by PactLatch. The live environment is enabled later and separately.', 'Задано PactLatch. Боевая среда включается позже и отдельно.', 'Iestatījis PactLatch. Darba vide tiek ieslēgta vēlāk un atsevišķi.'),
+      hint: x('Set by PactLatch. The live environment is enabled later and separately.', 'Задано PactLatch. Рабочая среда включается позже и отдельно.', 'Iestatījis PactLatch. Darba vide tiek ieslēgta vēlāk un atsevišķi.'),
     },
   ];
   const states: Record<string, () => AppSpec> = {
@@ -698,7 +698,7 @@ const orgCreate: AppBuild = (state, locale, w) => {
       frame: signed,
       lead: x(
         'It exists in the test environment only. Nothing in it can reach a live service yet.',
-        'Она существует только в тестовой среде. Пока ничто в ней не может достать до боевого сервиса.',
+        'Она существует только в тестовой среде. Пока ничто в ней не может достать до настоящего сервиса.',
         'Tā pastāv tikai testa vidē. Nekas tajā vēl nevar sasniegt darba pakalpojumu.',
       ),
       marks: [
@@ -723,7 +723,7 @@ const onboard: AppBuild = (state, locale) => {
   const steps = (n: number): Block => ({
     kind: 'steps',
     label: x('Steps of the first run', 'Шаги первого запуска', 'Pirmās palaišanas soļi'),
-    items: [x('Service', 'Сервис', 'Pakalpojums'), t.agent, x('Trial', 'Проба', 'Izmēģinājums'), x('Export', 'Экспорт', 'Eksports'), x('Live', 'Боевая среда', 'Darba vide')],
+    items: [x('Service', 'Сервис', 'Pakalpojums'), t.agent, x('Trial', 'Проба', 'Izmēģinājums'), x('Export', 'Экспорт', 'Eksports'), x('Live', 'Рабочая среда', 'Darba vide')],
     at: n,
   });
   const connected: Cell = { text: x('Connected', 'Подключён', 'Pievienots'), tone: 'held' };
@@ -752,7 +752,7 @@ const onboard: AppBuild = (state, locale) => {
           rows: [
             [x('Ways to connect', 'Способы подключения', 'Pievienošanas veidi'), x('A plugin, the SDK or an imported schema', 'Плагин, SDK или импорт схемы', 'Spraudnis, SDK vai importēta shēma')],
             [x('Data', 'Данные', 'Dati'), x('Trial data only', 'Только пробные', 'Tikai izmēģinājuma dati')],
-            [x('Live services', 'Боевые сервисы', 'Darba pakalpojumi'), x('Not touched', 'Не затрагиваются', 'Netiek skarti')],
+            [x('Live services', 'Настоящие сервисы', 'Darba pakalpojumi'), x('Not touched', 'Не затрагиваются', 'Netiek skarti')],
           ],
         },
       ],
@@ -916,7 +916,7 @@ const onboard: AppBuild = (state, locale) => {
       frame,
       lead: x(
         'Step 5 of 5. The live environment is not switched on by this checklist: an owner enables it in a separate step.',
-        'Шаг 5 из 5. Этот список не включает боевую среду: её отдельным шагом включает владелец.',
+        'Шаг 5 из 5. Этот список не включает рабочую среду: её отдельным шагом включает владелец.',
         '5. solis no 5. Šis saraksts neieslēdz darba vidi: to atsevišķā solī ieslēdz īpašnieks.',
       ),
       top: [steps(4)],
@@ -938,7 +938,7 @@ const onboard: AppBuild = (state, locale) => {
       frame,
       lead: x(
         `All five steps are done. ${ORG.name} works in the test environment, and live stays off until an owner enables it.`,
-        `Все пять шагов выполнены. ${ORG.name} работает в тестовой среде, а боевая выключена, пока её не включит владелец.`,
+        `Все пять шагов выполнены. ${ORG.name} работает в тестовой среде, а рабочая выключена, пока её не включит владелец.`,
         `Visi pieci soļi ir izpildīti. ${ORG.name} strādā testa vidē, un darba vide ir izslēgta, līdz to ieslēdz īpašnieks.`,
       ),
       top: [steps(5)],
@@ -983,7 +983,7 @@ const shell: AppBuild = (state, locale, w) => {
   });
   const lead = x(
     `You work in the test environment of ${ORG.name}. Nothing here reaches a live service.`,
-    `Вы работаете в тестовой среде ${ORG.name}. Отсюда ничто не попадает в боевой сервис.`,
+    `Вы работаете в тестовой среде ${ORG.name}. Отсюда ничто не попадает в настоящий сервис.`,
     `Jūs strādājat ${ORG.name} testa vidē. No šejienes nekas nenonāk darba pakalpojumā.`,
   );
   const swap = { text: x('Switch environment', 'Сменить среду', 'Mainīt vidi'), kind: 'quiet' as const };
@@ -996,7 +996,7 @@ const shell: AppBuild = (state, locale, w) => {
       frame: frame({ env: 'live' }),
       lead: x(
         'This is the live environment. An action approved here has a real effect at a real service.',
-        'Это боевая среда. У действия, одобренного здесь, настоящие последствия в настоящем сервисе.',
+        'Это рабочая среда. У действия, одобренного здесь, настоящие последствия в настоящем сервисе.',
         'Šī ir darba vide. Šeit apstiprinātai darbībai ir īstas sekas īstā pakalpojumā.',
       ),
       blocks: [page('live')],
@@ -1008,7 +1008,7 @@ const shell: AppBuild = (state, locale, w) => {
       lead,
       blocks: [page('test')],
       dialog: {
-        title: x('Switch to the live environment?', 'Перейти в боевую среду?', 'Pārslēgt uz darba vidi?'),
+        title: x('Switch to the live environment?', 'Перейти в рабочую среду?', 'Pārslēgt uz darba vidi?'),
         text: x(
           'The two environments share nothing. What you set up in the test environment does not follow you.',
           'У двух сред нет ничего общего. Настроенное в тестовой среде за вами не переходит.',
@@ -1022,11 +1022,11 @@ const shell: AppBuild = (state, locale, w) => {
       },
       acts: {
         confirm: {
-          text: x('Switch to live', 'Перейти в боевую', 'Pārslēgt uz darba vidi'),
+          text: x('Switch to live', 'Перейти в рабочую', 'Pārslēgt uz darba vidi'),
           kind: 'primary',
           says: x(
             'You work in the live environment. Actions approved from now on are real. You can switch back.',
-            'Вы работаете в боевой среде. Одобренные с этого момента действия настоящие. Вернуться можно.',
+            'Вы работаете в рабочей среде. Одобренные с этого момента действия настоящие. Вернуться можно.',
             'Jūs strādājat darba vidē. No šī brīža apstiprinātās darbības ir īstas. Atpakaļ pārslēgt var.',
           ),
         },

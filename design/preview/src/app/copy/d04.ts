@@ -24,7 +24,7 @@ const words = (locale: Locale) => {
     signIn: x('Sign in', 'Войти', 'Pierakstīties'),
     toSignIn: x('Go to sign-in', 'Перейти ко входу', 'Uz pierakstīšanos'),
     signedAs: x('Signed in as', 'Вы вошли как', 'Pierakstījies kā'),
-    provider: x('Identity provider', 'Провайдер идентичности', 'Identitātes nodrošinātājs'),
+    provider: x('Identity provider', 'Поставщик идентификации', 'Identitātes nodrošinātājs'),
     org: x('Organization', 'Организация', 'Organizācija'),
     env: x('Environment', 'Среда', 'Vide'),
     yourRole: x('Your role', 'Ваша роль', 'Jūsu loma'),
@@ -80,7 +80,7 @@ const records = (locale: Locale) => {
   const finished: Cell = { text: done, tone: 'held' };
   const match: Cell = { text: t.match, tone: 'held' };
   const acked = x('Acknowledged', 'Подтверждена', 'Apstiprināta');
-  const unacked = x('Not acknowledged yet', 'Ещё не подтверждена', 'Vēl nav apstiprināta');
+  const unacked = x('Not acknowledged', 'Не подтверждена', 'Nav apstiprināta');
   const deadline = x('29 Dec 2026, 14:40 EET', '29 декабря 2026, 14:40 EET', '2026. gada 29. decembrī, 14:40 EET');
   const cols = {
     service: x('Service', 'Сервис', 'Pakalpojums'),
@@ -98,12 +98,12 @@ const records = (locale: Locale) => {
   const active: [Site, string, Cell, string, string][] = [
     [airline, x('Book a flight', 'Бронировать рейс', 'Rezervēt lidojumu'), { text: eur(airline.limit), note: of(airline.limit) }, x('Until 5 Jan 2027', 'До 5 января 2027', 'Līdz 2027. gada 5. janvārim'), 'book'],
     [SITES.hotel, x('Search, reserve', 'Искать, бронировать', 'Meklēt, rezervēt'), { text: eur(HOTEL_LIMIT - SPENT.hotel), note: of(HOTEL_LIMIT) }, x('Until 31 Jan 2027', 'До 31 января 2027', 'Līdz 2027. gada 31. janvārim'), 'reserve'],
-    [SITES.forum, x('Read, draft', 'Читать, готовить черновики', 'Lasīt, gatavot melnrakstus'), x('No payments', 'Без платежей', 'Bez maksājumiem'), x('Until you revoke it', 'До отзыва', 'Līdz atsaukšanai'), 'draft'],
+    [SITES.forum, x('Read, draft', 'Читать, черновики', 'Lasīt, melnraksti'), x('No payments', 'Без платежей', 'Bez maksājumiem'), x('Until revoked', 'До отзыва', 'Līdz atsaukšanai'), 'draft'],
   ];
   const ended: [Site, string, Cell, string, string][] = [
     [SITES.shop, x('Browse, order', 'Смотреть, заказывать', 'Pārlūkot, pasūtīt'), over(x('Revoked', 'Отозвано', 'Atsaukts')), x('28 Dec 2026', '28 декабря 2026', '2026. gada 28. decembrī'), 'order'],
-    [SITES.forum, x('Read', 'Читать', 'Lasīt'), over(x('Expired', 'Истекло', 'Beidzies termiņš')), x('20 Dec 2026', '20 декабря 2026', '2026. gada 20. decembrī'), 'read'],
-    [SITES.hotel, x('Reserve once', 'Бронировать один раз', 'Rezervēt vienreiz'), over(x('Used up', 'Исчерпано', 'Izlietots')), x('12 Dec 2026', '12 декабря 2026', '2026. gada 12. decembrī'), 'reserve'],
+    [SITES.forum, x('Read', 'Читать', 'Lasīt'), over(x('Expired', 'Истекло', 'Beidzies')), x('20 Dec 2026', '20 декабря 2026', '2026. gada 20. decembrī'), 'read'],
+    [SITES.hotel, x('Reserve once', 'Одна бронь', 'Rezervēt vienreiz'), over(x('Used up', 'Исчерпано', 'Izlietots')), x('12 Dec 2026', '12 декабря 2026', '2026. gada 12. decembrī'), 'reserve'],
   ];
   const ops: [what: string, note: string, time: string, delivery: Cell, keys: Record<string, string>][] = [
     [x('Reply drafted', 'Черновик ответа', 'Atbildes melnraksts'), `${SITES.forum.name}, ${x('no payment', 'без оплаты', 'bez maksājuma')}`, d.earlier, { text: unacked, tone: 'open' }, { service: 'forum', state: 'done', delivery: 'waiting' }],
@@ -168,14 +168,14 @@ const signin: AppBuild = (state, locale, w) => {
       title,
       lead: x(
         'PactLatch asks for no password. Your identity provider checks who you are on its own page.',
-        'PactLatch не спрашивает пароль. Кто вы, проверяет ваш провайдер идентичности на своей странице.',
+        'PactLatch не спрашивает пароль. Кто вы, проверяет ваш поставщик идентификации на своей странице.',
         'PactLatch neprasa paroli. To, kas jūs esat, savā lapā pārbauda jūsu identitātes nodrošinātājs.',
       ),
       blocks: [
         {
           kind: 'form',
           action: w.to('continue'),
-          submit: x('Continue to the provider', 'Перейти к провайдеру', 'Pāriet pie nodrošinātāja'),
+          submit: x('Continue to the provider', 'Перейти к поставщику', 'Pāriet pie nodrošinātāja'),
           note: x(
             'Codes and confirmations come as text. No voice call and no spoken code is ever needed.',
             'Коды и подтверждения приходят текстом. Звонок или голосовой код не понадобятся никогда.',
@@ -205,11 +205,11 @@ const signin: AppBuild = (state, locale, w) => {
       acts: { recover: x('Recover access', 'Восстановить доступ', 'Atjaunot piekļuvi') },
     }),
     'to-idp': () => ({
-      title: x('Going to your provider', 'Переход к провайдеру', 'Pāreja pie nodrošinātāja'),
+      title: x('Going to your provider', 'Переход к поставщику', 'Pāreja pie nodrošinātāja'),
       lead: x(
-        `You are leaving PactLatch for ${IDP.domain}. That page belongs to the provider and is not drawn here.`,
-        `Вы уходите с PactLatch на ${IDP.domain}. Та страница принадлежит провайдеру и здесь не показана.`,
-        `Jūs pārejat no PactLatch uz ${IDP.domain}. Tā lapa pieder nodrošinātājam un šeit nav attēlota.`,
+        `You are leaving PactLatch for ${IDP.domain}. That page belongs to the provider, not to PactLatch.`,
+        `Вы уходите с PactLatch на ${IDP.domain}. Та страница принадлежит поставщику, а не PactLatch.`,
+        `Jūs pārejat no PactLatch uz ${IDP.domain}. Tā lapa pieder nodrošinātājam, nevis PactLatch.`,
       ),
       blocks: [
         {
@@ -220,11 +220,11 @@ const signin: AppBuild = (state, locale, w) => {
             [x('You come back to', 'Вы вернётесь на', 'Jūs atgriezīsieties'), x('The page you asked for', 'Запрошенную страницу', 'Lapā, kuru pieprasījāt')],
           ],
         },
-        { kind: 'busy', text: x('Waiting for the answer of the provider.', 'Ждём ответ провайдера.', 'Gaida nodrošinātāja atbildi.'), rows: 1 },
+        { kind: 'busy', text: x('Waiting for the answer of the provider.', 'Ждём ответ поставщика.', 'Gaida nodrošinātāja atbildi.'), rows: 1 },
       ],
       events: {
-        ok: x('The provider confirmed who you are', 'Провайдер подтвердил, кто вы', 'Nodrošinātājs apstiprināja, kas jūs esat'),
-        refused: x('The provider refused the sign-in', 'Провайдер отказал во входе', 'Nodrošinātājs atteica pierakstīšanos'),
+        ok: x('The provider confirmed who you are', 'Поставщик подтвердил, кто вы', 'Nodrošinātājs apstiprināja, kas jūs esat'),
+        refused: x('The provider refused the sign-in', 'Поставщик отказал во входе', 'Nodrošinātājs atteica pierakstīšanos'),
         abandoned: x('You came back without finishing', 'Вы вернулись, не завершив вход', 'Jūs atgriezāties, nepabeidzis pierakstīšanos'),
       },
     }),
@@ -233,7 +233,7 @@ const signin: AppBuild = (state, locale, w) => {
       frame: signed,
       lead: x(
         'The provider confirmed who you are. You continue to the page you asked for.',
-        'Провайдер подтвердил, кто вы. Дальше откроется страница, которую вы запрашивали.',
+        'Поставщик подтвердил, кто вы. Дальше откроется страница, которую вы запрашивали.',
         'Nodrošinātājs apstiprināja, kas jūs esat. Tālāk atvērsies lapa, kuru pieprasījāt.',
       ),
       blocks: [
@@ -250,7 +250,7 @@ const signin: AppBuild = (state, locale, w) => {
       acts: { continue: s.acts.continue },
     }),
     'idp-denied': () => ({
-      title: x('The provider refused the sign-in', 'Провайдер отказал во входе', 'Nodrošinātājs atteica pierakstīšanos'),
+      title: x('The provider refused the sign-in', 'Поставщик отказал во входе', 'Nodrošinātājs atteica pierakstīšanos'),
       lead: x('You are not signed in. Nothing changed in PactLatch.', 'Вы не вошли. В PactLatch ничего не изменилось.', 'Jūs neesat pierakstījies. PactLatch nekas nav mainījies.'),
       blocks: [
         {
@@ -261,7 +261,7 @@ const signin: AppBuild = (state, locale, w) => {
               s.error.reason,
               x(
                 'The provider does not tell PactLatch. Whoever manages your account there knows it.',
-                'Провайдер не сообщает её PactLatch. Её знает тот, кто ведёт вашу учётную запись у провайдера.',
+                'Поставщик не сообщает её PactLatch. Её знает тот, кто ведёт вашу учётную запись у поставщика.',
                 'Nodrošinātājs to PactLatch nepaziņo. To zina tas, kurš pārvalda jūsu kontu pie nodrošinātāja.',
               ),
             ],
@@ -275,7 +275,7 @@ const signin: AppBuild = (state, locale, w) => {
       title: x('Sign-in was not finished', 'Вход не завершён', 'Pierakstīšanās nav pabeigta'),
       lead: x(
         'You came back before the provider confirmed you. You are not signed in, and nothing changed.',
-        'Вы вернулись раньше, чем провайдер вас подтвердил. Вы не вошли, и ничего не изменилось.',
+        'Вы вернулись раньше, чем поставщик вас подтвердил. Вы не вошли, и ничего не изменилось.',
         'Jūs atgriezāties, pirms nodrošinātājs jūs apstiprināja. Jūs neesat pierakstījies, un nekas nav mainījies.',
       ),
       blocks: [],
@@ -329,7 +329,7 @@ const signin: AppBuild = (state, locale, w) => {
         {
           kind: 'notice',
           alert: true,
-          title: x('The provider did not answer', 'Провайдер не ответил', 'Nodrošinātājs neatbildēja'),
+          title: x('The provider did not answer', 'Поставщик не ответил', 'Nodrošinātājs neatbildēja'),
           text: x('It returned an error or could not be reached. You are not signed in.', 'Он вернул ошибку либо недоступен. Вы не вошли.', 'Tas atgrieza kļūdu vai nav sasniedzams. Jūs neesat pierakstījies.'),
         },
       ],
@@ -381,10 +381,10 @@ const recovery: AppBuild = (state, locale, w) => {
       acts: { signin: t.toSignIn },
     }),
     'idp-managed': () => ({
-      title: x('Your provider restores this', 'Доступ восстанавливает провайдер', 'Piekļuvi atjauno nodrošinātājs'),
+      title: x('Your provider restores this', 'Доступ восстанавливает поставщик', 'Piekļuvi atjauno nodrošinātājs'),
       lead: x(
         `Addresses at ${ORG.domain} sign in through the identity provider of ${ORG.name}. PactLatch holds no password to reset.`,
-        `Адреса ${ORG.domain} входят через провайдера идентичности ${ORG.name}. В PactLatch нет пароля, который можно сбросить.`,
+        `Адреса ${ORG.domain} входят через поставщика идентификации ${ORG.name}. В PactLatch нет пароля, который можно сбросить.`,
         `Adreses ${ORG.domain} pierakstās caur ${ORG.name} identitātes nodrošinātāju. PactLatch nav paroles, ko atiestatīt.`,
       ),
       blocks: [
@@ -561,8 +561,8 @@ const orgs: AppBuild = (state, locale, w) => {
           caption: x('2 cabinets', '2 кабинета', '2 kabineti'),
           head: [x('Cabinet', 'Кабинет', 'Kabinets'), t.yourRole, x('Environments', 'Среды', 'Vides')],
           rows: [
-            { cells: [{ text: x('Personal cabinet', 'Личный кабинет', 'Personīgais kabinets'), href: w.to('open') }, t.owner, x('Named on each agent', 'Указана у каждого агента', 'Norādīta pie katra aģenta')] },
-            { cells: [{ text: ORG.name, href: w.to('env') }, t.developer, x('Test or live: chosen next', 'Тестовая или боевая: выбор далее', 'Testa vai darba: izvēle tālāk')] },
+            { cells: [{ text: x('Personal cabinet', 'Личный кабинет', 'Personīgais kabinets'), href: w.to('open') }, t.owner, x('Set per agent', 'У каждого агента своя', 'Katram aģentam sava')] },
+            { cells: [{ text: ORG.name, href: w.to('env') }, t.developer, x('Test, live', 'Тестовая, боевая', 'Testa, darba')] },
           ],
         },
       ],
@@ -572,9 +572,9 @@ const orgs: AppBuild = (state, locale, w) => {
       title: x(`Environment of ${ORG.name}`, `Среда ${ORG.name}`, `${ORG.name} vide`),
       frame: signed,
       lead: x(
-        'The two environments share no secret and no decision. The one you open is named in the bar on every page.',
-        'У двух сред нет общих секретов и решений. Открытая среда названа в шапке на каждой странице.',
-        'Abām vidēm nav kopīgu noslēpumu un lēmumu. Atvērtā vide ir nosaukta joslā katrā lapā.',
+        'The two environments share no secret and no decision. The one you open is named on every page.',
+        'У двух сред нет общих секретов и решений. Открытая среда названа на каждой странице.',
+        'Abām vidēm nav kopīgu noslēpumu un lēmumu. Atvērtā vide ir nosaukta katrā lapā.',
       ),
       blocks: [
         {
@@ -822,7 +822,7 @@ const onboard: AppBuild = (state, locale) => {
       top: [steps(2)],
       blocks: [{ kind: 'busy', text: x('Reading the draft back from Quay Forum.', 'Читаем черновик из Quay Forum.', 'Nolasa melnrakstu no Quay Forum.'), rows: 1 }],
       events: {
-        ok: x('Verified, and the delivery was acknowledged', 'Проверено, получение подтверждено', 'Pārbaudīts, saņemšana apstiprināta'),
+        ok: x('Verified and acknowledged', 'Проверено и подтверждено', 'Pārbaudīts un apstiprināts'),
         pending: x('Verified, but no acknowledgement yet', 'Проверено, подтверждения получения пока нет', 'Pārbaudīts, saņemšanas apstiprinājuma vēl nav'),
         failed: x('The trial failed', 'Проба не прошла', 'Izmēģinājums neizdevās'),
       },
@@ -848,7 +848,7 @@ const onboard: AppBuild = (state, locale) => {
         'Результат проверен. Сообщение отправлено, но ваш получатель ещё не подтвердил получение.',
         'Rezultāts ir pārbaudīts. Ziņa ir nosūtīta, bet jūsu saņēmējs saņemšanu vēl nav apstiprinājis.',
       ),
-      marks: parts(matched, { text: x('Not acknowledged yet', 'Ещё не подтверждена', 'Vēl nav apstiprināta'), tone: 'open' }),
+      marks: parts(matched, { text: x('Not acknowledged', 'Не подтверждена', 'Nav apstiprināta'), tone: 'open' }),
       top: [steps(2)],
       blocks: [
         {
@@ -977,15 +977,14 @@ const shell: AppBuild = (state, locale, w) => {
     rows: [
       [t.org, ORG.name],
       [t.env, { text: env === 'test' ? t.test : t.live, tone: 'lit' }],
-      [x('How it is told apart', 'Как её отличить', 'Kā to atšķirt'), x('By the word in the bar, on every page. Never by colour alone.', 'По слову в шапке на каждой странице. Никогда только по цвету.', 'Pēc vārda joslā katrā lapā. Nekad tikai pēc krāsas.')],
       [x('Shared with the other environment', 'Общее с другой средой', 'Kopīgs ar otru vidi'), x('Nothing: no secret and no decision', 'Ничего: ни секреты, ни решения', 'Nekas: ne noslēpumi, ne lēmumi')],
       [t.signedAs, PEOPLE.owner],
     ],
   });
   const lead = x(
-    'The bar above names the organization and the environment on every page of the cabinet.',
-    'Шапка называет организацию и среду на каждой странице кабинета.',
-    'Josla augšā nosauc organizāciju un vidi katrā kabineta lapā.',
+    `You work in the test environment of ${ORG.name}. Nothing here reaches a live service.`,
+    `Вы работаете в тестовой среде ${ORG.name}. Отсюда ничто не попадает в боевой сервис.`,
+    `Jūs strādājat ${ORG.name} testa vidē. No šejienes nekas nenonāk darba pakalpojumā.`,
   );
   const swap = { text: x('Switch environment', 'Сменить среду', 'Mainīt vidi'), kind: 'quiet' as const };
   const org = { text: x('Change the organization', 'Сменить организацию', 'Mainīt organizāciju'), kind: 'quiet' as const };
@@ -1024,11 +1023,11 @@ const shell: AppBuild = (state, locale, w) => {
       acts: {
         confirm: {
           text: x('Switch to live', 'Перейти в боевую', 'Pārslēgt uz darba vidi'),
-          kind: 'ink',
+          kind: 'primary',
           says: x(
-            'The bar names the live environment. Actions approved from now on are real.',
-            'В шапке будет названа боевая среда. Одобренные с этого момента действия настоящие.',
-            'Joslā būs nosaukta darba vide. No šī brīža apstiprinātās darbības ir īstas.',
+            'You work in the live environment. Actions approved from now on are real. You can switch back.',
+            'Вы работаете в боевой среде. Одобренные с этого момента действия настоящие. Вернуться можно.',
+            'Jūs strādājat darba vidē. No šī brīža apstiprinātās darbības ir īstas. Atpakaļ pārslēgt var.',
           ),
         },
         cancel: {
@@ -1039,12 +1038,12 @@ const shell: AppBuild = (state, locale, w) => {
       },
     }),
     'org-menu': () => ({
-      title: x('Organization list', 'Список организаций', 'Organizāciju saraksts'),
+      title: x('Change the cabinet', 'Смена кабинета', 'Kabineta maiņa'),
       frame: frame({ open: 'org' }),
       lead: x(
-        'The list in the bar is drawn open. It holds your personal cabinet and every organization you belong to.',
-        'Список в шапке показан открытым. В нём ваш личный кабинет и каждая организация, в которой вы состоите.',
-        'Saraksts joslā ir attēlots atvērts. Tajā ir jūsu personīgais kabinets un katra organizācija, kurā esat.',
+        'Choose where to work: your personal cabinet or an organization you belong to.',
+        'Выберите, где работать: в личном кабинете или в организации, в которой вы состоите.',
+        'Izvēlieties, kur strādāt: personīgajā kabinetā vai organizācijā, kurā esat.',
       ),
       blocks: [
         {
@@ -1061,20 +1060,20 @@ const shell: AppBuild = (state, locale, w) => {
       acts: { choose: x('Choose a cabinet', 'Выбрать кабинет', 'Izvēlēties kabinetu') },
     }),
     'nav-mobile': () => ({
-      title: x('Sections on a narrow screen', 'Разделы на узком экране', 'Sadaļas šaurā ekrānā'),
+      title: x('Sections', 'Разделы', 'Sadaļas'),
       frame: frame({ open: 'nav' }),
       lead: x(
-        'On a narrow screen the sections fold into one list under the bar. At that width it is drawn open here.',
-        'На узком экране разделы сворачиваются в один список под шапкой. На такой ширине он показан здесь открытым.',
-        'Šaurā ekrānā sadaļas sakļaujas vienā sarakstā zem joslas. Šādā platumā tas šeit ir attēlots atvērts.',
+        `Choose a section of the cabinet. You stay in the test environment of ${ORG.name}.`,
+        `Выберите раздел кабинета. Вы остаётесь в тестовой среде ${ORG.name}.`,
+        `Izvēlieties kabineta sadaļu. Jūs paliekat ${ORG.name} testa vidē.`,
       ),
       blocks: [
         {
           kind: 'facts',
           rows: [
-            [x('Always in the bar', 'Всегда в шапке', 'Vienmēr joslā'), x('Organization, environment, language, your account', 'Организация, среда, язык, ваша учётная запись', 'Organizācija, vide, valoda, jūsu konts')],
-            [x('In the list', 'В списке', 'Sarakstā'), x('Every section, with the present one marked', 'Все разделы, текущий отмечен', 'Visas sadaļas, pašreizējā ir atzīmēta')],
-            [x('Actions of a page', 'Действия страницы', 'Lapas darbības'), x('Stay on the page, at full width', 'Остаются на странице, во всю ширину', 'Paliek lapā, pilnā platumā')],
+            [t.org, ORG.name],
+            [t.env, { text: t.test, tone: 'lit' }],
+            [t.signedAs, PEOPLE.owner],
           ],
         },
       ],
@@ -1286,11 +1285,12 @@ const grants: AppBuild = (state, locale, w) => {
   const t = words(locale);
   const r = records(locale);
   const title = x('Access', 'Доступ', 'Piekļuve');
-  const all = x('6 grants', '6 поручений', '6 pilnvarojumi');
+  // Under a filter the caption only names the list: the filter says how many rows are shown.
+  const all = x('Grants', 'Поручения', 'Pilnvarojumi');
   const kept = x(
-    'The filters are kept in the address, so this view opens again exactly as it is.',
-    'Фильтры хранятся в адресе, поэтому этот вид откроется снова таким же.',
-    'Filtri glabājas adresē, tāpēc šis skats atvērsies tieši tāds pats.',
+    'The filters stay when you open this page again or share it.',
+    'Фильтры сохраняются, когда вы открываете страницу снова или делитесь ею.',
+    'Filtri saglabājas, kad atverat lapu vēlreiz vai dalāties ar to.',
   );
   const filter = (chosen: Record<string, string>, clear: string): Block =>
     sift(
@@ -1318,7 +1318,6 @@ const grants: AppBuild = (state, locale, w) => {
         text: x('Clear the filters to see all 6 grants.', 'Сбросьте фильтры, чтобы увидеть все 6 поручений.', 'Notīriet filtrus, lai redzētu visus 6 pilnvarojumus.'),
       },
     );
-  const address = (query: string): Block => ({ kind: 'facts', rows: [[t.address, { text: `/me/agents?${query}`, code: true }]] });
   const states: Record<string, () => AppSpec> = {
     active: () => ({
       title,
@@ -1337,8 +1336,8 @@ const grants: AppBuild = (state, locale, w) => {
       blocks: [r.endedTable(x('3 ended grants', '3 завершённых поручения', '3 beigušies pilnvarojumi'), w.to('open'))],
       extra: [{ text: x('Grants in force', 'Действующие поручения', 'Aktīvie pilnvarojumi'), href: w.state('active') }],
     }),
-    filtered: () => ({ title, lead: kept, blocks: [address('action=reserve'), filter({ action: 'reserve' }, w.to('clear')), r.allTable(all)] }),
-    'filtered-empty': () => ({ title, lead: kept, blocks: [address('agent=courier'), filter({ agent: 'courier' }, w.to('clear')), r.allTable(all)] }),
+    filtered: () => ({ title, lead: kept, blocks: [filter({ action: 'reserve' }, w.to('clear')), r.allTable(all)] }),
+    'filtered-empty': () => ({ title, lead: kept, blocks: [filter({ agent: 'courier' }, w.to('clear')), r.allTable(all)] }),
     empty: () => ({
       title,
       blocks: [
@@ -1405,7 +1404,7 @@ const devices: AppBuild = (state, locale, w) => {
       title: x('The session is ended', 'Сеанс завершён', 'Sesija ir beigta'),
       lead: x(
         'The phone is signed out. To come back it signs in through the identity provider again.',
-        'Телефон вышел из системы. Чтобы вернуться, на нём нужно снова войти через провайдера идентичности.',
+        'Телефон вышел из системы. Чтобы вернуться, на нём нужно снова войти через поставщика идентификации.',
         'Tālrunis ir izrakstīts. Lai atgrieztos, tajā vēlreiz jāpierakstās caur identitātes nodrošinātāju.',
       ),
       blocks: [{ kind: 'facts', rows: [[t.device, t.phone], [x('Ended', 'Завершён', 'Beigta'), d.now], [t.kept, t.unchanged]] }],
@@ -1421,6 +1420,8 @@ const history: AppBuild = (state, locale, w) => {
   const r = records(locale);
   const title = x('History', 'История', 'Vēsture');
   const all = x('3 operations', '3 операции', '3 operācijas');
+  // Under a filter the caption only names the list: the filter says how many rows are shown.
+  const named = x('Operations', 'Операции', 'Operācijas');
   const filter = (chosen: Record<string, string>, clear: string): Block =>
     sift(
       locale,
@@ -1441,7 +1442,6 @@ const history: AppBuild = (state, locale, w) => {
         ),
       },
     );
-  const address = (query: string): Block => ({ kind: 'facts', rows: [[t.address, { text: `/me/history?${query}`, code: true }]] });
   const states: Record<string, () => AppSpec> = {
     list: () => ({
       title,
@@ -1455,13 +1455,13 @@ const history: AppBuild = (state, locale, w) => {
     filtered: () => ({
       title,
       lead: x(
-        'The filters are kept in the address. When you come back from an operation they are restored, and the focus returns to the row you opened.',
-        'Фильтры хранятся в адресе. Когда вы возвращаетесь из операции, они восстанавливаются, а фокус возвращается на открытую строку.',
-        'Filtri glabājas adresē. Kad atgriežaties no operācijas, tie tiek atjaunoti, un fokuss atgriežas uz atvērto rindu.',
+        'The filters stay when you open this page again or share it. Coming back from an operation, you return to the row you opened.',
+        'Фильтры сохраняются, когда вы открываете страницу снова или делитесь ею. Вернувшись из операции, вы попадаете на открытую строку.',
+        'Filtri saglabājas, kad atverat lapu vēlreiz vai dalāties ar to. Atgriežoties no operācijas, jūs nonākat pie atvērtās rindas.',
       ),
-      blocks: [address('delivery=acknowledged'), filter({ delivery: 'acknowledged' }, w.to('clear')), r.opsTable(all, 3, w.to('open'))],
+      blocks: [filter({ delivery: 'acknowledged' }, w.to('clear')), r.opsTable(named, 3, w.to('open'))],
     }),
-    'filtered-empty': () => ({ title, blocks: [address('state=failed'), filter({ state: 'failed' }, w.to('clear')), r.opsTable(all, 3)] }),
+    'filtered-empty': () => ({ title, blocks: [filter({ state: 'failed' }, w.to('clear')), r.opsTable(named, 3)] }),
     empty: () => ({
       title,
       blocks: [
@@ -1544,16 +1544,16 @@ const settings: AppBuild = (state, locale, w) => {
 };
 
 export const d04: Record<string, Entry> = {
-  'D04-SIGNIN': { build: signin, frame: 'gate', base: 'default', noun: ['the sign-in page', 'страница входа', 'pierakstīšanās lapa'], part: ['The list of providers', 'список провайдеров', 'nodrošinātāju saraksts'] },
+  'D04-SIGNIN': { build: signin, frame: 'gate', base: 'default', noun: ['the sign-in page', 'страница входа', 'pierakstīšanās lapa'], part: ['The time of your last sign-in', 'время вашего последнего входа', 'jūsu pēdējās pierakstīšanās laiks'] },
   'D04-RECOVERY': { build: recovery, frame: 'gate', base: 'request', noun: ['the recovery form', 'форма восстановления', 'atjaunošanas veidlapa'], part: ['The list of sessions', 'список сеансов', 'sesiju saraksts'] },
-  'D04-INVITE': { build: invite, frame: 'gate', base: 'valid', noun: ['the invitation', 'приглашение', 'uzaicinājums'], part: ['The name of the inviter', 'имя пригласившего', 'uzaicinātāja vārds'] },
-  'D04-ORG-SELECT': { build: orgs, frame: 'gate', base: 'list', noun: ['your cabinets', 'ваши кабинеты', 'jūsu kabineti'], part: ['The list of environments', 'список сред', 'vižu saraksts'] },
-  'D04-ORG-CREATE': { build: orgCreate, frame: 'gate', base: 'form', noun: ['the form', 'форма', 'veidlapa'], part: ['The list of regions', 'список регионов', 'reģionu saraksts'] },
-  'D04-ONBOARD': { build: onboard, frame: 'console', nav: 'home', base: 'service', noun: ['the first run', 'первый запуск', 'pirmā palaišana'], part: ['The state of the test service', 'состояние тестового сервиса', 'testa pakalpojuma stāvoklis'] },
-  'D04-SHELL': { build: shell, frame: 'console', nav: 'home', base: 'test', noun: ['the cabinet', 'кабинет', 'kabinets'], part: ['The list of organizations', 'список организаций', 'organizāciju saraksts'] },
-  'D04-HOME': { build: home, frame: 'console', nav: 'home', base: 'default', noun: ['your cabinet', 'ваш кабинет', 'jūsu kabinets'], part: ['The recent operations', 'последние операции', 'pēdējās operācijas'] },
-  'D04-AGENTS': { build: grants, frame: 'console', nav: 'access', base: 'active', noun: ['your grants', 'ваши поручения', 'jūsu pilnvarojumi'], part: ['The budgets left', 'остатки бюджетов', 'budžetu atlikumi'] },
-  'D04-DEVICES': { build: devices, frame: 'console', nav: 'devices', base: 'list', noun: ['your devices', 'ваши устройства', 'jūsu ierīces'], part: ['The time of last activity', 'время последней активности', 'pēdējās aktivitātes laiks'] },
-  'D04-HISTORY': { build: history, frame: 'console', nav: 'history', base: 'list', noun: ['your operations', 'ваши операции', 'jūsu operācijas'], part: ['The delivery states', 'состояния доставки', 'piegādes stāvokļi'] },
-  'D04-SETTINGS': { build: settings, frame: 'console', nav: 'settings', base: 'default', noun: ['your settings', 'ваши настройки', 'jūsu iestatījumi'], part: ['The list of time zones', 'список часовых поясов', 'laika joslu saraksts'] },
+  'D04-INVITE': { build: invite, frame: 'gate', base: 'valid', noun: ['the invitation', 'приглашение', 'uzaicinājums'], part: ['The description of the role', 'описание роли', 'lomas apraksts'] },
+  'D04-ORG-SELECT': { build: orgs, frame: 'gate', base: 'list', noun: ['your cabinets', 'ваши кабинеты', 'jūsu kabineti'], part: ['The last opening of each cabinet', 'последнее открытие каждого кабинета', 'katra kabineta pēdējā atvēršana'] },
+  'D04-ORG-CREATE': { build: orgCreate, frame: 'gate', base: 'form', noun: ['the form', 'форма', 'veidlapa'], part: ['The check of the name', 'проверка названия', 'nosaukuma pārbaude'] },
+  'D04-ONBOARD': { build: onboard, frame: 'console', nav: 'home', base: 'service', noun: ['the first run', 'первый запуск', 'pirmā palaišana'], part: ['The list of connected services', 'список подключённых сервисов', 'pievienoto pakalpojumu saraksts'] },
+  'D04-SHELL': { build: shell, frame: 'console', nav: 'home', base: 'test', noun: ['the cabinet', 'кабинет', 'kabinets'], part: ['The number of unread notifications', 'число непрочитанных уведомлений', 'nelasīto paziņojumu skaits'] },
+  'D04-HOME': { build: home, frame: 'console', nav: 'home', base: 'default', noun: ['your cabinet', 'ваш кабинет', 'jūsu kabinets'], part: ['The number of signed-in devices', 'число устройств, на которых вы вошли', 'ierīču skaits, kurās esat pierakstījies'] },
+  'D04-AGENTS': { build: grants, frame: 'console', nav: 'access', base: 'active', noun: ['your grants', 'ваши поручения', 'jūsu pilnvarojumi'], part: ['The last use of each grant', 'последнее использование каждого поручения', 'katra pilnvarojuma pēdējā izmantošana'] },
+  'D04-DEVICES': { build: devices, frame: 'console', nav: 'devices', base: 'list', noun: ['your devices', 'ваши устройства', 'jūsu ierīces'], part: ['The browser of each device', 'браузер каждого устройства', 'katras ierīces pārlūks'] },
+  'D04-HISTORY': { build: history, frame: 'console', nav: 'history', base: 'list', noun: ['your operations', 'ваши операции', 'jūsu operācijas'], part: ['The receipts of the operations', 'квитанции операций', 'operāciju kvītis'] },
+  'D04-SETTINGS': { build: settings, frame: 'console', nav: 'settings', base: 'default', noun: ['your settings', 'ваши настройки', 'jūsu iestatījumi'], part: ['The time of the last change', 'время последнего изменения', 'pēdējās izmaiņas laiks'] },
 };

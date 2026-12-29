@@ -30,8 +30,21 @@
 .work__h { margin-block-start: var(--space-lg); font-size: var(--text-title); line-height: 1.2; }
 .console__title, .work__h { overflow-wrap: anywhere; }
 .empty h2 { font-size: var(--text-title); }
+.granted { display: grid; gap: var(--space-sm); }
+.granted .work__h { margin-block-start: 0; }
+/* What a service receives and what it never does are read against each other, so they stay side by side wherever two columns fit. */
+@media (min-width: 40.01rem) {
+  .gate .pairs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-xl); }
+}
 /* Beside a side list a table has little room: a long word breaks inside its cell, a status wraps, and the page never grows wider. */
-:is(.console__main, .gate) .table tbody :is(th, td) { overflow-wrap: anywhere; }
+:is(.console__main, .gate) .table { font-variant-numeric: normal; }
+:is(.console__main, .gate) .table tbody :is(th, td) { overflow-wrap: break-word; }
+:is(.console__main, .gate) .table .note { display: block; }
+/* The passport stands inside the work screen: the screen already gives it its room. */
+.console__main .pass { padding-block: 0; }
+/* A status, an identifier and a link in a table are never broken: the cell beside them gives way. */
+@media (min-width: 40.01rem) { :is(.console__main, .gate) .table :is(a, .status, .code) { white-space: nowrap; } }
+:is(.console__main, .gate) .codeblock { white-space: pre-wrap; overflow-wrap: anywhere; }
 :is(.console__main, .gate, .host) .status { align-items: baseline; white-space: normal; }
 .form input[type="file"] { height: auto; padding-block: var(--space-xs); font-size: var(--text-sm); }
 .form input[type="file"]::file-selector-button { min-height: var(--control-compact); margin-inline-end: var(--space-sm); padding: 0 var(--space-md); border: var(--rule-hair) solid var(--color-ink); border-radius: var(--radius-pill); background: none; color: inherit; font: inherit; font-weight: var(--weight-medium); cursor: pointer; }
@@ -52,7 +65,7 @@ dialog.modal::backdrop { background: color-mix(in oklch, var(--color-paper) 82%,
 .dialog .choice .btn { justify-self: start; }
 
 /* A page before sign-in, and a decision asked by a service: one narrow column and nothing else to press. */
-.gate { display: grid; grid-template-columns: minmax(0, 40rem); gap: var(--space-lg); align-content: start; padding-block: var(--space-2xl) var(--section-gap); }
+.gate { display: grid; grid-template-columns: minmax(0, 44rem); justify-content: center; gap: var(--space-lg); align-content: start; padding-block: var(--space-2xl) var(--section-gap); }
 .gate .console__title { font-size: var(--text-section); }
 .gate__party { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-sm); padding-block-end: var(--space-sm); border-bottom: var(--rule-hair) solid var(--color-rule); font-size: var(--text-sm); color: var(--color-muted); }
 .gate__party b { font-weight: var(--weight-medium); color: var(--color-ink); }
@@ -62,7 +75,7 @@ dialog.modal::backdrop { background: color-mix(in oklch, var(--color-paper) 82%,
 .host { display: grid; grid-template-columns: minmax(0, 24rem); gap: var(--space-lg); align-content: start; padding-block: var(--space-2xl) var(--section-gap); }
 .host .console__title { font-size: var(--text-title); }
 .host .pl-embed { border: var(--rule-hair) solid var(--color-ink); }
-.host .pl-embed[data-narrow] { max-width: 15rem; }
+.host .pl-embed[data-narrow] { max-width: 18rem; }
 .host .pl-embed .btn { white-space: normal; text-align: start; min-height: var(--control); height: auto; padding-block: var(--space-xs); }
 .appfoot .foot__in { justify-content: space-between; }
 .appfoot .foot__legal { flex-basis: auto; }
@@ -82,4 +95,8 @@ dialog.modal::backdrop { background: color-mix(in oklch, var(--color-paper) 82%,
   .console__menu { display: block; }
   .console__menu > ul { display: grid; }
   .gate { padding-block-start: var(--space-xl); }
+  .console { gap: var(--space-md); padding-block-start: var(--space-md); }
+  /* The head under the path already names the page. */
+  .crumbs li[aria-current] { display: none; }
+  .granted .rights li { flex-direction: column; gap: 0; }
 }

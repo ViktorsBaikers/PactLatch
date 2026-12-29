@@ -63,6 +63,7 @@ export const standard = (locale: Locale) => {
     loading: x('Loading {noun}.', 'Загружаем: {noun}.', 'Ielādē: {noun}.'),
     partial: {
       title: x('Part of this page did not load', 'Часть страницы не загрузилась', 'Daļa lapas netika ielādēta'),
+      missing: x('Did not load', 'Не загружено', 'Nav ielādēts'),
       text: x('{part} did not load. Everything else on this page is current.', 'Не загрузилось: {part}. Всё остальное на странице актуально.', 'Netika ielādēts: {part}. Viss pārējais šajā lapā ir aktuāls.'),
     },
     stale: {
@@ -77,8 +78,9 @@ export const standard = (locale: Locale) => {
       asked: x('Asked', 'Запрошено', 'Pieprasīts'),
     },
     error: {
-      title: x('Nothing was accepted', 'Ничего не принято', 'Nekas netika pieņemts'),
-      text: x('The request failed before anything changed.', 'Запрос не прошёл, и ничего не изменилось.', 'Pieprasījums neizdevās, un nekas nemainījās.'),
+      title: x('The request failed', 'Запрос не выполнен', 'Pieprasījums neizdevās'),
+      text: x('Nothing was accepted and nothing changed.', 'Ничего не принято, и ничего не изменилось.', 'Nekas netika pieņemts, un nekas nemainījās.'),
+      asked: x('Request', 'Запрос', 'Pieprasījums'),
       reason: x('Reason', 'Причина', 'Iemesls'),
       timeout: x('No answer in 10 seconds', 'Нет ответа за 10 секунд', 'Nav atbildes 10 sekunžu laikā'),
       trace: x('Trace ID', 'Идентификатор запроса', 'Pieprasījuma ID'),

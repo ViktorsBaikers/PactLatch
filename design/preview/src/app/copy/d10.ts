@@ -54,7 +54,6 @@ const words = (locale: Locale) => {
     revoked: x('Revoked', 'Отозван', 'Atsaukts'),
     none: x('None', 'Нет', 'Nav'),
     kept: x('Kept', 'Сохраняется', 'Saglabājas'),
-    confirmed: x('Confirmed', 'Подтверждён', 'Apstiprināts'),
     unknown: x('Unknown', 'Неизвестен', 'Nezināms'),
     domainOk: x('Domain confirmed', 'Домен подтверждён', 'Domēns apstiprināts'),
     unverified: x('2.1, not verified', '2.1, не проверена', '2.1, nav pārbaudīta'),
@@ -64,7 +63,7 @@ const words = (locale: Locale) => {
     keysOf: x('Instances and their keys', 'Экземпляры и их ключи', 'Eksemplāri un to atslēgas'),
     does: x('Books travel and drafts forum replies.', 'Бронирует поездки и готовит ответы на форуме.', 'Rezervē ceļojumus un sagatavo foruma atbildes.'),
     dnsTxt: x('DNS TXT record', 'Запись DNS TXT', 'DNS TXT ieraksts'),
-    wellKnown: x('File at a well-known address', 'Файл по известному адресу', 'Fails labi zināmā adresē'),
+    wellKnown: x('File at a well-known address', 'Файл по известному адресу', 'Fails adresē /.well-known/pactlatch-domain.txt'),
     proveDomain: x('Prove a domain', 'Подтвердить домен', 'Pierādīt domēnu'),
     backAtlas: x('Back to Atlas', 'Назад к Atlas', 'Atpakaļ pie Atlas'),
     no: { text: x('Never', 'Никогда', 'Nekad'), withheld: true } as Cell,
@@ -343,43 +342,71 @@ const pass: AppBuild = (state, locale) => {
   const source = x('Source', 'Источник', 'Avots');
   const given = x('Given', 'Передано', 'Nodots');
   const localName = x('Name for this service', 'Имя для этого сервиса', 'Vārds šim pakalpojumam');
-  // Every field one service is given, each with its purpose, its recipient, its source and how long the service keeps it.
+  // Every field one service is given: the value sent, then why it is asked, where it comes from and how long the service keeps it.
   const disclosed = (id: SiteId): Block[] => {
     const s = SITES[id];
-    const row = (what: Cell, why: string, from: string, kept = t.whileConnected): { cells: Cell[] } => ({ cells: [what, why, s.name, from, kept] });
+    const about = (why: string, from: string, kept = x('while the connection lasts', 'пока действует подключение', 'kamēr pastāv savienojums')): Cell[] => [
+      { text: '', note: `${purpose}: ${why}` },
+      { text: '', note: `${source}: ${from}` },
+      { text: '', note: `${x('Kept', 'Хранится', 'Glabā')}: ${kept}` },
+    ];
     return [
       { kind: 'head', text: x(`Disclosed to ${s.name}`, `Раскрыто сервису ${s.name}`, `Atklāts pakalpojumam ${s.name}`) },
       {
-        kind: 'table',
-        caption: x(`5 fields that ${s.name} receives`, `5 полей, которые получает ${s.name}`, `5 lauki, ko saņem ${s.name}`),
-        head: [field, purpose, recipient, source, x('Kept', 'Хранение', 'Glabāšana')],
+        kind: 'facts',
         rows: [
-          row(
-            { text: s.link, code: true, note: x('name for this service', 'имя для этого сервиса', 'vārds šim pakalpojumam') },
-            x('Recognise Atlas at its next sign-in', 'Узнавать Atlas при следующем входе', 'Atpazīt Atlas nākamajā pierakstīšanās reizē'),
-            x('Made by PactLatch for this service', 'Создано PactLatch для этого сервиса', 'PactLatch izveidots šim pakalpojumam'),
-          ),
-          row(
-            x('Owner confirmed', 'Владелец подтверждён', 'Īpašnieks apstiprināts'),
-            x('Know that a person answers for it', 'Знать, что за агента отвечает человек', 'Zināt, ka par aģentu atbild cilvēks'),
-            x('PactLatch check of the owner', 'Проверка владельца в PactLatch', 'PactLatch īpašnieka pārbaude'),
-          ),
-          row(
-            { text: agent.publisher, code: true, note: x('publisher, domain confirmed', 'издатель, домен подтверждён', 'izdevējs, domēns apstiprināts') },
-            x('Show who built the agent', 'Показать, кто собрал агента', 'Parādīt, kas izveidoja aģentu'),
-            x('Domain proof of the publisher', 'Подтверждение домена издателя', 'Izdevēja domēna pierādījums'),
-          ),
-          row(
-            x('Version 2.1, not verified', 'Версия 2.1, не проверена', 'Versija 2.1, nav pārbaudīta'),
-            x('Apply its rules for this build', 'Применять свои правила к этой сборке', 'Piemērot savus noteikumus šim būvējumam'),
-            x('Declared by you', 'Заявлено вами', 'Jūsu deklarēts'),
-          ),
-          row(
-            { text: x('Granted rights', 'Выданные права', 'Piešķirtās tiesības'), note: t.rightsOf(id) },
-            x('Allow only these actions', 'Разрешать только эти действия', 'Atļaut tikai šīs darbības'),
-            x('Your consent', 'Ваше согласие', 'Jūsu piekrišana'),
-            x('Until you revoke', 'Пока вы не отзовёте', 'Līdz atsaucat'),
-          ),
+          [
+            localName,
+            [
+              { text: s.link, code: true },
+              ...about(
+                x('to recognise Atlas at its next sign-in', 'узнавать Atlas при следующем входе', 'atpazīt Atlas nākamajā pierakstīšanās reizē'),
+                x('made by PactLatch for this service', 'создано PactLatch для этого сервиса', 'PactLatch izveidots šim pakalpojumam'),
+              ),
+            ],
+          ],
+          [
+            t.cols.owner,
+            [
+              { text: x('Owner confirmed', 'Владелец подтверждён', 'Īpašnieks apstiprināts'), tone: 'held' },
+              ...about(
+                x('to know that a person answers for the agent', 'знать, что за агента отвечает человек', 'zināt, ka par aģentu atbild cilvēks'),
+                x('the PactLatch check of the owner', 'проверка владельца в PactLatch', 'PactLatch īpašnieka pārbaude'),
+              ),
+            ],
+          ],
+          [
+            t.cols.publisher,
+            [
+              { text: agent.publisher, code: true },
+              { text: t.domainOk, tone: 'held' },
+              ...about(
+                x('to show who built the agent', 'показать, кто собрал агента', 'parādīt, kas izveidoja aģentu'),
+                x('the domain proof of the publisher', 'подтверждение домена издателя', 'izdevēja domēna pierādījums'),
+              ),
+            ],
+          ],
+          [
+            t.cols.version,
+            [
+              { text: t.unverified, tone: 'open' },
+              ...about(
+                x('to apply its rules for this build', 'применять свои правила к этой сборке', 'piemērot savus noteikumus šim būvējumam'),
+                x('declared by you', 'заявлено вами', 'jūsu deklarēts'),
+              ),
+            ],
+          ],
+          [
+            x('Granted rights', 'Выданные права', 'Piešķirtās tiesības'),
+            [
+              t.rightsOf(id),
+              ...about(
+                x('to allow only these actions', 'разрешать только эти действия', 'atļaut tikai šīs darbības'),
+                x('your consent', 'ваше согласие', 'jūsu piekrišana'),
+                x('until you revoke', 'пока вы не отзовёте', 'līdz atsaucat'),
+              ),
+            ],
+          ],
         ],
       },
     ];
@@ -415,14 +442,14 @@ const pass: AppBuild = (state, locale) => {
       bare: true,
       lead: x('Read as the owner, the passport lists everything about Atlas.', 'Владелец видит в паспорте всё об Atlas.', 'Īpašnieks pasē redz visu par Atlas.'),
       blocks: [{ kind: 'passport', view: 'owner' }],
-      acts: { 'what-the-site-sees': sees('forum') },
+      acts: { 'what-the-site-sees': { text: sees('forum'), kind: 'quiet' } },
     }),
     'recipient-forum': () => ({
       title: sees('forum'),
       crumb,
       bare: true,
       blocks: [{ kind: 'passport', view: 'forum' }],
-      acts: { switch: sees('hotel'), back },
+      acts: { switch: { text: sees('hotel'), kind: 'quiet' }, back },
     }),
     'recipient-hotel': () => ({
       title: sees('hotel'),
@@ -565,15 +592,30 @@ const instances: AppBuild = (state, locale, w) => {
   const active: Cell = { text: t.active, tone: 'lit' };
   const paused: Cell = { text: t.paused, tone: 'open' };
   const by: Cell = { text: d.now, note: PEOPLE.owner };
-  const table = (laptop: Cell, server: Cell): Block => ({
-    kind: 'table',
-    caption: x('2 instances', '2 экземпляра', '2 eksemplāri'),
-    head: [t.cols.instance, t.cols.state, t.cols.key, t.cols.rights, x('Last sign-in', 'Последний вход', 'Pēdējā pierakstīšanās')],
-    rows: [
-      { cells: [t.laptop, laptop, { text: KEY.laptop, code: true }, { text: x('3 services', '3 сервиса', '3 pakalpojumi'), note: SITE_IDS.map((id) => SITES[id].name).join(', ') }, d.now] },
-      { cells: [t.server, server, { text: KEY.server, code: true }, { text: x('1 service', '1 сервис', '1 pakalpojums'), note: SITES.forum.name }, d.yesterday] },
-    ],
-  });
+  // The paused Server has no action of its own in the inventory: its row says how it comes back.
+  const held: Cell = {
+    text: t.paused,
+    tone: 'open',
+    note: x('restored only from this state, by the owner, with the same key', 'восстанавливает владелец, только из этого состояния, с тем же ключом', 'atjauno īpašnieks, tikai no šī stāvokļa, ar to pašu atslēgu'),
+  };
+  // links: the list itself, where each action stands in the row of its own instance.
+  const table = (laptop: Cell, server: Cell, links = false): Block => {
+    const acts: Cell[][] = links
+      ? [
+          [{ text: x('Rotate the key', 'Сменить ключ', 'Mainīt atslēgu'), href: w.to('rotate') }, { text: x('Pause', 'Приостановить', 'Apturēt'), href: w.to('suspend') }],
+          [x('Not planned', 'Не запланирована', 'Nav plānota'), { text: x('Revoke', 'Отозвать', 'Atsaukt'), href: w.to('revoke') }],
+        ]
+      : [[], []];
+    return {
+      kind: 'table',
+      caption: x('2 instances', '2 экземпляра', '2 eksemplāri'),
+      head: [t.cols.instance, t.cols.state, t.cols.key, ...(links ? [x('Key rotation', 'Смена ключа', 'Atslēgas maiņa'), x('Action', 'Действие', 'Darbība')] : [])],
+      rows: [
+        { cells: [{ text: t.laptop, note: x('rights at all 3 services', 'права во всех 3 сервисах', 'tiesības visos 3 pakalpojumos') }, laptop, { text: KEY.laptop, code: true }, ...acts[0]] },
+        { cells: [{ text: t.server, note: x('rights at Quay Forum only', 'права только на Quay Forum', 'tiesības tikai Quay Forum') }, server, { text: KEY.server, code: true }, ...acts[1]] },
+      ],
+    };
+  };
   const listed = {
     title,
     crumb,
@@ -582,7 +624,7 @@ const instances: AppBuild = (state, locale, w) => {
       'Atlas работает на двух установках. У каждой свой ключ, своё состояние и свои права, и ни одна ничего не наследует от другой.',
       'Atlas darbojas divās instalācijās. Katrai ir sava atslēga, stāvoklis un tiesības, un neviena neko nemanto no otras.',
     ),
-    blocks: [table(active, paused)],
+    blocks: [table(active, held)],
   };
   const toList: Link[] = [{ text: x('Back to instances', 'К экземплярам', 'Atpakaļ pie eksemplāriem'), href: w.state('list'), kind: 'quiet' }];
   const keys = (old: Cell, last: string, until: string, since: string): Block => ({
@@ -597,12 +639,8 @@ const instances: AppBuild = (state, locale, w) => {
   const states: Record<string, () => AppSpec> = {
     list: () => ({
       ...listed,
-      acts: {
-        rotate: { text: x('Rotate Laptop key', 'Сменить ключ ноутбука', 'Mainīt klēpjdatora atslēgu'), kind: 'quiet' },
-        suspend: { text: x('Pause Laptop', 'Приостановить ноутбук', 'Apturēt klēpjdatoru'), kind: 'quiet' },
-        revoke: { text: x('Revoke Server', 'Отозвать сервер', 'Atsaukt serveri'), kind: 'ink' },
-      },
-      extra: [{ text: x('Every key is lost', 'Потеряны все ключи', 'Zaudētas visas atslēgas'), href: w.state('keys-lost') }],
+      blocks: [table(active, held, true)],
+      extra: [{ text: x('Every key is lost', 'Потеряны все ключи', 'Zaudētas visas atslēgas'), href: w.state('keys-lost'), kind: 'quiet' }],
     }),
     rotate: () => ({
       title: x('Rotate the key of Laptop', 'Смена ключа ноутбука', 'Klēpjdatora atslēgas maiņa'),
@@ -680,7 +718,7 @@ const instances: AppBuild = (state, locale, w) => {
         'Klēpjdators nevar pierakstīties un darboties. To var atjaunot tikai no šī stāvokļa, ar to pašu atslēgu.',
       ),
       blocks: [
-        table(paused, paused),
+        table(paused, held),
         {
           kind: 'facts',
           rows: [
@@ -777,7 +815,7 @@ const versions: AppBuild = (state, locale, w) => {
   const declared = x('Declared', 'Заявлена', 'Deklarēta');
   const basis = x('Basis', 'Основание', 'Pamats');
   const origin = x('Origin', 'Происхождение', 'Izcelsme');
-  const bySource: Cell = { text: x('Confirmed by the source', 'Подтверждена источником', 'Avota apstiprināta'), tone: 'held' };
+  const bySource: Cell = { text: x('Confirmed', 'Подтверждена', 'Apstiprināta'), tone: 'held', note: x('by the source', 'источником', 'apstiprināja avots') };
   const toHistory: Link[] = [{ text: x('Back to versions', 'К версиям', 'Atpakaļ pie versijām'), href: w.state('history'), kind: 'quiet' }];
   const states: Record<string, () => AppSpec> = {
     history: () => ({
@@ -799,7 +837,7 @@ const versions: AppBuild = (state, locale, w) => {
                 { text: '2.1', href: w.to('open') },
                 { text: dec14, note: PEOPLE.owner },
                 x('New build installed', 'Установлена новая сборка', 'Uzstādīts jauns būvējums'),
-                { text: x('Declared by the owner', 'Заявлена владельцем', 'Īpašnieka deklarēta'), tone: 'open' },
+                { text: declared, tone: 'open', note: x('by the owner', 'владельцем', 'deklarēja īpašnieks') },
                 { text: x('In use', 'Используется', 'Tiek lietota'), tone: 'lit' },
               ],
             },
@@ -834,8 +872,8 @@ const versions: AppBuild = (state, locale, w) => {
         'Izdevēja domēns ir apstiprināts. Būvējums 2.1 nav: pagaidām tikai jūs esat paziņojis, ka tas nāk no šī izdevēja.',
       ),
       marks: [
-        [x('Publisher domain', 'Домен издателя', 'Izdevēja domēns'), { text: t.confirmed, tone: 'held' }],
-        [x('Version 2.1', 'Версия 2.1', 'Versija 2.1'), { text: x('Not confirmed by the source', 'Не подтверждена источником', 'Avots nav apstiprinājis'), tone: 'open' }],
+        [t.cols.publisher, { text: t.domainOk, tone: 'held' }],
+        [t.cols.version, { text: t.unverified, tone: 'open' }],
       ],
       blocks: [
         {
@@ -866,7 +904,7 @@ const versions: AppBuild = (state, locale, w) => {
           items: [
             { name: x('Read threads', 'Читать темы', 'Lasīt tēmas'), said: x('In force', 'Действует', 'Spēkā') },
             { name: x('Write drafts', 'Писать черновики', 'Rakstīt melnrakstus'), said: x('In force', 'Действует', 'Spēkā') },
-            { name: x('Publish posts', 'Публиковать записи', 'Publicēt ierakstus'), said: x('Asked, not given', 'Запрошено, не выдано', 'Prasīts, nav piešķirts'), refused: true },
+            { name: x('Publish posts', 'Публиковать записи', 'Publicēt ierakstus'), said: x('Asked, not decided yet', 'Запрошено, решения ещё нет', 'Prasīts, lēmuma vēl nav') },
           ],
         },
         {
@@ -1020,7 +1058,7 @@ const transfer: AppBuild = (state, locale, w) => {
       frame: { user: taker },
       lead: x(
         `This is the cabinet of ${taker}. Nothing is yours until you accept, and opening this page accepted nothing.`,
-        `Это кабинет ${taker}. Пока вы не приняли предложение, вам ничего не принадлежит, и открытие страницы ничего не приняло.`,
+        `Это кабинет ${taker}. Вы открыли страницу, но ещё ничего не приняли: до вашего решения Atlas вам не принадлежит.`,
         `Šis ir ${taker} kabinets. Kamēr neesat pieņēmis, jums nekas nepieder, un šīs lapas atvēršana neko nepieņēma.`,
       ),
       blocks: [
@@ -1163,10 +1201,17 @@ const publishers: AppBuild = (state, locale, w) => {
         {
           kind: 'table',
           caption: x('2 publishers of your agents', '2 издателя ваших агентов', '2 jūsu aģentu izdevēji'),
-          head: [t.cols.publisher, t.cols.proof, t.cols.agent, x('Owner of the agent', 'Владелец агента', 'Aģenta īpašnieks'), x('Last check', 'Последняя проверка', 'Pēdējā pārbaude')],
+          head: [t.cols.publisher, t.cols.proof, t.cols.agent, x('Last check', 'Последняя проверка', 'Pēdējā pārbaude')],
           rows: [
-            { cells: [{ text: domain, href: w.state('verified') }, { text: t.confirmed, tone: 'held' }, agent.name, PEOPLE.owner, d.yesterday] },
-            { cells: [{ text: t.unknown, href: w.state('unknown') }, { text: x('No domain declared', 'Домен не заявлен', 'Domēns nav deklarēts'), tone: 'open' }, 'Courier', ORG.name, x('Never run', 'Не проводилась', 'Nav veikta')] },
+            { cells: [{ text: domain, href: w.state('verified') }, { text: t.domainOk, tone: 'held' }, { text: agent.name, note: x(`owner: ${PEOPLE.owner}`, `владелец: ${PEOPLE.owner}`, `īpašnieks: ${PEOPLE.owner}`) }, d.yesterday] },
+            {
+              cells: [
+                { text: t.unknown, href: w.state('unknown') },
+                { text: x('Not proved', 'Не подтверждён', 'Nav pierādīts'), tone: 'open', note: x('no domain declared', 'домен не заявлен', 'domēns nav deklarēts') },
+                { text: 'Courier', note: x(`owner: ${ORG.name}`, `владелец: ${ORG.name}`, `īpašnieks: ${ORG.name}`) },
+                x('Never run', 'Не проводилась', 'Nav veikta'),
+              ],
+            },
           ],
         },
       ],
@@ -1233,9 +1278,9 @@ const publishers: AppBuild = (state, locale, w) => {
         'DNS ieraksts sakrita. Tas pierāda domēna pārvaldību un neko vairāk: ne lietotāja pilnvaras, ne kādu versiju.',
       ),
       marks: [
-        [x('Domain', 'Домен', 'Domēns'), { text: t.confirmed, tone: 'held' }],
+        [t.cols.publisher, { text: t.domainOk, tone: 'held' }],
         [x('Authority of a user', 'Полномочия пользователя', 'Lietotāja pilnvaras'), { text: x('Not shown by this', 'Этим не подтверждаются', 'Ar šo netiek apliecinātas'), tone: 'open' }],
-        [x('Version 2.1', 'Версия 2.1', 'Versija 2.1'), { text: x('Not verified', 'Не проверена', 'Nav pārbaudīta'), tone: 'open' }],
+        [t.cols.version, { text: t.unverified, tone: 'open' }],
       ],
       blocks: [
         {
@@ -1477,11 +1522,11 @@ const publicCard: AppBuild = (state, locale, w) => {
 };
 
 export const d10: Record<string, Entry> = {
-  'D10-AGENT': { build: agentCard, frame: 'console', nav: 'agents', base: 'overview', noun: ['the agent', 'агент', 'aģents'], part: ['The list of connections', 'список подключений', 'savienojumu saraksts'] },
-  'D10-PASSPORT': { build: pass, frame: 'console', nav: 'agents', base: 'owner-view', noun: ['the passport', 'паспорт', 'pase'], part: ['The list of connections', 'список подключений', 'savienojumu saraksts'] },
+  'D10-AGENT': { build: agentCard, frame: 'console', nav: 'agents', base: 'overview', noun: ['the agent', 'агент', 'aģents'], part: ['The last activity at each service', 'последняя активность в каждом сервисе', 'pēdējā darbība katrā pakalpojumā'] },
+  'D10-PASSPORT': { build: pass, frame: 'console', nav: 'agents', base: 'owner-view', noun: ['the passport', 'паспорт', 'pase'], part: ['The time of the last presentation', 'время последнего предъявления', 'pēdējās uzrādīšanas laiks'] },
   'D10-INSTANCES': { build: instances, frame: 'console', nav: 'agents', base: 'list', noun: ['the instances', 'экземпляры', 'eksemplāri'], part: ['The last sign-in of each instance', 'последний вход каждого экземпляра', 'katra eksemplāra pēdējā pierakstīšanās'] },
-  'D10-VERSIONS': { build: versions, frame: 'console', nav: 'agents', base: 'history', noun: ['the versions', 'версии', 'versijas'], part: ['The confirmation by the source', 'подтверждение источником', 'avota apstiprinājums'] },
-  'D10-TRANSFER': { build: transfer, frame: 'console', nav: 'agents', base: 'start', noun: ['the transfer', 'передача', 'nodošana'], part: ['The transfer', 'передача', 'nodošana'] },
-  'D10-PUBLISHERS': { build: publishers, frame: 'console', nav: 'publishers', base: 'list', noun: ['the publishers', 'издатели', 'izdevēji'], part: ['The last domain check', 'последняя проверка домена', 'pēdējā domēna pārbaude'] },
-  'D10-CARD': { build: publicCard, frame: 'console', nav: 'agents', base: 'off', noun: ['the public card', 'публичная карточка', 'publiskā kartīte'], part: ['The public card', 'публичная карточка', 'publiskā kartīte'] },
+  'D10-VERSIONS': { build: versions, frame: 'console', nav: 'agents', base: 'history', noun: ['the versions', 'версии', 'versijas'], part: ['The checksum of each build', 'контрольная сумма каждой сборки', 'katra būvējuma kontrolsumma'] },
+  'D10-TRANSFER': { build: transfer, frame: 'console', nav: 'agents', base: 'start', noun: ['the transfer', 'передача', 'nodošana'], part: ['The earlier transfer offers', 'прежние предложения передачи', 'iepriekšējie nodošanas piedāvājumi'] },
+  'D10-PUBLISHERS': { build: publishers, frame: 'console', nav: 'publishers', base: 'list', noun: ['the publishers', 'издатели', 'izdevēji'], part: ['The number of versions of each publisher', 'число версий каждого издателя', 'katra izdevēja versiju skaits'] },
+  'D10-CARD': { build: publicCard, frame: 'console', nav: 'agents', base: 'off', noun: ['the public card', 'публичная карточка', 'publiskā kartīte'], part: ['The history of the card', 'история карточки', 'kartītes vēsture'] },
 };

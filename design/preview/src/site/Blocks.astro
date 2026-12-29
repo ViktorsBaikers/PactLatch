@@ -308,14 +308,19 @@ const { blocks, id, locale = 'en' } = Astro.props;
       );
     if (b.kind === 'rights')
       return (
-        <ul class="rights" aria-label={b.label}>
-          {b.items.map((item) => (
-            <li data-refused={item.refused ? '' : undefined}>
-              <span class="rights__name">{item.name}</span>
-              <span>{item.said}</span>
-            </li>
-          ))}
-        </ul>
+        <section class="granted" aria-labelledby={`${id}-rights-${n}`}>
+          <h2 class="work__h" id={`${id}-rights-${n}`}>
+            {b.label}
+          </h2>
+          <ul class="rights">
+            {b.items.map((item) => (
+              <li data-refused={item.refused ? '' : undefined}>
+                <span class="rights__name">{item.name}</span>
+                <span>{item.said}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
       );
     if (b.kind === 'pairs')
       return (
@@ -376,6 +381,7 @@ const { blocks, id, locale = 'en' } = Astro.props;
             </>
           ) : (
             <>
+              <p class="pl-embed__by">PactLatch</p>
               {b.buttons.map((button) => (
                 <a class="btn" href={button.href}>
                   <Mark />

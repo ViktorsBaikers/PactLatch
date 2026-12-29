@@ -171,15 +171,17 @@ const items = Object.keys(NAV) as NavId[];
 }
 <footer class="foot appfoot">
   <div class="container foot__in">
-    <ul>
-      {
-        (['privacy', 'terms', 'support', 'status'] as const).map((id) => (
-          <li>
-            <a href={to(locale, PAGES[id].pair)}>{c.foot[id]}</a>
-          </li>
-        ))
-      }
-    </ul>
+    {
+      kind !== 'host' && (
+        <ul>
+          {(['privacy', 'terms', 'support', 'status'] as const).map((id) => (
+            <li>
+              <a href={to(locale, PAGES[id].pair)}>{c.foot[id]}</a>
+            </li>
+          ))}
+        </ul>
+      )
+    }
     <button class="mast__theme" type="button" data-theme-toggle aria-pressed="false" aria-label={c.themeLabel}>{c.theme}</button>
     <p class="foot__legal">{c.legal}</p>
   </div>

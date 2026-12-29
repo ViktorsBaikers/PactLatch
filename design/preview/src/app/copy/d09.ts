@@ -18,7 +18,7 @@ const words = (locale: Locale) => {
     server: x('Server', 'Сервер', 'Serveris'),
     test: x('Test environment', 'Тестовая среда', 'Testa vide'),
     live: x('Live environment', 'Боевая среда', 'Darba vide'),
-    verified: x('Verified', 'Подтверждён', 'Apstiprināts'),
+    verified: x('Domain confirmed', 'Домен подтверждён', 'Domēns apstiprināts'),
     unknown: x('Unknown', 'Неизвестен', 'Nezināms'),
     none: x('None', 'Нет', 'Nav'),
     open: x('Open Atlas', 'Открыть Atlas', 'Atvērt Atlas'),
@@ -143,6 +143,7 @@ const register: AppBuild = (state, locale, w) => {
           kind: 'form',
           action: w.to('next'),
           submit: next,
+          cancel: { text: x('Cancel', 'Отменить', 'Atcelt'), href: at(locale, 'D09-AGENTS/list'), kind: 'quiet' },
           fields: [
             {
               name: 'owner',
@@ -165,6 +166,7 @@ const register: AppBuild = (state, locale, w) => {
           kind: 'form',
           action: w.to('next'),
           submit: next,
+          cancel: { text: x('Cancel', 'Отменить', 'Atcelt'), href: at(locale, 'D09-AGENTS/list'), kind: 'quiet' },
           fields: [
             { name: 'name', label: x('Display name', 'Отображаемое имя', 'Rādāmais nosaukums'), value: agent.name, required: true },
             { name: 'purpose', label: x('What it does', 'Что он делает', 'Ko tas dara'), value: t.purpose, area: true, required: true },
@@ -283,7 +285,7 @@ const register: AppBuild = (state, locale, w) => {
             [t.cols.agent, agent.name],
             [x('Instance', 'Экземпляр', 'Eksemplārs'), [t.laptop, { text: KEY.laptop, code: true }, { text: x('Key proved', 'Ключ подтверждён', 'Atslēga pierādīta'), tone: 'held' }]],
             [t.cols.publisher, [agent.publisher, { text: t.verified, tone: 'held' }]],
-            [x('Build', 'Сборка', 'Būvējums'), agent.version],
+            [x('Version', 'Версия', 'Versija'), [agent.version, { text: x('Not verified', 'Не проверена', 'Nav pārbaudīta'), tone: 'open' }]],
             [x('Access to services', 'Доступ к сервисам', 'Piekļuve pakalpojumiem'), t.none],
           ],
         },
@@ -305,7 +307,7 @@ const register: AppBuild = (state, locale, w) => {
       marks: [
         [x('Ownership', 'Владение', 'Īpašumtiesības'), { text: x('Confirmed by you', 'Подтверждено вами', 'Jūsu apstiprinātas'), tone: 'held' }],
         [x('Instance', 'Экземпляр', 'Eksemplārs'), { text: x('Laptop, active', 'Ноутбук, активен', 'Klēpjdators, aktīvs'), tone: 'lit' }],
-        [t.cols.publisher, { text: x('Verified for version 2.1', 'Подтверждён для версии 2.1', 'Apstiprināts versijai 2.1'), tone: 'held' }],
+        [t.cols.publisher, { text: t.verified, tone: 'held' }],
         [t.cols.connections, { text: t.none, tone: 'open' }],
       ],
       blocks: [],
@@ -417,12 +419,12 @@ const claim: AppBuild = (state, locale) => {
           alt: x('Give the owner this address and this code. No QR code is needed.', 'Передайте владельцу этот адрес и этот код. QR-код не нужен.', 'Nododiet īpašniekam šo adresi un šo kodu. QR kods nav vajadzīgs.'),
           copy: t.copy,
         },
-        { kind: 'facts', rows: [[x('Status', 'Статус', 'Statuss'), { text: x('Waiting for the owner', 'Ждёт владельца', 'Gaida īpašnieku'), tone: 'open' }]] },
+        { kind: 'facts', rows: [[x('State', 'Состояние', 'Stāvoklis'), { text: x('Waiting for the owner', 'Ждёт владельца', 'Gaida īpašnieku'), tone: 'open' }]] },
       ],
       acts: { cancel: { text: x('Cancel the request', 'Отменить заявку', 'Atcelt pieteikumu'), kind: 'quiet' } },
     }),
     review: () => ({
-      title: x('An installation asks to be yours', 'Установка просит стать вашей', 'Instalācija lūdz kļūt par jūsu'),
+      title: x('An installation says it is yours', 'Установка называет вас владельцем', 'Instalācija jūs sauc par īpašnieku'),
       lead: x('You opened this with a one-time code. Confirm only if you started this installation yourself.', 'Вы открыли это по одноразовому коду. Подтверждайте, только если сами запустили эту установку.', 'Jūs to atvērāt ar vienreizēju kodu. Apstipriniet tikai tad, ja pats palaidāt šo instalāciju.'),
       blocks: [
         {
@@ -440,7 +442,7 @@ const claim: AppBuild = (state, locale) => {
       acts: {
         claim: {
           text: x('This is mine', 'Это моя установка', 'Tā ir mana'),
-          says: x('Atlas is registered to you, exactly as the wizard would register it. No service gets access.', 'Atlas регистрируется на вас так же, как это сделал бы мастер. Доступа не получает ни один сервис.', 'Atlas tiek reģistrēts uz jums tāpat, kā to darītu vednis. Neviens pakalpojums neiegūst piekļuvi.'),
+          says: x('Atlas is registered to you, the same way as through the wizard. No service gets access.', 'Atlas регистрируется на вас так же, как при регистрации через мастер. Доступа не получает ни один сервис.', 'Atlas tiek reģistrēts uz jums tāpat kā ar vedni. Neviens pakalpojums neiegūst piekļuvi.'),
         },
         decline: {
           text: x('Not mine', 'Не моя', 'Nav mana'),
@@ -616,6 +618,7 @@ const recovery: AppBuild = (state, locale, w) => {
           kind: 'form',
           action: w.to('submit'),
           submit: x('Send the request', 'Отправить заявку', 'Nosūtīt pieteikumu'),
+          cancel: { text: x('Cancel', 'Отменить', 'Atcelt'), href: at(locale, 'D10-AGENT/overview'), kind: 'quiet' },
           fields: [
             {
               name: 'lost',
@@ -639,7 +642,7 @@ const recovery: AppBuild = (state, locale, w) => {
         {
           kind: 'facts',
           rows: [
-            [x('Status', 'Статус', 'Statuss'), { text: x('Waiting for proof of ownership', 'Ждёт подтверждения владения', 'Gaida īpašumtiesību pierādījumu'), tone: 'open' }],
+            [x('State', 'Состояние', 'Stāvoklis'), { text: x('Waiting for proof of ownership', 'Ждёт подтверждения владения', 'Gaida īpašumtiesību pierādījumu'), tone: 'open' }],
             [x('Next step', 'Следующий шаг', 'Nākamais solis'), x('Enter the recovery code on a device where you are signed in.', 'Введите код восстановления на устройстве, где вы вошли.', 'Ievadiet atkopšanas kodu ierīcē, kurā esat pierakstījies.')],
             [x('Deadline', 'Срок', 'Termiņš'), d.until],
             [x('Lost', 'Потеряно', 'Zaudēts'), x('One installation: Server', 'Одна установка: Сервер', 'Viena instalācija: Serveris')],
@@ -690,9 +693,9 @@ const recovery: AppBuild = (state, locale, w) => {
 };
 
 export const d09: Record<string, Entry> = {
-  'D09-AGENTS': { build: agents, frame: 'console', nav: 'agents', base: 'list', noun: ['your agents', 'ваши агенты', 'jūsu aģenti'], part: ['The number of connections', 'число подключений', 'savienojumu skaits'] },
-  'D09-NEW': { build: register, frame: 'console', nav: 'agents', base: 'details', noun: ['the registration', 'регистрация', 'reģistrācija'], part: ['The publisher check', 'проверка издателя', 'izdevēja pārbaude'] },
-  'D09-CLAIM': { build: claim, frame: 'console', nav: 'agents', base: 'review', noun: ['the request', 'заявка', 'pieteikums'], part: ['The publisher check', 'проверка издателя', 'izdevēja pārbaude'] },
+  'D09-AGENTS': { build: agents, frame: 'console', nav: 'agents', base: 'list', noun: ['your agents', 'ваши агенты', 'jūsu aģenti'], part: ['The last activity of each agent', 'последняя активность каждого агента', 'katra aģenta pēdējā darbība'] },
+  'D09-NEW': { build: register, frame: 'console', nav: 'agents', base: 'details', noun: ['the registration', 'регистрация', 'reģistrācija'], part: ['The list of known publishers', 'список известных издателей', 'zināmo izdevēju saraksts'] },
+  'D09-CLAIM': { build: claim, frame: 'console', nav: 'agents', base: 'review', noun: ['the request', 'заявка', 'pieteikums'], part: ['The history of this request', 'история этой заявки', 'šī pieteikuma vēsture'] },
   'D09-IMPORT': { build: bulk, frame: 'console', nav: 'agents', base: 'upload', noun: ['the import', 'импорт', 'imports'], part: ['The publisher checks', 'проверки издателей', 'izdevēju pārbaudes'] },
   'D09-RECOVERY': { build: recovery, frame: 'console', nav: 'agents', base: 'start', noun: ['the recovery request', 'заявка на восстановление', 'atkopšanas pieteikums'], part: ['The list of instances', 'список экземпляров', 'eksemplāru saraksts'] },
 };

@@ -130,7 +130,7 @@ const lv: Shell = {
   close: 'Aizvērt',
   language: 'Valoda',
   theme: 'Tumšs',
-  themeLabel: 'Tumšais motīvs',
+  themeLabel: 'Tumšs motīvs',
   github: 'GitHub',
   allPages: 'Visas lapas',
   docsNav: 'Dokumentācija',

@@ -72,7 +72,7 @@ const fill = (text: string, tokens: Record<string, string | number>) => text.rep
       <a class="mast__tool" href="#search" data-open="search"><Icon name="search" /><span>{c.search}</span></a>
       <a class="mast__tool" href="#menu" data-open="menu"><Icon name="menu" /><span>{c.menu}</span></a>
       <details class="pick" open={open === 'language'}>
-        <summary aria-label={`${c.language}: ${LANGUAGES[locale]}`}>{locale.toUpperCase()}<Icon name="chevron" /></summary>
+        <summary><span class="visually-hidden">{c.language}: </span>{locale.toUpperCase()}<Icon name="chevron" /></summary>
         <ul>
           {
             LOCALES.map((each) => (

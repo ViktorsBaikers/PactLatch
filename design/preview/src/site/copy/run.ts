@@ -131,7 +131,7 @@ export const status: Build = (state, locale) => {
   const head = { title: t.title, lead: t.leads[s] };
   if (state === 'empty') return { ...head, acts: [self], sections: [facts('will', t.will)] };
   if (state === 'error') return { ...head, acts: [again, self], more: [{ kind: 'notice', alert: true, text: t.errorNote }], sections: [] };
-  if (state === 'loading') return { ...head, acts: [self], sections: [{ id: 'checks', title: t.checks, blocks: [{ kind: 'busy', text: t.busy, rows: 4 }] }] };
+  if (state === 'loading') return { ...head, acts: [self], sections: [{ id: 'checks', title: t.checks, blocks: [{ kind: 'busy', text: t.busy, rows: 6 }] }] };
   const failing = state === 'degraded' || state === 'incident';
   const result = (n: number): Cell => (n === 3 && failing ? { text: t.fail, tone: 'alert' } : n === 3 && state === 'partial' ? { text: t.unknown, tone: 'open' } : state === 'stale' || state === 'offline' ? { text: t.old, tone: 'over' } : { text: t.pass, tone: 'held' });
   const table: Section = { id: 'checks', title: t.checks, blocks: [{ kind: 'table', caption: t.caption, head: t.head, rows: t.names.map((name, n) => ({ cells: [name, result(n), n === 3 && state === 'partial' ? '' : state === 'stale' ? t.late : t.at] })) }, { kind: 'text', text: t.sim, sim: true }] };

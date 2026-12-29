@@ -6,6 +6,7 @@ const en = {
   title: 'Playground',
   lead: 'Change one thing about a fictional deal and see what PactLatch decides.',
   sim: 'Simulation. Every name and amount is fictional, and no request leaves this device.',
+  simShort: 'Simulation. Nothing is sent or charged.',
   scenario: 'Scenario',
   scenarios: { flight: 'Flight', hotel: 'Hotel', order: 'Order', publication: 'Publication' },
   about: {
@@ -31,7 +32,7 @@ const en = {
     retried: 'Done. {n} copies of the request got the same result, and there is still one effect.',
     ackLost: 'Done. The delivery confirmation is pending.',
     recovered: 'Delivery recovered. Still one effect, and a second recovery pass finds nothing to send.',
-    review: 'Review. The terms changed after approval, so nothing was done and nothing was charged.',
+    review: 'Review. The terms changed after approval: nothing was done or charged.',
     sold_out: 'Sold out. The stock is known to be zero, so nothing was ordered.',
     hold: 'On hold. A required fact is missing, so the outcome is unknown. The known difference is still listed.',
   },
@@ -78,6 +79,7 @@ const ru: Play = {
   title: 'Симулятор',
   lead: 'Измените одно условие вымышленной сделки и посмотрите, что решит PactLatch.',
   sim: 'Симуляция. Все имена и суммы вымышлены, ни один запрос не покидает это устройство.',
+  simShort: 'Симуляция. Ничего не отправляется и не списывается.',
   scenario: 'Сценарий',
   scenarios: { flight: 'Перелёт', hotel: 'Отель', order: 'Заказ', publication: 'Публикация' },
   about: {
@@ -149,6 +151,7 @@ const lv: Play = {
   title: 'Simulators',
   lead: 'Mainiet vienu izdomāta darījuma nosacījumu un skatiet, ko izlemj PactLatch.',
   sim: 'Simulācija. Visi vārdi un summas ir izdomāti, un neviens pieprasījums nepamet šo ierīci.',
+  simShort: 'Simulācija. Nekas netiek sūtīts vai iekasēts.',
   scenario: 'Scenārijs',
   scenarios: { flight: 'Lidojums', hotel: 'Viesnīca', order: 'Pasūtījums', publication: 'Publikācija' },
   about: {

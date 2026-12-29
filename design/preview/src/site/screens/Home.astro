@@ -57,13 +57,13 @@ const catalogue = integrations('all', locale).sections[0].blocks.flatMap((block)
       <div class="way">
         <Seal id="seal-whole" bands={bands} from="seal" />
         <h3>{c.ways.owner.title}</h3>
-        <p>{c.ways.owner.body}</p>
+        <p>{h.ways.owner}</p>
         <a class="btn--text" href={passport(locale)}>{c.hero.register}</a>
       </div>
       <div class="way">
         <Seal id="seal-one" bands={bands} from="seal" view="forum" />
         <h3>{c.ways.site.title}</h3>
-        <p>{c.ways.site.body}</p>
+        <p>{h.ways.site}</p>
         <a class="btn--text" href={signin}>{c.hero.signin}</a>
       </div>
     </div>

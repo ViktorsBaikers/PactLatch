@@ -1,9 +1,9 @@
 // The receipt on the home page: one switch raises the flight's fee after approval, and the same engine as the playground answers.
 import { useState } from 'react';
-import { money, type Locale } from '../../system/shared/fixture';
-import { TONES, play, sentence, shown } from '../copy/play';
+import type { Locale } from '../../system/shared/fixture';
+import { play, sentence, shown } from '../copy/play';
 import { START, simulate } from '../engine';
-import { Latch, Status } from './Status';
+import { Latch } from './Status';
 
 export default function Receipt({ locale, change: first, more, href }: { locale: Locale; change: boolean; more: string; href: string }) {
   const c = play(locale);
@@ -37,34 +37,12 @@ export default function Receipt({ locale, change: first, more, href }: { locale:
           ))}
         </tbody>
       </table>
-      <dl className="axes">
-        <div>
-          <dt>{c.axes.state}</dt>
-          <dd>
-            <Status tone={TONES[o.state]}>{c.states[o.state]}</Status>
-          </dd>
-        </div>
-        <div>
-          <dt>{c.axes.verification}</dt>
-          <dd>
-            <Status tone={TONES[o.verification]}>{c.states[o.verification]}</Status>
-          </dd>
-        </div>
-        <div>
-          <dt>{c.axes.effects}</dt>
-          <dd className="num">{o.effects}</dd>
-        </div>
-        <div>
-          <dt>{c.charged}</dt>
-          <dd className="num">{o.charged ? money(o.charged, locale) : c.nothing}</dd>
-        </div>
-      </dl>
       <div className="acts">
         <a className="btn" href={href}>
           {more}
         </a>
       </div>
-      <p className="sim">{c.sim}</p>
+      <p className="sim">{c.simShort}</p>
     </div>
   );
 }

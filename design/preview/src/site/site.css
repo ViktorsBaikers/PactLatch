@@ -19,6 +19,7 @@
 /* Under the masthead of a documentation page: its four parts and the version being read. */
 .docnav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--space-lg); border-top: var(--rule-hair) solid var(--color-rule); }
 .docnav > ul { display: flex; flex-wrap: wrap; gap: 0 var(--space-lg); }
+.docnav > .pick { margin-inline-start: auto; }
 .docnav > ul a { display: inline-flex; align-items: center; min-height: var(--target); font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--color-muted); text-decoration: underline 2px transparent; text-underline-offset: 0.4em; white-space: nowrap; }
 .docnav > ul a:hover { color: var(--color-ink); }
 .docnav > ul a[aria-current] { color: var(--color-ink); text-decoration-color: var(--color-accent); }
@@ -51,7 +52,12 @@ html:not(.js) .search__field { display: none; }
 .sec:last-child { padding-block-end: var(--section-gap); }
 .ledger { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: var(--space-xl) var(--space-2xl); align-items: start; }
 .ledger__obj { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-lg); justify-items: start; min-width: 0; }
-.ledger__obj > :is(.facts, .table, .cmp, .history, .rights, .sample, .filter, .form, .axes) { justify-self: stretch; }
+.ledger__obj > :is(.facts, .table, .cmp, .history, .rights, .sample, .filter, .form, .axes), .ledger__obj .work__out { justify-self: stretch; }
+/* A ledger is read, not scanned: its rows stand further apart than the rows of a table someone works in. */
+@media (min-width: 40.01rem) { .ledger__obj :is(.table tbody :is(th, td), .facts > div) { padding-block: calc(var(--space-md) + var(--space-2xs)); } }
+/* A control built on a native input shows focus around its whole label. */
+label:is(.radio, .latch):has(:focus-visible) { outline: var(--rule-strong) solid var(--color-focus); outline-offset: 2px; }
+label:is(.radio, .latch):has(:focus-visible) :is(.radio__ring, .latch__track) { outline: 0; }
 .ledger__obj .rights { max-width: none; }
 .ledger__obj > :is(.sim, .note) { padding-block-start: var(--space-2xs); }
 /* Without scripting a control that needs it is not shown; what it would have changed is drawn in its fixed state. */
@@ -70,6 +76,7 @@ fieldset.options legend { padding: 0; }
 .sample__copy { display: flex; align-items: center; gap: var(--space-md); margin-inline-start: auto; }
 .codeblock code { font: inherit; }
 .toc summary { justify-self: start; }
+.toc:not([open]) > ol { display: none; }
 .toc ol { display: grid; counter-reset: toc; }
 .toc a { display: inline-flex; align-items: center; min-height: var(--target); }
 .form { display: grid; gap: var(--space-lg); }
@@ -77,7 +84,7 @@ fieldset.options legend { padding: 0; }
 html:not(.js) [data-filter] { display: none; }
 .filter--four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .filter--three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.top h1, .apphead h1 { hyphens: auto; }
+.top h1, .apphead h1 { hyphens: auto; overflow-wrap: anywhere; }
 
 /* A screen that is worked in: what can be changed on the left, what it comes to on the right. */
 .apphead { display: grid; gap: var(--space-sm); justify-items: start; padding-block-start: var(--space-xl); }
@@ -92,7 +99,7 @@ html:not(.js) [data-filter] { display: none; }
 .axes dt { font-size: var(--text-sm); color: var(--color-muted); }
 .axes--five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .drop { display: grid; gap: var(--space-sm); justify-items: start; justify-self: stretch; padding: var(--space-xl) var(--space-lg); border: var(--rule-hair) dashed var(--color-ink); }
-.drop input[type="file"] { max-width: 100%; font-size: var(--text-sm); }
+.work input[type="file"] { width: 100%; min-width: 0; font-size: var(--text-sm); }
 .walk { display: grid; gap: var(--space-xl); max-width: 44rem; padding-block: var(--space-xl) var(--section-gap); }
 .walk section { display: grid; gap: var(--space-sm); }
 

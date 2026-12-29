@@ -15,13 +15,13 @@ export const benchmarks: Build = (state, locale) => {
   const method = go('methodology', x('Methodology', 'Методика', 'Metodika'), 'quiet');
   const raw = go('raw', x('Raw data', 'Исходные данные', 'Izejas dati'));
   const report = go('report', x('Back to the report', 'Назад к отчёту', 'Atpakaļ pie pārskata'), 'quiet');
-  const label: Block = { kind: 'text', sim: true, text: x('Demonstration data, computed for this layout. Not measured on the reference stand and not a published result.', 'Демонстрационные данные, вычисленные для этого макета. Не измерены на опорном стенде и не являются опубликованным результатом.', 'Demonstrācijas dati, aprēķināti šim maketam. Nav mērīti etalona stendā un nav publicēts rezultāts.') };
+  const label: Block = { kind: 'text', sim: true, text: x('Demonstration data. Not measured, not a published result.', 'Демонстрационные данные. Не измерены и не опубликованы как результат.', 'Demonstrācijas dati. Nav mērīti un nav publicēts rezultāts.') };
   const side = { ours: 'PactLatch', control: x('Control', 'Контроль', 'Kontrole') };
   const controls = { equivalent: x('Equivalent control', 'Эквивалентный контроль', 'Ekvivalenta kontrole'), separate: x('Separate sending', 'Раздельная отправка', 'Atsevišķa sūtīšana') };
   const modes = { warm: x('Warm', 'Прогретый', 'Iesildīts'), cold: x('Cold', 'Холодный', 'Auksts') };
-  const head = [x('Series', 'Серия', 'Sērija'), 'p50', 'p95', 'p99', x('Pairs', 'Пары', 'Pāri')];
+  const head = [x('Series', 'Серия', 'Sērija'), `p50, ${ms}`, `p95, ${ms}`, `p99, ${ms}`, x('Pairs', 'Пары', 'Pāri')];
   const rows = (list = SERIES): Row[] =>
-    list.map((s) => ({ keys: { mode: s.mode, control: s.control, load: s.profile }, cells: [`${s.profile}, ${modes[s.mode]}, ${s.side === 'ours' ? side.ours : controls[s.control]}`, n(s.p50, ms), n(s.p95, ms), n(s.p99, ms), n(s.pairs)] }));
+    list.map((s) => ({ keys: { mode: s.mode, control: s.control, load: s.profile }, cells: [`${s.profile}, ${modes[s.mode]}, ${s.side === 'ours' ? side.ours : controls[s.control]}`, n(s.p50), n(s.p95), n(s.p99), n(s.pairs)] }));
   const latency = (chosen: Record<string, string>): Section => {
     const field = (name: string, text: string, options: [string, string][]): Field => ({ name, label: text, options, value: chosen[name] });
     const any: [string, string] = ['', x('Any', 'Любой', 'Jebkurš')];
@@ -91,7 +91,7 @@ export const benchmarks: Build = (state, locale) => {
       lead: x('Too few observations for a tail. The count is shown and no percentile is claimed.', 'Слишком мало наблюдений для хвоста. Показано их число, перцентиль не заявляется.', 'Pārāk maz novērojumu astei. Parādīts to skaits, procentile netiek apgalvota.'),
       acts: [raw, { ...method, kind: 'plain' }],
       more: [{ kind: 'notice', alert: true, title: x('Insufficient data', 'Недостаточно данных', 'Nepietiek datu'), text: x('A tail needs at least 10 000 observations of the profile.', 'Для хвоста нужно не менее 10 000 наблюдений профиля.', 'Astei vajag vismaz 10 000 profila novērojumu.') }],
-      sections: [{ id: 'series', title: x('What was observed', 'Что наблюдалось', 'Kas novērots'), blocks: [{ kind: 'table', caption: x('Series with too few observations', 'Серии с недостаточным числом наблюдений', 'Sērijas ar pārāk maz novērojumiem'), head: [x('Series', 'Серия', 'Sērija'), x('Observations', 'Наблюдений', 'Novērojumi'), 'p50', 'p99'], rows: SERIES.filter((s) => s.mode === 'warm' && s.control === 'equivalent').map((s, i) => ({ cells: [`${s.profile}, ${s.side === 'ours' ? side.ours : controls[s.control]}`, n(37 + i), n(s.p50, ms), { text: x('Not claimed', 'Не заявляется', 'Netiek apgalvots'), tone: 'open' }] })), num: [1, 2] }, label] }],
+      sections: [{ id: 'series', title: x('What was observed', 'Что наблюдалось', 'Kas novērots'), blocks: [{ kind: 'table', caption: x('Series with too few observations', 'Серии с недостаточным числом наблюдений', 'Sērijas ar pārāk maz novērojumiem'), head: [x('Series', 'Серия', 'Sērija'), x('Observations', 'Наблюдений', 'Novērojumi'), `p50, ${ms}`, 'p99'], rows: SERIES.filter((s) => s.mode === 'warm' && s.control === 'equivalent').map((s, i) => ({ cells: [`${s.profile}, ${s.side === 'ours' ? side.ours : controls[s.control]}`, n(37 + i), n(s.p50), { text: x('Not claimed', 'Не заявляется', 'Netiek apgalvots'), tone: 'open' }] })), num: [1, 2] }, label] }],
     };
   if (state === 'blocked')
     return {

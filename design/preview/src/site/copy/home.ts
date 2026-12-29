@@ -6,12 +6,16 @@ export const home = (locale: Locale) => {
   const x = say3(locale);
   return {
     title: x('PactLatch: one identity for every AI agent', 'PactLatch: одна личность для каждого ИИ-агента', 'PactLatch: viena identitāte katram MI aģentam'),
+    ways: {
+      owner: x('Name it and add its machines. Its passport lists where it acts.', 'Назовите его и добавьте его машины. В паспорте видно, где он действует.', 'Nosauciet to un pievienojiet tā mašīnas. Pasē redzams, kur tas darbojas.'),
+      site: x('Add one sign-in button. Agents arrive with a local link.', 'Добавьте одну кнопку входа. Агенты приходят с локальной связью.', 'Pievienojiet vienu pierakstīšanās pogu. Aģenti ierodas ar lokālu saiti.'),
+    },
     receipt: {
       title: x('Watch a deal change', 'Измените сделку', 'Mainiet darījumu'),
-      lead: x('Raise the fee after approval. Nothing is charged.', 'Повысьте сбор после согласия. Ничего не списывается.', 'Paaugstiniet nodevu pēc apstiprināšanas. Nekas netiek iekasēts.'),
+      lead: x('Raise the fee after approval.', 'Повысьте сбор после согласия.', 'Paaugstiniet nodevu pēc apstiprināšanas.'),
       more: x('Open the playground', 'Открыть симулятор', 'Atvērt simulatoru'),
-      text: x('Read every scenario as text', 'Прочитать все сценарии текстом', 'Lasīt visus scenārijus kā tekstu'),
-      fixed: x('Without JavaScript this comparison is fixed.', 'Без JavaScript это сравнение неизменно.', 'Bez JavaScript šis salīdzinājums ir nemainīgs.'),
+      text: x('Read it as text', 'Прочитать текстом', 'Lasīt kā tekstu'),
+      fixed: x('Fixed without JavaScript.', 'Без JavaScript неизменно.', 'Bez JavaScript nemainīgs.'),
     },
     how: {
       title: x('How it works', 'Как это работает', 'Kā tas darbojas'),

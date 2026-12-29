@@ -23,7 +23,8 @@ strong, b { font-weight: var(--weight-strong); }
 .icon { flex: none; width: 1.25em; height: 1.25em; fill: none; stroke: currentColor; stroke-width: 1.5; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.skip { position: absolute; left: var(--space-md); top: calc(-1 * var(--space-3xl)); z-index: var(--z-toast); padding: var(--space-xs) var(--space-md); background: var(--color-ink); color: var(--color-paper); }
+.skip { position: absolute; left: var(--space-md); top: calc(-1 * var(--space-3xl)); z-index: var(--z-toast); display: inline-flex; align-items: center; min-height: var(--target); padding: var(--space-xs) var(--space-md); background: var(--color-ink); color: var(--color-paper); }
 /* [data-shown] holds the link in view on a reference page, the way [data-hovered] holds a button. */
-.skip:is(:focus-visible, [data-shown]) { top: var(--space-md); }
+/* Shown, it lies exactly over the wordmark: a link half covered is a target nobody can hit. */
+.skip:is(:focus-visible, [data-shown]) { top: calc((var(--nav-height) - var(--target)) / 2); }
 @media (prefers-reduced-motion: reduce) { *:not(.keep-motion), *:not(.keep-motion)::before, *:not(.keep-motion)::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; } }

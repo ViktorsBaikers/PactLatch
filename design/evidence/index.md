@@ -21,6 +21,8 @@ Every automated check ran in GitHub Actions. Nothing was built, rendered, linted
 | [52481724212](https://github.com/ViktorsBaikers/PactLatch/actions/runs/52481724212) | `c48faee` | 146 verified, 3 ready. F-05 and F-06 gone. The frames of this run were read by the fresh reviewer |
 | [52485393060](https://github.com/ViktorsBaikers/PactLatch/actions/runs/52485393060) | `b8925a8` | Cancelled by the next push before it reported: no result. Its changes (F-02, F-07) are checked by the next run |
 | [52486999356](https://github.com/ViktorsBaikers/PactLatch/actions/runs/52486999356) | `7c0f5e2` | The run these files describe: 74 of 74 states of D02 and 75 of 75 of D03 verified. Not verified: none |
+| [52490972635](https://github.com/ViktorsBaikers/PactLatch/actions/runs/52490972635) | `189ac0c` | Failed. The checker's self-test still expected every state of the real inventory to be `pending`, so the statuses written from the run above failed it and the report job was skipped. The site was unchanged |
+| [52494746578](https://github.com/ViktorsBaikers/PactLatch/actions/runs/52494746578) | `56b1faf` | Passed. The self-test now expects the statuses earned in CI to be the only violations of a tree with nothing rendered, over the whole list. Report: 149 verified, no violations; gaps are 2 missing sources (`HALLMARK.md`, `PRD.md`) and 2,492 pending states |
 
 ## Status by group
 

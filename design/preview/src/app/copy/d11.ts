@@ -1359,7 +1359,19 @@ const embed: AppBuild = (state, locale, w) => {
     narrow: () => ({
       title,
       frame,
-      blocks: [own, { kind: 'embed', narrow: true, buttons: [{ text: register, href: toRegister }, { text: signIn, href: toSignIn }], note: people }],
+      blocks: [
+        own,
+        {
+          kind: 'text',
+          sim: true,
+          text: x(
+            'Here the column of Quay Forum is 288 pixels wide, the narrowest the buttons are made for: each label stays on one line.',
+            'Здесь колонка Quay Forum шириной 288 пикселей, самая узкая, на которую рассчитаны кнопки: каждая надпись остаётся в одну строку.',
+            'Šeit Quay Forum sleja ir 288 pikseļus plata, šaurākā, kādai pogas ir paredzētas: katrs uzraksts paliek vienā rindā.',
+          ),
+        },
+        { kind: 'embed', narrow: true, buttons: [{ text: register, href: toRegister }, { text: signIn, href: toSignIn }], note: people },
+      ],
     }),
   };
   return states[state]?.();

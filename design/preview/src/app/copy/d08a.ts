@@ -48,7 +48,7 @@ const words = (locale: Locale) => {
     recipient: `${d.recipient.name}, ${d.recipient.domain}`,
     total: x(`${d.now}, every fee included`, `${d.now}, все сборы включены`, `${d.now}, visas nodevas iekļautas`),
     cabinet: x('In the cabinet', 'В кабинете', 'Kabinetā'),
-    email: x('Email', 'Письмо', 'E-pasts'),
+    email: x('Email', 'Почта', 'E-pasts'),
     service: x('Service', 'Сервис', 'Pakalpojums'),
     org: x('Organization', 'Организация', 'Organizācija'),
     env: x('Environment', 'Среда', 'Vide'),
@@ -461,9 +461,9 @@ const live: AppBuild = (state, locale, w) => {
         {
           kind: 'toast',
           text: x(
-            `Delivery recovered: the receipt for ${d.recipient.name} is delivered. The operation ran once and was not repeated.`,
-            `Доставка восстановлена: квитанция по ${d.recipient.name} доставлена. Операция выполнена один раз и не повторялась.`,
-            `Piegāde atjaunota: ${d.recipient.name} kvīts ir piegādāta. Operācija izpildīta vienreiz un nav atkārtota.`,
+            `Delivery recovered: ${d.recipient.name} acknowledged the receipt. The operation ran once and was not repeated.`,
+            `Доставка восстановлена: ${d.recipient.name} подтвердила получение квитанции. Операция выполнена один раз и не повторялась.`,
+            `Piegāde atjaunota: ${d.recipient.name} apstiprināja kvīts saņemšanu. Operācija izpildīta vienreiz un nav atkārtota.`,
           ),
           action: w.link('open', t.open.result),
         },
@@ -584,16 +584,18 @@ const exporting: AppBuild = (state, locale, w) => {
   const signedName = x('Signed JSON envelope', 'Подписанный JSON-конверт', 'Parakstīta JSON aploksne');
   const maskedName = x('Masked envelope', 'Маскированный конверт', 'Maskēta aploksne');
   const form = x('Form of the file', 'Вид файла', 'Faila veids');
-  const file: [string, Cell] = [x('File', 'Файл', 'Fails'), { text: FILE, code: true }];
+  const MASKED = `receipt-${IDS.receipt}.redacted.json`;
+  const fileOf = (name: string): [string, Cell] => [x('File', 'Файл', 'Fails'), { text: name, code: true }];
+  const file = fileOf(FILE);
   const hidden: Cell = { text: x('Hidden', 'Скрыто', 'Paslēpts'), withheld: true };
   const verify = x('Verify in the browser', 'Проверить в браузере', 'Pārbaudīt pārlūkā');
   // The three lines that check a downloaded file on the reader's own device.
-  const local: Block[] = [
+  const localOf = (name: string): Block[] => [
     { kind: 'head', text: x('Check it on your own device', 'Проверьте на своём устройстве', 'Pārbaudiet savā ierīcē') },
     {
       kind: 'code',
       label: x('Commands that verify the file locally', 'Команды для локальной проверки файла', 'Komandas faila lokālai pārbaudei'),
-      text: [`sha256sum ${FILE}`, `pactlatch verify --receipt ${FILE} --trust trust.json`, 'echo "exit code: $?"'].join('\n'),
+      text: [`sha256sum ${name}`, `pactlatch verify --receipt ${name} --trust trust.json`, 'echo "exit code: $?"'].join('\n'),
       copy: {
         action: x('Copy the commands', 'Скопировать команды', 'Kopēt komandas'),
         done: x('Copied.', 'Скопировано.', 'Nokopēts.'),
@@ -688,9 +690,9 @@ const exporting: AppBuild = (state, locale, w) => {
       blocks: [
         {
           kind: 'facts',
-          rows: [file, ['SHA-256', { text: 'sha256:7c41…e9b2', code: true }], [d.axes.signature, [mark(d.signature.signed), { text: IDS.key, code: true }]]],
+          rows: [file, ['SHA-256', { text: 'sha256:6a27b8a526a7850a7652958d3630b3550c6928848473391db997de37e83c81fe', code: true }], [d.axes.signature, [mark(d.signature.signed), { text: IDS.key, code: true }]]],
         },
-        ...local,
+        ...localOf(FILE),
       ],
       acts: { verify },
     }),
@@ -698,36 +700,34 @@ const exporting: AppBuild = (state, locale, w) => {
       title: x('The masked file is ready', 'Маскированный файл готов', 'Maskētais fails ir gatavs'),
       crumb,
       lead: x(
-        `Six fields are hidden and each is named below. ${t.recall}`,
-        `Шесть полей скрыты, каждое названо ниже. ${t.recall}`,
-        `Seši lauki ir paslēpti, katrs nosaukts zemāk. ${t.recall}`,
+        `Four fields are hidden and each is named below. ${t.recall}`,
+        `Четыре поля скрыты, каждое названо ниже. ${t.recall}`,
+        `Četri lauki ir paslēpti, katrs nosaukts zemāk. ${t.recall}`,
       ),
       blocks: [
         {
           kind: 'facts',
-          rows: [file, ['SHA-256', { text: 'sha256:b3d0…4a17', code: true }], [d.axes.signature, [mark(d.signature.masked), { text: IDS.key, code: true }]]],
+          rows: [fileOf(MASKED), ['SHA-256', { text: 'sha256:4ba9270b6aa72c38defba2e9ecb90f8d0f50d29ba5b03e321f73035dc253aa37', code: true }], [d.axes.signature, [mark(d.signature.masked), { text: IDS.key, code: true }]]],
         },
         { kind: 'head', text: x('Hidden in this copy', 'Скрыто в этой копии', 'Paslēpts šajā kopijā') },
         {
           kind: 'facts',
           rows: [
-            [x('Name of the person', 'Имя человека', 'Personas vārds'), hidden],
-            [x('Identifier of the agent', 'Идентификатор агента', 'Aģenta identifikators'), hidden],
-            [d.c.labels.instance, hidden],
-            [x('Booking reference', 'Номер бронирования', 'Rezervācijas numurs'), hidden],
-            [x('Reference of the payment', 'Номер платежа', 'Maksājuma numurs'), hidden],
-            [x('Other items of the group', 'Другие позиции группы', 'Citas grupas pozīcijas'), hidden],
+            [x('Who decided', 'Кто решил', 'Kas izlēma'), hidden],
+            [x('Booking reference', 'Номер брони', 'Rezervācijas numurs'), hidden],
+            [x('Amount', 'Сумма', 'Summa'), hidden],
+            [x('Request at the airline', 'Запрос в авиакомпании', 'Pieprasījums aviokompānijā'), hidden],
           ],
         },
         {
           kind: 'text',
           text: x(
-            'Kept: the operation, the recipient, the amounts, the four states with their times, and the signature of the masked copy.',
-            'Осталось: операция, получатель, суммы, четыре состояния с их временем и подпись маскированной копии.',
-            'Palicis: operācija, saņēmējs, summas, četri stāvokļi ar to laikiem un maskētās kopijas paraksts.',
+            'Kept: the operation, the recipient, the four states with their times, the issuer, the key and the signature of the masked copy.',
+            'Осталось: операция, получатель, четыре состояния с их временем, издающий узел, ключ и подпись маскированной копии.',
+            'Palicis: operācija, saņēmējs, četri stāvokļi ar to laikiem, izdevējmezgls, atslēga un maskētās kopijas paraksts.',
           ),
         },
-        ...local,
+        ...localOf(MASKED),
       ],
       acts: { verify },
     }),
@@ -1021,7 +1021,7 @@ const mailResult: AppBuild = (state, locale, w) => {
               'Jaunie noteikumi ir jauns piedāvājums. Tas nekad netiek pieņemts jūsu vietā: tas gaida atsevišķu lēmumu.',
             ),
           ],
-          rows: [t.row.action(d.action.review), t.row.check(d.check.mismatch), [d.c.labels.agreed, d.agreed], [d.c.labels.now, d.now], [d.c.labels.difference, d.delta]],
+          rows: [t.row.action(d.action.review), t.row.check(d.check.none), [d.c.labels.agreed, d.agreed], [d.c.labels.now, d.now], [d.c.labels.difference, d.delta]],
           open: [t.open.terms, w.to('open')],
           why: t.why.owner,
         },
@@ -1856,9 +1856,9 @@ const mailOps: AppBuild = (state, locale, w) => {
             ),
           ],
           rows: [
-            t.row.delivery(d.delivery.dead_letter),
             t.row.action(d.action.committed),
             t.row.check(d.check.match),
+            t.row.delivery(d.delivery.dead_letter),
             [x('First attempt', 'Первая попытка', 'Pirmais mēģinājums'), d.at.observed],
             [x('Last attempt', 'Последняя попытка', 'Pēdējais mēģinājums'), t.day(30, '14:13')],
           ],

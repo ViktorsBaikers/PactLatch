@@ -9,7 +9,7 @@
   --container: 1440px; --gutter: 64px; --section-gap: 144px; --nav-height: 64px; --measure: 52ch;
   --control: 48px; --control-compact: 36px; --target: 44px; --z-overlay: 400; --z-toast: 500;
   --font-display: "Onest Variable", ui-sans-serif, system-ui, sans-serif; --font-body: "Onest Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-outlier: "Sometype Mono Variable", ui-monospace, monospace;
+  --font-outlier: "Sometype Mono Variable", ui-monospace, monospace; --font-plain: ui-monospace, monospace;
   --weight-display: 300; --weight-body: 350; --weight-medium: 500; --weight-strong: 600; --tracking-display: -0.03em;
   --radius-pill: 999px; --rule-hair: 1px; --rule-strong: 2px; --line: 0.8px;
   --color-paper: oklch(95.5% 0.015 90); --color-paper-2: oklch(92% 0.018 90); --color-ink: oklch(25% 0.06 262); --color-muted: oklch(45% 0.045 262); --color-rule: oklch(82% 0.02 90);

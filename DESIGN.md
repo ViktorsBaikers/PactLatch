@@ -93,7 +93,8 @@ Both themes are mandatory. The theme follows the system setting, and `data-theme
 | Role | Face | Weights | Use |
 |---|---|---|---|
 | Display and body | Onest Variable | 300 heads, 350 reading, 500 controls and names, 600 wordmark, changed values and totals | Everything a person reads |
-| Outlier | Sometype Mono Variable | 400 | Machine identifiers, codes, terminal output, a raw record. Never a label |
+| Outlier | Sometype Mono Variable | 400 | Machine identifiers, codes, a raw record. Never a label |
+| Plain | The reader's own fixed-width face (`ui-monospace`) | 400 | Plain text of a channel without a screen: terminal output, a plain-text email, an agent's message |
 
 Heads are light and large, tracked -0.03em, one weight and one colour. Body text is 16 px at least. Labels, table heads and captions are the body face a step smaller, sentence case, untracked. Numbers that are compared are tabular.
 
@@ -110,7 +111,7 @@ The longest line of running text is `--measure`, 52ch.
 
 ### Languages
 
-EN is the main language; RU and LV are complete. Onest covers Latin, Latin Extended (Latvian diacritics) and Cyrillic. Sometype Mono is used for ASCII identifiers only, so it needs no Cyrillic. A layout must hold a string 40% longer than its English: controls grow with their label and wrap as a group, never truncate. Amounts follow the reader's notation (`206.00 EUR`, `206,00 EUR`) and the currency is always written. Dates name their time zone. Machine identifiers are never translated.
+EN is the main language; RU and LV are complete. Onest covers Latin, Latin Extended (Latvian diacritics) and Cyrillic. Sometype Mono is used for ASCII identifiers only, so it needs no Cyrillic. Plain text of a terminal, an email or an agent's message holds whole sentences in any script and its columns must stay aligned, so it is set in the reader's own fixed-width face and loads no font. A layout must hold a string 40% longer than its English: controls grow with their label and wrap as a group, never truncate. Amounts follow the reader's notation (`206.00 EUR`, `206,00 EUR`) and the currency is always written. Dates name their time zone. Machine identifiers are never translated.
 
 ### Licences
 

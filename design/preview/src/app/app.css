@@ -122,8 +122,20 @@ table.cmp.cmp--pair [data-changed] td:nth-child(2) { text-decoration-line: none;
 }
 /* The seal of the terms stands between the sentence and the decision, no wider than a hand. */
 :is(.gate, .console__main) > .terms { justify-self: center; width: min(100%, 20rem); }
+/* Values that hold on both sides stand under both heads. Dates and amounts in running cells keep the face's own figures. */
+@media (min-width: 40.01rem) {
+  .cmp--pair td[colspan] { text-align: center; }
+}
+.cmp--pair, :is(.console__main, .gate) .history time { font-variant-numeric: normal; }
+@media (max-width: 40rem) {
+  /* On a phone the refusal is as wide as the approval, a part's status stands under its head, and a notification's time under its title. */
+  :is(.console__main, .gate) .choice .btn { justify-self: stretch; }
+  :is(.console__main, .gate, .channel) .receipt__part > header { flex-direction: column; }
+  .console__main .notes li { grid-template-columns: minmax(0, 1fr); }
+}
 /* A notice that arrives while a screen is open rests at the foot of the window, over the page, and leaves the focus alone. */
 .console__main .toasts { position: sticky; inset-inline: auto; }
+.console__main .toast a { padding-block: var(--space-xs); }
 
 /* Channels without a screen: one message on a page that says which channel it is. */
 .channel { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-lg); align-content: start; padding-block: var(--space-xl) var(--section-gap); }
@@ -139,7 +151,7 @@ table.cmp.cmp--pair [data-changed] td:nth-child(2) { text-decoration-line: none;
 .mail__brand { display: inline-flex; align-items: center; gap: var(--space-xs); font-weight: var(--weight-strong); }
 .mail__head { font-size: var(--text-title); line-height: 1.2; }
 .mail__foot { display: grid; gap: var(--space-2xs); padding-block-start: var(--space-sm); border-top: var(--rule-hair) solid var(--color-rule); font-size: var(--text-xs); color: var(--color-muted); }
-:is(.mail__text, .msg__text, .term__out) { margin: 0; padding: var(--space-md); background: var(--color-paper-2); font-family: var(--font-outlier); font-size: var(--text-sm); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+:is(.mail__text, .msg__text, .term__out) { margin: 0; padding: var(--space-md); background: var(--color-paper-2); font-family: var(--font-plain); font-size: var(--text-sm); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 [data-rendering="html"] .mail__part[data-part="text"], [data-rendering="text"] .mail__part[data-part="html"] { display: none; }
 .msg { display: grid; gap: var(--space-xs); max-width: 44rem; margin: 0; }
 .msg figcaption { font-size: var(--text-sm); font-weight: var(--weight-medium); }

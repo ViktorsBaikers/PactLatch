@@ -115,7 +115,7 @@ const result: AppBuild = (state, locale, w) => {
           `Linnet Air rezervēja lidojumu par ${d.now}. Aviokompānijas ieraksts sakrīt ar jūsu apstiprināto, un kvīts ir piegādāta.`,
         ),
         done,
-        [approved, booking, observed, [L.receipt, [id(IDS.receipt), x(`acknowledged by Linnet Air, ${d.at.acked}`, `получение подтвердила Linnet Air, ${d.at.acked}`, `saņemšanu apstiprināja Linnet Air, ${d.at.acked}`)]]],
+        [approved, [d.stages.booking, [mark(d.stages.held), id(IDS.booking)]], [d.stages.payment, [mark(d.stages.paid), d.now]], [d.stages.ticket, [mark(d.stages.issued), d.at.issued]], observed, [L.receipt, [id(IDS.receipt), x(`acknowledged by Linnet Air, ${d.at.acked}`, `получение подтвердила Linnet Air, ${d.at.acked}`, `saņemšanu apstiprināja Linnet Air, ${d.at.acked}`)]]],
         { acts: { receipt: A.receipt, history: A.history }, extra: [{ text: x('Booking, payment and ticket', 'Бронь, оплата и билет', 'Rezervācija, maksājums un biļete'), href: at(locale, 'D01-RESULT/stages'), kind: 'quiet' }] },
       ),
     'committed-ack-pending': () =>
@@ -275,7 +275,7 @@ const result: AppBuild = (state, locale, w) => {
               ),
             },
           ],
-          acts: { diff: { text: A.diff, kind: 'quiet' }, dispute: { text: A.dispute, kind: 'primary' }, receipt: A.receipt },
+          acts: { dispute: { text: A.dispute, kind: 'primary' }, diff: { text: A.diff, kind: 'quiet' }, receipt: A.receipt },
         },
       ),
     review: () =>
@@ -285,7 +285,7 @@ const result: AppBuild = (state, locale, w) => {
           `Аэропортовый сбор вырос до отправки. Ничего не забронировано и не списано, ваше согласие на ${d.agreed} больше не действует.`,
           `Lidostas nodeva pieauga, pirms kaut kas tika nosūtīts. Nekas nav rezervēts vai iekasēts, un jūsu piekrišana summai ${d.agreed} vairs nav spēkā.`,
         ),
-        { action: d.action.review, check: d.check.mismatch, delivery: d.delivery.acknowledged },
+        { action: d.action.review, check: d.check.none, delivery: d.delivery.acknowledged },
         [
           [d.c.labels.agreed, [d.agreed, rev(1), d.at.offered]],
           [d.c.labels.now, [d.now, rev(2), d.at.changed]],
@@ -572,7 +572,7 @@ const group: AppBuild = (state, locale, w) => {
     ...more,
   });
   const ok = (href?: string): Item => [d.action.committed, d.check.match, href];
-  const changed: Item = [d.action.review, d.check.mismatch];
+  const changed: Item = [d.action.review, d.check.none];
   const off: Item = [d.action.cancelled, d.check.none];
   // The flight as the airline's record shows it in the mismatch scene.
   const charged = (href?: string): Item => [d.action.committed, d.check.mismatch, href, { text: m(CHARGED), note: x(`approved ${d.now}`, `одобрено ${d.now}`, `apstiprināts ${d.now}`) }];
@@ -587,9 +587,9 @@ const group: AppBuild = (state, locale, w) => {
           `Отель и путеводитель выполнены. Рейс на пересмотре: сбор вырос на ${m(DELTA)} до отправки, за рейс ничего не списано.`,
           `Viesnīca un ceļvedis ir izpildīti. Lidojums ir pārskatāms: nodeva pieauga par ${m(DELTA)}, pirms kaut kas tika nosūtīts, un par lidojumu nekas nav iekasēts.`,
         ),
-        { action: d.action.review, check: d.check.mismatch, delivery: d.delivery.acknowledged, group: d.group.partial },
+        { action: d.action.review, check: d.check.none, delivery: d.delivery.acknowledged, group: d.group.partial },
         x('3 items: 2 done, 1 in review', '3 позиции: 2 выполнены, 1 на пересмотре', '3 pozīcijas: 2 izpildītas, 1 pārskatāma'),
-        [d.action.review, d.check.mismatch, undefined, { text: d.now, note: x(`agreed ${d.agreed}`, `согласовано ${d.agreed}`, `saskaņots ${d.agreed}`) }],
+        [d.action.review, d.check.none, undefined, { text: d.now, note: x(`agreed ${d.agreed}`, `согласовано ${d.agreed}`, `saskaņots ${d.agreed}`) }],
         ok(w.to('item')),
         ok(w.to('item')),
         [
@@ -608,7 +608,7 @@ const group: AppBuild = (state, locale, w) => {
           'Условия всех трёх позиций изменились до отправки. Ничего не зарезервировано и не списано.',
           'Visu triju pozīciju noteikumi mainījās, pirms kaut kas tika nosūtīts. Nekas nav rezervēts un nekas nav iekasēts.',
         ),
-        { action: d.action.review, check: d.check.mismatch, delivery: d.delivery.acknowledged, group: d.group.pending },
+        { action: d.action.review, check: d.check.none, delivery: d.delivery.acknowledged, group: d.group.pending },
         x('3 items, all in review', '3 позиции, все на пересмотре', '3 pozīcijas, visas pārskatāmas'),
         changed,
         changed,
@@ -629,8 +629,8 @@ const group: AppBuild = (state, locale, w) => {
           `Отель и путеводитель выполнены, факты совпадают. Рейс тоже выполнен, но списание ${m(CHARGED)} отличается от одобренных вами ${d.now}.`,
           `Viesnīca un ceļvedis ir izpildīti, un fakti sakrīt. Arī lidojums ir izpildīts, taču maksājums ${m(CHARGED)} atšķiras no jūsu apstiprinātajiem ${d.now}.`,
         ),
-        { ...disputed, group: d.group.partial },
-        x('3 items: 2 done, 1 disputed', '3 позиции: 2 выполнены, 1 спорная', '3 pozīcijas: 2 izpildītas, 1 apstrīdama'),
+        { ...disputed, group: d.group.needs_attention },
+        x('3 items, all done; 1 differs from what was agreed', '3 позиции, все выполнены; 1 отличается от согласованного', '3 pozīcijas, visas izpildītas; 1 atšķiras no saskaņotā'),
         charged(),
         ok(w.to('item')),
         ok(w.to('item')),
@@ -668,7 +668,7 @@ const group: AppBuild = (state, locale, w) => {
           'Эти позиции независимы: у каждой свой исход и своя квитанция. Рейс и путеводитель выполнены; отель изменил условия, и там ничего не сделано.',
           'Šīs pozīcijas ir neatkarīgas: katrai ir savs iznākums un sava kvīts. Lidojums un ceļvedis ir izpildīti; viesnīca mainīja noteikumus, un tur nekas nav izdarīts.',
         ),
-        { action: d.action.review, check: d.check.mismatch, delivery: d.delivery.acknowledged, group: d.group.partial },
+        { action: d.action.review, check: d.check.none, delivery: d.delivery.acknowledged, group: d.group.partial },
         x('3 independent items: 2 done, 1 in review', '3 независимые позиции: 2 выполнены, 1 на пересмотре', '3 neatkarīgas pozīcijas: 2 izpildītas, 1 pārskatāma'),
         ok(w.to('item')),
         changed,
@@ -759,7 +759,7 @@ const group: AppBuild = (state, locale, w) => {
           [x('Not assumed', 'Не предполагается', 'Netiek pieņemts'), x('Neither that the refund arrived nor that it failed', 'Ни то, что возврат пришёл, ни то, что он не удался', 'Ne tas, ka atmaksa pienāca, ne tas, ka tā neizdevās')],
           whole,
         ],
-        { acts: { history: { text: A.history, kind: 'quiet' }, dispute: { text: A.dispute, kind: 'primary' } } },
+        { acts: { dispute: { text: A.dispute, kind: 'primary' }, history: { text: A.history, kind: 'quiet' } } },
       ),
     completed: () =>
       page(
@@ -832,6 +832,7 @@ const receipt: AppBuild = (state, locale, w) => {
             part('group', of.group ?? d.group.none),
           ],
         },
+        { kind: 'head', text: x('Signature and sequence', 'Подпись и порядок', 'Paraksts un secība') },
         {
           kind: 'facts',
           rows: [
@@ -895,7 +896,7 @@ const receipt: AppBuild = (state, locale, w) => {
           'Эта квитанция фиксирует исход без эффекта: условия изменились до отправки. Причина и расхождение приложены.',
           'Šī kvīts fiksē iznākumu bez ietekmes: noteikumi mainījās, pirms kaut kas tika nosūtīts. Iemesls un atšķirība ir pievienoti.',
         ),
-        { action: d.action.review, check: d.check.mismatch, delivery: d.delivery.acknowledged },
+        { action: d.action.review, check: d.check.none, delivery: d.delivery.acknowledged },
         {
           parts: {
             action: { rows: [operation, [x('Closed', 'Закрыта', 'Slēgta'), d.at.changed]] },
@@ -1064,7 +1065,7 @@ const receipt: AppBuild = (state, locale, w) => {
           },
           sig: d.signature.masked,
           env: [
-            [x('Masked fields', 'Скрытые поля', 'Maskētie lauki'), x('Who decided, booking reference, amount', 'Кто решил, номер брони, сумма', 'Kas izlēma, rezervācijas numurs, summa')],
+            [x('Masked fields', 'Скрытые поля', 'Maskētie lauki'), x('Who decided, booking reference, amount, request at the airline', 'Кто решил, номер брони, сумма, запрос в авиакомпании', 'Kas izlēma, rezervācijas numurs, summa, pieprasījums aviokompānijā')],
             [x('The original', 'Оригинал', 'Oriģināls'), x('Unchanged, under its own signature', 'Не изменён, под собственной подписью', 'Nav mainīts, ar savu parakstu')],
           ],
           more: { acts: { export: x('Export the masked copy', 'Экспорт копии с маской', 'Eksportēt maskēto kopiju'), print: A.print } },

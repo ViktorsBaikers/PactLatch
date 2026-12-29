@@ -49,6 +49,7 @@ const kit = (locale: Locale) => {
     operation: x('Operation', 'Операция', 'Operācija'),
     rates: x(`Rate table of ${air}`, `Таблица курсов ${air}`, `${air} kursu tabula`),
     same: x('Agreed and now', 'Согласовано и сейчас', 'Saskaņots un tagad'),
+    verdict: x('Comparison', 'Сравнение условий', 'Noteikumu salīdzinājums'),
     refuse: x('Refuse', 'Отказать', 'Atteikt'),
     refused: x(
       `Nothing is carried out and nothing is charged. The refusal is final, and ${agent.name} is told.`,
@@ -60,7 +61,7 @@ const kit = (locale: Locale) => {
       'Показывает каждое условие: согласованное рядом с нынешним. Открытие ничего не согласует.',
       'Rāda katru noteikumu: saskaņoto blakus pašreizējam. Atvēršana neko neapstiprina.',
     ),
-    other: x('Ask for other terms', 'Запросить другие условия', 'Lūgt citus noteikumus'),
+    other: x('Ask for new terms', 'Запросить новые условия', 'Lūgt jaunus noteikumus'),
     otherSays: x(
       `Nothing is approved. You confirm on the next page, and ${agent.name} then asks ${air} for a new offer.`,
       `Ничего не согласуется. Вы подтверждаете на следующей странице, и ${agent.name} просит у ${air} новое предложение.`,
@@ -144,7 +145,7 @@ const approve: AppBuild = (state, locale, w) => {
         },
       ],
       acts: {
-        approve: { text: x(`Approve ${d.agreed}`, `Согласовать ${d.agreed}`, `Apstiprināt ${d.agreed}`), says: yes(d.agreed) },
+        approve: { text: x(`Approve ${d.agreed}`, `Одобрить ${d.agreed}`, `Apstiprināt ${d.agreed}`), says: yes(d.agreed) },
         deny,
         'request-change': { text: t.other, says: t.otherSays },
       },
@@ -339,7 +340,7 @@ const approve: AppBuild = (state, locale, w) => {
           rows: [
             ...here,
             [t.revision, rev(2, d.at.changed)],
-            [d.axes.check, mark(d.check.unknown)],
+            [t.verdict, mark(d.check.unknown)],
             [d.c.terms.cancellation, ring(t.notReceived, 'open')],
             [
               x('Known difference', 'Известное отличие', 'Zināmā atšķirība'),
@@ -738,7 +739,7 @@ const approve: AppBuild = (state, locale, w) => {
       ],
       acts: {
         approve: {
-          text: x(`Approve ${stay}`, `Согласовать ${stay}`, `Apstiprināt ${stay}`),
+          text: x(`Approve ${stay}`, `Одобрить ${stay}`, `Apstiprināt ${stay}`),
           says: x(
             `${hotel.name} is asked to reserve 3 nights and charge ${stay} once. Cancelling later does not bring the money back.`,
             `${hotel.name} получает запрос забронировать 3 ночи и один раз списать ${stay}. Последующая отмена деньги не вернёт.`,
@@ -1114,7 +1115,7 @@ const diff: AppBuild = (state, locale) => {
       title,
       frame,
       lead: d.c.review.summary,
-      blocks: [{ kind: 'facts', rows: [...revisions, [d.axes.check, mark(d.check.mismatch)], [t.charged, t.nothing]] }, compare(flightTerms, [...flight.same, flight.cancel, flight.fare, flight.fee, flight.total])],
+      blocks: [{ kind: 'facts', rows: [...revisions, [t.verdict, mark(d.check.mismatch)], [t.charged, t.nothing]] }, compare(flightTerms, [...flight.same, flight.cancel, flight.fare, flight.fee, flight.total])],
       acts: { decide: decide(x('Decide on revision 2', 'Решить по версии 2', 'Lemt par 2. versiju')), deny },
     }),
     'nonprice-changed': () => ({
@@ -1130,7 +1131,7 @@ const diff: AppBuild = (state, locale) => {
           kind: 'facts',
           rows: [
             [d.c.labels.recipient, [hotel.name, mono(hotel.domain), ring(t.domain, 'held')]],
-            [d.axes.check, mark(d.check.mismatch)],
+            [t.verdict, mark(d.check.mismatch)],
             [x('Grant limit', 'Лимит поручения', 'Pilnvarojuma limits'), x(`${m(HOTEL_LIMIT)}: the price is under it`, `${m(HOTEL_LIMIT)}: цена в его пределах`, `${m(HOTEL_LIMIT)}: cena ir tā robežās`)],
             none,
           ],
@@ -1162,7 +1163,7 @@ const diff: AppBuild = (state, locale) => {
           kind: 'facts',
           rows: [
             [d.c.labels.recipient, [forum.name, mono(forum.domain), ring(t.domain, 'held')]],
-            [d.axes.check, mark(d.check.mismatch)],
+            [t.verdict, mark(d.check.mismatch)],
             [x('Published', 'Опубликовано', 'Publicēts'), t.nothing],
           ],
         },
@@ -1262,7 +1263,7 @@ const diff: AppBuild = (state, locale) => {
         `Nodeva atšķiras, un ${air} neatsūtīja 2. versijas atcelšanas noteikumus. Bez obligāta fakta pārbaude nav zināma, un zināmā atšķirība paliek sarakstā.`,
       ),
       blocks: [
-        { kind: 'facts', rows: [...revisions, [d.axes.check, mark(d.check.unknown)], [x('Approval', 'Согласование', 'Apstiprināšana'), x('Not offered while a fact is missing', 'Не предлагается, пока не хватает факта', 'Netiek piedāvāta, kamēr trūkst fakta')], [t.charged, t.nothing]] },
+        { kind: 'facts', rows: [...revisions, [t.verdict, mark(d.check.unknown)], [x('Approval', 'Согласование', 'Apstiprināšana'), x('Not offered while a fact is missing', 'Не предлагается, пока не хватает факта', 'Netiek piedāvāta, kamēr trūkst fakta')], [t.charged, t.nothing]] },
         compare(flightTerms, [
           ...flight.same,
           { term: d.c.terms.cancellation, a: d.c.termValues.cancellation, b: t.notReceived, missing: 'b', why: x(`${air} did not send this term with revision 2`, `${air} не прислал это условие с версией 2`, `${air} neatsūtīja šo noteikumu ar 2. versiju`) },
@@ -1358,7 +1359,7 @@ const diff: AppBuild = (state, locale) => {
             [t.offer, mono(IDS.offer)],
             [t.revision, rev(1, d.at.offered)],
             [x('Read from the source', 'Прочитано у источника', 'Nolasīts no avota'), d.at.now],
-            [d.axes.check, mark(d.check.match)],
+            [t.verdict, mark(d.check.match)],
             [x('Missing fields', 'Отсутствующие поля', 'Trūkstošie lauki'), x('None', 'Нет', 'Nav')],
             [t.charged, t.nothing],
           ],
@@ -1382,7 +1383,7 @@ const diff: AppBuild = (state, locale) => {
             [t.operation, mono(IDS.operation)],
             [t.offer, mono(IDS.offer)],
             [t.person, { text: x('Masked', 'Скрыто', 'Maskēts'), withheld: true }],
-            [d.axes.check, mark(d.check.mismatch)],
+            [t.verdict, mark(d.check.mismatch)],
             [t.charged, t.nothing],
           ],
         },

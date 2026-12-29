@@ -1,0 +1,27 @@
+---
+import Status from '../system/Status.astro';
+import type { Cell } from './spec';
+
+interface Props {
+  value: Cell | Cell[];
+}
+const values = [Astro.props.value].flat().map((value) => (typeof value === 'string' ? { text: value } : value));
+---
+
+{
+  values.map((v) => (
+    <span>
+      {v.tone ? (
+        <Status tone={v.tone}>{v.text}</Status>
+      ) : v.href ? (
+        <a href={v.href}>{v.text}</a>
+      ) : v.code ? (
+        <span class="code">{v.text}</span>
+      ) : (
+        v.text
+      )}
+      {v.demo && <span class="demo">{v.demo}</span>}
+      {v.note && <span class="note"> {v.note}</span>}
+    </span>
+  ))
+}

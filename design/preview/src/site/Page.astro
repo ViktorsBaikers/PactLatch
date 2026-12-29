@@ -1,0 +1,47 @@
+---
+// A page that is read: its head, then one ledger for each thing it says.
+import Act from './Act.astro';
+import Blocks from './Blocks.astro';
+import type { PageSpec } from './spec';
+
+interface Props {
+  spec: PageSpec;
+  // The language of the text, when it is not the language of the site around it.
+  lang?: string;
+}
+const { spec, lang } = Astro.props;
+---
+
+<section class="container top" lang={lang}>
+  <h1>{spec.title}</h1>
+  <p class="lead">{spec.lead}</p>
+  {
+    spec.acts && (
+      <div class="acts">
+        {spec.acts.map((link, n) => (
+          <Act link={link} lead={n === 0} />
+        ))}
+      </div>
+    )
+  }
+  {
+    spec.more && (
+      <div class="top__more ledger__obj">
+        <Blocks blocks={spec.more} id="top" />
+      </div>
+    )
+  }
+</section>
+{
+  spec.sections.map((section) => (
+    <section class="container sec ledger" aria-labelledby={section.id} lang={lang}>
+      <div class="sec__say">
+        <h2 id={section.id}>{section.title}</h2>
+        {section.lead && <p class="lead">{section.lead}</p>}
+      </div>
+      <div class="ledger__obj">
+        <Blocks blocks={section.blocks} id={section.id} />
+      </div>
+    </section>
+  ))
+}

@@ -1,0 +1,123 @@
+/* Hallmark · theme: custom · idea: "An agent's identity is a seal of woven rings, each ring drawn from one name. Every page of the site is a ledger: a statement on the left, the ruled record that backs it on the right." · vibe: "banknote engraving, night blue, one lit ring" · job: sign up
+ * paper: ivory oklch(95.5% 0.015 90) by day, night blue oklch(17% 0.035 262) by night · ink: the same blue and ivory, exchanged · accent: copper oklch(52% 0.17 42), brass oklch(80% 0.14 72) at night, for the rings services hold, what changed and the one primary action · faces: Onest, light for heads and a step heavier for reading, Sometype Mono for identifiers and code only
+ * hero: on the home page the head and the actions on five columns, the seal on seven; on every other page a head, one sentence and its actions, set large on the paper · nav: masthead, a wordmark, four quiet links, search, and a menu that opens the whole site as one sheet · footer: one line, the wordmark, the trust pages and the note that all of it is fictional · imagery: the seal and its rings, computed from names and terms, no photographs · signature: the seal, and the one ring that stays lit when a service looks
+ * axes: light/grotesk-sans/chromatic-copper · posture: restrained · modes: light+dark · contrast: pass · fold: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V4 · weakest: S, thirty routes share one ledger grammar, so a page is told apart by its object: a table, a sample, a row of verdicts */
+@import url("../system/scenes/page.css");
+
+/* The masthead of the site: the wordmark, four links, then search, the menu, the language and the theme. */
+.mast__tools { display: flex; align-items: center; gap: 0 var(--space-md); }
+.mast__tool { gap: var(--space-2xs); cursor: pointer; }
+.pick { position: relative; }
+.pick > summary { display: inline-flex; align-items: center; gap: var(--space-3xs); min-height: var(--target); font-size: var(--text-sm); font-weight: var(--weight-medium); white-space: nowrap; cursor: pointer; list-style: none; }
+.pick > summary::-webkit-details-marker { display: none; }
+.pick > summary .icon { width: 1em; height: 1em; transition: transform var(--dur-short) var(--ease-out); }
+.pick[open] > summary .icon { transform: rotate(180deg); }
+.pick > ul { position: absolute; inset-inline-end: 0; top: 100%; z-index: var(--z-overlay); display: grid; gap: 0; min-width: 11rem; padding: var(--space-xs) var(--space-md); border: var(--rule-hair) solid var(--color-ink); background: var(--color-paper); }
+.pick > ul a { display: flex; align-items: center; min-height: var(--target); font-size: var(--text-sm); font-weight: var(--weight-medium); text-decoration-line: none; white-space: nowrap; }
+.pick > ul a:is(:hover, [aria-current]) { text-decoration-line: underline; }
+/* Under the masthead of a documentation page: its four parts and the version being read. */
+.docnav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--space-lg); border-top: var(--rule-hair) solid var(--color-rule); }
+.docnav > ul { display: flex; flex-wrap: wrap; gap: 0 var(--space-lg); }
+.docnav > ul a { display: inline-flex; align-items: center; min-height: var(--target); font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--color-muted); text-decoration: underline 2px transparent; text-underline-offset: 0.4em; white-space: nowrap; }
+.docnav > ul a:hover { color: var(--color-ink); }
+.docnav > ul a[aria-current] { color: var(--color-ink); text-decoration-color: var(--color-accent); }
+
+/* The menu and the search open as a sheet over the whole page. The page under it is hidden, not dimmed: nothing behind a sheet can be read or reached. */
+.sheet { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: var(--color-paper); color: var(--color-ink); overflow: auto; }
+.sheet:target { display: block; }
+body:has(.sheet[open]) > :not(.sheet), body:has(.sheet:target) > :not(.sheet) { visibility: hidden; }
+.sheet__top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-lg); min-height: var(--nav-height); }
+.sheet__top h2 { font-size: var(--text-title); }
+.sheet__tools { display: flex; align-items: center; gap: var(--space-md); }
+.sheet__body { padding-block: var(--space-xl) var(--space-2xl); }
+.index { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-xl) var(--space-lg); }
+.index h3, .search__groups h3 { margin-block-end: var(--space-2xs); font-family: var(--font-body); font-size: var(--text-sm); font-weight: var(--weight-body); letter-spacing: 0; color: var(--color-muted); }
+.index a, .search__groups a { display: inline-flex; align-items: center; min-height: var(--target); font-size: var(--text-lg); text-decoration-line: none; }
+.index a:is(:hover, [aria-current]), .search__groups a:hover { text-decoration-line: underline; }
+.search { display: grid; gap: var(--space-lg); max-width: 44rem; }
+.search__groups { display: grid; gap: var(--space-xl); }
+.search__groups ul { border-top: var(--rule-hair) solid var(--color-rule); }
+.search__groups li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--space-lg); border-bottom: var(--rule-hair) solid var(--color-rule); }
+.search__noscript { display: none; }
+html:not(.js) .search__noscript { display: block; }
+html:not(.js) .search__field { display: none; }
+
+/* A page that is read: a head, one sentence and its actions, then ledgers. A ledger says a thing on the left and shows the record that backs it on the right. */
+.top { display: grid; gap: var(--space-lg); justify-items: start; padding-block-start: var(--space-3xl); }
+.top .lead { max-width: 46ch; }
+.top__more { justify-self: stretch; max-width: 44rem; margin-block-start: var(--space-md); }
+.top:last-child { padding-block-end: var(--space-3xl); }
+.sec:last-child { padding-block-end: var(--section-gap); }
+.ledger { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: var(--space-xl) var(--space-2xl); align-items: start; }
+.ledger__obj { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-lg); justify-items: start; min-width: 0; }
+.ledger__obj > :is(.facts, .table, .cmp, .history, .rights, .sample, .filter, .form, .axes) { justify-self: stretch; }
+.ledger__obj .rights { max-width: none; }
+.ledger__obj > :is(.sim, .note) { padding-block-start: var(--space-2xs); }
+/* Without scripting a control that needs it is not shown; what it would have changed is drawn in its fixed state. */
+html:not(.js) :is(.who, .reader__acts, .work__out > .latch) { display: none; }
+fieldset.options { min-width: 0; margin: 0; padding: 0; border: 0; }
+fieldset.options legend { padding: 0; }
+.said { min-height: 1.6em; font-size: var(--text-sm); color: var(--color-muted); }
+/* A number that comes from a demonstration says so beside itself. */
+.demo { margin-inline-start: var(--space-2xs); font-size: var(--text-xs); color: var(--color-muted); }
+
+/* A sample of code: which runtime, the way to copy it, the block. */
+.sample { display: grid; gap: var(--space-2xs); min-width: 0; }
+.sample__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--space-lg); }
+.sample__bar .tabs__list { border-bottom: 0; }
+.sample a.tab { text-decoration-line: underline; }
+.sample__copy { display: flex; align-items: center; gap: var(--space-md); margin-inline-start: auto; }
+.codeblock code { font: inherit; }
+.toc summary { justify-self: start; }
+.toc ol { display: grid; counter-reset: toc; }
+.toc a { display: inline-flex; align-items: center; min-height: var(--target); }
+.form { display: grid; gap: var(--space-lg); }
+/* Without script a filter cannot filter: it is left out and the table shows every row. */
+html:not(.js) [data-filter] { display: none; }
+.filter--four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.filter--three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.top h1, .apphead h1 { hyphens: auto; }
+
+/* A screen that is worked in: what can be changed on the left, what it comes to on the right. */
+.apphead { display: grid; gap: var(--space-sm); justify-items: start; padding-block-start: var(--space-xl); }
+.apphead h1 { font-size: var(--text-section); }
+.work { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--space-xl) var(--space-2xl); align-items: start; padding-block: var(--space-xl) var(--section-gap); }
+.work__in, .work__out { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-lg); justify-items: start; min-width: 0; }
+.work__out > * { justify-self: stretch; }
+.work h2 { font-size: var(--text-title); }
+/* The answers that are never merged into one: each has its own word and its own ring. */
+.axes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-md) var(--space-lg); }
+.axes > div { display: grid; gap: var(--space-3xs); align-content: start; padding-block-start: var(--space-sm); border-top: var(--rule-hair) solid var(--color-ink); }
+.axes dt { font-size: var(--text-sm); color: var(--color-muted); }
+.axes--five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.drop { display: grid; gap: var(--space-sm); justify-items: start; justify-self: stretch; padding: var(--space-xl) var(--space-lg); border: var(--rule-hair) dashed var(--color-ink); }
+.drop input[type="file"] { max-width: 100%; font-size: var(--text-sm); }
+.walk { display: grid; gap: var(--space-xl); max-width: 44rem; padding-block: var(--space-xl) var(--section-gap); }
+.walk section { display: grid; gap: var(--space-sm); }
+
+/* The choice about analytics sits above the footer and never over the page. */
+.consent { display: grid; gap: var(--space-md); justify-items: start; padding-block: var(--space-xl); border-top: var(--rule-hair) solid var(--color-ink); }
+.consent h2 { font-size: var(--text-title); }
+.consent p { max-width: var(--measure); }
+.site-foot { border-top: var(--rule-hair) solid var(--color-rule); }
+.open + .site-foot { border-top: 0; }
+
+@media (max-width: 60rem) {
+  .mast__main, .mast__tools .mast__theme { display: none; }
+  .mast__tool span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .mast__tool { justify-content: center; min-width: var(--target); }
+  .index { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .index a { font-size: var(--text-md); }
+}
+@media (min-width: 60.01rem) { .sheet__tools .mast__theme { display: none; } }
+@media (max-width: 56rem) {
+  .top { padding-block-start: var(--space-2xl); }
+  .ledger, .work { grid-template-columns: minmax(0, 1fr); }
+  .axes, .axes--five { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .filter--four, .filter--three { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 40rem) {
+  .mast { gap: 0 var(--space-xs); }
+  .mast__tools { gap: 0; }
+}

@@ -1,0 +1,248 @@
+// The verifier: a file or a sample goes in, verify.ts checks it here, and the verdict comes out. Nothing is sent anywhere.
+import { useState } from 'react';
+import type { Locale } from '../../system/shared/fixture';
+import { words } from '../copy/verify';
+import { LIMIT, tooLarge, verify, type Key, type Result } from '../verify';
+import { Icon, Status } from './Status';
+
+interface Props {
+  locale: Locale;
+  files: Record<string, string>;
+  keys: Key[];
+  first: Result | null;
+  sample?: string;
+  busy?: boolean;
+  trustOpen?: boolean;
+}
+type Tone = 'held' | 'lit' | 'open' | 'over' | 'alert';
+const text = (value: unknown) => (value === null || value === undefined ? '' : String(value));
+
+export default function Verify({ locale, files, keys, first, sample: firstSample = 'valid', busy: firstBusy = false, trustOpen = false }: Props) {
+  const c = words(locale);
+  const [result, setResult] = useState(first);
+  const [busy, setBusy] = useState(firstBusy);
+  const [sample, setSample] = useState(firstSample);
+  const [own, setOwn] = useState<Key[] | null>(null);
+  const [trustSaid, setTrustSaid] = useState('');
+  const trusted = own ?? keys;
+  const run = async (content: string) => {
+    setBusy(true);
+    setResult(await verify(content, trusted));
+    setBusy(false);
+  };
+  const choose = async (file: File | undefined) => {
+    if (!file) return;
+    // The size is read from the file's entry; an oversized file is never opened.
+    if (file.size > LIMIT) return setResult(tooLarge());
+    await run(await file.text());
+  };
+  const trust = async (file: File | undefined) => {
+    if (!file || file.size > LIMIT) return;
+    try {
+      const set = JSON.parse(await file.text());
+      const list: Key[] = set.keys.filter((key: Key) => typeof key.kid === 'string' && typeof key.issuer === 'string' && typeof key.public_key === 'string');
+      if (!list.length) throw new Error('empty');
+      setOwn(list);
+      setTrustSaid(c.trustLoaded.replace('{n}', String(list.length)));
+    } catch {
+      setTrustSaid(c.trustBad);
+    }
+  };
+  const p = result?.payload ?? null;
+  const signed = result && ['valid', 'invalid'].includes(result.verdict);
+  const said = busy
+    ? c.busy
+    : !result
+      ? c.idle
+      : result.verdict === 'valid'
+        ? result.packet
+          ? result.missing.length
+            ? c.said.incomplete
+            : c.said.packet
+          : result.stale
+            ? c.said.stale
+            : result.archived
+              ? c.said.archived
+              : c.said.valid
+        : result.verdict === 'error'
+          ? c.said[result.reason === 'unsupported_schema' || result.reason === 'no_ed25519' ? result.reason : 'not_a_receipt']
+          : c.said[result.verdict];
+  const signature: [string, Tone] = !result
+    ? ['', 'open']
+    : result.verdict === 'valid'
+      ? [c.values.matches, 'held']
+      : result.verdict === 'invalid'
+        ? [c.values.mismatch, 'alert']
+        : result.verdict === 'signature_pending'
+          ? [c.values.pending, 'open']
+          : result.verdict === 'legacy_unsigned'
+            ? [c.values.absent, 'over']
+            : [c.values.notChecked, 'open'];
+  const key: [string, Tone] = !result ? ['', 'open'] : result.verdict === 'unknown_issuer' ? [c.values.untrusted, 'alert'] : signed ? (result.archived ? [c.values.archived, 'held'] : [c.values.trusted, 'held']) : [c.values.notChecked, 'open'];
+  const fresh: [string, Tone] = !result ? ['', 'open'] : result.stale ? [c.values.stale, 'alert'] : [c.values.fresh, 'held'];
+  const ok = result?.verdict === 'valid';
+  const axes: [string, [string, Tone]][] =
+    result?.packet && p
+      ? [
+          [c.axes.integrity, ok ? [c.values.intact, 'held'] : signature],
+          [c.axes.source, key],
+          [c.axes.completeness, result.missing.length ? [c.values.incomplete, 'alert'] : [c.values.complete, 'held']],
+          [c.axes.freshness, fresh],
+          [c.axes.outcome, ok && !result.missing.length ? [text(p.outcome), 'held'] : [c.values.unknown, 'open']],
+        ]
+      : [
+          [c.axes.signature, signature],
+          [c.axes.key, key],
+          [c.axes.freshness, fresh],
+          [c.axes.file, [c.values.local, 'held']],
+        ];
+  const diff = p && Array.isArray(p.diff) ? (p.diff as { path: string }[]) : [];
+  return (
+    <div className="container work">
+      <div className="work__in">
+        <div className="drop">
+          <label className="field__label" htmlFor="verify-file">
+            {c.choose}
+          </label>
+          <input id="verify-file" type="file" accept=".json,application/json" onChange={(event) => choose(event.target.files?.[0])} />
+          <p className="note">{c.stays}</p>
+        </div>
+        <div className="field">
+          <label className="field__label" htmlFor="verify-sample">
+            {c.sample}
+          </label>
+          <select className="input" id="verify-sample" value={sample} onChange={(event) => setSample(event.target.value)}>
+            {Object.keys(files).map((id) => (
+              <option key={id} value={id}>
+                {c.samples[id]}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="acts">
+          <button className="btn btn--primary" type="button" onClick={() => run(files[sample])}>
+            {c.check}
+          </button>
+          {result && (
+            <button className="btn" type="button" onClick={() => setResult(null)}>
+              {c.another}
+            </button>
+          )}
+        </div>
+        <details className="evidence" open={trustOpen}>
+          <summary>
+            {c.trust}
+            <Icon name="chevron" />
+          </summary>
+          <div className="evidence__body">
+            <dl className="facts">
+              {trusted.map((each) => (
+                <div key={each.kid}>
+                  <dt className="code">{each.kid}</dt>
+                  <dd>
+                    {each.issuer}
+                    <span className="note">{c.keyStates[each.status] ?? each.status}</span>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            {!own && <p className="note">{c.trustBuilt}</p>}
+            <div className="field">
+              <label className="field__label" htmlFor="verify-trust">
+                {c.trustOwn}
+              </label>
+              <input id="verify-trust" type="file" accept=".json,application/json" onChange={(event) => trust(event.target.files?.[0])} />
+            </div>
+            <p className="said" role="status">
+              {trustSaid}
+            </p>
+            {own && (
+              <button
+                className="quiet"
+                type="button"
+                onClick={() => {
+                  setOwn(null);
+                  setTrustSaid('');
+                }}
+              >
+                {c.trustReset}
+              </button>
+            )}
+          </div>
+        </details>
+      </div>
+      <div className="work__out" aria-busy={busy}>
+        <h2>{c.result}</h2>
+        <p className="lead" role="status">
+          {said}
+        </p>
+        {result && !busy && result.verdict !== 'too_large' && result.verdict !== 'error' && (
+          <>
+            <dl className={result.packet ? 'axes axes--five' : 'axes'}>
+              {axes.map(([name, [value, tone]]) => (
+                <div key={name}>
+                  <dt>{name}</dt>
+                  <dd>
+                    <Status tone={tone}>{value}</Status>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            {result.carried && <p className="note">{c.carried}</p>}
+            {p && (
+              <dl className="facts">
+                <div>
+                  <dt>{c.facts.id}</dt>
+                  <dd className="code">{text(p.receipt_id ?? p.packet_id)}</dd>
+                </div>
+                <div>
+                  <dt>{c.facts.issuer}</dt>
+                  <dd className="code">{text(p.issuer)}</dd>
+                </div>
+                <div>
+                  <dt>{c.facts.kid}</dt>
+                  <dd className="code">{text(p.kid)}</dd>
+                </div>
+                <div>
+                  <dt>{c.facts.issued}</dt>
+                  <dd className="code">{text(p.issued_at)}</dd>
+                </div>
+                <div>
+                  <dt>{c.facts.scope}</dt>
+                  <dd>{text(p.scope)}</dd>
+                </div>
+                {!result.packet && (
+                  <div>
+                    <dt>{c.facts.effect}</dt>
+                    <dd className="code">
+                      {text(p.effect)}, effect_count {text(p.effect_count)}
+                    </dd>
+                  </div>
+                )}
+                <div>
+                  <dt>{c.facts.limit}</dt>
+                  <dd>{c.facts.limitValue.replace('{n}', text(p.freshness_s)).replace('{at}', text(p.facts_as_of))}</dd>
+                </div>
+                {result.packet ? (
+                  <div>
+                    <dt>{c.facts.missing}</dt>
+                    <dd className={result.missing.length ? 'code' : undefined}>{result.missing.join(', ') || c.facts.noDiff}</dd>
+                  </div>
+                ) : (
+                  <div>
+                    <dt>{c.facts.diff}</dt>
+                    <dd>{diff.length ? diff.map((each) => c.facts.masked.replace('{path}', each.path)).join('; ') : c.facts.noDiff}</dd>
+                  </div>
+                )}
+              </dl>
+            )}
+            <p className="note">
+              {c.later} {result.packet && c.copyKept}
+            </p>
+          </>
+        )}
+        <p className="sim">{c.prototype}</p>
+      </div>
+    </div>
+  );
+}

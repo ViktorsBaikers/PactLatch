@@ -1,0 +1,13 @@
+---
+import type { Link } from './spec';
+
+interface Props {
+  link: Link;
+  // The first action of a head is the primary one unless it says otherwise.
+  lead?: boolean;
+}
+const { link, lead = false } = Astro.props;
+const kind = link.kind ?? (lead ? 'primary' : 'plain');
+---
+
+<a class={kind === 'plain' ? 'btn--text' : kind === 'quiet' ? 'btn' : 'btn btn--primary'} href={link.href}>{link.text}</a>

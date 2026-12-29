@@ -1,0 +1,387 @@
+---
+// The shell of every page of the site: the skip link, the masthead, the menu and the search as sheets, the footer.
+import '@fontsource-variable/onest/wght.css';
+import '@fontsource-variable/sometype-mono/wght.css';
+import './site.css';
+import icons from '../../../components/icons.svg?raw';
+import Icon from '../system/Icon.astro';
+import Mark from '../system/Mark.astro';
+import { REPOSITORY, type Locale } from '../system/shared/fixture';
+import { INDEX, LANGUAGES, shell } from './copy/shell';
+import { DOCS, FOOT, LOCALES, MAIN, MENU, PAGES, to, type PageId } from './routes';
+
+interface Props {
+  locale: Locale;
+  // The state this page is, so that a change of language keeps the page.
+  pair: string;
+  page?: PageId;
+  docs?: boolean;
+  open?: 'menu' | 'search' | 'language' | 'version';
+  // The search drawn with a query already typed.
+  query?: string;
+  // The search index did not load.
+  broken?: boolean;
+  // The language asked for, when this page does not exist in it.
+  missing?: Locale;
+  skip?: boolean;
+  // false: the page as a browser without JavaScript shows it.
+  script?: boolean;
+  consent?: boolean;
+}
+const { locale, pair, page, docs = false, open, query = '', broken = false, missing, skip = false, script = true, consent = false } = Astro.props;
+const c = shell(locale);
+const link = (id: PageId) => to(locale, PAGES[id].pair);
+const entries = INDEX.map((entry) => ({
+  title: entry.title ?? c.pages[entry.page!],
+  href: to(locale, entry.pair ?? PAGES[entry.page!].pair),
+  section: c.sections[entry.section],
+  version: entry.version ? `${c.version} ${entry.version}` : '',
+  words: `${entry.title ?? c.pages[entry.page!]} ${entry.words}`.toLowerCase(),
+}));
+const found = query ? entries.filter((entry) => entry.words.includes(query.toLowerCase())) : [];
+const groups = [...new Set(found.map((entry) => entry.section))].map((section) => ({ section, items: found.filter((entry) => entry.section === section) }));
+const fill = (text: string, tokens: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (_, key) => String(tokens[key]));
+---
+
+<Fragment set:html={icons} />
+{
+  script && (
+    <script is:inline>
+      document.documentElement.classList.add('js');
+    </script>
+  )
+}
+<a class="skip" href="#main" data-shown={skip ? '' : undefined}>{c.skip}</a>
+<header>
+  <div class="container mast">
+    <a class="wordmark" href={link('home')}><Mark />{c.brand}</a>
+    <nav class="mast__main" aria-label={c.main}>
+      <ul>
+        {
+          MAIN.map((id) => (
+            <li>
+              <a href={link(id)} aria-current={id === page ? 'page' : undefined}>
+                {c.pages[id]}
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </nav>
+    <div class="mast__tools">
+      <a class="mast__tool" href="#search" data-open="search"><Icon name="search" /><span>{c.search}</span></a>
+      <a class="mast__tool" href="#menu" data-open="menu"><Icon name="menu" /><span>{c.menu}</span></a>
+      <details class="pick" open={open === 'language'}>
+        <summary aria-label={`${c.language}: ${LANGUAGES[locale]}`}>{locale.toUpperCase()}<Icon name="chevron" /></summary>
+        <ul>
+          {
+            LOCALES.map((each) => (
+              <li>
+                <a href={to(each, pair)} hreflang={each} lang={each} aria-current={each === locale ? 'true' : undefined}>
+                  {LANGUAGES[each]}
+                </a>
+              </li>
+            ))
+          }
+        </ul>
+      </details>
+      <button class="mast__theme" type="button" data-theme-toggle aria-pressed="false" aria-label={c.themeLabel}>{c.theme}</button>
+    </div>
+  </div>
+  {
+    docs && (
+      <nav class="container docnav" aria-label={c.docsNav}>
+        <ul>
+          {DOCS.map((id) => (
+            <li>
+              <a href={link(id)} aria-current={id === page ? 'page' : undefined}>
+                {c.pages[id]}
+              </a>
+            </li>
+          ))}
+        </ul>
+        <details class="pick" open={open === 'version'}>
+          <summary>
+            {c.version} {pair === 'D03-DOCS/old-version' ? c.versions.old : '2.1'}
+            <Icon name="chevron" />
+          </summary>
+          <ul>
+            <li>
+              <a href={to(locale, 'D03-DOCS/article')} aria-current={pair === 'D03-DOCS/old-version' ? undefined : 'true'}>
+                {c.versions.current}
+              </a>
+            </li>
+            <li>
+              <a href={to(locale, 'D03-DOCS/old-version')} aria-current={pair === 'D03-DOCS/old-version' ? 'true' : undefined}>
+                {c.versions.old}
+              </a>
+            </li>
+          </ul>
+        </details>
+      </nav>
+    )
+  }
+</header>
+<main id="main" tabindex="-1">
+  {
+    missing && (
+      <aside class="container">
+        <div class="notice">
+          <Icon name="info" />
+          <div class="notice__body">
+            <p>{fill(c.missing, { language: LANGUAGES[missing] })}</p>
+            <a class="quiet" href={to('en', pair)}>
+              {c.toEnglish}
+            </a>
+          </div>
+        </div>
+      </aside>
+    )
+  }
+  <slot />
+</main>
+{
+  consent && (
+    <aside class="container consent" aria-labelledby="consent-title">
+      <h2 id="consent-title">{c.consent.title}</h2>
+      <p>{c.consent.body}</p>
+      <div class="acts">
+        <button class="btn" type="button" data-consent={c.consent.on}>
+          {c.consent.allow}
+        </button>
+        <button class="btn" type="button" data-consent={c.consent.off}>
+          {c.consent.refuse}
+        </button>
+      </div>
+      <p class="said" role="status" data-consent-said />
+    </aside>
+  )
+}
+<footer class="foot site-foot">
+  <div class="container foot__in">
+    <a class="wordmark foot__mark" href={link('home')}><Mark />{c.brand}</a>
+    <ul>
+      {
+        FOOT.map((id) => (
+          <li>
+            <a href={link(id)}>{c.pages[id]}</a>
+          </li>
+        ))
+      }
+      <li><a href={REPOSITORY}>{c.github}</a></li>
+      <li><a href={to(locale, 'D02-HOME/analytics-choice')}>{c.analytics}</a></li>
+    </ul>
+    <p class="foot__legal">{c.publisher} {c.prototype}</p>
+  </div>
+</footer>
+
+<dialog class="sheet" id="menu" aria-labelledby="menu-title" open={open === 'menu'}>
+  <div class="container">
+    <div class="sheet__top">
+      <h2 id="menu-title">{c.allPages}</h2>
+      <div class="sheet__tools">
+        <button class="mast__theme" type="button" data-theme-toggle aria-pressed="false" aria-label={c.themeLabel}>{c.theme}</button>
+        <a class="btn btn--compact" href="#main" data-close>{c.close}</a>
+      </div>
+    </div>
+    <nav class="sheet__body index" aria-label={c.allPages}>
+      {
+        MENU.map(([group, ids]) => (
+          <div>
+            <h3>{c.groups[group]}</h3>
+            <ul>
+              {ids.map((id) => (
+                <li>
+                  <a href={link(id)} aria-current={id === page ? 'page' : undefined}>
+                    {c.pages[id]}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))
+      }
+    </nav>
+  </div>
+</dialog>
+
+<dialog class="sheet" id="search" aria-labelledby="search-title" open={open === 'search'}>
+  <div class="container">
+    <div class="sheet__top">
+      <h2 id="search-title">{c.search}</h2>
+      <a class="btn btn--compact" href="#main" data-close>{c.close}</a>
+    </div>
+    <div class="sheet__body search">
+      {
+        broken ? (
+          <div class="notice" data-tone="alert">
+            <Icon name="alert" />
+            <div class="notice__body">
+              <p class="notice__title">{c.searchDown}</p>
+              <p>{c.searchDownHelp}</p>
+              <a class="quiet" href={link('docs')}>
+                {c.pages.docs}
+              </a>
+            </div>
+          </div>
+        ) : (
+          <>
+            <form class="field search__field" role="search" action={link('docs')} data-search>
+              <label class="field__label" for="search-q">
+                {c.searchLabel}
+              </label>
+              <input class="input" id="search-q" name="q" type="search" autocomplete="off" value={query} aria-describedby="search-hint" autofocus />
+              <p class="field__hint" id="search-hint">
+                {c.searchHint}
+              </p>
+            </form>
+            <p class="search__noscript">
+              {c.searchNoScript} <a href={link('docs')}>{c.pages.docs}</a>
+            </p>
+            <p class="said" role="status" data-search-said>
+              {query && (found.length ? fill(c.searchCount, { n: found.length, q: query }) : fill(c.searchNone, { q: query }))}
+            </p>
+            <div class="search__groups" data-search-results>
+              {groups.map((group) => (
+                <div>
+                  <h3>{group.section}</h3>
+                  <ul>
+                    {group.items.map((item) => (
+                      <li>
+                        <a href={item.href}>{item.title}</a>
+                        <span class="note">{item.version}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+            <div class="empty" data-search-none hidden={!query || found.length > 0}>
+              <p>{c.searchNoneHelp}</p>
+              <div class="acts">
+                {(['docs', 'quickstart', 'api'] as const).map((id) => (
+                  <a class="btn--text" href={link(id)}>
+                    {c.pages[id]}
+                  </a>
+                ))}
+              </div>
+            </div>
+            <script type="application/json" id="search-index" set:html={JSON.stringify({ entries, count: c.searchCount, none: c.searchNone })} />
+          </>
+        )
+      }
+    </div>
+  </div>
+</dialog>
+{
+  script && (
+    <script is:inline>
+      {
+        const root = document.documentElement;
+        const dark = () => (root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches);
+        const press = () => document.querySelectorAll('[data-theme-toggle]').forEach((button) => button.setAttribute('aria-pressed', String(dark())));
+        press();
+        // A sheet the server drew open becomes a modal one: focus stays inside it and Escape closes it.
+        for (const sheet of document.querySelectorAll('dialog[open]')) {
+          sheet.close();
+          sheet.showModal();
+        }
+        document.addEventListener('click', async (event) => {
+          const at = event.target.closest('[data-theme-toggle], [data-open], [data-close], [data-copy], [data-consent]');
+          if (!at) return;
+          if (at.hasAttribute('data-theme-toggle')) {
+            root.dataset.theme = dark() ? 'light' : 'dark';
+            press();
+          } else if (at.dataset.open) {
+            event.preventDefault();
+            document.getElementById(at.dataset.open).showModal();
+          } else if (at.hasAttribute('data-close')) {
+            // A sheet opened by its address, without script, is closed by the link itself.
+            const sheet = at.closest('dialog');
+            if (sheet.open) {
+              event.preventDefault();
+              sheet.close();
+            }
+          } else if (at.dataset.consent) {
+            document.querySelector('[data-consent-said]').textContent = at.dataset.consent;
+          } else {
+            // Copy a sample. When the clipboard is refused the sample is selected, so the keyboard can copy it.
+            const sample = at.closest('.sample');
+            const code = sample.querySelector('code');
+            const said = sample.querySelector('[data-copied]');
+            try {
+              await navigator.clipboard.writeText(code.textContent);
+              said.textContent = at.dataset.copy;
+            } catch {
+              getSelection().selectAllChildren(code);
+              said.textContent = at.dataset.failed;
+            }
+          }
+        });
+        const data = JSON.parse(document.getElementById('search-index')?.textContent ?? 'null');
+        const said = document.querySelector('[data-search-said]');
+        const results = document.querySelector('[data-search-results]');
+        const none = document.querySelector('[data-search-none]');
+        const fill = (text, tokens) => text.replace(/\{(\w+)\}/g, (_, key) => tokens[key]);
+        const search = (q) => {
+          const hits = q ? data.entries.filter((entry) => entry.words.includes(q.toLowerCase())) : [];
+          said.textContent = q ? fill(hits.length ? data.count : data.none, { n: hits.length, q }) : '';
+          none.hidden = !q || hits.length > 0;
+          results.replaceChildren(
+            ...[...new Set(hits.map((hit) => hit.section))].map((section) => {
+              const group = document.createElement('div');
+              const head = document.createElement('h3');
+              head.textContent = section;
+              const list = document.createElement('ul');
+              for (const hit of hits.filter((each) => each.section === section)) {
+                const item = document.createElement('li');
+                const link = Object.assign(document.createElement('a'), { href: hit.href, textContent: hit.title });
+                const note = Object.assign(document.createElement('span'), { className: 'note', textContent: hit.version });
+                item.append(link, note);
+                list.append(item);
+              }
+              group.append(head, list);
+              return group;
+            }),
+          );
+        };
+        if (data) {
+          document.querySelector('[data-search]').addEventListener('submit', (event) => event.preventDefault());
+          document.getElementById('search-q').addEventListener('input', (event) => search(event.target.value.trim()));
+        }
+        // A filter above a table: rows that do not match are hidden, the sentence says what is left, the address keeps the choice.
+        for (const form of document.querySelectorAll('[data-filter]')) {
+          const scope = form.closest('.ledger__obj');
+          const rows = [...scope.querySelectorAll('tbody tr')];
+          const count = scope.querySelector('[data-filter-said]');
+          const empty = scope.querySelector('[data-filter-none]');
+          const apply = () => {
+            const want = [...new FormData(form)].filter(([, value]) => value);
+            let shown = 0;
+            for (const row of rows) {
+              row.hidden = !want.every(([name, value]) => row.dataset[name] === value);
+              if (!row.hidden) shown += 1;
+            }
+            count.textContent = fill(count.dataset.filterSaid, { n: shown, all: rows.length });
+            empty.hidden = shown > 0;
+            scope.querySelector('table').hidden = shown === 0;
+            history.replaceState(null, '', `${location.pathname}${want.length ? `?${new URLSearchParams(want)}` : ''}`);
+          };
+          // A choice carried in the address is applied when the page opens.
+          const asked = new URLSearchParams(location.search);
+          let carried = false;
+          for (const select of form.elements) {
+            if (asked.has(select.name) && [...select.options].some((option) => option.value === asked.get(select.name))) {
+              select.value = asked.get(select.name);
+              carried = true;
+            }
+          }
+          if (carried) apply();
+          form.addEventListener('change', apply);
+          form.addEventListener('submit', (event) => (event.preventDefault(), apply()));
+          form.addEventListener('reset', () => setTimeout(apply));
+        }
+      }
+    </script>
+  )
+}

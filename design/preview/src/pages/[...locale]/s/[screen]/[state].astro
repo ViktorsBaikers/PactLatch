@@ -1,5 +1,10 @@
 ---
+import favicon from '../../../../../../brand/favicon.svg?url';
 import Preview from '../../../../layouts/Preview.astro';
+import { LOCALES, canonical } from '../../../../site/routes';
+import { seo } from '../../../../site/screens';
+import css from '../../../../site/site.css?raw';
+import type { Locale } from '../../../../system/shared/fixture';
 
 export function getStaticPaths() {
   return Object.keys(import.meta.glob('../../../../states/*/*.astro')).flatMap((file) => {
@@ -12,8 +17,43 @@ export function getStaticPaths() {
 const states = import.meta.glob<{ default: (props: { locale: string }) => unknown }>('../../../../states/*/*.astro', { eager: true });
 const { locale = 'en', screen, state } = Astro.params;
 const State = states[`../../../../states/${screen}/${state}.astro`].default;
+// A screen of the site says what a search engine needs: its name, one sentence, where it lives and its other languages.
+const meta = seo(screen, state, locale as Locale);
+const url = meta && canonical(screen, locale as Locale);
+// The build drops comments from stylesheets, so the Hallmark stamp of the site's stylesheet is carried in the page.
+const stamp = css.slice(0, css.indexOf('@import'));
 ---
 
-<Preview pair={`${screen}/${state}`} title={`${screen}/${state}`} locale={locale}>
+<Preview pair={`${screen}/${state}`} title={meta?.title ?? `${screen}/${state}`} locale={locale}>
+  <Fragment slot="head">
+    {
+      meta && (
+        <>
+          <meta name="description" content={meta.description} />
+          <meta property="og:type" content="website" />
+          <meta property="og:site_name" content="PactLatch" />
+          <meta property="og:title" content={meta.title} />
+          <meta property="og:description" content={meta.description} />
+          <meta property="og:locale" content={locale} />
+          <meta name="twitter:card" content="summary" />
+          <link rel="icon" type="image/svg+xml" href={favicon} />
+          <link rel="alternate" type="application/rss+xml" title="PactLatch releases" href="/feeds/releases.xml" />
+        </>
+      )
+    }
+    {
+      url && (
+        <>
+          <link rel="canonical" href={url} />
+          <meta property="og:url" content={url} />
+          {LOCALES.map((each) => (
+            <link rel="alternate" hreflang={each} href={canonical(screen, each)} />
+          ))}
+          <link rel="alternate" hreflang="x-default" href={canonical(screen, 'en')} />
+        </>
+      )
+    }
+  </Fragment>
+  <Fragment slot="head" set:html={meta ? `<style>${stamp}</style>` : ''} />
   <State locale={locale} />
 </Preview>

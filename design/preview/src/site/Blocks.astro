@@ -1,0 +1,244 @@
+---
+// The objects a ledger can hold: facts, a table, a sample of code, a notice, a filter, a form.
+import Icon from '../system/Icon.astro';
+import Act from './Act.astro';
+import Cell from './Cell.astro';
+import type { Block } from './spec';
+
+interface Props {
+  blocks: Block[];
+  id: string;
+}
+const { blocks, id } = Astro.props;
+---
+
+{
+  blocks.map((b, n) => {
+    if (b.kind === 'facts')
+      return (
+        <dl class="facts">
+          {b.rows.map(([name, value]) => (
+            <div>
+              <dt>{name}</dt>
+              <dd>
+                <Cell value={value} />
+              </dd>
+            </div>
+          ))}
+        </dl>
+      );
+    if (b.kind === 'table') {
+      // A table under a filter is drawn already filtered, so the page is right before any script runs.
+      const over = blocks[n - 1];
+      const want = over?.kind === 'filter' ? over.fields.filter((field) => field.value).map((field) => [field.name, field.value] as const) : [];
+      const out = (row: (typeof b.rows)[number]) => !want.every(([name, value]) => row.keys?.[name] === value);
+      return (
+        <table class="table table--stack" role="table" hidden={want.length > 0 && b.rows.every(out)}>
+          <caption>{b.caption}</caption>
+          <thead role="rowgroup">
+            <tr role="row">
+              {b.head.map((name, i) => (
+                <th role="columnheader" scope="col" data-num={b.num?.includes(i) ? '' : undefined}>
+                  {name}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody role="rowgroup">
+            {b.rows.map((row) => (
+              <tr role="row" hidden={out(row)} {...Object.fromEntries(Object.entries(row.keys ?? {}).map(([key, value]) => [`data-${key}`, value]))}>
+                {row.cells.map((cell, i) =>
+                  i === 0 ? (
+                    <th role="rowheader" scope="row">
+                      <Cell value={cell} />
+                    </th>
+                  ) : (
+                    <td role="cell" data-label={b.head[i]} data-num={b.num?.includes(i) ? '' : undefined}>
+                      <Cell value={cell} />
+                    </td>
+                  ),
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      );
+    }
+    if (b.kind === 'code')
+      return (
+        <div class="sample">
+          <div class="sample__bar">
+            {b.tabs && (
+              <nav class="tabs__list" aria-label={b.label}>
+                {b.tabs.map((tab) => (
+                  <a class="tab" href={tab.href} aria-current={tab.current ? 'true' : undefined} data-selected={tab.current ? '' : undefined}>
+                    {tab.text}
+                  </a>
+                ))}
+              </nav>
+            )}
+            {b.copy && (
+              <div class="sample__copy">
+                <span class="said" role="status" data-copied>
+                  {b.copy.said}
+                </span>
+                <button class="quiet" type="button" data-copy={b.copy.done} data-failed={b.copy.failed}>
+                  <Icon name="copy" />
+                  {b.copy.action}
+                </button>
+              </div>
+            )}
+          </div>
+          <pre class="codeblock" tabindex="0" lang="en" aria-label={b.label}><code>{b.text}</code></pre>
+        </div>
+      );
+    if (b.kind === 'notice')
+      return (
+        <div class="notice" data-tone={b.alert ? 'alert' : undefined}>
+          <Icon name={b.alert ? 'alert' : 'info'} />
+          <div class="notice__body">
+            {b.title && <p class="notice__title">{b.title}</p>}
+            <p>{b.text}</p>
+            {b.action && (
+              <a class="quiet" href={b.action.href}>
+                {b.action.text}
+              </a>
+            )}
+          </div>
+        </div>
+      );
+    if (b.kind === 'filter') {
+      const next = blocks[n + 1];
+      const all = next?.kind === 'table' ? next.rows : [];
+      const want = b.fields.filter((field) => field.value).map((field) => [field.name, field.value] as const);
+      const shown = all.filter((row) => want.every(([name, value]) => row.keys?.[name] === value)).length;
+      return (
+        <>
+          <form class:list={['filter', b.cols && `filter--${b.cols}`]} role="search" aria-label={b.label} data-filter>
+            {b.fields.map((field) => (
+              <div class="field">
+                <label class="field__label" for={`${id}-${field.name}`}>
+                  {field.label}
+                </label>
+                <select class="input" id={`${id}-${field.name}`} name={field.name}>
+                  {field.options!.map(([value, label]) => (
+                    <option value={value} selected={value === (field.value ?? '')}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ))}
+            <p class="filter__said">
+              <span role="status" data-filter-said={b.said}>
+                {b.said.replace('{n}', String(shown)).replace('{all}', String(all.length))}
+              </span>
+              <a class="quiet" href={b.clear.href}>
+                {b.clear.text}
+              </a>
+            </p>
+          </form>
+          <div class="empty" data-filter-none hidden={shown > 0}>
+            <h3>{b.none.title}</h3>
+            <p>{b.none.text}</p>
+            <Act link={b.none.action} />
+          </div>
+        </>
+      );
+    }
+    if (b.kind === 'form')
+      return (
+        <form class="form" action={b.action} method="get">
+          {b.fields.map((field) => (
+            <div class="field">
+              <label class="field__label" for={`${id}-${field.name}`}>
+                {field.label}
+              </label>
+              {field.options ? (
+                <select class="input" id={`${id}-${field.name}`} name={field.name} required={field.required}>
+                  {field.options.map(([value, label]) => (
+                    <option value={value}>{label}</option>
+                  ))}
+                </select>
+              ) : field.area ? (
+                <textarea class="input" id={`${id}-${field.name}`} name={field.name} required={field.required} aria-describedby={field.hint ? `${id}-${field.name}-hint` : undefined} />
+              ) : (
+                <input class="input" id={`${id}-${field.name}`} name={field.name} type={field.type ?? 'text'} required={field.required} autocomplete={field.type === 'email' ? 'email' : 'off'} aria-describedby={field.hint ? `${id}-${field.name}-hint` : undefined} />
+              )}
+              {field.hint && (
+                <p class="field__hint" id={`${id}-${field.name}-hint`}>
+                  {field.hint}
+                </p>
+              )}
+            </div>
+          ))}
+          <div class="acts">
+            <button class="btn btn--primary" type="submit">
+              {b.submit}
+            </button>
+          </div>
+          {b.note && <p class="note">{b.note}</p>}
+        </form>
+      );
+    if (b.kind === 'acts')
+      return (
+        <div class="acts">
+          {b.links.map((link) => (
+            <Act link={link} />
+          ))}
+        </div>
+      );
+    if (b.kind === 'text') return <p class={b.sim ? 'sim' : 'note'}>{b.text}</p>;
+    if (b.kind === 'history')
+      return (
+        <ol class="history">
+          {b.items.map((item) => (
+            <li>
+              <time>{item.time}</time>
+              <div class="history__what">
+                <span class="history__who">{item.who}</span>
+                <span>{item.what}</span>
+              </div>
+            </li>
+          ))}
+        </ol>
+      );
+    if (b.kind === 'toc')
+      return (
+        <details class="evidence toc" open={b.open}>
+          <summary>
+            {b.summary}
+            <Icon name="chevron" />
+          </summary>
+          <ol class="evidence__body">
+            {b.links.map((link) => (
+              <li>
+                <a href={link.href}>{link.text}</a>
+              </li>
+            ))}
+          </ol>
+        </details>
+      );
+    if (b.kind === 'axes')
+      return (
+        <dl class:list={['axes', b.items.length === 5 && 'axes--five']}>
+          {b.items.map(([name, value]) => (
+            <div>
+              <dt>{name}</dt>
+              <dd>
+                <Cell value={value} />
+              </dd>
+            </div>
+          ))}
+        </dl>
+      );
+    return (
+      <div aria-busy="true">
+        <p class="note">{b.text}</p>
+        {Array.from({ length: b.rows }, (_, i) => (
+          <span class="skeleton" style={`--w:${[72, 48, 64, 40, 56][i % 5]}%`} />
+        ))}
+      </div>
+    );
+  })
+}

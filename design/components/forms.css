@@ -14,7 +14,7 @@
 .input[readonly] { background: none; }
 .input:is(:disabled, [data-disabled]) { border-bottom-style: dashed; border-bottom-color: var(--color-muted); background: none; color: var(--color-muted); cursor: not-allowed; }
 textarea.input { display: block; min-height: 7.5rem; padding-block: var(--space-sm); line-height: 1.5; resize: vertical; }
-button.input { cursor: pointer; }
+button.input, select.input { cursor: pointer; }
 .input--code { font-family: var(--font-outlier); letter-spacing: 0.08em; }
 
 .check, .radio { display: inline-flex; align-items: center; gap: var(--space-sm); min-height: var(--target); font-size: var(--text-sm); font-weight: var(--weight-medium); cursor: pointer; }

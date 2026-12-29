@@ -8,6 +8,7 @@
  "seeded": "2026-12-28 from the IA step of 1.4; extended on 2026-12-28 for 2.1 (M00). groups, site_routes, group_routes, features, journey_paths, ac, packages, release, concepts, matrices, standard_kinds, lifecycle and required_sources were written from the PRD and brief text; screens, pairs and transitions were copied once from the inventory and are locked from here on.",
  "required_sources": ["HALLMARK.md", "PRD.md", "PRODUCT.md", "DESIGN.md", "design/README.md", "design/inventory.json", "design/flows.md", "design/migration.json", "design/tokens.json", "design/components/", "design/preview/package-lock.json", "design/evidence/index.md", "design/evidence/critique.md", "design/evidence/audit.md", "design/evidence/hallmark.md"],
  "review_notes": ["design/evidence/critique.md", "design/evidence/audit.md"],
+ "twins": [["D02-HOME/default", "D02-HOME/two-paths", "D02-HOME/reduced-motion"]],
  "groups": ["D01", "D02", "D03", "D04", "D05", "D06", "D07", "D08", "D09", "D10", "D11", "D12", "D13", "D14", "D15", "D16"],
  "sections": ["4", "5", "7", "8", "9"],
  "standard_kinds": ["empty", "loading", "partial", "stale", "forbidden", "error", "offline", "reopen"],

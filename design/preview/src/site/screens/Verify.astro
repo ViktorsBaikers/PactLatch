@@ -1,0 +1,42 @@
+---
+// The verifier. Samples are signed while the site is built and handed to the island as text, so checking one makes no request.
+import type { Locale } from '../../system/shared/fixture';
+import Blocks from '../Blocks.astro';
+import { words } from '../copy/verify';
+import Verify from '../islands/Verify.tsx';
+import { samples } from '../receipts';
+import Shell from '../Shell.astro';
+import { tooLarge, verify } from '../verify';
+
+interface Props {
+  state: string;
+  locale: Locale;
+}
+const { state, locale } = Astro.props;
+const c = words(locale);
+const { keys, files } = await samples();
+const first = state === 'too-large' ? tooLarge() : files[state] ? await verify(files[state], keys) : null;
+---
+
+<Shell locale={locale} pair={`D03-VERIFY/${state}`} page="verify">
+  <section class="container apphead">
+    <h1>{c.title}</h1>
+    <p class="lead">{c.lead}</p>
+    {state === 'offline' && <Blocks id="verify" blocks={[{ kind: 'notice', text: c.offline }]} />}
+    <noscript><p class="note">{c.noscript}</p></noscript>
+  </section>
+  {
+    state === 'loading' ? (
+      <div class="container work" aria-busy="true">
+        <div class="work__in">
+          <Blocks id="verify-in" blocks={[{ kind: 'busy', text: c.loading, rows: 4 }]} />
+        </div>
+        <div class="work__out">
+          <Blocks id="verify-out" blocks={[{ kind: 'busy', text: c.loading, rows: 6 }]} />
+        </div>
+      </div>
+    ) : (
+      <Verify client:load locale={locale} files={files} keys={keys} first={first} sample={files[state] ? state : 'valid'} busy={state === 'verifying'} trustOpen={state === 'trust-set'} />
+    )
+  }
+</Shell>

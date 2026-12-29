@@ -1,0 +1,127 @@
+---
+// The home page: the promise and the seal of the reference scene, then what the site adds below it.
+import { copy } from '../../system/shared/copy';
+import { REPOSITORY, type Locale } from '../../system/shared/fixture';
+import Reader from '../../system/scenes/Reader.tsx';
+import Seal from '../../system/scenes/Seal.astro';
+import { bands } from '../../system/scenes/seal';
+import { words } from '../../system/scenes/words';
+import Blocks from '../Blocks.astro';
+import { integrations } from '../copy/catalog';
+import { home } from '../copy/home';
+import Receipt from '../islands/Receipt.tsx';
+import { passport, to } from '../routes';
+import Shell from '../Shell.astro';
+
+interface Props {
+  state: string;
+  locale: Locale;
+}
+const { state, locale } = Astro.props;
+const c = copy(locale);
+const h = home(locale);
+// no-script draws the page as a browser without JavaScript leaves it: nothing hydrates, and the comparison is fixed.
+const live = state !== 'no-script';
+const view = state === 'what-the-site-sees' ? 'forum' : undefined;
+const changed = state === 'receipt-changed' || !live;
+const signin = to(locale, 'D03-QUICKSTART/l1-forum');
+const playground = to(locale, 'D02-PLAYGROUND/flight-fee-changed');
+const catalogue = integrations('all', locale).sections[0].blocks.flatMap((block) => (block.kind === 'table' ? [{ ...block, rows: block.rows.slice(0, 4) }] : block.kind === 'text' ? [block] : []));
+---
+
+<Shell locale={locale} pair={`D02-HOME/${state}`} page="home" script={live} consent={state === 'analytics-choice'}>
+  <section class="hero">
+    <div class="container hero__top">
+      <div class="hero__say">
+        <h1>{c.hero.head}</h1>
+        <p class="lead">{c.hero.lead}</p>
+        <div class="hero__acts">
+          <a class="btn btn--primary" href={passport(locale)}>{c.hero.register}</a>
+          <a class="btn" href={signin}>{c.hero.signin}</a>
+          <a class="btn--text" href={playground}>{c.hero.demo}</a>
+        </div>
+      </div>
+      <div class="hero__seal">
+        <Seal id="seal" bands={bands} view={view} />
+      </div>
+    </div>
+    <div class="container">
+      {live ? <Reader client:load locale={locale} first={view} /> : <Reader locale={locale} />}
+      <p class="sim">{words[locale].seal}</p>
+    </div>
+  </section>
+
+  <section class="container sec ways" aria-labelledby="ways">
+    <h2 id="ways">{c.ways.head}</h2>
+    <div class="ways__pair">
+      <div class="way">
+        <Seal id="seal-whole" bands={bands} from="seal" />
+        <h3>{c.ways.owner.title}</h3>
+        <p>{c.ways.owner.body}</p>
+        <a class="btn--text" href={passport(locale)}>{c.hero.register}</a>
+      </div>
+      <div class="way">
+        <Seal id="seal-one" bands={bands} from="seal" view="forum" />
+        <h3>{c.ways.site.title}</h3>
+        <p>{c.ways.site.body}</p>
+        <a class="btn--text" href={signin}>{c.hero.signin}</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="container sec ledger" aria-labelledby="receipt">
+    <div class="sec__say">
+      <h2 id="receipt">{h.receipt.title}</h2>
+      <p class="lead">{h.receipt.lead}</p>
+      {!live && <p class="note">{h.receipt.fixed} <a href={to(locale, 'D02-PLAYGROUND/text-walkthrough')}>{h.receipt.text}</a></p>}
+    </div>
+    <div class="ledger__obj">
+      {live ? <Receipt client:visible locale={locale} change={changed} more={h.receipt.more} href={playground} /> : <Receipt locale={locale} change={changed} more={h.receipt.more} href={playground} />}
+    </div>
+  </section>
+
+  <section class="container sec ledger" aria-labelledby="how">
+    <div class="sec__say"><h2 id="how">{h.how.title}</h2></div>
+    <div class="ledger__obj"><Blocks id="how" blocks={[{ kind: 'facts', rows: h.how.rows }]} /></div>
+  </section>
+
+  <section class="container sec ledger" aria-labelledby="platforms">
+    <div class="sec__say">
+      <h2 id="platforms">{h.integrations.title}</h2>
+      <p class="lead">{h.integrations.lead}</p>
+    </div>
+    <div class="ledger__obj">
+      <Blocks id="platforms" blocks={[...catalogue, { kind: 'acts', links: [{ text: h.integrations.all, href: to(locale, 'D03-INTEGRATIONS/all'), kind: 'quiet' }] }]} />
+    </div>
+  </section>
+
+  <section class="container sec ledger" aria-labelledby="limits">
+    <div class="sec__say"><h2 id="limits">{h.limits.title}</h2></div>
+    <div class="ledger__obj"><Blocks id="limits" blocks={[{ kind: 'facts', rows: h.limits.rows }]} /></div>
+  </section>
+
+  <section class="container sec ledger" aria-labelledby="install">
+    <div class="sec__say"><h2 id="install">{h.install.title}</h2></div>
+    <div class="ledger__obj">
+      <Blocks
+        id="install"
+        blocks={[
+          { kind: 'code', label: h.install.label, text: `git clone ${REPOSITORY}\ncd PactLatch\ndocker compose up` },
+          { kind: 'facts', rows: h.install.rows },
+          { kind: 'text', sim: true, text: h.install.example },
+          { kind: 'acts', links: [{ text: h.install.guide, href: to(locale, 'D02-SELFHOST/default'), kind: 'quiet' }] },
+        ]}
+      />
+    </div>
+  </section>
+
+  <section class="open" aria-labelledby="open">
+    <div class="container open__in">
+      <h2 id="open">{c.open.head}</h2>
+      <div class="open__say">
+        <p class="lead">{c.open.body}</p>
+        <a class="btn" href={REPOSITORY}>{c.open.action}</a>
+      </div>
+    </div>
+  </section>
+</Shell>

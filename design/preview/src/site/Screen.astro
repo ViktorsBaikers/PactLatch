@@ -1,0 +1,31 @@
+---
+// One state of one screen of the site. Every file under src/states for D02 and D03 is this component with two names.
+import type { Locale } from '../system/shared/fixture';
+import Page from './Page.astro';
+import Home from './screens/Home.astro';
+import Playground from './screens/Playground.astro';
+import Verify from './screens/Verify.astro';
+import { READ } from './screens';
+import Shell from './Shell.astro';
+
+interface Props {
+  screen: string;
+  state: string;
+  locale: Locale;
+}
+const { screen, state, locale } = Astro.props;
+const read = READ[screen];
+const spec = read?.build(state, locale);
+if (read && !spec) throw new Error(`${screen}/${state}: the builder has no such state`);
+---
+
+{screen === 'D02-HOME' && <Home state={state} locale={locale} />}
+{screen === 'D02-PLAYGROUND' && <Playground state={state} locale={locale} />}
+{screen === 'D03-VERIFY' && <Verify state={state} locale={locale} />}
+{
+  spec && (
+    <Shell locale={locale} pair={`${screen}/${state}`} page={read.page} {...spec.shell} docs={read.docs || spec.shell?.docs}>
+      <Page spec={spec} lang={read.lang} />
+    </Shell>
+  )
+}

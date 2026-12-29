@@ -16,6 +16,7 @@ const { pair, title, locale } = Astro.props;
     <meta name="pactlatch:pair" content={pair} />
     <link rel="icon" href="data:," />
     <title>{title}</title>
+    <slot name="head" />
     <script is:inline>
       for (const [name, value] of new URLSearchParams(location.search)) {
         if (['theme', 'rendering', 'columns', 'color', 'paper'].includes(name)) document.documentElement.dataset[name] = value;

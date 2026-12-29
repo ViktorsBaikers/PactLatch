@@ -3,13 +3,13 @@ import { useState } from 'react';
 import { Switch } from 'react-aria-components';
 import { copy, say } from '../shared/copy';
 import { SITES, agent, type Locale } from '../shared/fixture';
-import { useView } from '../shared/flow';
+import { useView, type View } from '../shared/flow';
 import { useLatches } from '../shared/latches';
 import { Who, useSeal } from './sealing';
 
-export default function Reader({ locale }: { locale: Locale }) {
+export default function Reader({ locale, first }: { locale: Locale; first?: View }) {
   const c = copy(locale);
-  const { value, go } = useView();
+  const { value, go } = useView(first);
   const { latches, set } = useLatches();
   const [paused, setPaused] = useState(false);
   useSeal('seal', { view: value, latches, paused });

@@ -562,25 +562,25 @@ const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
     }
     if (b.kind === 'sheet')
       return (
-        <div class="sheets">
+        <div class="leaves">
           {b.pages.map((page, i) => (
-            <section class="sheet" aria-label={`${w.page} ${i + 1}`}>
-              <header class="sheet__head">
+            <section class="leaf" aria-label={`${w.page} ${i + 1}`}>
+              <header class="leaf__head">
                 <p class="mail__brand">
                   <Mark />
                   PactLatch
                 </p>
                 <div class="doc__head">
-                  {i === 0 ? <h1>{b.title}</h1> : <p class="sheet__title">{b.title}</p>}
+                  {i === 0 ? <h1>{b.title}</h1> : <p class="leaf__title">{b.title}</p>}
                   <p>
                     <span class="code">{b.id}</span> {b.issued}
                   </p>
                 </div>
               </header>
-              <div class="sheet__body">
+              <div class="leaf__body">
                 <Astro.self blocks={page} id={`${id}-page-${i}`} locale={locale} />
               </div>
-              <footer class="sheet__foot">
+              <footer class="leaf__foot">
                 <p>{b.foot}</p>
                 <p>
                   {w.page} {i + 1} {w.of} {b.pages.length}

@@ -979,7 +979,7 @@ const approve: AppBuild = (state, locale, w) => {
       ],
       events: {
         recorded: x('The server recorded the decision', 'Сервер записал решение', 'Serveris ierakstīja lēmumu'),
-        conflict: x('The offer changed before it arrived', 'Предложение изменилось раньше', 'Piedāvājums mainījās agrāk'),
+        conflict: x('The offer changed earlier', 'Предложение изменилось раньше', 'Piedāvājums mainījās agrāk'),
         'network-lost': x('The connection was lost', 'Соединение пропало', 'Savienojums pazuda'),
       },
     }),

@@ -414,7 +414,7 @@ const live: AppBuild = (state, locale, w) => {
   const x = say3(locale);
   const t = words(locale);
   const { d } = t;
-  const title = shell(locale).items.home;
+  const title = x('A notice over an open page', 'Уведомление поверх открытой страницы', 'Paziņojums virs atvērtas lapas');
   const quiet = x(
     'The notice is said as text, makes no sound and does not move the focus.',
     'Уведомление передано текстом, без звука, и фокус остаётся на месте.',
@@ -2391,7 +2391,7 @@ const mailIdentity: AppBuild = (state, locale) => {
 export const d08a: Record<string, Entry> = {
   'D08-INBOX': { build: inbox, frame: 'console', nav: 'home', base: 'unread', noun: ['your notifications', 'ваши уведомления', 'jūsu paziņojumi'], part: ['The delivery status by channel', 'статус доставки по каналам', 'piegādes statuss pa kanāliem'] },
   'D08-NOTIF-PREFS': { build: prefs, frame: 'console', nav: 'settings', base: 'default', noun: ['the notification settings', 'настройки уведомлений', 'paziņojumu iestatījumi'], part: ['The state of the email address', 'состояние адреса почты', 'e-pasta adreses stāvoklis'] },
-  'D08-LIVE-NOTICE': { build: live, frame: 'console', nav: 'home', base: 'decision', noun: ['your cabinet', 'ваш кабинет', 'jūsu kabinets'], part: ['The text of the notice', 'текст уведомления', 'paziņojuma teksts'] },
+  'D08-LIVE-NOTICE': { build: live, frame: 'console', nav: 'home', base: 'decision', noun: ['the notice', 'уведомление', 'paziņojums'], part: ['The text of the notice', 'текст уведомления', 'paziņojuma teksts'] },
   'D08-LINK': { build: landing, frame: 'gate', base: 'continue', noun: ['the link', 'ссылка', 'saite'], part: ['The page behind the link', 'страница по ссылке', 'saites lapa'] },
   'D08-EXPORT-RECEIPT': { build: exporting, frame: 'console', nav: 'history', base: 'choose', noun: ['the receipt', 'квитанция', 'kvīts'], part: ['The list of fields that can be hidden', 'список полей, которые можно скрыть', 'slēpjamo lauku saraksts'] },
   'D08-EMAIL-DECISION': { build: mailDecision, frame: 'channel', channel: 'email', base: 'one-time' },

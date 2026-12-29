@@ -105,7 +105,7 @@ const result: AppBuild = (state, locale, w) => {
   const charge: Rows[number] = [L.charge, [m(CHARGED), pay, d.at.observed]];
   const reserved: Rows[number] = [L.reserve, x(`${d.now} stays reserved until the outcome is established`, `${d.now} остаются в резерве, пока исход не установлен`, `${d.now} paliek rezervē, līdz iznākums ir noskaidrots`)];
   const record = (name: string) => x(`System of record: ${name}`, `Система учёта: ${name}`, `Uzskaites sistēma: ${name}`);
-  const timeout = x('The reconciliation deadline passed', 'Срок сверки истёк', 'Salīdzināšanas termiņš beidzās');
+  const timeout = x('The deadline passed', 'Срок сверки истёк', 'Termiņš beidzās');
   const states: Record<string, () => AppSpec> = {
     'committed-match': () =>
       page(
@@ -136,7 +136,7 @@ const result: AppBuild = (state, locale, w) => {
             },
           ],
           acts: { receipt: A.receipt, history: A.history },
-          events: { acked: x('Linnet Air acknowledged the receipt', 'Linnet Air подтвердила получение квитанции', 'Linnet Air apstiprināja kvīts saņemšanu') },
+          events: { acked: x('The receipt was acknowledged', 'Получение подтверждено', 'Saņemšana apstiprināta') },
         },
       ),
     queued: () =>
@@ -183,10 +183,10 @@ const result: AppBuild = (state, locale, w) => {
         [approved, [x('Started', 'Начато', 'Sākts'), d.at.sent]],
         {
           events: {
-            committed: x('The effect is confirmed and the facts match', 'Эффект подтверждён, факты совпадают', 'Ietekme apstiprināta, fakti sakrīt'),
-            sent: x('Linnet Air accepted the request; the readback is not current yet', 'Linnet Air приняла запрос; независимое чтение ещё не актуально', 'Linnet Air pieņēma pieprasījumu; neatkarīgā nolasīšana vēl nav aktuāla'),
-            lost: x('Linnet Air did not answer after sending', 'Linnet Air не ответила после отправки', 'Linnet Air pēc nosūtīšanas neatbildēja'),
-            changed: x('The terms changed before any effect', 'Условия изменились до какого-либо эффекта', 'Noteikumi mainījās pirms jebkādas ietekmes'),
+            committed: x('Confirmed, the facts match', 'Подтверждено, факты совпали', 'Apstiprināts, fakti sakrīt'),
+            sent: x('Accepted, not read back yet', 'Принято, ещё не перечитано', 'Pieņemts, vēl nav nolasīts'),
+            lost: x('Sent, no answer came', 'Отправлено, ответа нет', 'Nosūtīts, atbildes nav'),
+            changed: x('Terms changed, nothing done', 'Условия изменились', 'Noteikumi mainījās'),
           },
         },
         [{ kind: 'busy', text: x('Waiting for the result from Linnet Air.', 'Ждём результат от Linnet Air.', 'Gaida rezultātu no Linnet Air.'), rows: 1 }],
@@ -210,7 +210,7 @@ const result: AppBuild = (state, locale, w) => {
           top: [{ kind: 'notice', title: x('An accepted request is not a booking', 'Принятый запрос — это ещё не бронь', 'Pieņemts pieprasījums vēl nav rezervācija'), text: calm }],
           acts: { reread: A.reread, history: A.history },
           extra: [{ text: x('Booking, payment and ticket', 'Бронь, оплата и билет', 'Rezervācija, maksājums un biļete'), href: at(locale, 'D01-RESULT/stages'), kind: 'quiet' }],
-          events: { verified: x('The readback found one booking that fits the approval', 'Чтение нашло одну бронь, она соответствует одобренному', 'Nolasīšana atrada vienu rezervāciju, kas atbilst apstiprinātajam'), timeout },
+          events: { verified: x('One booking found, it matches', 'Найдена одна бронь, совпала', 'Atrasta viena rezervācija'), timeout },
         },
       ),
     indeterminate: () =>
@@ -226,8 +226,8 @@ const result: AppBuild = (state, locale, w) => {
           top: [{ kind: 'notice', title: x('The outcome is being established', 'Исход устанавливается', 'Iznākums tiek noskaidrots'), text: calm }],
           acts: { reread: A.reread, history: A.history },
           events: {
-            verified: x('One booking found: the same operation, the same receipt', 'Найдена одна бронь: та же операция, та же квитанция', 'Atrasta viena rezervācija: tā pati operācija, tā pati kvīts'),
-            'no-effect': x('Proven: no booking and no charge exist', 'Доказано: нет ни брони, ни списания', 'Pierādīts: nav ne rezervācijas, ne maksājuma'),
+            verified: x('One booking found', 'Найдена одна бронь', 'Atrasta viena rezervācija'),
+            'no-effect': x('Proven: nothing happened', 'Доказано: эффекта нет', 'Pierādīts: ietekmes nav'),
             timeout,
           },
         },

@@ -126,7 +126,7 @@ table.cmp.cmp--pair [data-changed] td:nth-child(2) { text-decoration-line: none;
 @media (min-width: 40.01rem) {
   .cmp--pair td[colspan] { text-align: center; }
 }
-.cmp--pair, :is(.console__main, .gate) .history time { font-variant-numeric: normal; }
+table.cmp.cmp--pair, :is(.console__main, .gate) .history time { font-variant-numeric: normal; }
 @media (max-width: 40rem) {
   /* On a phone the refusal is as wide as the approval, a part's status stands under its head, and a notification's time under its title. */
   :is(.console__main, .gate) .choice .btn { justify-self: stretch; }

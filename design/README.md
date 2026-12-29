@@ -1,6 +1,6 @@
 # PactLatch · Design index
 
-Status: **design in progress, not accepted**. This folder holds the information architecture and user experience of every PactLatch surface, the isolated preview and the design checks, for specification 2.1 (`../PRD.md`) and design brief 2.1 (`../HALLMARK.md`). The visual direction is concept C (OD-14) and its system is in `../DESIGN.md`. The states of D02, D03, D04, D09, D10 and D11 are drawn in the preview with that system; the states of the other ten groups are not drawn yet. Check results are never written into this file: they live in the summary and artifacts of each `ci` run.
+Status: **design in progress, not accepted**. This folder holds the information architecture and user experience of every PactLatch surface, the isolated preview and the design checks, for specification 2.1 (`../PRD.md`) and design brief 2.1 (`../HALLMARK.md`). The visual direction is concept C (OD-14) and its system is in `../DESIGN.md`. The states of D01 to D04 and D08 to D11 are drawn in the preview with that system; the states of the other eight groups are not drawn yet. Check results are never written into this file: they live in the summary and artifacts of each `ci` run.
 
 ## Migration from 1.4 to 2.1
 
@@ -77,7 +77,7 @@ How the inventory was produced: compact screen and flow definitions were written
 
 - `screen_id` is `Dnn-NAME`; `nn` is the surface group, `01` to `16`. `state_id` is lowercase kebab-case, unique inside its screen.
 - The pair `screen_id/state_id` names one state. It does not change with theme, language or width; those are parameters of the preview.
-- Every pair has a planned preview path `s/{screen_id}/{state_id}/` and a planned result path `evidence/results/{screen_id}/{state_id}.json`. The `status` field of a pair never says more than the last CI run showed: the pairs of D02, D03, D04, D09, D10 and D11 are `ready` or `verified`, every other pair is `pending`.
+- Every pair has a planned preview path `s/{screen_id}/{state_id}/` and a planned result path `evidence/results/{screen_id}/{state_id}.json`. The `status` field of a pair never says more than the last CI run showed: the pairs of D01 to D04 and D08 to D11 are `ready` or `verified`, every other pair is `pending`.
 - A screen may list `variants`: route variants that share its states and differ in data (43 integration slugs, 20 documentation sections).
 - D07 host states carry a `lifecycle` step. Each of the ten hosts covers all ten steps: install, configure, permissions, connection, operation, result, recheck, log, update, disable.
 - A state of one of the five 2.1 functions carries `feature` (K01 to K05) and, for a mandatory state, `feature_state`.
@@ -401,10 +401,10 @@ What the automated checks do not cover: keyboard order, focus return, screen rea
 
 ## Not done in this step
 
-- The states of D01, D05 to D08 and D12 to D16 are not drawn, so their pairs are `pending`. Where a drawn page leads into one of these groups, [`flows.md`](flows.md#what-is-drawn) says where it leads instead.
+- The states of D05 to D07 and D12 to D16 are not drawn, so their pairs are `pending`. Where a drawn page leads into one of these groups, [`flows.md`](flows.md#what-is-drawn) says where it leads instead.
 - No owner approval of a version of the whole set and no `handoff.json`.
 - No independent review and no manual pass with a keyboard, a screen reader or 200% zoom. [`evidence/`](evidence/) records this as open.
 - The legal pages of D02 are drafts that show "pending owner review"; the publisher, the production address (`pactlatch.example` stands in for it) and the support channels are not confirmed by the owner.
 - `HALLMARK.md` and `PRD.md` are not in the repository. Both are required sources, so a candidate run stays blocked until the owner adds them.
 - The screens, states, routes and permissions of D09 to D16 are an information-architecture draft that the owner has not reviewed (ND-03).
-- Human-facing labels in EN, RU and LV are written for D02, D03, D04, D09, D10 and D11 only, and the RU and LV texts are drafts no native editor has read. For the other groups the state titles in the inventory describe what a state must convey, not its final copy.
+- Human-facing labels in EN, RU and LV are written for D01 to D04 and D08 to D11 only, and the RU and LV texts are drafts no native editor has read. For the other groups the state titles in the inventory describe what a state must convey, not its final copy.

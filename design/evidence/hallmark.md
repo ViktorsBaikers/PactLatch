@@ -20,9 +20,9 @@ The system is locked by [`../../DESIGN.md`](../../DESIGN.md), so no theme was de
 | | |
 |---|---|
 | Shape | An app screen: a head that names the object, its state in words, then one list, one form or one decision. The detector reads these pages with its scope for app screens |
-| Theme | The same locked system. No new token; the stylesheet of the work screens holds layout only, scoped to its own classes |
-| Chrome | Cabinet: a bar with the organization, the environment in words, language, theme and account, and the sections down the side, folded into one list on a phone. Gate: the bar and one centred column, with the service the person came from above the head. Host page: the service's own page with the PactLatch block marked |
-| Signature | The passport with its seal, read by one service at a time, and beside every decision the two lists: what this service receives and what it never receives |
+| Theme | The same locked system. One token was added for D08, `font.plain`: the reader's own fixed-width face for the plain text of a terminal, an email and an agent's message, because Sometype Mono has no Cyrillic. The stylesheet of the work screens holds layout only, scoped to its own classes |
+| Chrome | Cabinet: a bar with the organization, the environment in words, language, theme and account, and the sections down the side, folded into one list on a phone. Gate: the bar and one centred column, with the service the person came from above the head. Host page: the service's own page with the PactLatch block marked. Channel: the bar with the name of the channel and, under it, one message of an email, a printed page, a terminal or an agent, with links to its other renderings |
+| Signature | The passport with its seal, read by one service at a time, and beside every decision the two lists: what this service receives and what it never receives. In D01 the seal of the terms with the agreed amount struck and the amount asked now at its centre, and under it what was agreed beside what holds now |
 | Material | Built: one synthetic world of an owner, an agent with two instances and four services on `.example` domains. Absent: any real service, customer or figure |
 
 ## Gates, run by run
@@ -37,8 +37,12 @@ The system is locked by [`../../DESIGN.md`](../../DESIGN.md), so no theme was de
 | [52513684852](https://github.com/ViktorsBaikers/PactLatch/actions/runs/52513684852) | 3 | 13 | 49a on two pairs; 49b on twelve, 39b on one |
 | [52519826747](https://github.com/ViktorsBaikers/PactLatch/actions/runs/52519826747) | 0 | 0 | none |
 | [52523980514](https://github.com/ViktorsBaikers/PactLatch/actions/runs/52523980514) | 0 | 0 | none |
+| [52540558141](https://github.com/ViktorsBaikers/PactLatch/actions/runs/52540558141) | 216 | 3 | 58 on 108 pairs of D02 and D03, caused by F-12; 49b on three pairs of D01 |
+| [52549255193](https://github.com/ViktorsBaikers/PactLatch/actions/runs/52549255193) | 0 | 0 | none |
+| [52557040466](https://github.com/ViktorsBaikers/PactLatch/actions/runs/52557040466) | 0 | 0 | none |
+| [52564847014](https://github.com/ViktorsBaikers/PactLatch/actions/runs/52564847014) | 0 | 0 | none |
 
-No gate is waived for any drawn group. The findings and their fixes are F-03 to F-07, F-09 and F-10 in [`audit.md`](audit.md).
+No gate is waived for any drawn group. The findings and their fixes are F-03 to F-07, F-09, F-10, F-12 and F-14 in [`audit.md`](audit.md). The detector reads pages of the `web` and `host` matrices: of D08 it read the 53 states that are screens and not the 102 that are an email, a printed page, terminal output or an agent's message.
 
 ## Warnings, answered
 
@@ -50,7 +54,7 @@ The detector's warnings do not block. In this run D02 and D03 have: gate 77 × 6
 | 58 | 81 to 95 words on one screen | Under the floor of 95. The dense screens are tables of the catalogue and the reference; C-05 and C-10 in [`critique.md`](critique.md) are the open questions about them |
 | F20 | The hero's actions leave one alone on the last row | Intended: two buttons, and the trial link on its own line below |
 | F17 | In `D03-COMPATIBILITY/matrix` the limit "Proof expired 1 Dec 2026" is squeezed to 121 px over four lines | True. It is the cost of keeping a row's name on one line in a table that has two thirds of the page. Open as C-10 in [`critique.md`](critique.md) |
-| F19, also on 9 pairs of the work screens | Four font weights in use | The system's four weights (300 display, 400 text, 500 labels, 600 emphasis). A choice of `DESIGN.md` |
+| F19, also on 9 pairs of D04 to D11 and 2 of D01 and D08 | Four font weights in use | The system's four weights (300 display, 400 text, 500 labels, 600 emphasis). A choice of `DESIGN.md` |
 
 ## Twins
 
@@ -61,3 +65,6 @@ The detector's warnings do not block. In this run D02 and D03 have: gate 77 × 6
 One read of 49 frames of run [52481724212](https://github.com/ViktorsBaikers/PactLatch/actions/runs/52481724212) by a model that had not seen the work. It returned 19 findings: four P1, ten P2, five P3. Five were fixed in `7c0f5e2`, the rest are open in [`critique.md`](critique.md) as C-05 to C-20. The fixes were not read again by a fresh reviewer. This is not a review by a person and not an independent one.
 
 A second read, of 85 frames of run [52513684852](https://github.com/ViktorsBaikers/PactLatch/actions/runs/52513684852) covering each of the 31 screens of D04, D09, D10 and D11, by a model that had not seen the work. It returned 30 findings: nine P1, nineteen P2, two P3. They are C-24 to C-36 in [`critique.md`](critique.md): six entries fixed in `2a3d50d`, one partly, six open. The fixes were read by the author only. The reviewer saw no screen in every width, theme and language, and did not check focus, keyboard or motion.
+
+
+A third read, of 103 frames of run [52540558141](https://github.com/ViktorsBaikers/PactLatch/actions/runs/52540558141) covering every screen of D01 and D08 except `D08-PRINT`, by a model that had not seen the work and was given the rules of the brief for these groups. It returned 27 findings: six P1, eight P2, thirteen P3. They are C-37 to C-42 and C-44 in [`critique.md`](critique.md): the six P1 and most of the P2 were fixed in `f993318`, `23f8ccd` and `a6ca9b0`, the rest are open. The fixes were read by the author only, on about ten frames of run [52564847014](https://github.com/ViktorsBaikers/PactLatch/actions/runs/52564847014). The reviewer did not open the 768 and 1920 px widths, the 120-column terminal, the standard states or most of the Latvian, and did not check focus, keyboard or motion.

@@ -21,6 +21,8 @@ export interface Frame {
   signed?: boolean;
   // Host only: the name of the site whose page this is.
   host?: string;
+  // Whose cabinet this is, when it is not the owner's of the fixture.
+  user?: string;
 }
 
 export interface AppSpec {

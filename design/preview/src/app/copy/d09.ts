@@ -563,7 +563,7 @@ const bulk: AppBuild = (state, locale, w) => {
           { text: x('Failed', 'Ошибка', 'Neizdevās'), tone: 'alert', note: x('The publisher domain did not answer', 'Домен издателя не ответил', 'Izdevēja domēns neatbildēja') },
         ]),
       ],
-      acts: { 'retry-unfinished': x('Retry the 1 unfinished row', 'Повторить 1 незавершённую строку', 'Atkārtot 1 nepabeigto rindu') },
+      acts: { 'retry-unfinished': x('Retry 1 row', 'Повторить 1 строку', 'Atkārtot 1 rindu') },
     }),
     invalid: () => ({
       title,

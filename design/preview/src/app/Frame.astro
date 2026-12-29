@@ -100,7 +100,7 @@ const items = Object.keys(NAV) as NavId[];
           <details class="pick">
             <summary>
               <span class="visually-hidden">{c.signedIn} </span>
-              {PEOPLE.owner}
+              {frame.user ?? PEOPLE.owner}
               <Icon name="chevron" />
             </summary>
             <ul>

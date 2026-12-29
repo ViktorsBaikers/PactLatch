@@ -25,8 +25,8 @@ export function standard(kind: Standard, base: AppSpec, links: Resolved, entry: 
   // What cannot be acted on stays readable: a form keeps its fields and loses its submit, a decision is left out.
   const held = (off: string): Block[] => base.blocks.filter((block) => block.kind !== 'choices').map((block) => (block.kind === 'form' ? { ...block, off } : block));
   if (kind === 'loading') return { ...head, blocks: [{ kind: 'busy', text: fill(t.loading, tokens), rows: 5 }], acts };
-  if (kind === 'partial') return { ...head, lead: base.lead, marks: base.marks, top: [{ kind: 'notice', alert: true, title: t.partial.title, text: fill(t.partial.text, tokens) }], blocks: base.blocks, acts, extra: again(t.acts['retry-part']) };
-  if (kind === 'stale') return { ...head, lead: base.lead, marks: base.marks, top: [{ kind: 'notice', alert: true, title: t.stale.title, text: t.stale.text }], blocks: held(t.stale.off), acts, extra: again(t.acts.refresh) };
+  if (kind === 'partial') return { ...head, lead: base.lead, marks: base.marks, bare: base.bare, top: [{ kind: 'notice', alert: true, title: t.partial.title, text: fill(t.partial.text, tokens) }], blocks: base.blocks, acts, extra: again(t.acts['retry-part']) };
+  if (kind === 'stale') return { ...head, lead: base.lead, marks: base.marks, bare: base.bare, top: [{ kind: 'notice', alert: true, title: t.stale.title, text: t.stale.text }], blocks: held(t.stale.off), acts, extra: again(t.acts.refresh) };
   if (kind === 'forbidden')
     return { title: t.forbidden.title, lead: t.forbidden.lead, frame: base.frame, blocks: [{ kind: 'facts', rows: [[t.forbidden.address, { text: w.path, code: true }]] }], acts, extra: own ? [] : [{ text: t.acts.back, href: w.home, kind: 'quiet' }] };
   if (kind === 'error')
@@ -37,7 +37,7 @@ export function standard(kind: Standard, base: AppSpec, links: Resolved, entry: 
       acts,
       extra: again(t.acts.retry),
     };
-  if (kind === 'offline') return { ...head, lead: base.lead, marks: base.marks, top: [{ kind: 'notice', title: t.offline.title, text: t.offline.text }], blocks: held(t.offline.off), acts, extra: again(t.acts.retry) };
+  if (kind === 'offline') return { ...head, lead: base.lead, marks: base.marks, bare: base.bare, top: [{ kind: 'notice', title: t.offline.title, text: t.offline.text }], blocks: held(t.offline.off), acts, extra: again(t.acts.retry) };
   // Reopened: the same state with the same ways forward, which belong to the base state.
-  return { ...head, lead: base.lead, marks: base.marks, top: [{ kind: 'notice', title: t.reopen.title, text: t.reopen.text }], blocks: base.blocks, acts, extra: own ? [] : [...links.acts, ...links.choices.map((choice) => choice.link)] };
+  return { ...head, lead: base.lead, marks: base.marks, bare: base.bare, top: [{ kind: 'notice', title: t.reopen.title, text: t.reopen.text }], blocks: base.blocks, acts, extra: own ? [] : [...links.acts, ...links.choices.map((choice) => choice.link)] };
 }

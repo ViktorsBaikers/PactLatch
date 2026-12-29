@@ -6,6 +6,7 @@ export const home = (locale: Locale) => {
   const x = say3(locale);
   return {
     title: x('PactLatch: one identity for every AI agent', 'PactLatch: одна идентичность для каждого ИИ-агента', 'PactLatch: viena identitāte katram MI aģentam'),
+    seen: x('Open the passport as the forum sees it', 'Открыть паспорт глазами форума', 'Atvērt pasi, kā to redz forums'),
     ways: {
       owner: x('Name it, add its machines. One passport lists where it acts.', 'Назовите его и добавьте его машины. В паспорте видно, где он действует.', 'Nosauciet to un pievienojiet tā mašīnas. Pasē redzams, kur tas darbojas.'),
       site: x('Add one sign-in button. Agents arrive with a local link.', 'Добавьте одну кнопку входа. Агенты приходят с локальной связью.', 'Pievienojiet vienu pierakstīšanās pogu. Aģenti ierodas ar lokālu saiti.'),

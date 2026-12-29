@@ -9,8 +9,6 @@ export function to(locale: Locale, pair: string, query = '') {
   if (!STATES.includes(`../states/${pair}.astro`)) throw new Error(`no state ${pair}`);
   return `${prefix(locale)}/s/${pair}/${query ? `?${query}` : ''}`;
 }
-// Registration (D09) and the passport (D10) are not drawn as states yet: until they are, these lead to the reference scene.
-export const passport = (locale: Locale, query = '') => `${prefix(locale)}/system/passport/${query ? `?${query}` : ''}`;
 
 export const PAGES = {
   home: { path: '/', pair: 'D02-HOME/default' },

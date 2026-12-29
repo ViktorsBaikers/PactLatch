@@ -11,9 +11,8 @@
 .appbar .wordmark { margin-inline-end: 0; }
 .appbar__where { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-md); margin-inline-end: auto; }
 .appbar__where .pick > ul { inset-inline: 0 auto; }
-.mast__tools { display: flex; align-items: center; gap: 0 var(--space-md); }
-.pick > ul :is(button, p) { display: flex; align-items: center; min-height: var(--target); font-size: var(--text-sm); white-space: nowrap; }
-.pick > ul p { color: var(--color-muted); }
+/* Every state page of the preview carries the site's stylesheet too, so a rule here names its own frame and never a class the site also uses. */
+.appbar .mast__tools { display: flex; align-items: center; gap: 0 var(--space-md); }
 
 .console { padding-block: var(--space-xl) var(--section-gap); }
 .console__main > *, .gate > *, .host > * { justify-self: stretch; }
@@ -41,10 +40,10 @@
 .next { display: grid; gap: var(--space-2xs); padding-block-start: var(--space-md); border-top: var(--rule-hair) dashed var(--color-rule); }
 .next ul { display: flex; flex-wrap: wrap; gap: 0 var(--space-lg); }
 .next .quiet { min-height: var(--target); }
-.options label.radio { align-items: flex-start; padding-block: var(--space-xs); }
-.options .radio__ring { margin-block-start: 0.1em; }
+.form .options label.radio { align-items: flex-start; padding-block: var(--space-xs); }
+.form .options .radio__ring { margin-block-start: 0.1em; }
 .options__hint { display: block; font-weight: var(--weight-body); color: var(--color-muted); }
-.options label.radio:has(:checked) .radio__ring { border: 6px solid var(--color-accent); }
+.form .options label.radio:has(:checked) .radio__ring { border: 6px solid var(--color-accent); }
 .device .sample__copy { margin-inline-start: 0; }
 /* A final action asked again: a sheet with an ink edge over the screen it belongs to, each button stacked over its sentence. */
 dialog.modal { margin: auto; padding: 0; width: min(100% - 2 * var(--gutter), 34rem); color: inherit; }

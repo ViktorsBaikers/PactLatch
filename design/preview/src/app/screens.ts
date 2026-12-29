@@ -1,11 +1,14 @@
 // Every work screen of D04, D09, D10 and D11: which builder draws it and inside which frame.
 import { LOCALES, type Locale } from '../system/shared/fixture';
+import { d04 } from './copy/d04';
 import { d09 } from './copy/d09';
+import { d10 } from './copy/d10';
+import { d11 } from './copy/d11';
 import { STANDARD, type AppSpec, type Entry, type Standard } from './spec';
 import { standard } from './standard';
 import { resolve, wire, type Resolved } from './wire';
 
-export const APP: Record<string, Entry> = { ...d09 };
+export const APP: Record<string, Entry> = { ...d04, ...d09, ...d10, ...d11 };
 
 // Where an action with no target of its own leads: the first page of the frame.
 const HOME = { console: 'D04-HOME/default', gate: 'D04-SIGNIN/default', host: 'D11-EMBED/both' };

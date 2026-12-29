@@ -10,7 +10,7 @@ import Blocks from '../Blocks.astro';
 import { integrations } from '../copy/catalog';
 import { home } from '../copy/home';
 import Receipt from '../islands/Receipt.tsx';
-import { passport, to } from '../routes';
+import { to } from '../routes';
 import Shell from '../Shell.astro';
 
 interface Props {
@@ -37,7 +37,7 @@ const catalogue = integrations('all', locale).sections[0].blocks.flatMap((block)
         <h1>{c.hero.head}</h1>
         <p class="lead">{c.hero.lead}</p>
         <div class="hero__acts">
-          <a class="btn btn--primary" href={passport(locale)}>{c.hero.register}</a>
+          <a class="btn btn--primary" href={to(locale, 'D09-AGENTS/first-run')}>{c.hero.register}</a>
           <a class="btn" href={signin}>{c.hero.signin}</a>
           <a class="btn--text" href={start}>{c.hero.demo}</a>
         </div>
@@ -49,6 +49,11 @@ const catalogue = integrations('all', locale).sections[0].blocks.flatMap((block)
     <div class="container">
       {live ? <Reader client:load locale={locale} first={view} /> : <Reader locale={locale} />}
       <p class="sim">{words[locale].seal}</p>
+      {view && (
+        <a class="btn--text" href={to(locale, 'D10-PASSPORT/recipient-forum')}>
+          {h.seen}
+        </a>
+      )}
     </div>
   </section>
 
@@ -59,7 +64,7 @@ const catalogue = integrations('all', locale).sections[0].blocks.flatMap((block)
         <Seal id="seal-whole" bands={bands} from="seal" />
         <h3>{c.ways.owner.title}</h3>
         <p>{h.ways.owner}</p>
-        <a class="btn--text" href={passport(locale)}>{c.hero.register}</a>
+        <a class="btn--text" href={to(locale, 'D09-AGENTS/first-run')}>{c.hero.register}</a>
       </div>
       <div class="way">
         <Seal id="seal-one" bands={bands} from="seal" view="forum" />

@@ -16,12 +16,12 @@ const SCREENS = new Map(inventory.screens.map((screen) => [screen.screen_id, scr
 // A state that is drawn opens as its page. One that is not drawn yet opens the index of its group, which lists it as planned.
 export const at = (locale: Locale, pair: string) => (DRAWN.has(pair) ? `${prefix(locale)}/s/${pair}/` : `/g/${pair.slice(0, 3)}/`);
 
-// The sections of the cabinet and the state each opens in. Connections and access are drawn in their own groups.
+// The sections of the cabinet and the state each opens in. Connections are drawn in their own group.
 export const NAV = {
   home: 'D04-HOME/default',
   agents: 'D09-AGENTS/list',
   connections: 'D13-CONNECTIONS/by-agent',
-  access: 'D12-CONSENT/requested-granted',
+  access: 'D04-AGENTS/active',
   history: 'D04-HISTORY/list',
   publishers: 'D10-PUBLISHERS/list',
   devices: 'D04-DEVICES/list',

@@ -21,6 +21,8 @@ export interface Frame {
   signed?: boolean;
   // Host only: the name of the site whose page this is.
   host?: string;
+  // Host only: the page is the package's own page inside the host's admin. where: its place in the host's own menu, in words. facts: what every screen of the package names (the site in scope, the environment).
+  admin?: { where: string; pkg: string; label: string; tabs: { text: string; href: string; current?: boolean }[]; facts?: [string, string][] };
   // Whose cabinet this is, when it is not the owner's of the fixture.
   user?: string;
 }
@@ -70,4 +72,6 @@ export interface Entry {
   // What is loading, and the part that is named when it fails to load. A channel without a screen has no standard states and needs neither.
   noun?: Three;
   part?: Three;
+  // The address of the page when the inventory's route is not one: a page inside a host's admin.
+  path?: string;
 }

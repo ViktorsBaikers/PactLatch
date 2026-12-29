@@ -1,24 +1,33 @@
-// Every work screen of D01, D04, D08, D09, D10 and D11: which builder draws it and inside which frame.
+// Every work screen of D01, D04, D07, D08, D09, D10, D11 and D16: which builder draws it and inside which frame.
 import { LOCALES, type Locale } from '../system/shared/fixture';
 import { d01a } from './copy/d01a';
 import { d01b } from './copy/d01b';
 import { d04 } from './copy/d04';
+import { d07embed } from './copy/d07embed';
+import { d07ext } from './copy/d07ext';
+import { d07agents, d07life } from './copy/d07life';
+import { d07log, d07op } from './copy/d07op';
+import { d07setup } from './copy/d07setup';
 import { d08a } from './copy/d08a';
 import { d08b } from './copy/d08b';
 import { d09 } from './copy/d09';
 import { d10 } from './copy/d10';
 import { d11 } from './copy/d11';
+import { d16 } from './copy/d16';
+import { SHOP_PATH, shopPath } from './copy/hosts';
 import { deal } from './copy/deal';
 import { STANDARD, type AppSpec, type Entry, type Standard } from './spec';
 import { standard } from './standard';
 import { resolve, wire, type Resolved } from './wire';
 
-export const APP: Record<string, Entry> = { ...d01a, ...d01b, ...d04, ...d08a, ...d08b, ...d09, ...d10, ...d11 };
+export const APP: Record<string, Entry> = { ...d01a, ...d01b, ...d04, ...d07setup, ...d07agents, ...d07op, ...d07log, ...d07life, ...d07embed, ...d07ext, ...d08a, ...d08b, ...d09, ...d10, ...d11, ...d16 };
 
 // States in which the outcome is not known. None of them may carry the word or the ring of a done one, in any channel.
 const UNKNOWN = /\/(indeterminate|unknown|pending-verification|investigating|sent-unknown|revoked-after-send)$/;
+// In a host and at the edge of an external service a signal is not a result: a callback, a return, a link that was opened.
+const SIGNAL = /^D07-.*\/(signal|handoff|interrupted|returned|indeterminate|unknown)$|^D07-[A-Z]+-OP\/stale$/;
 function honest(pair: string, spec: AppSpec, locale: Locale) {
-  if (!/^D0[18]-/.test(pair) || !UNKNOWN.test(pair)) return;
+  if (!(/^D0[18]-/.test(pair) && UNKNOWN.test(pair)) && !SIGNAL.test(pair)) return;
   const d = deal(locale);
   const head = JSON.stringify([spec.title, spec.lead, spec.marks]);
   if (/"tone":"(held|lit)"/.test(head)) throw new Error(`${pair}: the outcome is not known, so the head carries no ring of a fact that holds`);
@@ -33,6 +42,7 @@ export function draw(screen: string, state: string, locale: Locale): { entry: En
   const entry = APP[screen];
   const w = wire(locale, screen, state, HOME[entry.frame]);
   const own = entry.build(state, locale, w);
+  if (own && SHOP_PATH.includes(`${screen}/${state}`)) own.top = [shopPath(locale, `${screen}/${state}`), ...(own.top ?? [])];
   if (own) return { entry, spec: own, links: resolve(own, w) };
   if (!(STANDARD as readonly string[]).includes(state)) throw new Error(`${screen}/${state}: the builder has no such state`);
   const from = wire(locale, screen, entry.base, HOME[entry.frame]);

@@ -12,7 +12,7 @@ interface Props {
 const { spec, lang } = Astro.props;
 ---
 
-<section class="container top" lang={lang}>
+<section class:list={['container', 'top', spec.figure && 'top--fig']} lang={lang}>
   <h1>{spec.title}</h1>
   <p class="lead">{spec.lead}</p>
   {
@@ -21,6 +21,13 @@ const { spec, lang } = Astro.props;
         {spec.acts.map((link, n) => (
           <Act link={link} lead={n === 0} />
         ))}
+      </div>
+    )
+  }
+  {
+    spec.figure && (
+      <div class="top__fig">
+        <Blocks blocks={[spec.figure]} id="figure" />
       </div>
     )
   }

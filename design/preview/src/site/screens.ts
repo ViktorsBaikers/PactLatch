@@ -1,10 +1,11 @@
-// Every screen of the public site (D02) and the docs (D03): which builder draws it, and what the page says about itself to a search engine.
+// Every screen of the public site (D02), the docs (D03) and the page for site owners (D16): which builder draws it, and what the page says about itself to a search engine.
 import type { Locale } from '../system/shared/fixture';
 import { benchmarks } from './copy/bench';
 import { compatibility, integration, integrations } from './copy/catalog';
 import { chrome } from './copy/chrome';
 import { api, docs, protocol, quickstart } from './copy/docs';
 import { home } from './copy/home';
+import { login } from './copy/login';
 import { play } from './copy/play';
 import { cloud, down, missing, offline, policy, releases, selfhost, status } from './copy/run';
 import { abuse, accessibility, community, governance, license, privacy, security, subprocessors, support, terms } from './copy/trust';
@@ -42,6 +43,7 @@ export const READ: Record<string, { build: Build; page?: PageId; docs?: boolean;
   'D03-INTEGRATION': { build: integration, page: 'integrations' },
   'D03-BENCHMARKS': { build: benchmarks, page: 'benchmarks' },
   'D03-COMPATIBILITY': { build: compatibility, page: 'integrations' },
+  'D16-AGENT-LOGIN': { build: login, page: 'integrations' },
 };
 export const DRAWN = ['D02-HOME', 'D02-PLAYGROUND', 'D03-VERIFY', ...Object.keys(READ)];
 

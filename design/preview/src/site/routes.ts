@@ -54,6 +54,7 @@ const ROUTE: Record<string, string> = {
   ...Object.fromEntries(Object.values(PAGES).map((page) => [page.pair.split('/')[0], page.path])),
   'D03-INTEGRATION': '/integrations/wordpress',
   'D03-COMPATIBILITY': '/integrations/wordpress/compatibility',
+  'D16-AGENT-LOGIN': '/developers/agent-login',
 };
 // The production origin is not decided: the reserved .example name marks where it goes.
 export const ORIGIN = 'https://pactlatch.example';

@@ -52,7 +52,7 @@ export type Block =
   | { kind: 'axes'; items: [string, Cell][] }
   | { kind: 'busy'; text: string; rows: number }
   // The steps of a wizard: the ones before `at` are done, `at` is the present one.
-  | { kind: 'steps'; label: string; items: string[]; at: number }
+  | { kind: 'steps'; label: string; items: (string | Link)[]; at: number }
   // A decision: each button with the sentence that says what follows from it.
   | { kind: 'choices'; items: { link: Link; says: string }[] }
   | { kind: 'empty'; title: string; text: string; links?: Link[] }
@@ -65,7 +65,10 @@ export type Block =
   // The passport document with its seal, opened as the owner or as one receiving service.
   | { kind: 'passport'; view: 'owner' | 'forum' | 'hotel' }
   // What a host site embeds beside its own sign-in. line: a single status line in place of the buttons.
-  | { kind: 'embed'; buttons: { text: string; href: string }[]; note?: string; line?: Cell; narrow?: boolean }
+  // title, rows, parts: a summary, a status or a receipt inside the host's page. origin: the block is a frame served from this origin, which the host's scripts cannot reach.
+  | { kind: 'embed'; buttons: { text: string; href: string; quiet?: boolean }[]; note?: string; line?: Cell; narrow?: boolean; title?: string; status?: Cell; rows?: [string, Cell | Cell[]][]; parts?: { title: string; status: Cell; rows?: [string, Cell | Cell[]][] }[]; origin?: string }
+  // The four profiles and the observe mode as the rings of one seal, with what each ring is beside it. ring: lit when on, dashed when asked for or switched off.
+  | { kind: 'levels'; label: string; items: { id: 'l1' | 'l2' | 'l3' | 'l4' | 'observe'; name: string; says: string; status: Cell; ring: 'on' | 'asked' | 'off' | 'none' }[] }
   // A head inside the body, for a second group of facts on one work screen.
   | { kind: 'head'; text: string }
   // What was agreed beside what holds now, one term to a row; on a phone each term carries its own pair.
@@ -99,6 +102,8 @@ export interface PageSpec {
   acts?: Link[];
   // Under the actions of the head: a notice, the version and status of a text.
   more?: Block[];
+  // The picture of the page, beside its head.
+  figure?: Block;
   sections: Section[];
   // What the shell around this state shows: the page asked for in another language, or the version list open.
   shell?: { missing?: Locale; open?: 'menu' | 'search' | 'language' | 'version'; query?: string; broken?: boolean; skip?: boolean; docs?: boolean };

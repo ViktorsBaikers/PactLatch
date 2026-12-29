@@ -1,0 +1,1163 @@
+// D07, the edge of PactLatch: nine profiles of services PactLatch does not run. Before the person leaves, on the way, and after the return.
+// Every service, address, identifier, amount and moment is fictional. A real name stands once on a page, as the plain words of a profile: no partnership is claimed.
+import { SITES, agent, airline, money, type Locale } from '../../system/shared/fixture';
+import { say3, type Block, type Cell, type Tone } from '../../site/spec';
+import type { AppBuild, AppSpec, Entry } from '../spec';
+import { PEOPLE } from './common';
+import { IDS, ITEMS, deal, mark, type State } from './deal';
+import { HOSTS, pick3 } from './hosts';
+import { proof } from './proof';
+
+type Rows = [string, Cell | Cell[]][];
+type Marks = [string, Cell][];
+type Stage = Extract<Block, { kind: 'parts' }>['items'][number];
+type Line = Extract<Block, { kind: 'compare' }>['rows'][number];
+type Id = 'BOOKING' | 'CARRIER' | 'META' | 'GOOGLE' | 'YOUTUBE' | 'YANDEX' | 'BILLING' | 'COMMERCE' | 'UNKNOWN';
+type Mode = 'assisted' | 'remote' | 'observe';
+
+const stores = HOSTS.PRIVATE;
+// The fictional service that stands for each profile, the only name it has for the agent, how PactLatch reaches it and how far that is proven.
+const PARTY: Record<Id, { name: string; domain: string; local: string; mode: Mode; evidence: 'contract-only' | 'official-sandbox' }> = {
+  BOOKING: { name: SITES.hotel.name, domain: SITES.hotel.domain, local: SITES.hotel.link, mode: 'assisted', evidence: 'contract-only' },
+  CARRIER: { name: airline.name, domain: airline.domain, local: airline.link, mode: 'assisted', evidence: 'contract-only' },
+  META: { name: 'Pictora', domain: 'pictora.example', local: 'author-29', mode: 'assisted', evidence: 'contract-only' },
+  GOOGLE: { name: 'Daybook', domain: 'daybook.example', local: 'guest-51', mode: 'remote', evidence: 'contract-only' },
+  YOUTUBE: { name: 'Reelhouse', domain: 'reelhouse.example', local: 'uploader-12', mode: 'remote', evidence: 'contract-only' },
+  YANDEX: { name: 'Vestnik Calendar', domain: 'vestnik.example', local: 'reader-34', mode: 'observe', evidence: 'contract-only' },
+  BILLING: { name: 'Paywell', domain: 'paywell.example', local: 'payer-76', mode: 'remote', evidence: 'official-sandbox' },
+  COMMERCE: { name: SITES.shop.name, domain: SITES.shop.domain, local: SITES.shop.link, mode: 'remote', evidence: 'contract-only' },
+  UNKNOWN: { name: stores.site, domain: stores.domain, local: 'clerk-05', mode: 'remote', evidence: 'contract-only' },
+};
+// What each service calls its own object.
+const REF = { booking: 'HL-48213', post: 'pst_8h4d1r', event: 'evt_6d2p9s', video: 'vid_5n8c3q', item: 'itm_4w7r2k', payment: 'pay_test_7d3k9m', refund: 'rf_test_2q8w4n', order: 'PL-2291', ticket: 'T-5512', issue: 'iss_3t6y8u' };
+const HASH = { image: 'sha256:7c1e…a94b', video: 'sha256:2b9d…f310', reply: 'sha256:e41a…7b02' };
+const ADDRESS = { was: 'Fernhill Labs, 12 Quay Street, Riga', next: 'Fernhill Labs, 4 Linden Row, Riga' };
+// The plan paid through Paywell in test mode, in minor units of EUR.
+const PLAN = { month: 600, year: 6000 };
+
+const kit = (locale: Locale, id: Id) => {
+  const x = say3(locale);
+  const d = deal(locale);
+  const p = proof(locale);
+  const s = PARTY[id];
+  const name = s.name;
+  const m = (minor: number) => money(minor, locale);
+  const mono = (text: string): Cell => ({ text, code: true });
+  const ring = (text: string, tone: Tone): Cell => ({ text, tone });
+  // A stage that is waited for: the word of the deal, with the ring of something that has not happened.
+  const waits = (state: State): Cell => ring(state.text, 'open');
+  const t = {
+    nothing: x('Nothing', 'Ничего', 'Nekas'),
+    write: x('Write', 'Запись', 'Rakstīšana'),
+    off: x('Switched off', 'Отключена', 'Izslēgta'),
+    observed: x('Observed', 'Наблюдалось', 'Novērots'),
+    readBack: x('Read back', 'Перечитано', 'Nolasīts atkārtoti'),
+    through: x('Facts are read through', 'Факты читаются через', 'Faktus nolasa caur'),
+    saved: x('Saved terms', 'Сохранённые условия', 'Saglabātie noteikumi'),
+    kept: x('Kept, unchanged', 'Сохранены без изменений', 'Saglabāti bez izmaiņām'),
+    pending: x('Pending terms', 'Ожидающие условия', 'Gaidošie noteikumi'),
+    same: x('Agreed and now', 'Согласовано и сейчас', 'Saskaņots un tagad'),
+    stay: x('Stay', 'Проживание', 'Uzturēšanās'),
+    amount: x('Amount', 'Сумма', 'Summa'),
+    charged: x('Charged', 'Списано', 'Iekasēts'),
+    decided: x('Decided', 'Решено', 'Izlemts'),
+    sent: x('Sent', 'Отправлено', 'Nosūtīts'),
+    asked: x('Asked', 'Запрошено', 'Lūgts'),
+    channel: x('Channel', 'Канал', 'Kanāls'),
+    visibility: x('Visibility', 'Видимость', 'Redzamība'),
+    followers: x('Followers only', 'Только подписчики', 'Tikai sekotāji'),
+    private: x('Private: only the channel', 'Закрытое: только канал', 'Privāts: tikai kanāls'),
+    public: x('Public: anyone, without signing in', 'Публично: любой, без входа', 'Publiski: ikviens, bez pierakstīšanās'),
+    upload: x('Upload', 'Загрузка', 'Augšupielāde'),
+    processing: x('Processing', 'Обработка', 'Apstrāde'),
+    publication: x('Publication', 'Публикация', 'Publicēšana'),
+    uploaded: x('Uploaded', 'Загружено', 'Augšupielādēts'),
+    inProgress: x('In progress', 'Идёт', 'Notiek'),
+    processed: x('Processed', 'Обработано', 'Apstrādāts'),
+    published: x('Published', 'Опубликовано', 'Publicēts'),
+    role: x(`Role at ${name}`, `Роль в ${name}`, `Loma pakalpojumā ${name}`),
+    once: x('Repeat of the same command', 'Повтор той же команды', 'Tās pašas komandas atkārtojums'),
+    noChange: x('Changes nothing', 'Ничего не меняет', 'Neko nemaina'),
+    decide: x('Open the decision', 'Открыть решение', 'Atvērt lēmumu'),
+    viaApi: x('Through their API, after you allow it on their page', 'Через их API, после вашего разрешения на их странице', 'Caur viņu API, kad to atļaujat viņu lapā'),
+    owner: x('Owner template', 'Шаблон владельца', 'Īpašnieka veidne'),
+    adapterOwner: x('Adapter, owner template', 'Адаптер, шаблон владельца', 'Adapteris, īpašnieka veidne'),
+    adapter: x('Adapter', 'Адаптер', 'Adapteris'),
+    generator: x('Generator, owner template', 'Генератор, шаблон владельца', 'Ģenerators, īpašnieka veidne'),
+  };
+  // The outcome is not known: neither mark may look like a fact that holds.
+  const pending: Marks = [[d.axes.action, mark(d.action.indeterminate)], [d.axes.check, mark(d.check.pending)]];
+  const running: Marks = [[d.axes.action, mark(d.action.executing)]];
+  const done: Marks = [[d.axes.action, mark(d.action.committed)], [d.axes.check, mark(d.check.match)]];
+  const readOnly: Marks = [[t.write, ring(t.off, 'over')], [d.axes.check, mark(d.check.match)]];
+  // Every page belongs to the approval surface, names the service the person leaves for, and says that its evidence level is an example.
+  const page = (spec: AppSpec): AppSpec => ({ ...spec, frame: { signed: true, party: { name, domain: s.domain, status: p.levels[s.evidence] } }, blocks: [...spec.blocks, p.demo] });
+  const stages = (items: Stage[]): Block => ({ kind: 'parts', ordered: true, items });
+  const compare = (caption: string, cols: [string, string], same: string, rows: Line[], sum = false): Block => ({ kind: 'compare', caption, cols, same, rows, sum });
+  // Upload, processing and publication are three facts, each read from its own record of the service.
+  const media = (now: 'uploaded' | 'processing' | 'published', upload: Rows, publication: Rows): Block =>
+    stages([
+      { title: t.upload, status: ring(t.uploaded, 'held'), by: x(`${name}: upload record`, `${name}: запись о загрузке`, `${name}: augšupielādes ieraksts`), rows: upload },
+      {
+        title: t.processing,
+        status: now === 'uploaded' ? waits(d.stages.not_started) : now === 'processing' ? ring(t.inProgress, 'open') : ring(t.processed, 'held'),
+        by: x(`${name}: processing status`, `${name}: статус обработки`, `${name}: apstrādes statuss`),
+      },
+      {
+        title: t.publication,
+        status: now === 'published' ? ring(t.published, 'held') : waits(d.stages.not_started),
+        by: x(`${name}: publication record`, `${name}: запись о публикации`, `${name}: publicēšanas ieraksts`),
+        rows: now === 'published' ? publication : undefined,
+      },
+    ]);
+  return { locale, x, d, p, s, name, m, mono, ring, waits, t, pending, running, done, readOnly, page, stages, compare, media };
+};
+type Kit = ReturnType<typeof kit>;
+
+// What a profile says about its service: the level of support, the boundary, the pending object and the service's own error.
+interface Told {
+  profile: string;
+  kind: string;
+  write: string;
+  sees: string;
+  blind: string;
+  there: string;
+  channel: string;
+  object: Rows;
+  // The service's own identifier of the object, shown only where the object exists.
+  ref: [string, Cell];
+  error: [code: string, words: string];
+}
+
+const TOLD: Record<Id, (k: Kit) => Told> = {
+  BOOKING: ({ x, d, t, m, mono }) => ({
+    profile: x('Booking.com and own lodging systems', 'Booking.com и собственные системы размещения', 'Booking.com un pašu izmitināšanas sistēmas'),
+    kind: t.owner,
+    write: x("Through the hotel's own side", 'Через сторону самого отеля', 'Caur pašas viesnīcas pusi'),
+    sees: x('Dates, guests, room type, taxes, cancellation terms, total, booking ID', 'Даты, гости, тип номера, налоги, условия отмены, итог, идентификатор брони', 'Datumi, viesi, numura tips, nodokļi, atcelšanas noteikumi, kopsumma, rezervācijas ID'),
+    blind: x('Your payment details and anything you type on their page', 'Ваши платёжные данные и всё, что вы вводите на их странице', 'Jūsu maksājuma dati un viss, ko ievadāt viņu lapā'),
+    there: x("You confirm the stay on the hotel's page, under its rules. The hotel writes the booking.", 'Вы подтверждаете проживание на странице отеля, по его правилам. Бронь записывает отель.', 'Jūs apstiprināt uzturēšanos viesnīcas lapā pēc tās noteikumiem. Rezervāciju ieraksta viesnīca.'),
+    channel: x("The hotel's booking record, read by the adapter on its side", 'Запись о брони в системе отеля, которую читает адаптер на его стороне', 'Viesnīcas rezervācijas ieraksts, ko nolasa adapteris tās pusē'),
+    object: [
+      [t.stay, d.items.hotel],
+      [x('Dates', 'Даты', 'Datumi'), x('12 to 15 Feb 2027, hotel time (WET)', '12–15 февраля 2027, время отеля (WET)', '2027. gada 12.–15. februāris, viesnīcas laiks (WET)')],
+      [x('Guests', 'Гости', 'Viesi'), d.c.termValues.passenger],
+      [d.c.terms.cancellation, d.c.termValues.cancellation],
+      [d.c.terms.total, m(ITEMS.hotel)],
+    ],
+    ref: [x('Booking ID', 'Идентификатор брони', 'Rezervācijas ID'), mono(REF.booking)],
+    error: ['RATE_UNAVAILABLE', x('This rate is no longer available for these dates.', 'Этот тариф больше недоступен на эти даты.', 'Šis tarifs šiem datumiem vairs nav pieejams.')],
+  }),
+  CARRIER: ({ x, d, t, name, mono }) => ({
+    profile: x('Ryanair, Lufthansa and other carriers', 'Ryanair, Lufthansa и другие перевозчики', 'Ryanair, Lufthansa un citi pārvadātāji'),
+    kind: t.owner,
+    write: x('Unavailable through the public channel', 'Недоступна через публичный канал', 'Nav pieejama caur publisko kanālu'),
+    sees: x(
+      'Segment, passenger by a protected reference, fare, fees, fare deadline; reservation, payment and ticket status',
+      'Сегмент, пассажир по защищённой ссылке, тариф, сборы, срок тарифа; статус брони, оплаты и билета',
+      'Segments, pasažieris pēc aizsargātas atsauces, tarifs, nodevas, tarifa termiņš; rezervācijas, maksājuma un biļetes statuss',
+    ),
+    blind: x("The passenger's documents and your payment details", 'Документы пассажира и ваши платёжные данные', 'Pasažiera dokumenti un jūsu maksājuma dati'),
+    there: x(
+      `Reservation, payment and ticket issue happen at ${name}, under its fare rules. PactLatch only reads.`,
+      `Бронирование, оплата и выпуск билета происходят в ${name}, по правилам тарифа. PactLatch только читает.`,
+      `Rezervācija, maksājums un biļetes izdošana notiek ${name} pusē pēc tarifa noteikumiem. PactLatch tikai lasa.`,
+    ),
+    channel: x(`The public booking status of ${name}, by the booking reference`, `Публичный статус брони ${name} по её номеру`, `${name} publiskais rezervācijas statuss pēc rezervācijas numura`),
+    object: [
+      [d.c.labels.flight, d.route],
+      [d.c.labels.departs, d.c.flight.departs],
+      [d.c.terms.passenger, d.c.termValues.passenger],
+      [d.c.terms.baggage, d.c.termValues.baggage],
+      [d.c.terms.total, d.now],
+      [x('Offer', 'Предложение', 'Piedāvājums'), mono(IDS.offer)],
+    ],
+    ref: [x('Booking reference', 'Номер брони', 'Rezervācijas numurs'), mono(IDS.booking)],
+    error: ['FARE_HOLD_REJECTED', x('The fare could not be held. Search again.', 'Тариф не удалось удержать. Повторите поиск.', 'Tarifu neizdevās paturēt. Meklējiet vēlreiz.')],
+  }),
+  META: ({ x, t, name, mono }) => ({
+    profile: 'Instagram, Facebook, Meta',
+    kind: t.owner,
+    write: x('By you, on their publishing page', 'Вами, на их странице публикации', 'Jūs pats, viņu publicēšanas lapā'),
+    sees: x(
+      'Account, page, text, media hash, visibility, schedule, publication status, external ID',
+      'Аккаунт, страница, текст, хеш медиа, видимость, расписание, статус публикации, внешний идентификатор',
+      'Konts, lapa, teksts, medija jaucējvērtība, redzamība, grafiks, publicēšanas statuss, ārējais ID',
+    ),
+    blind: x('Private messages, the list of followers, other pages of the account', 'Личные сообщения, список подписчиков, другие страницы аккаунта', 'Privātās ziņas, sekotāju saraksts, citas konta lapas'),
+    there: x(
+      `${name} uploads, processes and publishes on its own pages, under its content rules.`,
+      `${name} загружает, обрабатывает и публикует на своих страницах, по своим правилам о содержимом.`,
+      `${name} augšupielādē, apstrādā un publicē savās lapās pēc saviem satura noteikumiem.`,
+    ),
+    channel: x(`The status of the post at ${name}, by its external ID`, `Статус публикации в ${name} по её внешнему идентификатору`, `Ieraksta statuss pakalpojumā ${name} pēc tā ārējā ID`),
+    object: [
+      [x('Page', 'Страница', 'Lapa'), SITES.forum.name],
+      [x('Text', 'Текст', 'Teksts'), x('“Tide tables 2027 are in print.”', '«Таблицы приливов 2027 вышли из печати.»', '„Plūdmaiņu tabulas 2027 ir iznākušas.“')],
+      [x('Media hash', 'Хеш медиа', 'Medija jaucējvērtība'), mono(HASH.image)],
+      [t.visibility, t.followers],
+      [x('Schedule', 'Расписание', 'Grafiks'), x('29 Dec 2026, 14:00 EET', '29 декабря 2026, 14:00 EET', '2026. gada 29. decembrī, 14:00 EET')],
+    ],
+    ref: [x('External ID', 'Внешний идентификатор', 'Ārējais ID'), mono(REF.post)],
+    error: ['MEDIA_FORMAT_REJECTED', x('This image format is not supported.', 'Этот формат изображения не поддерживается.', 'Šis attēla formāts netiek atbalstīts.')],
+  }),
+  GOOGLE: ({ x, d, t, name, mono }) => ({
+    profile: 'Google Calendar',
+    kind: t.adapterOwner,
+    write: t.viaApi,
+    sees: x('One event: time, zone, attendees, notifications, its ID', 'Одно событие: время, часовой пояс, участники, уведомления, его идентификатор', 'Viens notikums: laiks, laika josla, dalībnieki, paziņojumi, tā ID'),
+    blind: x('Other events and other calendars', 'Другие события и другие календари', 'Citi notikumi un citi kalendāri'),
+    there: x(
+      `${name} asks you on its own page to allow one calendar. What is asked and for how long is stated there.`,
+      `${name} на своей странице просит разрешить один календарь. Что запрошено и на какой срок, указано там.`,
+      `${name} savā lapā lūdz atļaut vienu kalendāru. Kas tiek lūgts un uz cik ilgu laiku, pateikts tur.`,
+    ),
+    channel: x(`The API of ${name}: the event, read back by its ID`, `API ${name}: событие, перечитанное по идентификатору`, `${name} API: notikums, nolasīts pēc tā ID`),
+    object: [
+      [x('Event', 'Событие', 'Notikums'), x('Flight to Lisbon', 'Перелёт в Лиссабон', 'Lidojums uz Lisabonu')],
+      [x('Starts', 'Начало', 'Sākums'), d.c.flight.departs],
+      [x('Ends', 'Конец', 'Beigas'), d.c.flight.arrives],
+      [x('Attendees', 'Участники', 'Dalībnieki'), `${PEOPLE.owner}, ${PEOPLE.receiver}`],
+      [x('Notifications', 'Уведомления', 'Paziņojumi'), x('Invitation by email, reminder 3 hours before', 'Приглашение по почте, напоминание за 3 часа', 'Ielūgums e-pastā, atgādinājums 3 stundas iepriekš')],
+    ],
+    ref: [x('Event ID', 'Идентификатор события', 'Notikuma ID'), mono(REF.event)],
+    error: ['403 calendar_scope_denied', x('Access to this calendar was not granted.', 'Доступ к этому календарю не предоставлен.', 'Piekļuve šim kalendāram nav piešķirta.')],
+  }),
+  YOUTUBE: ({ x, t, name, mono }) => ({
+    profile: 'YouTube',
+    kind: t.adapterOwner,
+    write: t.viaApi,
+    sees: x('Channel, video ID, processing status, visibility', 'Канал, идентификатор видео, статус обработки, видимость', 'Kanāls, video ID, apstrādes statuss, redzamība'),
+    blind: x('Viewers, comments, income, other channels', 'Зрители, комментарии, доходы, другие каналы', 'Skatītāji, komentāri, ienākumi, citi kanāli'),
+    there: x(
+      `${name} asks you on its own page to allow uploads to one channel. Processing follows its own rules and takes its own time.`,
+      `${name} на своей странице просит разрешить загрузку на один канал. Обработка идёт по правилам и в сроки самого сервиса.`,
+      `${name} savā lapā lūdz atļaut augšupielādi vienā kanālā. Apstrāde notiek pēc paša pakalpojuma noteikumiem un tā tempā.`,
+    ),
+    channel: x(`The API of ${name}: the video, read back by its ID`, `API ${name}: видео, перечитанное по идентификатору`, `${name} API: video, nolasīts pēc tā ID`),
+    object: [
+      [t.channel, SITES.forum.name],
+      [x('Video', 'Видео', 'Video'), x('“Reading the tide tables”', '«Как читать таблицы приливов»', '„Kā lasīt plūdmaiņu tabulas“')],
+      [x('File hash', 'Хеш файла', 'Faila jaucējvērtība'), mono(HASH.video)],
+      [t.visibility, t.private],
+    ],
+    ref: [x('Video ID', 'Идентификатор видео', 'Video ID'), mono(REF.video)],
+    error: ['413 upload_too_large', x('The file is larger than this channel may upload.', 'Файл больше, чем разрешено загружать на этот канал.', 'Fails ir lielāks, nekā šajā kanālā atļauts augšupielādēt.')],
+  }),
+  YANDEX: ({ x, d, t, name, mono }) => ({
+    profile: x('Yandex', 'Яндекс', 'Yandex'),
+    kind: t.owner,
+    write: x('Unavailable. Observe: read only', 'Недоступна: режим наблюдения (observe)', 'Nav pieejama: novērošanas režīms (observe)'),
+    sees: x(
+      'Recipient, time and zone, item version, state, confirmation by the source',
+      'Получатель, время и часовой пояс, версия записи, состояние, подтверждение источника',
+      'Saņēmējs, laiks un laika josla, ieraksta versija, stāvoklis, avota apstiprinājums',
+    ),
+    blind: x('The text of the item, other items, the address book', 'Текст записи, другие записи, адресная книга', 'Ieraksta teksts, citi ieraksti, adrešu grāmata'),
+    there: x(
+      `You create or change the item at ${name} yourself. PactLatch sends nothing there.`,
+      `Вы сами создаёте или меняете запись в ${name}. PactLatch туда ничего не отправляет.`,
+      `Ierakstu pakalpojumā ${name} jūs veidojat vai maināt pats. PactLatch turp neko nesūta.`,
+    ),
+    channel: x(`The read-only API of ${name}, by the ID of the item`, `API ${name} только для чтения, по идентификатору записи`, `${name} tikai lasāmais API pēc ieraksta ID`),
+    object: [
+      [x('Item', 'Запись', 'Ieraksts'), x('Pickup at Lisbon airport', 'Встреча в аэропорту Лиссабона', 'Sagaidīšana Lisabonas lidostā')],
+      [d.c.labels.recipient, PEOPLE.receiver],
+      [x('Time and zone', 'Время и часовой пояс', 'Laiks un laika josla'), x('12 Feb 2027, 09:45 WET', '12 февраля 2027, 09:45 WET', '2027. gada 12. februārī, 09:45 WET')],
+      [x('Item version', 'Версия записи', 'Ieraksta versija'), '3'],
+    ],
+    ref: [x('Item ID', 'Идентификатор записи', 'Ieraksta ID'), mono(REF.item)],
+    error: ['409 item_version_conflict', x('The item was changed in another window. Reload it.', 'Запись изменена в другом окне. Загрузите её заново.', 'Ieraksts mainīts citā logā. Ielādējiet to vēlreiz.')],
+  }),
+  BILLING: ({ x, p, t, m, name, mono }) => ({
+    profile: x('Subscriptions, billing and payments', 'Подписки, биллинг и платежи', 'Abonementi, norēķini un maksājumi'),
+    kind: t.adapter,
+    write: x('Through their API, in test mode', 'Через их API, в тестовом режиме', 'Caur viņu API, testa režīmā'),
+    sees: x(
+      'Plan, period, auto-renewal, amount, provider ID; authorisation, capture and refund status',
+      'План, период, автопродление, сумма, идентификатор у провайдера; статусы авторизации, списания и возврата',
+      'Plāns, periods, automātiskā atjaunošana, summa, sniedzēja ID; autorizācijas, iekasēšanas un atmaksas statuss',
+    ),
+    blind: x('Card number, expiry date, security code', 'Номер карты, срок действия, код безопасности', 'Kartes numurs, derīguma termiņš, drošības kods'),
+    there: x(
+      `You enter the card in the hosted form of ${name}. The bank's checks and the provider's rules apply there.`,
+      `Карту вы вводите в защищённой форме ${name}. Там действуют проверки банка и правила провайдера.`,
+      `Karti ievadāt ${name} drošajā formā. Tur darbojas bankas pārbaudes un sniedzēja noteikumi.`,
+    ),
+    channel: x(`The API of ${name} in test mode: the payment, read back by its ID`, `API ${name} в тестовом режиме: платёж, перечитанный по идентификатору`, `${name} API testa režīmā: maksājums, nolasīts pēc tā ID`),
+    object: [
+      [x('Plan', 'План', 'Plāns'), x('Quay Forum Supporter, yearly', 'Quay Forum Supporter, годовой', 'Quay Forum Supporter, gada')],
+      [x('Period', 'Период', 'Periods'), x('12 months', '12 месяцев', '12 mēneši')],
+      [x('Auto-renewal', 'Автопродление', 'Automātiskā atjaunošana'), x('On: renews 29 Dec 2027', 'Включено: продление 29 декабря 2027', 'Ieslēgta: atjaunojas 2027. gada 29. decembrī')],
+      [t.amount, m(PLAN.year)],
+      [p.labels.environment, x('Test: no real money moves', 'Тест: настоящие деньги не движутся', 'Tests: īsta nauda nekustas')],
+    ],
+    ref: [x('Provider ID', 'Идентификатор у провайдера', 'Sniedzēja ID'), mono(REF.payment)],
+    error: ['card_declined', x('The card was declined. No amount was reserved.', 'Карта отклонена. Сумма не зарезервирована.', 'Karte noraidīta. Summa nav rezervēta.')],
+  }),
+  COMMERCE: ({ x, d, t, m, name, mono }) => ({
+    profile: x('E-commerce, CRM and helpdesk', 'Интернет-магазины, CRM и служба поддержки', 'E-komercija, CRM un palīdzības dienests'),
+    kind: t.owner,
+    write: x("Through the shop's side, one command at a time", 'Через сторону магазина, по одной команде', 'Caur veikala pusi, pa vienai komandai'),
+    sees: x(
+      'The order, its delivery address and shipping state; the ticket, its owner, a reply by its digest',
+      'Заказ, его адрес доставки и состояние отправки; обращение, его ответственный, ответ по дайджесту',
+      'Pasūtījums, tā piegādes adrese un nosūtīšanas stāvoklis; atbalsta pieteikums, tā atbildīgais, atbilde pēc īssavilkuma',
+    ),
+    blind: x('Other orders, other customers, internal notes of the helpdesk', 'Другие заказы, другие покупатели, внутренние заметки поддержки', 'Citi pasūtījumi, citi klienti, palīdzības dienesta iekšējās piezīmes'),
+    there: x(
+      `${name} asks you to sign in on its page. Whether an order can still be changed is decided by its rules.`,
+      `${name} просит войти на своей странице. Можно ли ещё изменить заказ, решают правила магазина.`,
+      `${name} lūdz pierakstīties savā lapā. Vai pasūtījumu vēl var mainīt, nosaka veikala noteikumi.`,
+    ),
+    channel: x(`The order and ticket records of ${name}, read back by their numbers`, `Записи ${name} о заказе и обращении, перечитанные по номерам`, `${name} pasūtījuma un atbalsta pieteikuma ieraksti, nolasīti pēc numuriem`),
+    object: [
+      [x('Order', 'Заказ', 'Pasūtījums'), d.items.book],
+      [t.asked, x('Change the delivery address before shipping', 'Изменить адрес доставки до отправки', 'Mainīt piegādes adresi pirms nosūtīšanas')],
+      [x('New address', 'Новый адрес', 'Jaunā adrese'), ADDRESS.next],
+      [d.c.terms.total, m(ITEMS.book)],
+    ],
+    ref: [x('Order number', 'Номер заказа', 'Pasūtījuma numurs'), mono(REF.order)],
+    error: ['order_already_shipped', x('This order has shipped. Its address can no longer be changed.', 'Заказ уже отправлен. Изменить его адрес больше нельзя.', 'Pasūtījums jau nosūtīts. Tā adresi vairs nevar mainīt.')],
+  }),
+  UNKNOWN: ({ locale, x, t, name, mono }) => ({
+    profile: x('Business unknown in advance', 'Неизвестный заранее бизнес', 'Iepriekš nezināms uzņēmums'),
+    kind: t.generator,
+    write: x('Through a contract generated from their schema', 'Через контракт, сгенерированный по их схеме', 'Caur līgumu, kas ģenerēts no viņu shēmas'),
+    sees: x(
+      'The issue record, the stock count, a revocation, and the audit entry of each',
+      'Запись о выдаче, остаток на складе, отзыв выдачи и запись аудита о каждом',
+      'Izsnieguma ieraksts, krājuma atlikums, atsaukums un katra audita ieraksts',
+    ),
+    blind: x('Other stock, other employees, anything the schema does not name', 'Остальной склад, другие сотрудники, всё, чего нет в схеме', 'Citi krājumi, citi darbinieki, viss, kā nav shēmā'),
+    there: x(
+      `Sign-in and stock rules belong to ${name}. An outside developer connected them by the schema.`,
+      `Вход и правила склада принадлежат ${name}. Их подключил по схеме внешний разработчик.`,
+      `Pierakstīšanās un noliktavas noteikumi pieder ${name}. Tos pēc shēmas pieslēdza ārējs izstrādātājs.`,
+    ),
+    channel: x('The same contract: the issue record and the stock count, read back', 'Тот же контракт: запись о выдаче и остаток, перечитанные', 'Tas pats līgums: izsnieguma ieraksts un atlikums, nolasīti atkārtoti'),
+    object: [
+      [t.asked, pick3(locale, stores.object.label)],
+      [x('Units', 'Единиц', 'Vienības'), '1'],
+      [x('In stock', 'На складе', 'Noliktavā'), x('1: the last unit', '1: последняя единица', '1: pēdējā vienība')],
+      [x('Revocation', 'Отзыв выдачи', 'Izsnieguma atsaukums'), x('Through the same contract, with an audit entry', 'Через тот же контракт, с записью аудита', 'Caur to pašu līgumu, ar audita ierakstu')],
+    ],
+    ref: [x('Issue record', 'Запись о выдаче', 'Izsnieguma ieraksts'), mono(REF.issue)],
+    error: ['STOCK_COUNT_LOCKED', x('A stock count is in progress. Issues are paused.', 'Идёт инвентаризация. Выдача приостановлена.', 'Notiek inventarizācija. Izsniegšana ir apturēta.')],
+  }),
+};
+
+// The states only one profile has.
+const EXTRA: Record<Id, (k: Kit, o: Told) => Record<string, () => AppSpec>> = {
+  BOOKING: ({ x, d, t, m, name, page, compare }) => ({
+    'cancellation-paid': () =>
+      page({
+        title: x('Cancellation is no longer free', 'Отмена больше не бесплатная', 'Atcelšana vairs nav bez maksas'),
+        lead: x(
+          `${name} still asks ${m(ITEMS.hotel)}, but free cancellation was removed. Your consent to the earlier terms is void, and nothing was reserved or charged.`,
+          `${name} по-прежнему просит ${m(ITEMS.hotel)}, но бесплатная отмена убрана. Согласие с прежними условиями недействительно, ничего не забронировано и не списано.`,
+          `${name} joprojām prasa ${m(ITEMS.hotel)}, taču bezmaksas atcelšana ir noņemta. Piekrišana iepriekšējiem noteikumiem vairs nav spēkā, nekas nav rezervēts un nekas nav iekasēts.`,
+        ),
+        marks: [[d.axes.action, mark(d.action.review)]],
+        blocks: [
+          compare(
+            x(`Terms of the stay at ${name}, agreed and now`, `Условия проживания в ${name}: согласовано и сейчас`, `Uzturēšanās noteikumi ${name}: saskaņots un tagad`),
+            [d.c.labels.agreed, d.c.labels.now],
+            t.same,
+            [
+              { term: t.stay, both: x('3 nights', '3 ночи', '3 naktis') },
+              {
+                term: d.c.terms.cancellation,
+                a: d.c.termValues.cancellation,
+                b: x('No free cancellation', 'Бесплатной отмены нет', 'Bezmaksas atcelšanas nav'),
+                changed: true,
+                why: x(`Removed at ${name} after you agreed`, `Убрана на стороне ${name} после вашего согласия`, `Noņemta ${name} pusē pēc jūsu piekrišanas`),
+              },
+              { term: d.c.terms.total, both: m(ITEMS.hotel) },
+            ],
+            true,
+          ),
+        ],
+        acts: { review: d.c.actions.review },
+      }),
+    'hotel-timezone': () =>
+      page({
+        title: x("Dates in the hotel's time", 'Даты по времени отеля', 'Datumi pēc viesnīcas laika'),
+        lead: x(
+          `${name} is in Lisbon. Every date of the stay is shown in the hotel's zone, WET, with your own time beside it.`,
+          `${name} находится в Лиссабоне. Каждая дата проживания показана в поясе отеля, WET, а рядом стоит ваше время.`,
+          `${name} atrodas Lisabonā. Katrs uzturēšanās datums rādīts viesnīcas joslā, WET, un blakus ir jūsu laiks.`,
+        ),
+        blocks: [
+          {
+            kind: 'facts',
+            rows: [
+              [x("Hotel's time zone", 'Часовой пояс отеля', 'Viesnīcas laika josla'), x('Lisbon, WET (UTC+0)', 'Лиссабон, WET (UTC+0)', 'Lisabona, WET (UTC+0)')],
+              [x('Your time zone', 'Ваш часовой пояс', 'Jūsu laika josla'), 'EET (UTC+2)'],
+              [x('Check-in from', 'Заезд с', 'Iebraukšana no'), { text: x('12 Feb 2027, 15:00 WET', '12 февраля 2027, 15:00 WET', '2027. gada 12. februārī, 15:00 WET'), note: x('17:00 EET for you', 'для вас 17:00 EET', 'jums 17:00 EET') }],
+              [x('Check-out until', 'Выезд до', 'Izbraukšana līdz'), { text: x('15 Feb 2027, 11:00 WET', '15 февраля 2027, 11:00 WET', '2027. gada 15. februārī, 11:00 WET'), note: x('13:00 EET for you', 'для вас 13:00 EET', 'jums 13:00 EET') }],
+              [x('Nights', 'Ночей', 'Naktis'), x("3, counted by the hotel's dates", '3, считаются по датам отеля', '3, skaitītas pēc viesnīcas datumiem')],
+              [x('Zone taken from', 'Пояс взят из', 'Josla ņemta no'), x(`The booking record of ${name}`, `Записи о брони в ${name}`, `${name} rezervācijas ieraksta`)],
+            ],
+          },
+          {
+            kind: 'text',
+            text: x(
+              'A date is never shown without its zone, and PactLatch never moves a date to another day.',
+              'Дата никогда не показывается без часового пояса, и PactLatch не переносит дату на другой день.',
+              'Datums nekad netiek rādīts bez laika joslas, un PactLatch nepārceļ datumu uz citu dienu.',
+            ),
+          },
+        ],
+      }),
+  }),
+  CARRIER: ({ x, d, t, name, mono, waits, running, done, page, stages }, o) => {
+    const held: Stage = { title: d.stages.booking, status: mark(d.stages.held), by: d.stages.record.booking, rows: [o.ref, [t.observed, d.at.observed]] };
+    const paid: Stage = {
+      title: d.stages.payment,
+      status: mark(d.stages.paid),
+      by: d.stages.record.payment,
+      rows: [
+        [d.c.terms.total, d.now],
+        [x(`Request at ${name}`, `Запрос в ${name}`, `Pieprasījums ${name} pusē`), mono(IDS.request)],
+        [t.observed, d.at.observed],
+      ],
+    };
+    return {
+      reserved: () =>
+        page({
+          title: x('Reserved, not paid', 'Забронировано, не оплачено', 'Rezervēts, nav apmaksāts'),
+          lead: x(
+            `${name} holds a seat under the reference ${IDS.booking}. Nothing is paid and no ticket exists.`,
+            `${name} удерживает место по брони ${IDS.booking}. Ничего не оплачено, и билета нет.`,
+            `${name} tur vietu ar rezervācijas numuru ${IDS.booking}. Nekas nav apmaksāts, un biļetes nav.`,
+          ),
+          marks: running,
+          blocks: [
+            stages([
+              held,
+              { title: d.stages.payment, status: waits(d.stages.not_started), by: d.stages.record.payment, rows: [[t.charged, t.nothing]] },
+              { title: d.stages.ticket, status: waits(d.stages.not_started), by: d.stages.record.ticket },
+            ]),
+          ],
+        }),
+      paid: () =>
+        page({
+          title: x('Paid, ticket not issued', 'Оплачено, билет не выпущен', 'Apmaksāts, biļete nav izdota'),
+          lead: x(
+            `${name} confirmed a charge of ${d.now}. Its ticketing record shows no ticket yet, so you do not hold one.`,
+            `${name} подтверждает списание ${d.now}. В системе выпуска билетов билета пока нет, поэтому у вас его нет.`,
+            `${name} apstiprina ${d.now} iekasēšanu. Biļešu sistēmā biļetes vēl nav, tātad jums tās nav.`,
+          ),
+          marks: running,
+          blocks: [
+            stages([
+              held,
+              paid,
+              {
+                title: d.stages.ticket,
+                status: mark(d.stages.not_issued),
+                by: d.stages.record.ticket,
+                note: x('A charge is not a ticket. The ticket is read from a separate record.', 'Списание не равно билету. Билет читается из отдельной записи.', 'Maksājums nav biļete. Biļeti nolasa no atsevišķa ieraksta.'),
+              },
+            ]),
+          ],
+        }),
+      ticketed: () =>
+        page({
+          title: x('Ticket issued', 'Билет выпущен', 'Biļete izdota'),
+          lead: x(
+            `The seat, the charge and the ticket were each read from its own record at ${name}. All three are confirmed.`,
+            `Место, списание и билет прочитаны каждый из своей записи в ${name}. Подтверждены все три.`,
+            `Vieta, maksājums un biļete nolasīti katrs no sava ieraksta ${name} pusē. Apstiprināti visi trīs.`,
+          ),
+          marks: done,
+          blocks: [stages([held, paid, { title: d.stages.ticket, status: mark(d.stages.issued), by: d.stages.record.ticket, rows: [o.ref, [x('Issued', 'Выпущен', 'Izdota'), d.at.issued]] }])],
+        }),
+      'fare-expired': () =>
+        page({
+          title: x('The fare deadline passed', 'Срок тарифа истёк', 'Tarifa termiņš beidzās'),
+          lead: x(
+            `${name} kept this fare until ${d.at.decideBy}. Nothing was reserved or charged, and the saved terms can no longer be used.`,
+            `${name} держит этот тариф до ${d.at.decideBy}, и этот срок прошёл. Ничего не забронировано и не списано, сохранённые условия больше не действуют.`,
+            `${name} šo tarifu turēja līdz ${d.at.decideBy}. Nekas nav rezervēts un nekas nav iekasēts, un saglabātie noteikumi vairs nav izmantojami.`,
+          ),
+          marks: [[d.axes.action, mark(d.action.expired)]],
+          blocks: [
+            {
+              kind: 'facts',
+              rows: [
+                [x('Offer', 'Предложение', 'Piedāvājums'), mono(IDS.offer)],
+                [d.c.labels.flight, d.route],
+                [d.c.terms.total, d.now],
+                [x('Fare kept until', 'Тариф действовал до', 'Tarifs bija spēkā līdz'), d.at.decideBy],
+                [x('Reserved', 'Забронировано', 'Rezervēts'), t.nothing],
+                [t.charged, t.nothing],
+              ],
+            },
+          ],
+          acts: { 'request-new-terms': x('Ask for new terms', 'Запросить новые условия', 'Lūgt jaunus noteikumus') },
+        }),
+    };
+  },
+  META: ({ x, d, t, name, mono, running, done, page, compare, media }, o) => {
+    const upload: Rows = [
+      [x('Media hash', 'Хеш медиа', 'Medija jaucējvērtība'), mono(HASH.image)],
+      [t.observed, d.at.observed],
+    ];
+    const due = x('29 Dec 2026, 14:00 EET', '29 декабря 2026, 14:00 EET', '2026. gada 29. decembrī, 14:00 EET');
+    return {
+      uploaded: () =>
+        page({
+          title: x('Media uploaded, not published', 'Медиа загружено, не опубликовано', 'Medijs augšupielādēts, nav publicēts'),
+          lead: x(
+            `${name} has the image. An upload is not a post: nobody can see anything yet.`,
+            `Изображение уже в ${name}. Загрузка не равна публикации: пока никто ничего не видит.`,
+            `Attēls ir pakalpojumā ${name}. Augšupielāde nav ieraksts: neviens vēl neko neredz.`,
+          ),
+          marks: running,
+          blocks: [media('uploaded', upload, [])],
+        }),
+      processing: () =>
+        page({
+          title: x(`Processing at ${name}`, `Обработка в ${name}`, `Apstrāde pakalpojumā ${name}`),
+          lead: x(
+            `${name} is processing the uploaded image. Nothing is published, and this page sends nothing while it waits.`,
+            `${name} обрабатывает загруженное изображение. Ничего не опубликовано, и эта страница ничего не отправляет, пока ждёт.`,
+            `${name} apstrādā augšupielādēto attēlu. Nekas nav publicēts, un šī lapa gaidot neko nesūta.`,
+          ),
+          marks: running,
+          blocks: [media('processing', upload, []), { kind: 'busy', text: x(`Reading the status at ${name}.`, `Читаем статус в ${name}.`, `Nolasa statusu pakalpojumā ${name}.`), rows: 1 }],
+        }),
+      published: () =>
+        page({
+          title: x('Post published', 'Запись опубликована', 'Ieraksts publicēts'),
+          lead: x(
+            `${name} shows the post under its own ID, visible to followers as agreed. Upload, processing and publication were read as three facts.`,
+            `${name} показывает публикацию под собственным идентификатором, она видна подписчикам, как согласовано. Загрузка, обработка и публикация прочитаны как три факта.`,
+            `${name} rāda ierakstu ar savu ID, un tas redzams sekotājiem, kā saskaņots. Augšupielāde, apstrāde un publicēšana nolasītas kā trīs fakti.`,
+          ),
+          marks: done,
+          blocks: [
+            media('published', upload, [
+              o.ref,
+              [t.visibility, [t.followers, { text: x('As agreed', 'Как согласовано', 'Kā saskaņots'), tone: 'held' }]],
+              [t.published, due],
+              [t.readBack, x('29 Dec 2026, 14:01 EET', '29 декабря 2026, 14:01 EET', '2026. gada 29. decembrī, 14:01 EET')],
+            ]),
+          ],
+        }),
+      'visibility-changed': () =>
+        page({
+          title: x('Visibility differs from the agreed', 'Видимость отличается от согласованной', 'Redzamība atšķiras no saskaņotās'),
+          lead: x(
+            `You agreed to a post for followers. ${name} would now publish it for anyone, so that consent is void and nothing was published.`,
+            `Вы согласовали публикацию для подписчиков. Сейчас ${name} показал бы её любому, поэтому то согласие недействительно и ничего не опубликовано.`,
+            `Jūs piekritāt ierakstam sekotājiem. Tagad ${name} to rādītu ikvienam, tāpēc tā piekrišana vairs nav spēkā un nekas nav publicēts.`,
+          ),
+          marks: [[d.axes.action, mark(d.action.review)]],
+          blocks: [
+            compare(x(`The post at ${name}, agreed and now`, `Публикация в ${name}: согласовано и сейчас`, `Ieraksts pakalpojumā ${name}: saskaņots un tagad`), [d.c.labels.agreed, d.c.labels.now], t.same, [
+              { term: x('Page', 'Страница', 'Lapa'), both: SITES.forum.name },
+              { term: x('Media hash', 'Хеш медиа', 'Medija jaucējvērtība'), both: mono(HASH.image) },
+              {
+                term: t.visibility,
+                a: t.followers,
+                b: t.public,
+                changed: true,
+                why: x(`The default of the page was changed at ${name} after you agreed`, `Настройку страницы по умолчанию изменили в ${name} после вашего согласия`, `Lapas noklusējums pakalpojumā ${name} mainīts pēc jūsu piekrišanas`),
+              },
+              { term: x('Schedule', 'Расписание', 'Grafiks'), both: due },
+            ]),
+          ],
+          acts: { review: d.c.actions.review },
+        }),
+    };
+  },
+  GOOGLE: ({ x, d, t, name, done, page }, o) => ({
+    'event-created': () =>
+      page({
+        title: x(`Event confirmed at ${name}`, `Событие подтверждено в ${name}`, `Notikums apstiprināts: ${name}`),
+        lead: x(
+          `${name} stores the event. Time, attendees and notifications were read back, and each matches what you approved.`,
+          `Событие сохранено в ${name}. Время, участники и уведомления перечитаны, и каждое совпадает с тем, что вы одобрили.`,
+          `Notikums ir saglabāts pakalpojumā ${name}. Laiks, dalībnieki un paziņojumi nolasīti atkārtoti, un katrs sakrīt ar jūsu apstiprināto.`,
+        ),
+        marks: done,
+        blocks: [
+          {
+            kind: 'parts',
+            items: [
+              { title: x('Time', 'Время', 'Laiks'), status: mark(d.check.match), rows: [o.object[1], o.object[2]] },
+              { title: x('Attendees', 'Участники', 'Dalībnieki'), status: mark(d.check.match), rows: [o.object[3]] },
+              { title: x('Notifications', 'Уведомления', 'Paziņojumi'), status: mark(d.check.match), rows: [o.object[4]] },
+            ],
+          },
+          { kind: 'facts', rows: [o.ref, [t.readBack, d.at.observed]] },
+        ],
+      }),
+    'time-zone': () =>
+      page({
+        title: x('Event time with its zone', 'Время события с часовым поясом', 'Notikuma laiks ar laika joslu'),
+        lead: x(
+          `The event starts in one zone and ends in another. Each time is shown with the zone ${name} stores for it.`,
+          `Событие начинается в одном часовом поясе и заканчивается в другом. Каждое время показано с тем поясом, который хранится в ${name}.`,
+          `Notikums sākas vienā laika joslā un beidzas citā. Katrs laiks rādīts ar joslu, kas tam saglabāta pakalpojumā ${name}.`,
+        ),
+        blocks: [
+          {
+            kind: 'facts',
+            rows: [
+              [x('Starts', 'Начало', 'Sākums'), { text: d.c.flight.departs, note: x('Riga', 'Рига', 'Rīga') }],
+              [x('Ends', 'Конец', 'Beigas'), { text: d.c.flight.arrives, note: x('Lisbon; 11:25 EET in Riga', 'Лиссабон; в Риге 11:25 EET', 'Lisabona; Rīgā 11:25 EET') }],
+              [x('Duration', 'Длительность', 'Ilgums'), x('4 h 45 min', '4 ч 45 мин', '4 h 45 min')],
+              [x('Zone stored with the event', 'Пояс, сохранённый с событием', 'Ar notikumu saglabātā josla'), { text: 'Europe/Riga', code: true }],
+              [x('You read this in', 'Вы читаете это в', 'Jūs to lasāt joslā'), 'EET (UTC+2)'],
+            ],
+          },
+          {
+            kind: 'text',
+            text: x('A time is never shown without its zone.', 'Время никогда не показывается без часового пояса.', 'Laiks nekad netiek rādīts bez laika joslas.'),
+          },
+        ],
+      }),
+  }),
+  YOUTUBE: ({ x, d, t, name, mono, running, done, page, compare, media }, o) => {
+    const upload: Rows = [o.ref, [x('File hash', 'Хеш файла', 'Faila jaucējvērtība'), mono(HASH.video)], [t.observed, d.at.observed]];
+    return {
+      processing: () =>
+        page({
+          title: x('The video is being processed', 'Видео обрабатывается', 'Video tiek apstrādāts'),
+          lead: x(
+            `${name} has the file and is processing it. Nobody can watch the video yet.`,
+            `Файл уже в ${name} и обрабатывается. Видео пока никто не может посмотреть.`,
+            `Fails ir pakalpojumā ${name} un tiek apstrādāts. Video vēl neviens nevar noskatīties.`,
+          ),
+          marks: running,
+          blocks: [media('processing', upload, []), { kind: 'busy', text: x(`Reading the status at ${name}.`, `Читаем статус в ${name}.`, `Nolasa statusu pakalpojumā ${name}.`), rows: 1 }],
+        }),
+      'visibility-decision': () =>
+        page({
+          title: x('Visibility change needs a decision', 'Смена видимости требует решения', 'Redzamības maiņai vajag lēmumu'),
+          lead: x(
+            `The video on the channel ${SITES.forum.name} is private. ${agent.name} asks to make it public, and nothing changes until you decide.`,
+            `Видео на канале ${SITES.forum.name} закрытое. ${agent.name} просит сделать его публичным, и ничего не меняется, пока вы не решите.`,
+            `Video kanālā ${SITES.forum.name} ir privāts. ${agent.name} lūdz to padarīt publisku, un nekas nemainās, kamēr neesat izlēmis.`,
+          ),
+          marks: [[d.axes.action, mark(d.action.awaiting_approval)]],
+          blocks: [
+            compare(
+              x(`The video at ${name}, stored and asked`, `Видео в ${name}: сохранено и запрошено`, `Video pakalpojumā ${name}: saglabāts un lūgts`),
+              [x('Stored now', 'Сохранено сейчас', 'Pašlaik saglabāts'), t.asked],
+              x('Stored and asked', 'Сохранено и запрошено', 'Saglabāts un lūgts'),
+              [
+                { term: t.channel, both: SITES.forum.name },
+                { term: o.ref[0], both: o.ref[1] },
+                { term: t.visibility, a: t.private, b: t.public, changed: true, why: x('Anyone could then watch it', 'После этого его сможет посмотреть любой', 'Pēc tam to varētu skatīties ikviens') },
+              ],
+            ),
+          ],
+          acts: { review: t.decide },
+        }),
+      published: () =>
+        page({
+          title: x('Video published', 'Видео опубликовано', 'Video publicēts'),
+          lead: x(
+            `${name} shows the video as public on the channel ${SITES.forum.name}. Channel, visibility and status were each read back.`,
+            `${name} показывает видео как публичное на канале ${SITES.forum.name}. Канал, видимость и статус перечитаны по отдельности.`,
+            `${name} rāda video kā publisku kanālā ${SITES.forum.name}. Kanāls, redzamība un statuss nolasīti atkārtoti katrs atsevišķi.`,
+          ),
+          marks: done,
+          blocks: [
+            {
+              kind: 'parts',
+              items: [
+                { title: t.channel, status: mark(d.check.match), rows: [[t.channel, SITES.forum.name]] },
+                { title: t.visibility, status: mark(d.check.match), rows: [[t.visibility, t.public], [t.decided, d.at.decided]] },
+                { title: x('Status', 'Статус', 'Statuss'), status: mark(d.check.match), rows: [[x('Status', 'Статус', 'Statuss'), x('Processed, available', 'Обработано, доступно', 'Apstrādāts, pieejams')], o.ref, [t.readBack, d.at.observed]] },
+              ],
+            },
+          ],
+        }),
+    };
+  },
+  YANDEX: ({ x, d, name, ring, readOnly, page }, o) => ({
+    confirmed: () => {
+      const source = ring(x('Confirmed by the source', 'Подтверждено источником', 'Avots apstiprināja'), 'held');
+      return page({
+        title: x(`Confirmed by ${name}`, `Источник ${name} подтверждает`, `Apstiprināja ${name}`),
+        lead: x(
+          `${name} is the source. Recipient, time, zone and item version were read from it, and PactLatch wrote nothing.`,
+          `Источник — ${name}. Получатель, время, часовой пояс и версия записи прочитаны из него, а PactLatch ничего не записывал.`,
+          `Avots ir ${name}. Saņēmējs, laiks, laika josla un ieraksta versija nolasīti no tā, un PactLatch neko neierakstīja.`,
+        ),
+        marks: readOnly,
+        blocks: [
+          {
+            kind: 'facts',
+            rows: [
+              o.object[0],
+              [d.c.labels.recipient, [PEOPLE.receiver, source]],
+              [x('Time', 'Время', 'Laiks'), [x('12 Feb 2027, 09:45', '12 февраля 2027, 09:45', '2027. gada 12. februārī, 09:45'), source]],
+              [x('Zone', 'Часовой пояс', 'Laika josla'), [{ text: 'Europe/Lisbon', code: true }, 'WET', source]],
+              [x('Item version', 'Версия записи', 'Ieraksta versija'), ['3', source]],
+              [x('State', 'Состояние', 'Stāvoklis'), x('Accepted by the recipient', 'Принято получателем', 'Saņēmējs pieņēmis')],
+              o.ref,
+              [x('Read from the source', 'Прочитано из источника', 'Nolasīts no avota'), d.at.observed],
+            ],
+          },
+        ],
+      });
+    },
+  }),
+  BILLING: ({ x, d, p, t, m, name, mono, ring, waits, running, done, page, stages, compare }, o) => {
+    const amt = m(PLAN.year);
+    const by = x(`Recorded by ${name}, test mode`, `Записано в ${name}, тестовый режим`, `Ierakstīts ${name}, testa režīms`);
+    // Authorisation, capture and refund are separate statuses of the provider. now: how many of them are confirmed.
+    const pay = (now: 1 | 2 | 3): Block =>
+      stages([
+        { title: x('Authorisation', 'Авторизация', 'Autorizācija'), status: ring(x('Authorised', 'Авторизовано', 'Autorizēts'), 'held'), by, rows: [o.ref, [x('Reserved on the card', 'Зарезервировано на карте', 'Rezervēts kartē'), amt], [t.observed, d.at.sent]] },
+        {
+          title: x('Capture', 'Списание', 'Iekasēšana'),
+          status: now > 1 ? mark(d.stages.paid) : waits(d.stages.not_started),
+          by,
+          rows: now > 1 ? [[t.charged, amt], [t.observed, d.at.observed]] : [[t.charged, t.nothing]],
+        },
+        {
+          title: d.stages.refund,
+          status: now > 2 ? mark(d.stages.refunded) : waits(d.stages.not_started),
+          by: x('A separate operation, linked to this payment', 'Отдельная операция, связанная с этим платежом', 'Atsevišķa operācija, saistīta ar šo maksājumu'),
+          rows:
+            now > 2
+              ? [
+                  [x('Refund ID', 'Идентификатор возврата', 'Atmaksas ID'), mono(REF.refund)],
+                  [x('Linked to', 'Связан с', 'Saistīta ar'), mono(REF.payment)],
+                  [t.amount, amt],
+                  [t.observed, d.at.issued],
+                ]
+              : undefined,
+        },
+      ]);
+    return {
+      'hosted-form': () =>
+        page({
+          title: x(`Card details go to ${name}`, `Данные карты вводятся в ${name}`, `Kartes dati nonāk pie ${name}`),
+          lead: x(
+            `The payment form is a page of ${name}, not of PactLatch. PactLatch never receives, stores or shows card data.`,
+            `Платёжная форма — страница ${name}, а не PactLatch. PactLatch не получает, не хранит и не показывает данные карты.`,
+            `Maksājuma forma ir ${name} lapa, nevis PactLatch. PactLatch nesaņem, neglabā un nerāda kartes datus.`,
+          ),
+          blocks: [
+            {
+              kind: 'facts',
+              rows: [
+                [x('Form served from', 'Форма открывается с', 'Forma tiek rādīta no'), mono(`pay.${PARTY.BILLING.domain}`)],
+                [p.labels.environment, x('Test: no real money moves', 'Тест: настоящие деньги не движутся', 'Tests: īsta nauda nekustas')],
+                [x('To pay there', 'К оплате там', 'Tur maksājams'), amt],
+                [x('PactLatch receives', 'PactLatch получает', 'PactLatch saņem'), x('Provider ID, status, amount, currency', 'Идентификатор у провайдера, статус, сумму, валюту', 'Sniedzēja ID, statusu, summu, valūtu')],
+                [x('PactLatch never receives', 'PactLatch никогда не получает', 'PactLatch nekad nesaņem'), { text: x('Card number, expiry date, security code, cardholder name', 'Номер карты, срок действия, код безопасности, имя держателя', 'Kartes numuru, derīguma termiņu, drošības kodu, kartes turētāja vārdu'), withheld: true }],
+              ],
+            },
+          ],
+        }),
+      authorised: () =>
+        page({
+          title: x('Authorised, not captured', 'Авторизовано, не списано', 'Autorizēts, nav iekasēts'),
+          lead: x(
+            `${name} reserved ${amt} on the card in test mode. No money was taken: capture is a separate fact.`,
+            `${name} резервирует ${amt} на карте в тестовом режиме. Деньги не списаны: списание — отдельный факт.`,
+            `${name} testa režīmā rezervēja kartē ${amt}. Nauda nav iekasēta: iekasēšana ir atsevišķs fakts.`,
+          ),
+          marks: running,
+          blocks: [pay(1)],
+        }),
+      captured: () =>
+        page({
+          title: x('Payment captured', 'Платёж списан', 'Maksājums iekasēts'),
+          lead: x(
+            `${name} confirmed the capture of ${amt} in test mode. No refund was asked for.`,
+            `${name} подтверждает списание ${amt} в тестовом режиме. Возврат не запрашивался.`,
+            `${name} apstiprina ${amt} iekasēšanu testa režīmā. Atmaksa nav lūgta.`,
+          ),
+          marks: done,
+          blocks: [pay(2)],
+        }),
+      refunded: () =>
+        page({
+          title: x('Refund, a separate operation', 'Возврат — отдельная операция', 'Atmaksa ir atsevišķa operācija'),
+          lead: x(
+            `The refund of ${amt} has its own ID and is linked to the captured payment. The capture stays in the history as it happened.`,
+            `У возврата ${amt} свой идентификатор, и он связан со списанным платежом. Списание остаётся в истории таким, каким было.`,
+            `${amt} atmaksai ir savs ID, un tā ir saistīta ar iekasēto maksājumu. Iekasēšana paliek vēsturē tāda, kāda notika.`,
+          ),
+          marks: done,
+          blocks: [pay(3)],
+        }),
+      'plan-change': () =>
+        page({
+          title: x('Plan change, before you decide', 'Смена плана: до решения', 'Plāna maiņa: pirms lēmuma'),
+          lead: x(
+            `Plan, period and auto-renewal are stated before the decision. Nothing changes at ${name} until you decide.`,
+            `План, период и автопродление названы до решения. В ${name} ничего не меняется, пока вы не решите.`,
+            `Plāns, periods un automātiskā atjaunošana nosaukti pirms lēmuma. Pakalpojumā ${name} nekas nemainās, kamēr neesat izlēmis.`,
+          ),
+          marks: [[d.axes.action, mark(d.action.awaiting_approval)]],
+          blocks: [
+            compare(
+              x(`The plan at ${name}, current and asked`, `План в ${name}: сейчас и запрошено`, `Plāns pakalpojumā ${name}: pašlaik un lūgts`),
+              [x('Current', 'Сейчас', 'Pašlaik'), t.asked],
+              x('Current and asked', 'Сейчас и запрошено', 'Pašlaik un lūgts'),
+              [
+                { term: x('Plan', 'План', 'Plāns'), a: x('Quay Forum Supporter, monthly', 'Quay Forum Supporter, месячный', 'Quay Forum Supporter, mēneša'), b: o.object[0][1] as Cell, changed: true },
+                { term: x('Period', 'Период', 'Periods'), a: x('1 month', '1 месяц', '1 mēnesis'), b: o.object[1][1] as Cell, changed: true },
+                {
+                  term: x('Auto-renewal', 'Автопродление', 'Automātiskā atjaunošana'),
+                  a: x('On: renews 29 Jan 2027', 'Включено: продление 29 января 2027', 'Ieslēgta: atjaunojas 2027. gada 29. janvārī'),
+                  b: o.object[2][1] as Cell,
+                  changed: true,
+                  why: x('It renews by itself each year until you switch it off', 'Продлевается само каждый год, пока вы его не отключите', 'Atjaunojas pati katru gadu, līdz to izslēdzat'),
+                },
+                { term: t.amount, a: x(`${m(PLAN.month)} a month`, `${m(PLAN.month)} в месяц`, `${m(PLAN.month)} mēnesī`), b: x(`${amt} a year`, `${amt} в год`, `${amt} gadā`), changed: true },
+                { term: x('After capture', 'После списания', 'Pēc iekasēšanas'), both: x('Not refundable for the paid period', 'За оплаченный период возврата нет', 'Par apmaksāto periodu atmaksas nav') },
+              ],
+            ),
+          ],
+          acts: { review: t.decide },
+        }),
+    };
+  },
+  COMMERCE: ({ x, d, t, name, s, mono, ring, done, page, compare }) => {
+    const ticket: [string, Cell] = [x('Ticket', 'Обращение', 'Atbalsta pieteikums'), mono(REF.ticket)];
+    return {
+      'address-before-ship': () =>
+        page({
+          title: x('Address changed before shipping', 'Адрес изменён до отправки', 'Adrese mainīta pirms nosūtīšanas'),
+          lead: x(
+            `${name} stores the new delivery address of order ${REF.order}. The order had not shipped, and the change was applied once.`,
+            `Новый адрес доставки заказа ${REF.order} сохранён в ${name}. Заказ ещё не был отправлен, и изменение применено один раз.`,
+            `Pasūtījuma ${REF.order} jaunā piegādes adrese ir saglabāta pakalpojumā ${name}. Pasūtījums vēl nebija nosūtīts, un izmaiņa veikta vienreiz.`,
+          ),
+          marks: done,
+          blocks: [
+            compare(
+              x(`Order ${REF.order}, before and stored now`, `Заказ ${REF.order}: до изменения и сохранено сейчас`, `Pasūtījums ${REF.order}: iepriekš un saglabāts tagad`),
+              [x('Before', 'До изменения', 'Iepriekš'), x('Stored now', 'Сохранено сейчас', 'Pašlaik saglabāts')],
+              x('Before and now', 'До и сейчас', 'Iepriekš un tagad'),
+              [
+                { term: x('Order', 'Заказ', 'Pasūtījums'), both: d.items.book },
+                { term: x('Delivery address', 'Адрес доставки', 'Piegādes adrese'), a: ADDRESS.was, b: ADDRESS.next, changed: true, why: x(`Changed by your decision of ${d.at.decided}`, `Изменён по вашему решению от ${d.at.decided}`, `Mainīta ar jūsu lēmumu ${d.at.decided}`) },
+                { term: x('Shipping', 'Отправка', 'Nosūtīšana'), both: x('Not shipped', 'Не отправлен', 'Nav nosūtīts') },
+              ],
+            ),
+            {
+              kind: 'facts',
+              rows: [
+                [t.role, [x('Buyer', 'Покупатель', 'Pircējs'), mono(s.local)]],
+                [t.readBack, d.at.observed],
+                [t.once, t.noChange],
+              ],
+            },
+          ],
+        }),
+      'ticket-created': () =>
+        page({
+          title: x('Ticket created, owner assigned', 'Обращение создано, ответственный назначен', 'Pieteikums izveidots, atbildīgais piešķirts'),
+          lead: x(
+            `The helpdesk of ${name} has ticket ${REF.ticket} and gave it an owner. Creating a ticket and assigning its owner are two facts, read separately.`,
+            `В службе поддержки ${name} есть обращение ${REF.ticket}, и у него есть ответственный. Создание обращения и назначение ответственного — два факта, они прочитаны по отдельности.`,
+            `${name} palīdzības dienestā ir atbalsta pieteikums ${REF.ticket}, un tam ir atbildīgais. Pieteikuma izveide un atbildīgā piešķiršana ir divi fakti, kas nolasīti atsevišķi.`,
+          ),
+          marks: done,
+          blocks: [
+            {
+              kind: 'parts',
+              items: [
+                {
+                  title: ticket[0],
+                  status: ring(x('Created', 'Создано', 'Izveidots'), 'held'),
+                  rows: [ticket, [x('Subject', 'Тема', 'Temats'), x(`Delivery date of order ${REF.order}`, `Срок доставки заказа ${REF.order}`, `Pasūtījuma ${REF.order} piegādes datums`)], [x('Created', 'Создано', 'Izveidots'), d.at.sent]],
+                },
+                {
+                  title: x('Owner of the ticket', 'Ответственный', 'Atbildīgais'),
+                  status: ring(x('Assigned', 'Назначен', 'Piešķirts'), 'held'),
+                  rows: [[x('Owner', 'Ответственный', 'Atbildīgais'), x('Orders desk', 'Отдел заказов', 'Pasūtījumu daļa')], [x('Assigned by', 'Назначил', 'Piešķīra'), x(`The helpdesk of ${name}`, `Служба поддержки ${name}`, `${name} palīdzības dienests`)], [t.readBack, d.at.observed]],
+                },
+              ],
+            },
+            { kind: 'facts', rows: [[t.role, [x('Buyer', 'Покупатель', 'Pircējs'), mono(s.local)]], [t.once, x('Opens no second ticket', 'Второе обращение не создаёт', 'Otru pieteikumu neizveido')]] },
+          ],
+        }),
+      'reply-approved': () =>
+        page({
+          title: x('Reply sent as approved', 'Ответ отправлен как согласован', 'Atbilde nosūtīta, kā saskaņota'),
+          lead: x(
+            `The reply to the customer in ticket ${REF.ticket} went out word for word as approved, once.`,
+            `Ответ клиенту в обращении ${REF.ticket} ушёл слово в слово таким, каким был согласован, и один раз.`,
+            `Atbilde klientam atbalsta pieteikumā ${REF.ticket} nosūtīta vārds vārdā tāda, kāda saskaņota, un vienreiz.`,
+          ),
+          marks: done,
+          blocks: [
+            {
+              kind: 'facts',
+              rows: [
+                ticket,
+                [d.c.labels.recipient, x('The customer who opened the ticket', 'Клиент, открывший обращение', 'Klients, kas atvēra pieteikumu')],
+                [x('Approved text', 'Согласованный текст', 'Saskaņotais teksts'), mono(HASH.reply)],
+                [x('Sent text', 'Отправленный текст', 'Nosūtītais teksts'), [mono(HASH.reply), ring(x('Same as approved', 'Тот же, что согласован', 'Tāds pats kā saskaņotais'), 'held')]],
+                [x('Approved', 'Согласовано', 'Saskaņots'), [PEOPLE.owner, d.at.decided]],
+                [t.sent, [d.at.sent, x('once', 'один раз', 'vienreiz')]],
+                [t.role, x('Approver of replies, Orders desk', 'Согласующий ответы, отдел заказов', 'Atbilžu saskaņotājs, pasūtījumu daļa')],
+                [t.readBack, d.at.observed],
+              ],
+            },
+          ],
+        }),
+    };
+  },
+  UNKNOWN: ({ locale, x, d, t, name, done, page }, o) => ({
+    'inventory-issue': () =>
+      page({
+        title: x('Inventory issued to an employee', 'Оборудование выдано сотруднику', 'Inventārs izsniegts darbiniekam'),
+        lead: x(
+          `Nobody knew ${name} in advance: an outside developer connected it by its schema. The issue went through the same contracts as any other operation and was read back.`,
+          `Систему ${name} никто не знал заранее: её подключил по схеме внешний разработчик. Выдача прошла через те же контракты, что и любая операция, и была перечитана.`,
+          `Sistēmu ${name} iepriekš neviens nepazina: to pēc shēmas pieslēdza ārējs izstrādātājs. Izsniegums notika caur tiem pašiem līgumiem kā jebkura operācija un tika nolasīts atkārtoti.`,
+        ),
+        marks: done,
+        blocks: [
+          {
+            kind: 'facts',
+            rows: [
+              [x('Issue', 'Выдача', 'Izsniegums'), pick3(locale, stores.object.label)],
+              o.ref,
+              [x('Stock', 'Остаток', 'Atlikums'), x('1 before, 0 after: reduced once', 'Было 1, стало 0: уменьшен один раз', 'Bija 1, tagad 0: samazināts vienreiz')],
+              [x('Competing request', 'Конкурирующий запрос', 'Konkurējošais pieprasījums'), mark(d.action.sold_out)],
+              o.object[3],
+              [x('Audit', 'Аудит', 'Audits'), x('An entry for each step: request, decision, command, readback', 'Запись о каждом шаге: запрос, решение, команда, перечитывание', 'Ieraksts par katru soli: pieprasījums, lēmums, komanda, nolasīšana')],
+              [t.readBack, d.at.observed],
+            ],
+          },
+        ],
+        acts: { private: x('Open the operation', 'Открыть операцию', 'Atvērt operāciju') },
+      }),
+  }),
+};
+
+// One builder for the nine profiles: the six states every edge has, then the states of the profile.
+const boundary =
+  (id: Id): AppBuild =>
+  (state, locale) => {
+    const k = kit(locale, id);
+    const { x, d, p, s, name, mono, ring, t, pending, readOnly, page } = k;
+    const o = TOLD[id](k);
+    const modes: Record<Mode, string> = {
+      assisted: x('You are handed to their page', 'Вас передают на их страницу', 'Jūs tiekat nodots viņu lapai'),
+      remote: x('A command through their API, then a readback', 'Команда через их API, затем перечитывание', 'Komanda caur viņu API, pēc tam nolasīšana'),
+      observe: x('Read only', 'Только чтение', 'Tikai lasīšana'),
+    };
+    const terms: Block[] = [
+      { kind: 'head', text: t.pending },
+      { kind: 'facts', rows: o.object },
+    ];
+    const common: Record<string, () => AppSpec> = {
+      level: () =>
+        page({
+          title: x(`${name}: before you leave`, `${name}: перед переходом`, `${name}: pirms pārejas`),
+          lead: x(
+            `The next step happens at ${name}, a service PactLatch does not run. This page says what PactLatch can vouch for there and what it cannot.`,
+            `Следующий шаг происходит в ${name}: этим сервисом PactLatch не управляет. Здесь сказано, за что PactLatch может там поручиться, а за что нет.`,
+            `Nākamais solis notiek pakalpojumā ${name}, ko PactLatch nepārvalda. Šeit pateikts, par ko PactLatch tur var galvot un par ko ne.`,
+          ),
+          blocks: [
+            {
+              kind: 'facts',
+              rows: [
+                [p.labels.profile, [o.profile, ring(o.kind, 'open')]],
+                [p.labels.guarantee, [mono(s.mode), modes[s.mode]]],
+                [t.write, o.write],
+                [p.labels.level, p.levels[s.evidence]],
+                [p.labels.partner, p.partner.none],
+              ],
+            },
+            { kind: 'head', text: x('The boundary', 'Граница', 'Robeža') },
+            {
+              kind: 'facts',
+              rows: [
+                [x('PactLatch can read', 'PactLatch может прочитать', 'PactLatch var nolasīt'), o.sees],
+                [x('PactLatch cannot see', 'PactLatch не видит', 'PactLatch neredz'), { text: o.blind, withheld: true }],
+                [x(`Happens at ${name}`, `Происходит в ${name}`, `Notiek pakalpojumā ${name}`), o.there],
+                [x(`${name} knows ${agent.name} as`, `${name} знает ${agent.name} как`, `${name} pazīst ${agent.name} kā`), mono(s.local)],
+                [
+                  x('Never sent there', 'Туда никогда не передаётся', 'Turp nekad netiek sūtīts'),
+                  { text: x(`The identifier ${agent.id}, your other services`, `Идентификатор ${agent.id}, ваши другие сервисы`, `Identifikators ${agent.id}, jūsu citi pakalpojumi`), withheld: true },
+                ],
+                [
+                  x('Saved before you leave', 'Сохраняется до перехода', 'Tiek saglabāts pirms pārejas'),
+                  x('The pending terms, exactly as you saw them', 'Ожидающие условия в том виде, в каком вы их видели', 'Gaidošie noteikumi tieši tādi, kādus tos redzējāt'),
+                ],
+              ],
+            },
+          ],
+          acts: { continue: x('Continue to the service', 'Перейти в сервис', 'Pāriet uz pakalpojumu') },
+        }),
+      handoff: () =>
+        page({
+          title: x(`Leaving for ${name}`, `Переход в ${name}`, `Pāreja uz ${name}`),
+          lead: x(
+            `${name} opens on its own page. The terms below are saved as pending, and opening that page is not a result.`,
+            `${name} открывается на своей странице. Условия ниже сохранены как ожидающие, а открытие страницы — ещё не результат.`,
+            `${name} atveras savā lapā. Zemāk redzamie noteikumi ir saglabāti kā gaidoši, un lapas atvēršana vēl nav rezultāts.`,
+          ),
+          marks: pending,
+          blocks: [
+            {
+              kind: 'facts',
+              rows: [...o.object, [x('Saved', 'Сохранено', 'Saglabāts'), d.at.decided], [x('Sent by opening the page', 'Отправлено открытием страницы', 'Nosūtīts, atverot lapu'), t.nothing]],
+            },
+            {
+              kind: 'notice',
+              title: x('How you come back', 'Как вы вернётесь', 'Kā jūs atgriezīsieties'),
+              text: x(
+                `When the step at ${name} ends, you are sent back to this page. You can also open PactLatch yourself at any time: the facts are read again either way.`,
+                `Когда шаг в ${name} заканчивается, вас возвращают на эту страницу. PactLatch можно открыть и самому в любой момент: факты в обоих случаях читаются заново.`,
+                `Kad solis pakalpojumā ${name} beidzas, jūs tiekat atgriezts šajā lapā. PactLatch varat atvērt arī pats jebkurā brīdī: abos gadījumos fakti tiek nolasīti no jauna.`,
+              ),
+            },
+          ],
+        }),
+      returned: () =>
+        page({
+          title: x(`Back from ${name}`, `Возврат из ${name}`, `Atgriešanās no ${name}`),
+          lead: x(
+            'You are back. That is a signal: the outcome stays pending until PactLatch has read the facts through the allowed channel.',
+            'Вы вернулись. Это сигнал: исход остаётся ожидающим, пока PactLatch не прочитает факты по разрешённому каналу.',
+            'Jūs esat atpakaļ. Tas ir signāls: iznākums paliek gaidošs, līdz PactLatch nolasa faktus pa atļauto kanālu.',
+          ),
+          marks: pending,
+          blocks: [
+            {
+              kind: 'facts',
+              rows: [
+                [x('Return', 'Возврат', 'Atgriešanās'), [d.at.observed, ring(x('A signal, not a result', 'Сигнал, а не результат', 'Signāls, nevis rezultāts'), 'open')]],
+                [t.through, o.channel],
+                [x('Read so far', 'Прочитано к этому моменту', 'Līdz šim nolasīts'), ring(x('Nothing yet', 'Пока ничего', 'Vēl nekas'), 'open')],
+                [t.saved, t.kept],
+              ],
+            },
+            ...terms,
+          ],
+          acts: { result: x('Open the result', 'Открыть результат', 'Atvērt rezultātu') },
+        }),
+      interrupted: () =>
+        page({
+          title: x(`${name}: not finished`, `${name}: не завершено`, `${name}: nav pabeigts`),
+          lead: x(
+            `You came back before the step at ${name} was finished. The terms stay pending: nothing is assumed and nothing is repeated.`,
+            `Вы вернулись до завершения шага в ${name}. Условия остаются ожидающими: ничего не предполагается и ничего не повторяется.`,
+            `Jūs atgriezāties, pirms solis pakalpojumā ${name} bija pabeigts. Noteikumi paliek gaidoši: nekas netiek pieņemts un nekas netiek atkārtots.`,
+          ),
+          marks: pending,
+          blocks: [
+            {
+              kind: 'facts',
+              rows: [
+                [x(`Step at ${name}`, `Шаг в ${name}`, `Solis pakalpojumā ${name}`), ring(x('Not finished, by the return', 'Не завершён, судя по возврату', 'Nav pabeigts, spriežot pēc atgriešanās'), 'open')],
+                [t.through, o.channel],
+                [x('Found there', 'Найдено там', 'Tur atrasts'), ring(x('Nothing so far', 'Пока ничего', 'Pagaidām nekas'), 'open')],
+                [t.saved, t.kept],
+                [x('Repeated', 'Повторено', 'Atkārtots'), t.nothing],
+              ],
+            },
+            ...terms,
+          ],
+          acts: { continue: x('Continue at the service', 'Продолжить в сервисе', 'Turpināt pakalpojumā') },
+        }),
+      'external-error': () =>
+        page({
+          title: x(`${name} reported an error`, `${name} сообщает об ошибке`, `${name} ziņo par kļūdu`),
+          lead: x(
+            'The error is theirs and is shown in their words. PactLatch read their side afterwards and found nothing written.',
+            'Ошибка на их стороне, и она показана их словами. После неё PactLatch перечитал их сторону и не нашёл ничего записанного.',
+            'Kļūda ir viņu pusē un rādīta viņu vārdiem. Pēc tās PactLatch nolasīja viņu pusi un neatrada neko ierakstītu.',
+          ),
+          blocks: [
+            {
+              kind: 'pairs',
+              sides: [
+                {
+                  title: x(`${name} says`, `${name} сообщает`, `${name} ziņo`),
+                  rows: [
+                    [x('Their code', 'Их код', 'Viņu kods'), mono(o.error[0])],
+                    [x('Their words', 'Их слова', 'Viņu vārdi'), o.error[1]],
+                    [x('Reported', 'Сообщено', 'Ziņots'), d.at.sent],
+                  ],
+                },
+                {
+                  title: x('PactLatch knows', 'PactLatch знает', 'PactLatch zina'),
+                  rows: [
+                    [x('Written there', 'Записано там', 'Tur ierakstīts'), x('Nothing, as far as PactLatch can read', 'Ничего, насколько PactLatch может прочитать', 'Nekas, ciktāl PactLatch var nolasīt')],
+                    [x('Read through', 'Прочитано через', 'Nolasīts caur'), o.channel],
+                    [x('Read', 'Прочитано', 'Nolasīts'), d.at.observed],
+                    [t.saved, t.kept],
+                  ],
+                },
+              ],
+            },
+            {
+              kind: 'text',
+              text: x(
+                'Opening their page again sends nothing by itself: the same saved terms are shown there once more.',
+                'Повторное открытие страницы само ничего не отправляет: там снова показаны те же сохранённые условия.',
+                'Lapas atkārtota atvēršana pati neko nenosūta: tur vēlreiz redzami tie paši saglabātie noteikumi.',
+              ),
+            },
+          ],
+          acts: { retry: x('Open their page again', 'Открыть страницу снова', 'Atvērt lapu vēlreiz') },
+        }),
+      'observe-only': () =>
+        page({
+          title: x(`${name}: read only`, `${name}: только чтение`, `${name}: tikai lasīšana`),
+          lead: x(
+            `This object already exists at ${name}. PactLatch only read it: the receipt says what was there at the time of the reading.`,
+            `Этот объект уже существует в ${name}. PactLatch его только прочитал: квитанция говорит, что там было в момент чтения.`,
+            `Šis objekts pakalpojumā ${name} jau pastāv. PactLatch to tikai nolasīja: kvīts pasaka, kas tur bija nolasīšanas brīdī.`,
+          ),
+          marks: readOnly,
+          blocks: [
+            {
+              kind: 'facts',
+              rows: [
+                ...o.object,
+                o.ref,
+                [x('Read', 'Прочитано', 'Nolasīts'), d.at.observed],
+                [x('Read through', 'Прочитано через', 'Nolasīts caur'), o.channel],
+                [x('Written by PactLatch', 'Записано PactLatch', 'PactLatch ierakstīja'), t.nothing],
+                [
+                  x('Receipt', 'Квитанция', 'Kvīts'),
+                  x('Carries the date of the reading and says nothing about later changes', 'Несёт дату чтения и ничего не говорит о более поздних изменениях', 'Satur nolasīšanas datumu un neko nesaka par vēlākām izmaiņām'),
+                ],
+              ],
+            },
+          ],
+          acts: { receipt: x('Open the receipt', 'Открыть квитанцию', 'Atvērt kvīti') },
+        }),
+    };
+    const extra: Record<string, () => AppSpec> = EXTRA[id](k, o);
+    return (common[state] ?? extra[state])?.();
+  };
+
+export const d07ext: Record<string, Entry> = Object.fromEntries(
+  (Object.keys(PARTY) as Id[]).map((id): [string, Entry] => {
+    const { name } = PARTY[id];
+    return [
+      `D07-EXT-${id}`,
+      {
+        build: boundary(id),
+        frame: 'gate',
+        base: 'level',
+        noun: [`the boundary of ${name}`, `граница сервиса ${name}`, `pakalpojuma ${name} robeža`],
+        part: [`The support level of ${name}`, `уровень поддержки ${name}`, `pakalpojuma ${name} atbalsta līmenis`],
+      },
+    ];
+  }),
+);

@@ -179,3 +179,55 @@ table.cmp.cmp--pair, :is(.console__main, .gate) .history time { font-variant-num
   .leaves { gap: 0; }
   .leaf { border: 0; break-after: page; }
 }
+
+/* The package's own page inside a host's admin. The host's menus are not drawn: its place in them is said in words, and the part that is PactLatch has an ink edge. */
+.host--admin { grid-template-columns: minmax(0, 62rem); }
+.host__where { font-size: var(--text-sm); color: var(--color-muted); }
+.plugin { display: grid; gap: var(--space-lg); padding: var(--space-lg); border: var(--rule-hair) solid var(--color-ink); min-width: 0; }
+.plugin__bar { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2xs) var(--space-lg); font-size: var(--text-sm); color: var(--color-muted); }
+.plugin__bar .wordmark { font-size: var(--text-md); color: var(--color-ink); }
+.plugin__fact b { font-weight: var(--weight-medium); color: var(--color-ink); }
+.plugin__tabs { display: flex; flex-wrap: wrap; gap: 0 var(--space-lg); border-bottom: var(--rule-hair) solid var(--color-rule); }
+.plugin__tabs a { display: inline-flex; align-items: center; min-height: var(--target); font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--color-muted); text-decoration: underline 2px transparent; text-underline-offset: 0.4em; }
+.plugin__tabs a:hover { color: var(--color-ink); text-decoration-color: var(--color-rule); }
+.plugin__tabs a[aria-current] { color: var(--color-ink); text-decoration-color: var(--color-accent); }
+.plugin__tabs a:focus-visible { outline: var(--rule-strong) solid var(--color-focus); outline-offset: 2px; }
+.host--admin .console__title { font-size: var(--text-name); }
+@media (max-width: 40rem) { .plugin { padding: var(--space-md); } }
+
+/* A summary, a status or a receipt inside a host's page: the same sheet as the buttons, with facts under hairlines. */
+.pl-embed__by .code { margin-inline-start: var(--space-xs); font-size: var(--text-xs); font-weight: var(--weight-body); color: var(--color-muted); }
+.pl-embed__title { font-size: var(--text-lg); line-height: 1.3; }
+.pl-embed .facts > div { grid-template-columns: minmax(0, 1fr); gap: 0; padding-block: var(--space-xs); }
+.pl-embed .facts { font-size: var(--text-sm); }
+.pl-embed__part { display: grid; gap: var(--space-2xs); padding-block-start: var(--space-xs); }
+.pl-embed__part > header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--space-md); }
+.pl-embed__part h2 { font-size: var(--text-md); font-weight: var(--weight-medium); }
+.pl-embed .quiet { justify-self: start; }
+.pl-embed .status { white-space: normal; align-items: baseline; }
+
+/* What a service can take, as the rings of one seal: a ring that is on is lit, one asked for or switched off is open, the others wait in ink. The figure is still. */
+.levels { display: grid; grid-template-columns: minmax(0, 17rem) minmax(0, 1fr); gap: var(--space-lg) var(--space-xl); align-items: center; margin: 0; }
+.levels .band { animation: none; opacity: 0.28; }
+.levels[data-on~="observe"] .band:nth-child(1), .levels[data-on~="l4"] .band:nth-child(2), .levels[data-on~="l3"] .band:nth-child(3), .levels[data-on~="l2"] .band:nth-child(4), .levels[data-on~="l1"] .band:nth-child(5) { stroke: var(--color-accent); opacity: 0.9; }
+.levels[data-asked~="observe"] .band:nth-child(1), .levels[data-asked~="l4"] .band:nth-child(2), .levels[data-asked~="l3"] .band:nth-child(3), .levels[data-asked~="l2"] .band:nth-child(4), .levels[data-asked~="l1"] .band:nth-child(5) { stroke-dasharray: 2 7; opacity: 0.7; }
+.levels ul { display: grid; margin: 0; padding: 0; list-style: none; border-block-start: var(--rule-hair) solid var(--color-rule); }
+.levels li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2xs) var(--space-md); align-items: baseline; padding-block: var(--space-sm); border-bottom: var(--rule-hair) solid var(--color-rule); }
+.levels li b { font-weight: var(--weight-medium); }
+.levels li > span:last-child { grid-column: 1 / -1; font-size: var(--text-sm); color: var(--color-muted); }
+.levels .status { white-space: normal; }
+@media (max-width: 40rem) {
+  .levels { grid-template-columns: minmax(0, 1fr); }
+  .levels .seal { width: min(100%, 14rem); justify-self: center; }
+}
+/* The picture of a public page stands beside its head and under it on a narrow screen. */
+.top--fig { grid-template-columns: minmax(0, 6fr) minmax(0, 6fr); column-gap: var(--space-2xl); }
+.top--fig > * { grid-column: 1; }
+.top--fig > .top__fig { grid-column: 2; grid-row: 1 / span 5; align-self: start; justify-self: stretch; }
+.top__fig .levels { grid-template-columns: minmax(0, 1fr); }
+.top__fig .levels .seal { width: min(100%, 16rem); justify-self: center; }
+@media (max-width: 56rem) {
+  .top--fig { grid-template-columns: minmax(0, 1fr); }
+  .top--fig > .top__fig { grid-column: 1; grid-row: auto; }
+}
+.steps a { display: inline-flex; align-items: center; min-height: var(--target); color: inherit; }

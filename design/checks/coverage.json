@@ -103,7 +103,7 @@
   "D16": ["/developers/agent-login"]
  },
  "hosts": ["CMS", "DRUPAL", "JOOMLA", "MAGENTO", "PRESTA", "PRIVATE", "SHOPIFY", "WHMCS", "WOO", "WP"],
- "lifecycle": ["install", "configure", "permissions", "connection", "operation", "result", "recheck", "log", "update", "disable"],
+ "lifecycle": ["install", "configure", "permissions", "connection", "operation", "result", "recheck", "log", "update", "disable", "migrate", "reconnect"],
  "budgets": {
   "D02-HOME/default": {
    "initial_js_gzip_bytes": 153600

@@ -43,7 +43,7 @@ export function standard(kind: Standard, base: AppSpec, links: Resolved, entry: 
     };
   if (kind === 'stale') return { ...head, lead: base.lead, marks: base.marks, bare: base.bare, top: [said(t.stale.title, t.stale.text, true, t.acts.refresh)], blocks: held(t.stale.off), acts: rest };
   if (kind === 'forbidden')
-    return { title: t.forbidden.title, lead: t.forbidden.lead, frame: base.frame, blocks: [{ kind: 'facts', rows: [[t.forbidden.address, { text: w.path, code: true }]] }], acts, extra: own ? [] : [{ text: t.acts.back, href: w.home, kind: 'quiet' }] };
+    return { title: t.forbidden.title, lead: t.forbidden.lead, frame: base.frame, blocks: [{ kind: 'facts', rows: [[t.forbidden.address, { text: entry.path ?? w.path, code: true }]] }], acts, extra: own ? [] : [{ text: t.acts.back, href: w.home, kind: 'quiet' }] };
   if (kind === 'error')
     return {
       ...head,

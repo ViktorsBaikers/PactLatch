@@ -52,6 +52,7 @@ export const frame = (locale: Locale) => {
     foot: { privacy: x('Privacy', 'Конфиденциальность', 'Privātums'), terms: x('Terms', 'Условия', 'Noteikumi'), support: x('Support', 'Поддержка', 'Atbalsts'), status: x('Status', 'Состояние', 'Statuss') },
     returns: x('You came from', 'Вы пришли с', 'Jūs atnācāt no'),
     next: x('Simulation. What the system does next:', 'Симуляция. Что система делает дальше:', 'Simulācija. Ko sistēma dara tālāk:'),
+    hostAdmin: x("This page belongs to the site's own admin, whose menus are not drawn. Only the marked part is PactLatch.", 'Эта страница — часть админки самого сайта, её меню не нарисованы. PactLatch — только отмеченная часть.', 'Šī lapa ir pašas vietnes administrācijas daļa, tās izvēlnes nav zīmētas. PactLatch ir tikai atzīmētā daļa.'),
     host: x('This page belongs to the service. Only the marked part is PactLatch.', 'Эта страница принадлежит сервису. PactLatch — только отмеченная часть.', 'Šī lapa pieder pakalpojumam. PactLatch ir tikai atzīmētā daļa.'),
   };
 };

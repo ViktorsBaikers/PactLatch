@@ -52,6 +52,12 @@ export const bands: Band[] = [
   band('core', agent.name, 106, 68, undefined, 0),
 ];
 
+// What a service can take from PactLatch, as rings: the observe mode at the rim, then L4 to L2, and L1 at the core, since every other one stands on it.
+export const LEVELS = ['observe', 'l4', 'l3', 'l2', 'l1'] as const;
+export type Level = (typeof LEVELS)[number];
+const LEVEL_NAMES: Record<Level, string> = { observe: 'observe', l4: 'L4 Verification', l3: 'L3 Actions', l2: 'L2 Access', l1: 'L1 Identity' };
+export const levelBands: Band[] = LEVELS.map((id, n) => (id === 'l1' ? band(id, LEVEL_NAMES[id], 106, 68, undefined, 0) : band(id, LEVEL_NAMES[id], 452 - n * 78, n ? 26 : 22)));
+
 // The flight's terms as a second seal: one ring per term, the total nearest the centre, which is left open for the amount.
 // A ring is drawn from the term's value, so a term that changed after approval draws two rings that do not match.
 const said = copy('en').termValues;

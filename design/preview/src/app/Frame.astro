@@ -170,8 +170,9 @@ const items = Object.keys(NAV) as NavId[];
       </main>
     </div>
   ) : (
-    <main class:list={['container', kind]} id="main" tabindex="-1">
-      {kind === 'host' && <p class="sim">{c.host}</p>}
+    <main class:list={['container', kind, frame.admin && 'host--admin']} id="main" tabindex="-1">
+      {kind === 'host' && <p class="sim">{frame.admin ? c.hostAdmin : c.host}</p>}
+      {frame.admin && <p class="host__where">{frame.admin.where}</p>}
       {channel && <p class="sim">{ch.notes[channel]}</p>}
       {
         views.length > 0 && (
@@ -192,7 +193,34 @@ const items = Object.keys(NAV) as NavId[];
         </p>
       )}
       {frame.banner && <Blocks blocks={[frame.banner]} id="frame" />}
-      <slot />
+      {frame.admin ? (
+        <div class="plugin">
+          <div class="plugin__bar">
+            <p class="wordmark">
+              <Mark />
+              {c.brand}
+            </p>
+            <p class="plugin__pkg">{frame.admin.pkg}</p>
+            {frame.admin.facts?.map(([name, value]) => (
+              <p class="plugin__fact">
+                {name}: <b>{value}</b>
+              </p>
+            ))}
+          </div>
+          <nav class="plugin__tabs" aria-label={frame.admin.label}>
+            {frame.admin.tabs.map((tab) => (
+              <a href={tab.href} aria-current={tab.current ? 'page' : undefined}>
+                {tab.text}
+              </a>
+            ))}
+          </nav>
+          <div class="plugin__body console__main">
+            <slot />
+          </div>
+        </div>
+      ) : (
+        <slot />
+      )}
     </main>
   )
 }

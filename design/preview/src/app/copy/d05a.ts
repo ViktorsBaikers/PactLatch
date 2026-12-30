@@ -1,0 +1,1762 @@
+// D05, the developer's part: the action catalogue, the services, and the path that connects a service nobody described in advance
+// (method, schema, mapping, test, manifest, write). Every name, version, date, address and number is fictional.
+import { say3, type Block, type Cell } from '../../site/spec';
+import type { Locale } from '../../system/shared/fixture';
+import type { AppBuild, AppSpec, Entry } from '../spec';
+import { TRACE, when } from './common';
+import { IDS, deal, mark } from './deal';
+import { OPS_IDS, ORG, POLICY, SERVICES, STAFF, UNIT, ops } from './ops';
+import { proof } from './proof';
+
+const S = SERVICES.stores;
+const A = SERVICES.air;
+const H = SERVICES.hotel;
+// The name of the secret. Its value is never part of a page, a manifest or a log.
+const SECRET = 'STORES_API_TOKEN';
+const FILE = 'stores-desk-openapi.yaml';
+const SANDBOX = 'https://sandbox.stores.fernhill.example';
+const API = { resolve: 'GET /stock/{sku}', execute: 'POST /issues', readback: 'GET /issues/{id}', lookup: 'GET /requests/{request_id}', revoke: 'POST /issues/{id}/revoke' };
+const FACTS = 'employee, item, quantity, stock_left, issue_id, serial';
+const TEST_REQUEST = 'req_st_test_01';
+const TEST_ISSUE = 'iss_test_01';
+
+const DECLARATION = `action: issue_equipment
+version: 2
+service: stores-desk
+profile: remote
+input:
+  employee: { type: string, required: true }
+  item: { type: string, required: true }
+  quantity: { type: integer, minimum: 1, maximum: 1 }
+result:
+  issue_id: { type: string }
+  serial: { type: string }
+  stock_left: { type: integer, minimum: 0 }
+required_facts: [employee, item, quantity, stock_left, issue_id, serial]
+approval: each_time
+idempotency:
+  key: request_id
+  scope: [organization, environment, service, subject, operation]
+readback: GET /issues/{id}
+lookup: GET /requests/{request_id}
+compensations: [revoke_issue]`;
+
+const MANIFEST = `manifest: stores-desk
+environment: test
+write: off
+auth:
+  type: bearer
+  secret_ref: STORES_API_TOKEN
+actions:
+  issue_equipment:
+    profile: remote
+    resolve: GET /stock/{sku}
+    execute: POST /issues
+    readback: GET /issues/{id}
+    lookup: GET /requests/{request_id}
+    correlation_key: request_id
+    post_commit_event: issue.created
+    consent: each_time
+    facts:
+      employee: recipient.employee_id
+      item: sku
+      quantity: qty
+      stock_left: stock.available
+      issue_id: id
+      serial: unit.serial
+    errors:
+      409 out_of_stock: sold_out
+      409 duplicate_request: first_result
+      403 not_entitled: denied
+      429: retry
+      503: retry
+      default: unknown
+    compensate: revoke_issue
+    x-warehouse-zone: B2`;
+
+const words = (locale: Locale) => {
+  const x = say3(locale);
+  const o = ops(locale);
+  const steps = (label: string, items: string[], at: number): Block => ({ kind: 'steps', label, items, at });
+  return {
+    o,
+    dev: o.frame(STAFF.developer),
+    owner: o.frame(STAFF.owner),
+    code: (text: string): Cell => ({ text, code: true }),
+    day: (n: number) => x(`${n} Dec 2026`, `${n} декабря 2026`, `2026. gada ${n}. decembrī`),
+    at: (n: number, time: string) => x(`${n} Dec 2026, ${time} EET`, `${n} декабря 2026, ${time} EET`, `2026. gada ${n}. decembrī, ${time} EET`),
+    version: (n: number) => x(`Version ${n}`, `Версия ${n}`, `${n}. versija`),
+    test: x('Test', 'Тест', 'Tests'),
+    live: x('Live', 'Рабочая среда', 'Darba vide'),
+    service: x('Service', 'Сервис', 'Pakalpojums'),
+    profile: x('Guarantee profile', 'Профиль гарантий', 'Garantiju profils'),
+    write: x('Write', 'Запись', 'Rakstīšana'),
+    tests: x('Contract tests', 'Контрактные тесты', 'Līguma testi'),
+    receipt: x('Receipt', 'Квитанция', 'Kvīts'),
+    operation: x('Operation', 'Операция', 'Operācija'),
+    action: x('Action', 'Действие', 'Darbība'),
+    sandbox: x('Sandbox', 'Песочница', 'Smilškaste'),
+    secret: x('Secret reference', 'Ссылка на секрет', 'Atsauce uz noslēpumu'),
+    environment: x('Environment', 'Среда', 'Vide'),
+    each: x('A person decides each issue', 'Каждую выдачу решает человек', 'Katru izsniegumu izlemj cilvēks'),
+    nothing: x('Nothing', 'Ничего', 'Nekas'),
+    connect: x('Connect a service', 'Подключить сервис', 'Pievienot pakalpojumu'),
+    toServices: x('Back to services', 'К списку сервисов', 'Atpakaļ pie pakalpojumiem'),
+    draft: x('Open the draft manifest', 'Открыть черновик', 'Atvērt melnrakstu'),
+    unknown: { text: x('Outcome unknown', 'Исход неизвестен', 'Iznākums nav zināms'), tone: 'open' } as Cell,
+    on: { text: x('On', 'Включена', 'Ieslēgta'), tone: 'lit' } as Cell,
+    off: { text: x('Off, read only', 'Выключена, только чтение', 'Izslēgta, tikai lasīšana'), tone: 'over' } as Cell,
+    passed: { text: x('Passed', 'Пройдены', 'Izturēti'), tone: 'held' } as Cell,
+    never: { text: x('Never shown', 'Никогда не показывается', 'Nekad netiek rādīta'), withheld: true } as Cell,
+    copy: { action: x('Copy', 'Скопировать', 'Kopēt'), done: x('Copied.', 'Скопировано.', 'Nokopēts.'), failed: x('Not copied. The text is selected: press Ctrl+C.', 'Не скопировано. Текст выделен: нажмите Ctrl+C.', 'Nav nokopēts. Teksts ir iezīmēts: nospiediet Ctrl+C.') },
+    // The six steps of connecting a service, and the seven of mapping one operation.
+    path: (n: number) =>
+      steps(
+        x('Steps of connecting a service', 'Шаги подключения сервиса', 'Pakalpojuma pievienošanas soļi'),
+        [x('Method', 'Способ', 'Veids'), x('Schema', 'Схема', 'Shēma'), x('Mapping', 'Сопоставление', 'Sasaiste'), x('Test', 'Тест', 'Tests'), x('Manifest', 'Манифест', 'Manifests'), x('Write', 'Запись', 'Rakstīšana')],
+        n,
+      ),
+    mapping: (n: number) =>
+      steps(
+        x('Steps of the mapping', 'Шаги сопоставления', 'Sasaistes soļi'),
+        [x('Operation', 'Операция', 'Operācija'), x('Authorization', 'Авторизация', 'Autorizācija'), x('Fields', 'Поля', 'Lauki'), x('Errors', 'Ошибки', 'Kļūdas'), x('Correlation', 'Корреляция', 'Korelācija'), x('Consent', 'Согласие', 'Piekrišana'), x('Difference', 'Разница', 'Atšķirība')],
+        n,
+      ),
+  };
+};
+
+const actions: AppBuild = (state, locale, w) => {
+  const x = say3(locale);
+  const t = words(locale);
+  const frame = t.dev;
+  const title = x('Actions', 'Действия', 'Darbības');
+  const back = x('Back to actions', 'К списку действий', 'Atpakaļ pie darbībām');
+  const states: Record<string, () => AppSpec> = {
+    list: () => {
+      const clear = { text: x('Show all', 'Показать все', 'Rādīt visas'), href: w.state('list'), kind: 'quiet' as const };
+      const row = (name: string, service: { id: string; name: string }, version: string, profile: string, limit: string) => ({
+        cells: [{ text: name, href: w.to('open') }, service.name, version, t.code(profile), limit] as Cell[],
+        keys: { service: service.id },
+      });
+      return {
+        title,
+        frame,
+        lead: x(
+          'These are the actions published in Test that your role may read. An action you may not see is not listed and not counted.',
+          'Здесь действия, опубликованные в среде «Тест», которые ваша роль может читать. Действие, которое вам видеть нельзя, не показано и не сосчитано.',
+          'Šeit ir vidē «Tests» publicētās darbības, kuras jūsu loma drīkst lasīt. Darbība, kuru jums redzēt nav ļauts, nav ne rādīta, ne ieskaitīta.',
+        ),
+        blocks: [
+          {
+            kind: 'filter',
+            label: x('Filter the actions', 'Фильтр действий', 'Darbību filtrs'),
+            fields: [{ name: 'service', label: t.service, options: [['', x('All services', 'Все сервисы', 'Visi pakalpojumi')], [S.id, S.name], [A.id, A.name], [H.id, H.name]] }],
+            said: x('Showing {n} of {all}', 'Показано {n} из {all}', 'Parādītas {n} no {all}'),
+            clear,
+            none: { title: x('No action matches', 'Подходящих действий нет', 'Neviena darbība neatbilst'), text: x('This service has published no action that you may read.', 'У этого сервиса нет опубликованных действий, которые вам можно читать.', 'Šim pakalpojumam nav publicētu darbību, kuras jums ļauts lasīt.'), action: clear },
+          },
+          {
+            kind: 'table',
+            caption: x('Actions published in Test', 'Действия, опубликованные в среде «Тест»', 'Vidē «Tests» publicētās darbības'),
+            head: [t.action, t.service, x('Version', 'Версия', 'Versija'), t.profile, x('Limit', 'Предел', 'Robeža')],
+            rows: [
+              row(S.action, S, '2', 'remote', x('One unit per request', 'Одна единица на запрос', 'Viena vienība pieprasījumā')),
+              row('revoke_issue', S, '1', 'remote', x('Only an issue made through this contract', 'Только выдача, сделанная через этот контракт', 'Tikai ar šo līgumu veikts izsniegums')),
+              row(A.action, A, '3', 'remote', x('One passenger per booking', 'Один пассажир на бронирование', 'Viens pasažieris rezervācijā')),
+              row(H.action, H, '1', 'observe', x('Read only: checks a reservation a person made', 'Только чтение: проверяет бронь, сделанную человеком', 'Tikai lasīšana: pārbauda cilvēka veiktu rezervāciju')),
+            ],
+          },
+        ],
+      };
+    },
+    version: () => ({
+      title: x(`${S.action}, version 2`, `${S.action}, версия 2`, `${S.action}, 2. versija`),
+      frame,
+      lead: x(
+        `Issues one unit of equipment to an employee at ${S.name}. Published in manifest version ${S.manifest}; version 1 stays readable.`,
+        `Выдаёт сотруднику одну единицу оборудования в ${S.name}. Опубликовано в манифесте версии ${S.manifest}; версия 1 остаётся доступной для чтения.`,
+        `Izsniedz darbiniekam vienu aprīkojuma vienību pakalpojumā ${S.name}. Publicēts manifesta ${S.manifest}. versijā; 1. versija paliek lasāma.`,
+      ),
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [t.service, [S.name, t.code(S.domain)]],
+            [t.profile, [t.code('remote'), x('The command is sent, then the result is read at the source.', 'Команда отправляется, затем результат читается у источника.', 'Komanda tiek nosūtīta, pēc tam rezultātu nolasa pie avota.')]],
+            [x('Required facts', 'Обязательные факты', 'Obligātie fakti'), t.code(FACTS)],
+            [x('Approval', 'Согласование', 'Apstiprināšana'), x('A person decides each issue. There is no standing grant.', 'Каждую выдачу решает человек. Постоянного поручения нет.', 'Katru izsniegumu izlemj cilvēks. Pastāvīga pilnvarojuma nav.')],
+            [x('Idempotency', 'Идемпотентность', 'Idempotence'), [t.code('request_id'), x('A repeat with the same key returns the first result.', 'Повтор с тем же ключом возвращает первый результат.', 'Atkārtojums ar to pašu atslēgu atgriež pirmo rezultātu.')]],
+            [x('Readback', 'Независимое чтение', 'Neatkarīgā nolasīšana'), [t.code(API.readback), x('The issue, the unit and the stock left', 'Выдача, единица и остаток', 'Izsniegums, vienība un atlikums')]],
+            [x('Outcome lookup', 'Установление исхода', 'Iznākuma noskaidrošana'), t.code(API.lookup)],
+            [x('Compensations', 'Компенсации', 'Kompensācijas'), [t.code('revoke_issue'), x('The only reverse operation that is declared.', 'Единственная объявленная обратная операция.', 'Vienīgā deklarētā apgrieztā darbība.')]],
+          ],
+        },
+        { kind: 'code', label: x('Declaration with the input and result schemas', 'Объявление со схемами входа и результата', 'Deklarācija ar ievades un rezultāta shēmām'), text: DECLARATION, copy: t.copy },
+      ],
+      acts: { back },
+    }),
+    'capability-removed': () => {
+      const declared: Cell = { text: x('Declared', 'Объявлено', 'Deklarēts'), tone: 'held' };
+      const removed: Cell = { text: x('Removed', 'Убрано', 'Izņemts'), tone: 'over' };
+      return {
+        title: x(`Write removed from ${H.action}`, `Запись убрана из ${H.action}`, `Rakstīšana izņemta no ${H.action}`),
+        frame,
+        lead: x(
+          `${H.name} cannot protect a repeated request and cannot say what became of a lost one. The declaration therefore offers reading only, and no agent is shown a write it cannot rely on.`,
+          `${H.name} не защищает от повторного запроса и не может сказать, чем закончился потерянный. Поэтому объявление предлагает только чтение, и ни один агент не видит запись, на которую нельзя положиться.`,
+          `${H.name} neaizsargā pret atkārtotu pieprasījumu un nevar pateikt, ar ko beidzās pazudušais. Tāpēc deklarācija piedāvā tikai lasīšanu, un neviens aģents neredz rakstīšanu, uz kuru nevar paļauties.`,
+        ),
+        blocks: [
+          {
+            kind: 'table',
+            caption: x(`Capabilities of ${H.action} in the declaration`, `Возможности ${H.action} в объявлении`, `${H.action} iespējas deklarācijā`),
+            head: [x('Capability', 'Возможность', 'Iespēja'), x('In the declaration', 'В объявлении', 'Deklarācijā'), x('Reason', 'Причина', 'Iemesls')],
+            rows: [
+              { cells: [t.code('resolve'), declared, x('Reads rooms, dates and prices', 'Читает номера, даты и цены', 'Nolasa numurus, datumus un cenas')] },
+              { cells: [t.code('readback'), declared, x('Reads a stored reservation', 'Читает сохранённую бронь', 'Nolasa saglabātu rezervāciju')] },
+              { cells: [t.code('execute'), removed, x('The source accepts no idempotency key', 'Источник не принимает ключ идемпотентности', 'Avots nepieņem idempotences atslēgu')] },
+              { cells: [t.code('lookup'), removed, x('The source cannot answer what became of a request', 'Источник не отвечает, чем закончился запрос', 'Avots neatbild, ar ko beidzās pieprasījums')] },
+              { cells: [t.code('compensate'), removed, x('Nothing to reverse without execute', 'Без execute отменять нечего', 'Bez execute nav ko atcelt')] },
+            ],
+          },
+          {
+            kind: 'facts',
+            rows: [
+              [x('Guarantee profile now', 'Профиль гарантий сейчас', 'Garantiju profils tagad'), [t.code('observe'), x('It checks a reservation a person already made.', 'Проверяет бронь, которую человек уже сделал.', 'Pārbauda rezervāciju, ko cilvēks jau veicis.')]],
+              [x('Removed', 'Убрано', 'Izņemts'), [t.day(9), x('by the registry, from the health report of the plugin', 'реестром, по отчёту плагина о готовности', 'to izdarīja reģistrs pēc spraudņa gatavības ziņojuma')]],
+              [x('Comes back when', 'Вернётся, когда', 'Atgriezīsies, kad'), x('The source offers both, the contract tests pass and the owner enables write.', 'Источник предложит оба механизма, контрактные тесты пройдут и владелец включит запись.', 'Avots piedāvās abus mehānismus, līguma testi būs izturēti un īpašnieks ieslēgs rakstīšanu.')],
+            ],
+          },
+        ],
+        acts: { back },
+      };
+    },
+    empty: () => ({
+      title,
+      frame,
+      blocks: [
+        {
+          kind: 'empty',
+          title: x('No action is published', 'Опубликованных действий нет', 'Nav publicētu darbību'),
+          text: x(
+            'An action appears here when a connected service publishes a manifest that declares it. Connect a service to get the first one.',
+            'Действие появляется здесь, когда подключённый сервис публикует манифест, в котором оно объявлено. Подключите сервис, чтобы появилось первое.',
+            'Darbība šeit parādās, kad pievienots pakalpojums publicē manifestu, kurā tā deklarēta. Pievienojiet pakalpojumu, lai parādītos pirmā.',
+          ),
+          links: [w.link('connect', t.connect, 'primary')],
+        },
+      ],
+    }),
+  };
+  return states[state]?.();
+};
+
+const services: AppBuild = (state, locale, w) => {
+  const x = say3(locale);
+  const t = words(locale);
+  const d = when(locale);
+  const p = proof(locale);
+  const frame = t.dev;
+  const title = x('Services', 'Сервисы', 'Pakalpojumi');
+  const ready: Cell = { text: x('Ready', 'Готов', 'Gatavs'), tone: 'lit' };
+  const limited: Cell = { text: x('Limited', 'С ограничениями', 'Ar ierobežojumiem'), tone: 'alert' };
+  const toList = [{ text: t.toServices, href: w.state('list'), kind: 'quiet' as const }];
+  // The three connected services. Only Stores desk opens: its manifest is the one drawn.
+  const table = (health: Cell): Block => ({
+    kind: 'table',
+    caption: x('3 services connected in Test', '3 сервиса подключены в среде «Тест»', '3 pakalpojumi pievienoti vidē «Tests»'),
+    head: [t.service, x('Install mode', 'Способ подключения', 'Pievienošanas veids'), t.profile, t.write, x('Health', 'Готовность', 'Gatavība')],
+    rows: [
+      { cells: [{ text: S.name, href: w.to('open'), note: S.domain }, x('Schema import', 'Импорт схемы', 'Shēmas imports'), t.code('remote'), t.on, health] },
+      { cells: [{ text: A.name, note: A.domain }, 'SDK', t.code('remote'), t.on, ready] },
+      { cells: [{ text: H.name, note: H.domain }, x('Plugin', 'Плагин', 'Spraudnis'), t.code('observe'), t.off, ready] },
+    ],
+  });
+  const states: Record<string, () => AppSpec> = {
+    list: () => ({
+      title,
+      frame,
+      lead: x(
+        `Three services are connected in Test. Two may write; ${H.name} is read only.`,
+        `В среде «Тест» подключено три сервиса. Двум разрешена запись; ${H.name} только читает.`,
+        `Vidē «Tests» ir pievienoti trīs pakalpojumi. Diviem ir atļauta rakstīšana; ${H.name} tikai lasa.`,
+      ),
+      actsAt: 'head',
+      acts: { add: t.connect, admission: { text: x('Agent admission', 'Приём агентов', 'Aģentu uzņemšana'), kind: 'plain' } },
+      blocks: [table(ready)],
+      extra: [{ text: x('Proven combinations', 'Проверенные сочетания', 'Pārbaudītās kombinācijas'), href: w.state('compatibility'), kind: 'quiet' }],
+    }),
+    'health-limited': () => ({
+      title: x(`${S.name} reports limits`, `${S.name} сообщает об ограничениях`, `${S.name} ziņo par ierobežojumiem`),
+      frame,
+      lead: x(
+        'New issues are not sent while the stock cannot be read. Earlier results and their receipts stay readable.',
+        'Новые выдачи не отправляются, пока нельзя прочитать остаток. Прежние результаты и их квитанции остаются доступными.',
+        'Jauni izsniegumi netiek sūtīti, kamēr nevar nolasīt atlikumu. Agrākie rezultāti un to kvītis paliek lasāmi.',
+      ),
+      blocks: [
+        table(limited),
+        { kind: 'head', text: x(`Reasons reported by ${S.name}`, `Причины, о которых сообщил ${S.name}`, `Iemesli, par kuriem ziņoja ${S.name}`) },
+        {
+          kind: 'facts',
+          rows: [
+            [x('Reading the stock', 'Чтение остатка', 'Atlikuma nolasīšana'), [t.code(API.resolve), x('Answers 503 since 13:23 EET, so the stock is not known.', 'С 13:23 EET отвечает 503, поэтому остаток неизвестен.', 'Kopš 13:23 EET atbild ar 503, tāpēc atlikums nav zināms.')]],
+            [x('Outcome lookup', 'Установление исхода', 'Iznākuma noskaidrošana'), [t.code(API.lookup), x('Answers later than its deadline, so a lost request cannot be settled in time.', 'Отвечает позже срока, поэтому исход потерянного запроса не установить вовремя.', 'Atbild vēlāk par termiņu, tāpēc pazuduša pieprasījuma iznākumu nevar noskaidrot laikā.')]],
+            [x('Paused', 'Приостановлено', 'Apturēts'), [t.code(S.action), x('Refused before sending, with this reason.', 'Отклоняется до отправки, с этой причиной.', 'Tiek noraidīts pirms nosūtīšanas, ar šo iemeslu.')]],
+            [x('Reported', 'Сообщено', 'Ziņots'), [d.now, x('by the health check of the service', 'проверкой готовности сервиса', 'pakalpojuma gatavības pārbaude')]],
+          ],
+        },
+      ],
+    }),
+    compatibility: () => ({
+      title: x('Proven combinations', 'Проверенные сочетания', 'Pārbaudītās kombinācijas'),
+      frame,
+      lead: x(
+        'For each connected service: what was actually run, when, and where the proof ends. A passed test is not a partnership.',
+        'По каждому подключённому сервису: что действительно запускалось, когда и где доказательство заканчивается. Пройденный тест не означает партнёрства.',
+        'Par katru pievienoto pakalpojumu: kas patiešām tika palaists, kad un kur pierādījums beidzas. Izturēts tests nav partnerība.',
+      ),
+      blocks: [
+        {
+          kind: 'table',
+          caption: x('3 services, each with its last proven combination', '3 сервиса, у каждого последнее проверенное сочетание', '3 pakalpojumi, katram pēdējā pārbaudītā kombinācija'),
+          head: [t.service, x('Proven combination', 'Проверенное сочетание', 'Pārbaudītā kombinācija'), p.labels.level, p.labels.tested, p.labels.limit],
+          rows: [
+            {
+              cells: [
+                S.name,
+                x(`Schema import, manifest version ${S.manifest}, API 2.4`, `Импорт схемы, манифест версии ${S.manifest}, API 2.4`, `Shēmas imports, manifesta ${S.manifest}. versija, API 2.4`),
+                p.levels.local,
+                t.day(28),
+                x(`Test only. The card stays inside ${ORG.name}.`, `Только «Тест». Карточка не покидает ${ORG.name}.`, `Tikai «Tests». Kartīte nepamet ${ORG.name}.`),
+              ],
+            },
+            {
+              cells: [
+                A.name,
+                x(`SDK, manifest version ${A.manifest}, ${A.action}`, `SDK, манифест версии ${A.manifest}, ${A.action}`, `SDK, manifesta ${A.manifest}. versija, ${A.action}`),
+                p.levels['contract-only'],
+                t.day(19),
+                x('Never run against the airline itself', 'У самой авиакомпании не запускалось', 'Pie pašas aviokompānijas nav palaists'),
+              ],
+            },
+            {
+              cells: [
+                H.name,
+                x(`Plugin, manifest version ${H.manifest}, ${H.action}`, `Плагин, манифест версии ${H.manifest}, ${H.action}`, `Spraudnis, manifesta ${H.manifest}. versija, ${H.action}`),
+                p.levels.reference,
+                p.dates.tested,
+                x('Read only: the source offers no safe write', 'Только чтение: источник не даёт безопасной записи', 'Tikai lasīšana: avots nepiedāvā drošu rakstīšanu'),
+              ],
+            },
+          ],
+        },
+        {
+          kind: 'facts',
+          rows: [
+            [p.labels.partner, [p.partner.none, x('With none of the three. The names stand for example services.', 'Ни с одним из трёх. Названия обозначают учебные сервисы.', 'Ne ar vienu no trim. Nosaukumi apzīmē mācību pakalpojumus.')]],
+            [x('A version nobody ran', 'Версия, которую не запускали', 'Versija, ko neviens nav palaidis'), p.labels.never],
+          ],
+        },
+        t.o.demo,
+      ],
+      acts: { open: x('Open the cleaned report', 'Открыть очищенный отчёт', 'Atvērt attīrīto pārskatu') },
+      extra: toList,
+    }),
+    admission: () => ({
+      title: x(`Agent admission at ${H.name}`, `Приём агентов в ${H.name}`, `Aģentu uzņemšana: ${H.name}`),
+      frame,
+      lead: x(
+        `Five settings decide which agents ${H.name} admits and what they may do. Each is changed in its own place; this page shows where.`,
+        `Пять настроек определяют, каких агентов ${H.name} принимает и что им можно. Каждая меняется в своём месте; эта страница показывает, где.`,
+        `Pieci iestatījumi nosaka, kurus aģentus ${H.name} uzņem un ko tie drīkst. Katru maina savā vietā; šī lapa rāda, kur.`,
+      ),
+      blocks: [
+        {
+          kind: 'table',
+          caption: x(`Admission settings of ${H.name}, as they are now`, `Настройки приёма в ${H.name}, как они заданы сейчас`, `${H.name} uzņemšanas iestatījumi, kādi tie ir tagad`),
+          head: [x('Setting', 'Настройка', 'Iestatījums'), x('Now', 'Сейчас', 'Tagad'), x('Set in', 'Где задаётся', 'Kur iestata')],
+          rows: [
+            {
+              cells: [
+                x('Profiles in force', 'Действующие профили', 'Spēkā esošie profili'),
+                x('L1 Identity, L2 Access and observe are on. L3 Actions and L4 Verification are off.', 'L1 Identity, L2 Access и observe включены. L3 Actions и L4 Verification выключены.', 'L1 Identity, L2 Access un observe ir ieslēgti. L3 Actions un L4 Verification ir izslēgti.'),
+                { text: x('Profiles', 'Профили', 'Profili'), href: w.to('profiles') },
+              ],
+            },
+            {
+              cells: [
+                x('Trusted issuers', 'Доверенные издающие узлы', 'Uzticamie izdevējmezgli'),
+                x(`2 issuers: PactLatch and the private issuer of ${ORG.name}`, `2 узла: PactLatch и собственный узел ${ORG.name}`, `2 mezgli: PactLatch un ${ORG.name} privātais mezgls`),
+                { text: x('Issuers', 'Издающие узлы', 'Izdevējmezgli'), href: w.to('issuers') },
+              ],
+            },
+            {
+              cells: [
+                x('Local roles', 'Местные роли', 'Vietējās lomas'),
+                x('A new agent gets the role Visitor: search, no reservations', 'Новый агент получает роль «Посетитель»: поиск, без бронирований', 'Jauns aģents saņem lomu «Apmeklētājs»: meklēšana, bez rezervācijām'),
+                { text: x('Service roles', 'Роли сервиса', 'Pakalpojuma lomas'), href: w.to('roles') },
+              ],
+            },
+            {
+              cells: [
+                x('Log of applications', 'Журнал заявок', 'Pieteikumu žurnāls'),
+                x('3 applications wait for a decision; the last came at 13:23 EET', '3 заявки ждут решения; последняя пришла в 13:23 EET', '3 pieteikumi gaida lēmumu; pēdējais pienāca 13:23 EET'),
+                { text: x('Applications', 'Заявки', 'Pieteikumi'), href: w.to('applications') },
+              ],
+            },
+            {
+              cells: [
+                x('Moderation rules', 'Правила модерации', 'Moderācijas noteikumi'),
+                x('An unknown publisher is reviewed by a person; a confirmed one is admitted', 'Неизвестного издателя рассматривает человек; подтверждённого принимают сразу', 'Nezināmu izdevēju izskata cilvēks; apstiprinātu uzņem uzreiz'),
+                { text: x('Rules', 'Правила', 'Noteikumi'), href: w.to('rules') },
+              ],
+            },
+          ],
+        },
+        t.o.demo,
+      ],
+      extra: toList,
+    }),
+    empty: () => ({
+      title,
+      frame,
+      blocks: [
+        {
+          kind: 'empty',
+          title: x('No service is connected', 'Сервисы не подключены', 'Nav pievienotu pakalpojumu'),
+          text: x(
+            'A service appears here once you connect it with a plugin, with the SDK or by importing its schema. Every new connection starts read only.',
+            'Сервис появляется здесь, когда вы подключаете его плагином, через SDK или импортом схемы. Любое новое подключение сначала только читает.',
+            'Pakalpojums šeit parādās, kad to pievienojat ar spraudni, ar SDK vai importējot tā shēmu. Katrs jauns savienojums sākumā tikai lasa.',
+          ),
+          links: [w.link('add', t.connect, 'primary')],
+        },
+      ],
+    }),
+  };
+  return states[state]?.();
+};
+
+const connect: AppBuild = (state, locale, w) => {
+  const x = say3(locale);
+  const t = words(locale);
+  const frame = t.dev;
+  const states: Record<string, () => AppSpec> = {
+    method: () => ({
+      title: t.connect,
+      frame,
+      lead: x(
+        'Choose how the service reaches PactLatch. Whichever you choose, the new connection starts read only.',
+        'Выберите, как сервис связывается с PactLatch. При любом выборе новое подключение сначала только читает.',
+        'Izvēlieties, kā pakalpojums sasniedz PactLatch. Lai ko izvēlētos, jaunais savienojums sākumā tikai lasa.',
+      ),
+      top: [t.path(0)],
+      blocks: [],
+      acts: {
+        plugin: {
+          text: x('Use a plugin', 'Использовать плагин', 'Izmantot spraudni'),
+          kind: 'quiet',
+          says: x('For a site on a platform that has a ready package. You leave for the list of integrations.', 'Для сайта на платформе, у которой есть готовый пакет. Вы перейдёте к списку интеграций.', 'Vietnei uz platformas, kurai ir gatava pakotne. Jūs pāriesiet uz integrāciju sarakstu.'),
+        },
+        sdk: {
+          text: x('Use the SDK', 'Использовать SDK', 'Izmantot SDK'),
+          kind: 'quiet',
+          says: x('For a service whose code you can change. You leave for the documentation.', 'Для сервиса, код которого вы можете менять. Вы перейдёте к документации.', 'Pakalpojumam, kura kodu varat mainīt. Jūs pāriesiet uz dokumentāciju.'),
+        },
+        import: {
+          text: x('Import a schema', 'Импортировать схему', 'Importēt shēmu'),
+          kind: 'primary',
+          says: x(
+            'For a REST service nobody described in advance. You bring its OpenAPI or JSON Schema, and nothing in PactLatch itself is changed.',
+            'Для REST-сервиса, который никто заранее не описывал. Вы даёте его OpenAPI или JSON Schema, а в самом PactLatch ничего не меняется.',
+            'REST pakalpojumam, kuru neviens iepriekš nav aprakstījis. Jūs dodat tā OpenAPI vai JSON Schema, un pašā PactLatch nekas netiek mainīts.',
+          ),
+        },
+      },
+      extra: [{ text: x('What a new connection may do', 'Что может новое подключение', 'Ko drīkst jauns savienojums'), href: w.state('read-only-notice'), kind: 'quiet' }],
+    }),
+    'read-only-notice': () => ({
+      title: x('A new connection only reads', 'Новое подключение только читает', 'Jauns savienojums tikai lasa'),
+      frame,
+      lead: x(
+        'The connection you are about to make can read facts and check results. It cannot change anything at the service until write is enabled.',
+        'Подключение, которое вы создаёте, может читать факты и проверять результаты. Менять что-либо в сервисе оно не может, пока не включена запись.',
+        'Savienojums, ko veidojat, var lasīt faktus un pārbaudīt rezultātus. Mainīt kaut ko pakalpojumā tas nevar, kamēr nav ieslēgta rakstīšana.',
+      ),
+      top: [t.path(0)],
+      blocks: [
+        {
+          kind: 'rights',
+          label: x('What the connection may do from the start', 'Что подключение может с самого начала', 'Ko savienojums drīkst no paša sākuma'),
+          items: [
+            { name: x('Read the facts of the service', 'Читать факты сервиса', 'Lasīt pakalpojuma faktus'), said: x('Allowed', 'Разрешено', 'Atļauts') },
+            { name: x('Check a result by reading it back', 'Проверять результат независимым чтением', 'Pārbaudīt rezultātu, to nolasot'), said: x('Allowed', 'Разрешено', 'Atļauts') },
+            { name: x('Report its health', 'Сообщать о готовности', 'Ziņot par gatavību'), said: x('Allowed', 'Разрешено', 'Atļauts') },
+            { name: x('Send a command that changes something', 'Отправлять команду, которая что-то меняет', 'Sūtīt komandu, kas kaut ko maina'), said: x('Not until write is enabled', 'Только после включения записи', 'Tikai pēc rakstīšanas ieslēgšanas'), refused: true },
+          ],
+        },
+        {
+          kind: 'facts',
+          rows: [
+            [x('Write needs first', 'Для записи сначала нужны', 'Rakstīšanai vispirms vajag'), x('Contract tests that passed in Test', 'Контрактные тесты, пройденные в среде «Тест»', 'Vidē «Tests» izturēti līguma testi')],
+            [x('Write is enabled by', 'Запись включает', 'Rakstīšanu ieslēdz'), x(`The owner of the organization, ${STAFF.owner}, and nobody else`, `Владелец организации, ${STAFF.owner}, и больше никто`, `Organizācijas īpašnieks ${STAFF.owner} un neviens cits`)],
+            [x('Enabled for', 'Включается для', 'Ieslēdz'), x('Named operations, one environment at a time', 'Названных операций, по одной среде за раз', 'Nosauktām operācijām, vienai videi reizē')],
+          ],
+        },
+      ],
+      acts: { continue: { text: x('Continue to the schema', 'Перейти к схеме', 'Turpināt ar shēmu'), kind: 'primary' } },
+    }),
+  };
+  return states[state]?.();
+};
+
+const schema: AppBuild = (state, locale, w) => {
+  const x = say3(locale);
+  const t = words(locale);
+  const frame = t.dev;
+  const file = x('File', 'Файл', 'Fails');
+  const states: Record<string, () => AppSpec> = {
+    upload: () => ({
+      title: x('Import a schema', 'Импорт схемы', 'Shēmas imports'),
+      frame,
+      lead: x(
+        'Give the OpenAPI or JSON Schema of the service as a file or as text. Nothing is connected at this step.',
+        'Дайте OpenAPI или JSON Schema сервиса файлом или текстом. На этом шаге ничего не подключается.',
+        'Dodiet pakalpojuma OpenAPI vai JSON Schema kā failu vai kā tekstu. Šajā solī nekas netiek pievienots.',
+      ),
+      top: [t.path(1)],
+      blocks: [
+        {
+          kind: 'form',
+          action: w.to('parse'),
+          submit: x('Read the schema', 'Прочитать схему', 'Nolasīt shēmu'),
+          fields: [
+            { name: 'name', label: x('Name of the service', 'Название сервиса', 'Pakalpojuma nosaukums'), value: S.name, required: true },
+            { name: 'file', label: x('Schema file', 'Файл схемы', 'Shēmas fails'), type: 'file', hint: x('OpenAPI 3 or JSON Schema, in YAML or JSON, up to 1 MiB.', 'OpenAPI 3 или JSON Schema, в YAML или JSON, до 1 МиБ.', 'OpenAPI 3 vai JSON Schema, YAML vai JSON formātā, līdz 1 MiB.') },
+            {
+              name: 'text',
+              label: x('Or the schema as text', 'Или схема текстом', 'Vai shēma kā teksts'),
+              area: true,
+              hint: x('Give the file or the text, not both. A schema needs no secret: leave tokens out of it.', 'Дайте файл или текст, но не оба сразу. Секрет схеме не нужен: токены в неё не вставляйте.', 'Dodiet failu vai tekstu, nevis abus. Shēmai noslēpums nav vajadzīgs: marķierus tajā neiekļaujiet.'),
+            },
+          ],
+        },
+      ],
+    }),
+    parsing: () => ({
+      title: x('Reading the schema', 'Читаем схему', 'Shēmas nolasīšana'),
+      frame,
+      lead: x('The file is checked whole before anything is kept. Nothing is connected while it is read.', 'Файл проверяется целиком, прежде чем что-либо сохранить. Пока он читается, ничего не подключается.', 'Fails tiek pārbaudīts viss, pirms kaut ko saglabā. Kamēr to lasa, nekas netiek pievienots.'),
+      top: [t.path(1)],
+      blocks: [
+        { kind: 'facts', rows: [[file, t.code(FILE)], [t.service, S.name]] },
+        { kind: 'busy', text: x('Reading the operations and their schemas.', 'Читаем операции и их схемы.', 'Nolasa operācijas un to shēmas.'), rows: 3 },
+      ],
+      events: { ok: x('The schema was read', 'Схема прочитана', 'Shēma ir nolasīta'), bad: x('The schema is invalid', 'Схема некорректна', 'Shēma nav derīga') },
+    }),
+    parsed: () => ({
+      title: x('Five operations found', 'Найдено пять операций', 'Atrastas piecas operācijas'),
+      frame,
+      lead: x(
+        `The schema was read whole. ${S.name} is not connected yet: the next step maps one operation.`,
+        `Схема прочитана целиком. ${S.name} ещё не подключён: на следующем шаге сопоставляется одна операция.`,
+        `Shēma ir nolasīta visa. ${S.name} vēl nav pievienots: nākamajā solī tiek sasaistīta viena operācija.`,
+      ),
+      top: [t.path(1)],
+      blocks: [
+        {
+          kind: 'table',
+          caption: x(`Operations in ${FILE}`, `Операции в ${FILE}`, `Operācijas failā ${FILE}`),
+          head: [t.operation, x('Role in the contract', 'Роль в контракте', 'Loma līgumā'), x('Changes data', 'Меняет данные', 'Maina datus')],
+          rows: [
+            { cells: [t.code(API.resolve), { text: 'resolve', code: true, note: x('reads the stock', 'читает остаток', 'nolasa atlikumu') }, x('No', 'Нет', 'Nē')] },
+            { cells: [t.code(API.execute), { text: 'execute', code: true, note: x('issues a unit', 'выдаёт единицу', 'izsniedz vienību') }, x('Yes', 'Да', 'Jā')] },
+            { cells: [t.code(API.readback), { text: 'readback', code: true, note: x('reads an issue', 'читает выдачу', 'nolasa izsniegumu') }, x('No', 'Нет', 'Nē')] },
+            { cells: [t.code(API.lookup), { text: 'lookup', code: true, note: x('says what became of a request', 'говорит, чем закончился запрос', 'pasaka, ar ko beidzās pieprasījums') }, x('No', 'Нет', 'Nē')] },
+            { cells: [t.code(API.revoke), { text: 'compensate', code: true, note: x('revokes an issue', 'отзывает выдачу', 'atsauc izsniegumu') }, x('Yes', 'Да', 'Jā')] },
+          ],
+        },
+        { kind: 'head', text: x('Unknown fields and limits', 'Неизвестные поля и ограничения', 'Nezināmi lauki un ierobežojumi') },
+        {
+          kind: 'facts',
+          rows: [
+            [x('Fields not understood', 'Непонятые поля', 'Nesaprasti lauki'), [t.code('x-warehouse-zone, legacy_flags, unit.custom'), x('Kept as they are.', 'Сохранены как есть.', 'Saglabāti, kādi tie ir.')]],
+            [x('Retry protection', 'Защита от повторов', 'Aizsardzība pret atkārtojumiem'), [t.code('Idempotency-Key'), x(`Declared on ${API.execute} and on the revocation.`, `Объявлена для ${API.execute} и для отзыва.`, `Deklarēta operācijai ${API.execute} un atsaukšanai.`)]],
+            [x('Rate limit', 'Ограничение частоты', 'Biežuma ierobežojums'), x('Not declared. PactLatch waits as long as the source asks in its answers.', 'Не объявлено. PactLatch ждёт столько, сколько источник просит в ответах.', 'Nav deklarēts. PactLatch gaida tik ilgi, cik avots prasa savās atbildēs.')],
+            [x('Errors of the revocation', 'Ошибки отзыва', 'Atsaukšanas kļūdas'), x('No schema. Until you map them, each gives Outcome unknown.', 'Схемы нет. Пока вы их не сопоставите, каждая даёт «Исход неизвестен».', 'Shēmas nav. Kamēr tās nesasaistāt, katra dod «Iznākums nav zināms».')],
+            [t.sandbox, t.code(SANDBOX)],
+          ],
+        },
+        t.o.demo,
+      ],
+      acts: { next: { text: x('Map an operation', 'Сопоставить операцию', 'Sasaistīt operāciju'), kind: 'primary' } },
+    }),
+    invalid: () => ({
+      title: x('The schema is invalid', 'Схема некорректна', 'Shēma nav derīga'),
+      frame,
+      top: [
+        t.path(1),
+        {
+          kind: 'notice',
+          alert: true,
+          title: x('Nothing was saved', 'Ничего не сохранено', 'Nekas nav saglabāts'),
+          text: x('Two places in the file do not follow OpenAPI 3. Correct them and give the file again.', 'Два места в файле не соответствуют OpenAPI 3. Исправьте их и дайте файл заново.', 'Divas vietas failā neatbilst OpenAPI 3. Izlabojiet tās un dodiet failu vēlreiz.'),
+        },
+      ],
+      blocks: [
+        {
+          kind: 'table',
+          caption: x(`Errors in ${FILE}`, `Ошибки в ${FILE}`, `Kļūdas failā ${FILE}`),
+          head: [x('Line', 'Строка', 'Rinda'), x('Field', 'Поле', 'Lauks'), x('Problem', 'Проблема', 'Problēma')],
+          rows: [
+            { cells: ['112', t.code('paths./issues.post.requestBody'), x('The request body has no content, so it has no schema.', 'У тела запроса нет content, поэтому нет и схемы.', 'Pieprasījuma ķermenim nav content, tāpēc nav arī shēmas.')] },
+            { cells: ['187', t.code('components.schemas.Issue.properties.qty.type'), x('The type "intgr" is not known. The allowed types include integer and number.', 'Тип «intgr» неизвестен. Среди допустимых типов есть integer и number.', 'Tips «intgr» nav zināms. Starp atļautajiem tipiem ir integer un number.')] },
+          ],
+        },
+      ],
+      acts: { fix: x('Choose the file again', 'Выбрать файл заново', 'Izvēlēties failu vēlreiz') },
+    }),
+    'too-large': () => ({
+      title: x('The file is over the limit', 'Файл больше предела', 'Fails pārsniedz robežu'),
+      frame,
+      top: [
+        t.path(1),
+        {
+          kind: 'notice',
+          alert: true,
+          title: x('Nothing was read', 'Ничего не прочитано', 'Nekas nav nolasīts'),
+          text: x('The file was refused before reading, so nothing was saved and nothing was connected.', 'Файл отклонён до чтения, поэтому ничего не сохранено и ничего не подключено.', 'Fails tika noraidīts pirms nolasīšanas, tāpēc nekas nav saglabāts un nekas nav pievienots.'),
+        },
+      ],
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [file, t.code('stores-desk-openapi-full.yaml')],
+            [x('Size', 'Размер', 'Izmērs'), x('1.4 MiB', '1,4 МиБ', '1,4 MiB')],
+            [x('Limit', 'Предел', 'Robeža'), x('1 MiB', '1 МиБ', '1 MiB')],
+            [x('What helps', 'Что поможет', 'Kas palīdz'), x('Keep only the paths you want to connect and the schemas they use.', 'Оставьте только пути, которые хотите подключить, и схемы, которые они используют.', 'Atstājiet tikai ceļus, kurus vēlaties pievienot, un shēmas, ko tie izmanto.')],
+          ],
+        },
+        t.o.demo,
+      ],
+      acts: { fix: x('Choose a smaller file', 'Выбрать файл меньше', 'Izvēlēties mazāku failu') },
+    }),
+  };
+  return states[state]?.();
+};
+
+const map: AppBuild = (state, locale, w) => {
+  const x = say3(locale);
+  const t = words(locale);
+  const d = when(locale);
+  const dl = deal(locale);
+  const frame = t.dev;
+  const crumb = S.name;
+  const top = (n: number): Block[] => [t.path(2), t.mapping(n)];
+  const required = x('Required', 'Обязательное', 'Obligāts');
+  const optional = x('Optional', 'Необязательное', 'Neobligāts');
+  const mapped: Cell = { text: x('Mapped', 'Сопоставлено', 'Sasaistīts'), tone: 'held' };
+  const unmapped: Cell = { text: x('Not mapped', 'Не сопоставлено', 'Nav sasaistīts'), tone: 'open' };
+  const none = x('Not declared', 'Не объявлено', 'Nav deklarēts');
+  const added = (term: string, b: Cell) => ({ term, a: none, b, changed: true, missing: 'a' as const });
+  const states: Record<string, () => AppSpec> = {
+    operation: () => ({
+      title: x('Choose the operation', 'Выбор операции', 'Operācijas izvēle'),
+      crumb,
+      frame,
+      lead: x(
+        `One operation is mapped at a time. In Test nothing reaches the real ${S.name}.`,
+        `За один раз сопоставляется одна операция. В среде «Тест» ничто не доходит до настоящего ${S.name}.`,
+        `Vienā reizē tiek sasaistīta viena operācija. Vidē «Tests» nekas nesasniedz īsto ${S.name}.`,
+      ),
+      top: top(0),
+      blocks: [
+        {
+          kind: 'form',
+          action: w.to('next'),
+          submit: x('Next: authorization', 'Далее: авторизация', 'Tālāk: autorizācija'),
+          fields: [
+            {
+              name: 'operation',
+              label: t.operation,
+              value: 'issue',
+              options: [
+                ['issue', x(`${API.execute}: issue a unit`, `${API.execute}: выдать единицу`, `${API.execute}: izsniegt vienību`)],
+                ['revoke', x(`${API.revoke}: revoke an issue`, `${API.revoke}: отозвать выдачу`, `${API.revoke}: atsaukt izsniegumu`)],
+              ],
+              hint: x('Operations that only read are taken from the schema as they are and need no mapping of their own.', 'Операции, которые только читают, взяты из схемы как есть и отдельного сопоставления не требуют.', 'Operācijas, kas tikai lasa, ir pārņemtas no shēmas, kādas tās ir, un atsevišķa sasaiste tām nav vajadzīga.'),
+            },
+            { name: 'action', label: x('Name of the action', 'Название действия', 'Darbības nosaukums'), value: S.action, code: true, required: true },
+            {
+              name: 'env',
+              label: t.environment,
+              value: 'test',
+              choices: [
+                ['test', t.test, x(`Calls go to the sandbox of ${S.name}.`, `Вызовы идут в песочницу ${S.name}.`, `Izsaukumi nonāk ${S.name} smilškastē.`)],
+                ['live', t.live, x('Chosen after production is enabled. Secrets and decisions are never copied from Test.', 'Выбирается после включения рабочей среды. Секреты и решения из среды «Тест» не копируются.', 'Izvēlas pēc darba vides ieslēgšanas. Noslēpumi un lēmumi no vides «Tests» netiek kopēti.')],
+              ],
+            },
+            { name: 'base', label: x('Address in Test', 'Адрес в среде «Тест»', 'Adrese vidē «Tests»'), value: SANDBOX, readonly: true, code: true, hint: x('Taken from the list of servers in the schema.', 'Взят из списка серверов в схеме.', 'Ņemta no serveru saraksta shēmā.') },
+          ],
+        },
+      ],
+    }),
+    auth: () => ({
+      title: x('Authorization of the service', 'Авторизация сервиса', 'Pakalpojuma autorizācija'),
+      crumb,
+      frame,
+      lead: x(
+        `PactLatch calls ${S.name} with a secret that it finds by name. The value is never shown here, in the manifest or in a log.`,
+        `PactLatch обращается к ${S.name} с секретом, который находит по имени. Значение не показывается ни здесь, ни в манифесте, ни в журнале.`,
+        `PactLatch vēršas pie ${S.name} ar noslēpumu, ko atrod pēc nosaukuma. Vērtība netiek rādīta ne šeit, ne manifestā, ne žurnālā.`,
+      ),
+      top: top(1),
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [x('Secret store', 'Хранилище секретов', 'Noslēpumu glabātava'), x('Of the Test environment. Live has its own.', 'Среды «Тест». У рабочей среды своё.', 'Vides «Tests». Darba videi ir sava.')],
+            [t.secret, [t.code(SECRET), { text: x('Found in the store', 'Найден в хранилище', 'Atrasts glabātavā'), tone: 'held' }]],
+            [x('Value', 'Значение', 'Vērtība'), t.never],
+            [x('In the manifest', 'В манифесте', 'Manifestā'), x('Only the name', 'Только имя', 'Tikai nosaukums')],
+          ],
+        },
+        {
+          kind: 'form',
+          action: w.to('next'),
+          submit: x('Next: fields', 'Далее: поля', 'Tālāk: lauki'),
+          fields: [
+            {
+              name: 'method',
+              label: x('How the service checks a call', 'Как сервис проверяет вызов', 'Kā pakalpojums pārbauda izsaukumu'),
+              value: 'bearer',
+              options: [
+                ['bearer', x('Bearer token in the Authorization header', 'Токен Bearer в заголовке Authorization', 'Bearer marķieris galvenē Authorization')],
+                ['header', x('API key in a header', 'Ключ API в заголовке', 'API atslēga galvenē')],
+                ['mtls', x('Client certificate', 'Клиентский сертификат', 'Klienta sertifikāts')],
+              ],
+            },
+            {
+              name: 'secret',
+              label: t.secret,
+              value: SECRET,
+              code: true,
+              required: true,
+              hint: x('The name of a secret in the store of this environment. Type a name, never a value.', 'Имя секрета в хранилище этой среды. Введите имя, но не значение.', 'Noslēpuma nosaukums šīs vides glabātavā. Ievadiet nosaukumu, nevis vērtību.'),
+            },
+          ],
+        },
+      ],
+    }),
+    fields: () => ({
+      title: x('Map the fields', 'Сопоставление полей', 'Lauku sasaiste'),
+      crumb,
+      frame,
+      lead: x(
+        'Each fact PactLatch expects is tied to a field of the schema. A required fact without a field stops publishing.',
+        'Каждый факт, которого ждёт PactLatch, привязан к полю схемы. Обязательный факт без поля не даёт опубликовать манифест.',
+        'Katrs fakts, ko gaida PactLatch, ir piesaistīts shēmas laukam. Obligāts fakts bez lauka neļauj publicēt manifestu.',
+      ),
+      top: top(2),
+      blocks: [
+        {
+          kind: 'table',
+          caption: x(`Fields of ${API.execute} and of its readback: 7 expected, 6 mapped`, `Поля ${API.execute} и его независимого чтения: ожидается 7, сопоставлено 6`, `${API.execute} un tā nolasīšanas lauki: gaidīti 7, sasaistīti 6`),
+          head: [x('Expected field', 'Ожидаемое поле', 'Gaidītais lauks'), x('Field in the schema', 'Поле в схеме', 'Lauks shēmā'), x('Needed', 'Нужно ли', 'Vajadzība'), x('Mapping', 'Сопоставление', 'Sasaiste')],
+          rows: [
+            { cells: [t.code('employee'), t.code('recipient.employee_id'), required, mapped] },
+            { cells: [t.code('item'), t.code('sku'), required, mapped] },
+            { cells: [t.code('quantity'), t.code('qty'), required, mapped] },
+            { cells: [t.code('stock_left'), t.code('stock.available'), required, mapped] },
+            { cells: [t.code('issue_id'), t.code('id'), required, mapped] },
+            { cells: [t.code('serial'), t.code('unit.serial'), required, mapped] },
+            { cells: [t.code('cost_centre'), x('No field chosen', 'Поле не выбрано', 'Lauks nav izvēlēts'), optional, unmapped] },
+          ],
+        },
+      ],
+      acts: { next: { text: x('Next: errors', 'Далее: ошибки', 'Tālāk: kļūdas'), kind: 'primary' } },
+      extra: [{ text: x('3 fields the editor does not understand', '3 поля, которые редактор не понимает', '3 lauki, kurus redaktors nesaprot'), href: w.state('unknown-fields'), kind: 'quiet' }],
+    }),
+    errors: () => ({
+      title: x('Map the errors', 'Сопоставление ошибок', 'Kļūdu sasaiste'),
+      crumb,
+      frame,
+      lead: x(
+        'Each answer of the source becomes one outcome. An answer nobody mapped means Outcome unknown: it is never read as a refusal or as a success.',
+        'Каждый ответ источника становится одним исходом. Ответ, который никто не сопоставил, означает «Исход неизвестен»: его не читают ни как отказ, ни как успех.',
+        'Katra avota atbilde kļūst par vienu iznākumu. Atbilde, kuru neviens nav sasaistījis, nozīmē «Iznākums nav zināms»: to nelasa ne kā atteikumu, ne kā veiksmi.',
+      ),
+      top: top(3),
+      blocks: [
+        {
+          kind: 'table',
+          caption: x(`Answers of ${API.execute} and their outcomes`, `Ответы ${API.execute} и их исходы`, `${API.execute} atbildes un to iznākumi`),
+          head: [x('Answer of the source', 'Ответ источника', 'Avota atbilde'), x('Outcome', 'Исход', 'Iznākums'), x('What PactLatch does', 'Что делает PactLatch', 'Ko dara PactLatch')],
+          rows: [
+            { cells: [t.code('201 created'), mark(dl.action.pending_verification), x('Reads the issue back before it counts as done', 'Читает выдачу у источника, прежде чем считать её выполненной', 'Nolasa izsniegumu pie avota, pirms uzskata to par izpildītu')] },
+            { cells: [t.code('409 out_of_stock'), mark(dl.action.sold_out), x('Final. Nothing is sent again.', 'Окончательно. Повторно ничего не отправляется.', 'Galīgi. Atkārtoti nekas netiek sūtīts.')] },
+            { cells: [t.code('409 duplicate_request'), x('The first result', 'Первый результат', 'Pirmais rezultāts'), x('Returns the stored result of the same request_id', 'Возвращает сохранённый результат того же request_id', 'Atgriež tā paša request_id saglabāto rezultātu')] },
+            { cells: [t.code('403 not_entitled'), mark(dl.action.denied), x('Final. A receipt of the refusal is issued.', 'Окончательно. Выдаётся квитанция об отказе.', 'Galīgi. Tiek izdota atteikuma kvīts.')] },
+            { cells: [t.code('429, 503'), { text: x('Retry', 'Повтор', 'Atkārtojums'), tone: 'open' }, x('Sends again with the same request_id after the wait the source names', 'Отправляет снова с тем же request_id после паузы, названной источником', 'Sūta vēlreiz ar to pašu request_id pēc avota nosauktās pauzes')] },
+            { cells: [x('No answer, or 5xx after sending', 'Нет ответа или 5xx после отправки', 'Nav atbildes vai 5xx pēc nosūtīšanas'), t.unknown, x('Re-reads the source through the lookup. The command is not sent again.', 'Перечитывает источник через lookup. Команда повторно не отправляется.', 'Nolasa avotu vēlreiz caur lookup. Komanda atkārtoti netiek sūtīta.')] },
+            { cells: [x('Any other answer', 'Любой другой ответ', 'Jebkura cita atbilde'), t.unknown, x('The same, and the answer is kept so that you can map it', 'То же самое, а ответ сохраняется, чтобы вы могли его сопоставить', 'Tas pats, un atbilde tiek saglabāta, lai jūs to varētu sasaistīt')] },
+          ],
+        },
+      ],
+      acts: { next: { text: x('Next: correlation', 'Далее: корреляция', 'Tālāk: korelācija'), kind: 'primary' } },
+    }),
+    correlation: () => ({
+      title: x('Correlation and the event', 'Корреляция и событие', 'Korelācija un notikums'),
+      crumb,
+      frame,
+      lead: x(
+        'The correlation key ties an answer, a readback and an event to one request. With it a lost answer never becomes a second issue.',
+        'Ключ корреляции связывает ответ, независимое чтение и событие с одним запросом. С ним потерянный ответ не превращается во вторую выдачу.',
+        'Korelācijas atslēga saista atbildi, nolasīšanu un notikumu ar vienu pieprasījumu. Ar to pazudusi atbilde nekļūst par otru izsniegumu.',
+      ),
+      top: top(4),
+      blocks: [
+        {
+          kind: 'form',
+          action: w.to('next'),
+          submit: x('Next: consent', 'Далее: согласие', 'Tālāk: piekrišana'),
+          fields: [
+            {
+              name: 'key',
+              label: x('Correlation key', 'Ключ корреляции', 'Korelācijas atslēga'),
+              value: 'request_id',
+              code: true,
+              required: true,
+              hint: x(`Sent in the Idempotency-Key header. ${S.name} stores it with the issue.`, `Передаётся в заголовке Idempotency-Key. ${S.name} хранит его вместе с выдачей.`, `Tiek sūtīta galvenē Idempotency-Key. ${S.name} to glabā kopā ar izsniegumu.`),
+            },
+            { name: 'lookup', label: x('Outcome lookup', 'Установление исхода', 'Iznākuma noskaidrošana'), value: API.lookup, readonly: true, code: true, hint: x('Found in the schema. It says what became of a request whose answer was lost.', 'Найдено в схеме. Говорит, чем закончился запрос, ответ на который потерян.', 'Atrasts shēmā. Pasaka, ar ko beidzās pieprasījums, kura atbilde pazuda.') },
+            {
+              name: 'event',
+              label: x('Post-commit event', 'Событие после фиксации', 'Notikums pēc fiksācijas'),
+              value: 'webhook',
+              choices: [
+                ['webhook', x(`${S.name} sends issue.created`, `${S.name} присылает issue.created`, `${S.name} sūta issue.created`), x('PactLatch checks the signature and the request_id, then reads the issue back.', 'PactLatch проверяет подпись и request_id, затем читает выдачу у источника.', 'PactLatch pārbauda parakstu un request_id, pēc tam nolasa izsniegumu pie avota.')],
+                ['poll', x('PactLatch asks by itself', 'PactLatch спрашивает сам', 'PactLatch jautā pats'), x('It reads the issue until the deadline of the check passes.', 'Читает выдачу, пока не истечёт срок проверки.', 'Nolasa izsniegumu, līdz beidzas pārbaudes termiņš.')],
+                ['none', x('No event', 'Без события', 'Bez notikuma'), x('The result is known only from the readback right after the answer.', 'Результат известен только из чтения сразу после ответа.', 'Rezultāts ir zināms tikai no nolasīšanas uzreiz pēc atbildes.')],
+              ],
+            },
+          ],
+        },
+      ],
+    }),
+    consent: () => ({
+      title: x('Consent for this operation', 'Согласие для операции', 'Piekrišana šai operācijai'),
+      crumb,
+      frame,
+      lead: x(
+        `${S.action} hands company property to a person. Somebody decides each time, unless a grant says otherwise.`,
+        `${S.action} передаёт человеку имущество компании. Каждый раз решает человек, если поручение не говорит иного.`,
+        `${S.action} nodod cilvēkam uzņēmuma mantu. Katru reizi izlemj cilvēks, ja vien pilnvarojums nenosaka citādi.`,
+      ),
+      top: top(5),
+      blocks: [
+        {
+          kind: 'form',
+          action: w.to('next'),
+          submit: x('Next: difference', 'Далее: разница', 'Tālāk: atšķirība'),
+          fields: [
+            {
+              name: 'mode',
+              label: x('Who decides', 'Кто решает', 'Kas izlemj'),
+              value: 'each',
+              choices: [
+                ['each', t.each, x('A one-time permission. The approver sees the employee, the item and the stock left.', 'Разовое разрешение. Согласующий видит сотрудника, предмет и остаток.', 'Vienreizēja atļauja. Apstiprinātājs redz darbinieku, priekšmetu un atlikumu.')],
+                ['grant', x('A standing grant within limits', 'Поручение в пределах лимитов', 'Pilnvarojums noteiktās robežās'), x('No new decision up to the limits of the grant. Anything above them asks a person.', 'В пределах лимитов поручения нового решения не нужно. Всё, что выше, спрашивают у человека.', 'Pilnvarojuma robežās jauns lēmums nav vajadzīgs. Par visu, kas tās pārsniedz, jautā cilvēkam.')],
+                ['two', x('Two different people', 'Два разных человека', 'Divi dažādi cilvēki'), x('For the classes the policy names. The person who asked cannot be one of the two.', 'Для классов, названных в политике. Тот, кто просил, не может быть одним из двух.', 'Politikā nosauktajām klasēm. Tas, kurš lūdza, nevar būt viens no abiem.')],
+              ],
+            },
+            {
+              name: 'policy',
+              label: x('Policy', 'Политика', 'Politika'),
+              value: x(`${POLICY.name}, version ${POLICY.published}`, `${POLICY.name}, версия ${POLICY.published}`, `${POLICY.name}, ${POLICY.published}. versija`),
+              readonly: true,
+              hint: x('The published policy of Test. An explicit denial in it always wins.', 'Опубликованная политика среды «Тест». Явный запрет в ней всегда сильнее.', 'Vides «Tests» publicētā politika. Skaidrs aizliegums tajā vienmēr ir stiprāks.'),
+            },
+          ],
+        },
+      ],
+    }),
+    diff: () => ({
+      title: x('What saving changes', 'Что изменит сохранение', 'Ko mainīs saglabāšana'),
+      crumb,
+      frame,
+      lead: x(
+        `Saving adds ${S.action} to the draft manifest. Nothing is published, and write stays off.`,
+        `Сохранение добавит ${S.action} в черновик манифеста. Ничего не публикуется, запись остаётся выключенной.`,
+        `Saglabāšana pievienos ${S.action} manifesta melnrakstam. Nekas netiek publicēts, un rakstīšana paliek izslēgta.`,
+      ),
+      top: top(6),
+      blocks: [
+        {
+          kind: 'compare',
+          caption: x(`Manifest of ${S.name}: saved now, and after saving`, `Манифест ${S.name}: сохранённый сейчас и после сохранения`, `${S.name} manifests: saglabātais tagad un pēc saglabāšanas`),
+          cols: [x('Saved now', 'Сохранено сейчас', 'Saglabāts tagad'), x('After saving', 'После сохранения', 'Pēc saglabāšanas')],
+          same: x('Now and after saving', 'Сейчас и после сохранения', 'Tagad un pēc saglabāšanas'),
+          rows: [
+            { term: x('Operations that read', 'Операции чтения', 'Lasīšanas operācijas'), both: t.code(`${API.resolve}, ${API.readback}, ${API.lookup}`) },
+            { term: t.secret, both: t.code(SECRET) },
+            added(t.action, t.code(`${S.action}: ${API.execute}`)),
+            added(x('Required facts', 'Обязательные факты', 'Obligātie fakti'), t.code(FACTS)),
+            added(x('Errors', 'Ошибки', 'Kļūdas'), x('5 answers mapped; every other gives Outcome unknown', 'Сопоставлено 5 ответов; любой другой даёт «Исход неизвестен»', 'Sasaistītas 5 atbildes; jebkura cita dod «Iznākums nav zināms»')),
+            added(x('Correlation key', 'Ключ корреляции', 'Korelācijas atslēga'), t.code('request_id')),
+            added(x('Post-commit event', 'Событие после фиксации', 'Notikums pēc fiksācijas'), t.code('issue.created')),
+            added(x('Consent', 'Согласие', 'Piekrišana'), t.each),
+            { term: t.write, both: t.off },
+          ],
+        },
+      ],
+      acts: { save: { text: x('Save and go to tests', 'Сохранить и к тестам', 'Saglabāt un testēt'), kind: 'primary' }, file: { text: x('Show as a file', 'Показать файлом', 'Rādīt kā failu'), kind: 'plain' } },
+    }),
+    file: () => ({
+      title: x('The manifest as a file', 'Манифест как файл', 'Manifests kā fails'),
+      crumb,
+      frame,
+      lead: x(
+        'The file and the editor hold the same manifest. Converting either way loses nothing, including what the editor does not understand.',
+        'В файле и в редакторе один и тот же манифест. Преобразование в любую сторону ничего не теряет, включая то, чего редактор не понимает.',
+        'Failā un redaktorā ir viens un tas pats manifests. Pārveidojot jebkurā virzienā, nekas nepazūd, arī tas, ko redaktors nesaprot.',
+      ),
+      top: top(6),
+      blocks: [
+        { kind: 'code', label: x(`Draft manifest of ${S.name}`, `Черновик манифеста ${S.name}`, `${S.name} manifesta melnraksts`), text: MANIFEST, copy: t.copy },
+        { kind: 'text', text: x('The file carries the name of the secret and never its value.', 'В файле есть имя секрета и никогда нет его значения.', 'Failā ir noslēpuma nosaukums un nekad nav tā vērtības.') },
+      ],
+      acts: { back: x('Back to the difference', 'Назад к разнице', 'Atpakaļ pie atšķirības') },
+    }),
+    'unknown-fields': () => {
+      const kept: Cell = { text: x('Kept as it is', 'Сохранено как есть', 'Saglabāts, kāds ir'), tone: 'held' };
+      return {
+        title: x('Fields the editor keeps', 'Поля, которые редактор сохраняет', 'Lauki, ko redaktors saglabā'),
+        crumb,
+        frame,
+        lead: x(
+          'The editor does not understand three fields. It shows them and writes them back exactly as they were, and it never maps or drops one by itself.',
+          'Три поля редактор не понимает. Он показывает их и записывает обратно в точности такими, какими они были, и сам ни одного не сопоставляет и не удаляет.',
+          'Trīs laukus redaktors nesaprot. Tas tos parāda un ieraksta atpakaļ tieši tādus, kādi tie bija, un pats nevienu nesasaista un neizmet.',
+        ),
+        top: top(2),
+        blocks: [
+          {
+            kind: 'table',
+            caption: x('3 fields the editor does not understand', '3 поля, которые редактор не понимает', '3 lauki, kurus redaktors nesaprot'),
+            head: [x('Field', 'Поле', 'Lauks'), x('Where it is', 'Где находится', 'Kur atrodas'), x('Why it is not understood', 'Почему не понято', 'Kāpēc nav saprasts'), x('In the file', 'В файле', 'Failā')],
+            rows: [
+              { cells: [t.code('x-warehouse-zone'), t.code(API.execute), x('An extension of the vendor', 'Расширение поставщика', 'Piegādātāja paplašinājums'), kept] },
+              { cells: [t.code('legacy_flags'), t.code(API.readback), x('No type is declared', 'Тип не объявлен', 'Tips nav deklarēts'), kept] },
+              { cells: [t.code('unit.custom'), t.code(API.readback), x('A free-form object', 'Объект произвольной формы', 'Brīvas formas objekts'), kept] },
+            ],
+          },
+        ],
+        acts: { back: x('Back to the fields', 'Назад к полям', 'Atpakaļ pie laukiem') },
+      };
+    },
+    incomplete: () => ({
+      title: x('The mapping is incomplete', 'Сопоставление неполное', 'Sasaiste nav pilnīga'),
+      crumb,
+      frame,
+      top: [
+        ...top(2),
+        {
+          kind: 'notice',
+          alert: true,
+          title: x('This draft cannot be published', 'Этот черновик нельзя опубликовать', 'Šo melnrakstu nevar publicēt'),
+          text: x('One required fact has no field. The draft is saved, and the published version stays as it is.', 'У одного обязательного факта нет поля. Черновик сохранён, опубликованная версия не меняется.', 'Vienam obligātajam faktam nav lauka. Melnraksts ir saglabāts, publicētā versija nemainās.'),
+        },
+      ],
+      blocks: [
+        {
+          kind: 'table',
+          caption: x('Missing: 1 of 6 required facts', 'Не хватает: 1 из 6 обязательных фактов', 'Trūkst: 1 no 6 obligātajiem faktiem'),
+          head: [x('Expected field', 'Ожидаемое поле', 'Gaidītais lauks'), x('Was mapped to', 'Было сопоставлено с', 'Bija sasaistīts ar'), x('What is wrong', 'Что не так', 'Kas nav kārtībā')],
+          rows: [{ cells: [t.code('serial'), t.code('unit.serial'), { text: x('The schema no longer has this field', 'В схеме больше нет этого поля', 'Shēmā šī lauka vairs nav'), tone: 'alert' }] }],
+        },
+        {
+          kind: 'facts',
+          rows: [
+            [x('Still mapped', 'По-прежнему сопоставлены', 'Joprojām sasaistīti'), t.code('employee, item, quantity, stock_left, issue_id')],
+            [x('Publishing', 'Публикация', 'Publicēšana'), { text: x('Blocked until the list above is empty', 'Заблокирована, пока список выше не опустеет', 'Bloķēta, līdz saraksts augstāk ir tukšs'), tone: 'alert' }],
+          ],
+        },
+      ],
+      acts: { fix: { text: x('Map the missing field', 'Сопоставить поле', 'Sasaistīt lauku'), kind: 'primary' } },
+    }),
+    stale: () => ({
+      title: x('A newer version was saved', 'Сохранена более новая версия', 'Saglabāta jaunāka versija'),
+      crumb,
+      frame,
+      lead: x(
+        `${STAFF.admin} published version ${S.manifest} while your draft was open. Your draft is kept as it is, and nothing of it was published.`,
+        `Пока ваш черновик был открыт, ${STAFF.admin} опубликовала версию ${S.manifest}. Черновик сохранён без изменений, и ничего из него не опубликовано.`,
+        `Kamēr jūsu melnraksts bija atvērts, ${STAFF.admin} publicēja ${S.manifest}. versiju. Melnraksts ir saglabāts nemainīts, un nekas no tā nav publicēts.`,
+      ),
+      top: [t.path(2)],
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [x('Published now', 'Опубликовано сейчас', 'Tagad publicēts'), [t.version(S.manifest), STAFF.admin, d.yesterday]],
+            [x('Your draft', 'Ваш черновик', 'Jūsu melnraksts'), [x(`Started from version ${S.manifest - 1}`, `Начат с версии ${S.manifest - 1}`, `Sākts no ${S.manifest - 1}. versijas`), { text: x('Kept', 'Сохранён', 'Saglabāts'), tone: 'held' }]],
+            [x('Saving it', 'Сохранить его', 'To saglabāt'), x('Possible after you compare: nothing is overwritten without being shown.', 'Можно после сравнения: ничто не перезаписывается, пока вам этого не показали.', 'Var pēc salīdzināšanas: nekas netiek pārrakstīts, kamēr tas jums nav parādīts.')],
+          ],
+        },
+      ],
+      acts: { compare: { text: x(`Compare with version ${S.manifest}`, `Сравнить с версией ${S.manifest}`, `Salīdzināt ar ${S.manifest}. versiju`), kind: 'primary' } },
+    }),
+  };
+  return states[state]?.();
+};
+
+const test: AppBuild = (state, locale, w) => {
+  const x = say3(locale);
+  const t = words(locale);
+  const d = when(locale);
+  const dl = deal(locale);
+  const frame = t.dev;
+  const crumb = S.name;
+  const top = [t.path(3)];
+  const title = x('Contract tests', 'Контрактные тесты', 'Līguma testi');
+  const ack = x('ACK of the recipient', 'ACK получателя', 'Saņēmēja ACK');
+  const fromSandbox = x(`The sandbox of ${S.name}`, `Песочница ${S.name}`, `${S.name} smilškaste`);
+  // The facts of a verified test operation: where each comes from and what proves it.
+  const sources = (delivery: Cell): Block => ({
+    kind: 'table',
+    caption: x('The four facts of the test operation, each from its own source', 'Четыре факта тестовой операции, каждый из своего источника', 'Četri testa operācijas fakti, katrs no sava avota'),
+    head: [x('Fact', 'Факт', 'Fakts'), x('Who says so', 'Кто это утверждает', 'Kas to apgalvo'), x('Evidence', 'Свидетельство', 'Liecība')],
+    rows: [
+      { cells: [dl.axes.action, fromSandbox, { text: TEST_REQUEST, code: true, note: x('answered 201 created', 'ответ 201 created', 'atbilde 201 created') }] },
+      { cells: [dl.axes.check, x(`The readback ${API.readback}`, `Независимое чтение ${API.readback}`, `Nolasīšana ${API.readback}`), x('Employee, item, quantity, stock left and serial are as agreed', 'Сотрудник, предмет, количество, остаток и серийный номер соответствуют согласованному', 'Darbinieks, priekšmets, daudzums, atlikums un sērijas numurs ir, kā saskaņots')] },
+      { cells: [t.receipt, 'PactLatch', x(`Signed with the key ${IDS.key} after the check`, `Подписана ключом ${IDS.key} после проверки`, `Parakstīta ar atslēgu ${IDS.key} pēc pārbaudes`)] },
+      { cells: [ack, t.code(OPS_IDS.recipientOk), delivery] },
+    ],
+  });
+  const states: Record<string, () => AppSpec> = {
+    ready: () => ({
+      title,
+      crumb,
+      frame,
+      lead: x(
+        `The tests run against the sandbox of ${S.name}, with made-up people and stock. Nothing reaches the real stores, and write stays off.`,
+        `Тесты идут против песочницы ${S.name}, с вымышленными людьми и остатками. До настоящего склада ничего не доходит, запись остаётся выключенной.`,
+        `Testi darbojas pret ${S.name} smilškasti, ar izdomātiem cilvēkiem un atlikumiem. Īsto noliktavu nekas nesasniedz, un rakstīšana paliek izslēgta.`,
+      ),
+      top,
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [t.tests, x('12 tests of describe, authorize, resolve, execute, readback, lookup, compensate and health', '12 тестов для describe, authorize, resolve, execute, readback, lookup, compensate и health', '12 testi daļām describe, authorize, resolve, execute, readback, lookup, compensate un health')],
+            [x('Test operation', 'Тестовая операция', 'Testa operācija'), x(`${S.action}: one ${UNIT.item} to a made-up employee, then the readback`, `${S.action}: один ${UNIT.item} вымышленному сотруднику, затем независимое чтение`, `${S.action}: viens ${UNIT.item} izdomātam darbiniekam, pēc tam nolasīšana`)],
+            [t.sandbox, t.code(SANDBOX)],
+            [t.secret, [t.code(SECRET), t.never]],
+            [x('The receipt goes to', 'Квитанция уходит на', 'Kvīts tiek sūtīta uz'), t.code(OPS_IDS.recipientOk)],
+          ],
+        },
+        t.o.demo,
+      ],
+      acts: { run: { text: x('Run the tests', 'Запустить тесты', 'Palaist testus'), kind: 'primary' } },
+      extra: [{ text: x('The last-unit example', 'Пример с последней единицей', 'Pēdējās vienības piemērs'), href: w.state('last-unit'), kind: 'quiet' }],
+    }),
+    running: () => ({
+      title: x('Running the tests', 'Тесты выполняются', 'Testi tiek izpildīti'),
+      crumb,
+      frame,
+      lead: x(
+        'Each step waits for the answer of the sandbox. A step that gets no answer is reported as unknown, not as failed.',
+        'Каждый шаг ждёт ответа песочницы. Шаг, не получивший ответа, отмечается как неизвестный, а не как проваленный.',
+        'Katrs solis gaida smilškastes atbildi. Solis, kas atbildi nesaņem, tiek atzīmēts kā nezināms, nevis kā neizdevies.',
+      ),
+      top,
+      blocks: [
+        {
+          kind: 'table',
+          caption: x('Steps of this run: 2 of 5 finished', 'Шаги этого запуска: завершено 2 из 5', 'Šī palaiduma soļi: pabeigti 2 no 5'),
+          head: [x('Step', 'Шаг', 'Solis'), x('State', 'Состояние', 'Stāvoklis')],
+          rows: [
+            { cells: [t.tests, { text: x('12 of 12 passed', 'Пройдено 12 из 12', 'Izturēti 12 no 12'), tone: 'held' }] },
+            { cells: [x('Test operation', 'Тестовая операция', 'Testa operācija'), mark(dl.action.pending_verification)] },
+            { cells: [dl.axes.check, { text: x('Being read back', 'Идёт чтение у источника', 'Notiek nolasīšana pie avota'), tone: 'lit' }] },
+            { cells: [t.receipt, { text: x('Waits for the check', 'Ждёт проверки', 'Gaida pārbaudi'), tone: 'open' }] },
+            { cells: [ack, { text: x('Waits for the receipt', 'Ждёт квитанции', 'Gaida kvīti'), tone: 'open' }] },
+          ],
+        },
+        { kind: 'busy', text: x('Waiting for the readback of the sandbox.', 'Ждём чтения из песочницы.', 'Gaida nolasīšanu no smilškastes.'), rows: 1 },
+        t.o.demo,
+      ],
+      events: {
+        ok: x('Verified, receipt issued, ACK received', 'Проверено, квитанция выдана, ACK получен', 'Pārbaudīts, kvīts izdota, ACK saņemts'),
+        pending: x('Verified, but the ACK has not come', 'Проверено, но ACK не пришёл', 'Pārbaudīts, bet ACK nav pienācis'),
+        failed: x('A contract test failed', 'Контрактный тест не пройден', 'Līguma tests nav izturēts'),
+      },
+    }),
+    'passed-ack': () => ({
+      title: x('The test operation is verified', 'Тестовая операция проверена', 'Testa operācija ir pārbaudīta'),
+      crumb,
+      frame,
+      lead: x(
+        'Four separate facts hold for it. They come from four places, and none of them stands for another.',
+        'Для неё верны четыре отдельных факта. Они получены из четырёх мест, и ни один не заменяет другого.',
+        'Par to ir spēkā četri atsevišķi fakti. Tie nāk no četrām vietām, un neviens neaizstāj citu.',
+      ),
+      marks: [
+        [dl.axes.action, mark(dl.action.committed)],
+        [dl.axes.check, mark(dl.check.match)],
+        [t.receipt, mark(dl.signature.signed)],
+        [ack, mark(dl.delivery.acknowledged)],
+      ],
+      top,
+      blocks: [sources(x('Acknowledged by the recipient: the digest matches', 'Подтверждено получателем: дайджест совпал', 'Saņēmējs apstiprināja: īssavilkums sakrīt')), t.o.demo],
+      acts: { manifest: { text: t.draft, kind: 'primary' }, verify: { text: x('Verify the receipt', 'Проверить квитанцию', 'Pārbaudīt kvīti'), kind: 'plain' } },
+    }),
+    'ack-pending': () => ({
+      title: x('Verified, the ACK is not here', 'Проверено, ACK ещё не пришёл', 'Pārbaudīts, ACK vēl nav'),
+      crumb,
+      frame,
+      lead: x(
+        'The test operation is done and its facts match. The receipt was sent and the recipient has not acknowledged it, so the delivery stays open.',
+        'Тестовая операция выполнена, факты совпали. Квитанция отправлена, но получатель её не подтвердил, поэтому доставка остаётся открытой.',
+        'Testa operācija ir izpildīta, un fakti sakrīt. Kvīts ir nosūtīta, bet saņēmējs to nav apstiprinājis, tāpēc piegāde paliek atvērta.',
+      ),
+      marks: [
+        [dl.axes.action, mark(dl.action.committed)],
+        [dl.axes.check, mark(dl.check.match)],
+        [t.receipt, mark(dl.signature.signed)],
+        [ack, mark(dl.delivery.retry_wait)],
+      ],
+      top,
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [x('Recipient', 'Получатель', 'Saņēmējs'), t.code(OPS_IDS.recipientOk)],
+            [x('Sent', 'Отправлено', 'Nosūtīts'), [d.now, x('The same receipt is sent again, with the same event identifier.', 'Повторно отправляется та же квитанция с тем же идентификатором события.', 'Atkārtoti tiek sūtīta tā pati kvīts ar to pašu notikuma identifikatoru.')]],
+            [x('The result', 'Результат', 'Rezultāts'), x('Not changed by the delivery. Nothing is issued again.', 'От доставки не зависит. Повторно ничего не выдаётся.', 'No piegādes nav atkarīgs. Atkārtoti nekas netiek izsniegts.')],
+            [x('This test', 'Этот тест', 'Šis tests'), { text: x('Not complete until the ACK arrives', 'Не завершён, пока не придёт ACK', 'Nav pabeigts, līdz pienāk ACK'), tone: 'open' }],
+          ],
+        },
+      ],
+      acts: { recipients: { text: x('Open event recipients', 'К получателям событий', 'Atvērt saņēmējus'), kind: 'primary' } },
+    }),
+    'failed-contract': () => ({
+      title: x('A contract test failed', 'Контрактный тест не пройден', 'Līguma tests nav izturēts'),
+      crumb,
+      frame,
+      lead: x(
+        'The run stopped at the second request for the last unit. Nothing was written outside the sandbox, and write stays off.',
+        'Запуск остановился на втором запросе за последней единицей. За пределами песочницы ничего не записано, запись остаётся выключенной.',
+        'Palaidums apstājās pie otrā pieprasījuma pēc pēdējās vienības. Ārpus smilškastes nekas nav ierakstīts, un rakstīšana paliek izslēgta.',
+      ),
+      top,
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [x('Step', 'Шаг', 'Solis'), [x('7 of 12:', '7 из 12:', '7. no 12:'), t.code('execute'), x('a request when the stock is 0', 'запрос при нулевом остатке', 'pieprasījums, kad atlikums ir 0')]],
+            [x('Request', 'Запрос', 'Pieprasījums'), t.code(API.execute)],
+          ],
+        },
+        {
+          kind: 'compare',
+          caption: x('Step 7, expected and observed', 'Шаг 7: ожидалось и получено', '7. solis: gaidītais un novērotais'),
+          cols: [x('Expected', 'Ожидалось', 'Gaidīts'), x('Observed', 'Получено', 'Novērots')],
+          same: x('Expected and observed', 'Ожидалось и получено', 'Gaidīts un novērots'),
+          rows: [
+            { term: x('Status', 'Статус', 'Statuss'), both: t.code('409') },
+            { term: x('Error code', 'Код ошибки', 'Kļūdas kods'), a: t.code('out_of_stock'), b: t.code('no_stock'), changed: true, why: x('The sandbox names the error differently from the schema', 'Песочница называет ошибку иначе, чем схема', 'Smilškaste kļūdu sauc citādi nekā shēma') },
+            { term: x('Outcome', 'Исход', 'Iznākums'), a: mark(dl.action.sold_out), b: t.unknown, changed: true, why: x('An answer that is not mapped is never read as a refusal', 'Несопоставленный ответ никогда не читается как отказ', 'Nesasaistīta atbilde nekad netiek lasīta kā atteikums') },
+            { term: x('Stock left', 'Остаток', 'Atlikums'), both: '0' },
+          ],
+        },
+        t.o.demo,
+      ],
+      acts: { fix: { text: x('Open the mapping', 'Открыть сопоставление', 'Atvērt sasaisti'), kind: 'primary' } },
+    }),
+    'readback-mismatch': () => ({
+      title: x('The readback differs', 'Прочитанное отличается', 'Nolasītais atšķiras'),
+      crumb,
+      frame,
+      lead: x(
+        'The sandbox accepted the issue, but what it stored is not what was agreed. The action happened, and the fact check says so plainly.',
+        'Песочница приняла выдачу, но сохранила не то, что согласовано. Действие состоялось, и проверка фактов прямо это говорит.',
+        'Smilškaste pieņēma izsniegumu, taču saglabāja ne to, kas bija saskaņots. Darbība notika, un faktu pārbaude to pasaka tieši.',
+      ),
+      marks: [
+        [dl.axes.action, mark(dl.action.committed)],
+        [dl.axes.check, mark(dl.check.mismatch)],
+      ],
+      top,
+      blocks: [
+        {
+          kind: 'compare',
+          caption: x('The test issue, agreed and stored', 'Тестовая выдача: согласовано и сохранено', 'Testa izsniegums: saskaņotais un saglabātais'),
+          cols: [x('Agreed', 'Согласовано', 'Saskaņots'), x('Stored', 'Сохранено', 'Saglabāts')],
+          same: x('Agreed and stored', 'Согласовано и сохранено', 'Saskaņots un saglabāts'),
+          rows: [
+            { term: x('Issue', 'Выдача', 'Izsniegums'), both: t.code(TEST_ISSUE) },
+            { term: x('Item', 'Предмет', 'Priekšmets'), both: `${UNIT.item}, ${UNIT.sku}` },
+            { term: x('Quantity', 'Количество', 'Daudzums'), both: '1' },
+            {
+              term: x('Stock left', 'Остаток', 'Atlikums'),
+              a: '0',
+              b: '1',
+              changed: true,
+              why: x('The field stock.available holds the stock before the issue. The stock after it is in stock.after.', 'В поле stock.available остаток до выдачи. Остаток после неё находится в stock.after.', 'Laukā stock.available ir atlikums pirms izsnieguma. Atlikums pēc tā ir laukā stock.after.'),
+            },
+          ],
+        },
+        t.o.demo,
+      ],
+      acts: { fix: { text: x('Fix the field mapping', 'Исправить сопоставление', 'Labot lauku sasaisti'), kind: 'primary' } },
+    }),
+    'sandbox-unreachable': () => ({
+      title: x('The sandbox did not answer', 'Песочница не ответила', 'Smilškaste neatbildēja'),
+      crumb,
+      frame,
+      top: [
+        ...top,
+        {
+          kind: 'notice',
+          alert: true,
+          title: x('Nothing was written', 'Ничего не записано', 'Nekas nav ierakstīts'),
+          text: x('The first request got no answer, so no test ran and no test operation was sent.', 'Первый запрос остался без ответа, поэтому ни один тест не запускался и тестовая операция не отправлялась.', 'Pirmais pieprasījums palika bez atbildes, tāpēc neviens tests netika palaists un testa operācija netika sūtīta.'),
+        },
+      ],
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [t.sandbox, t.code(SANDBOX)],
+            [x('Step', 'Шаг', 'Solis'), [t.code('health'), x('before the first test', 'перед первым тестом', 'pirms pirmā testa')]],
+            [x('Reason', 'Причина', 'Iemesls'), x('No answer in 10 seconds', 'Нет ответа за 10 секунд', 'Nav atbildes 10 sekunžu laikā')],
+            [x('Trace ID', 'Идентификатор запроса', 'Pieprasījuma ID'), t.code(TRACE)],
+            [x('Changed', 'Изменено', 'Mainīts'), t.nothing],
+          ],
+        },
+      ],
+      acts: { retry: x('Try again', 'Попробовать снова', 'Mēģināt vēlreiz') },
+    }),
+    'last-unit': () => ({
+      title: x('The last unit is issued once', 'Последняя единица выдана один раз', 'Pēdējā vienība izsniegta vienreiz'),
+      crumb,
+      frame,
+      lead: x(
+        `Two requests asked for the last ${UNIT.item} at the same moment. One got it, the other got sold_out, and the stock went from 1 to 0 exactly once.`,
+        `Два запроса одновременно попросили последний ${UNIT.item}. Один его получил, другой получил sold_out, а остаток изменился с 1 до 0 ровно один раз.`,
+        `Divi pieprasījumi vienlaikus lūdza pēdējo ${UNIT.item}. Viens to saņēma, otrs saņēma sold_out, un atlikums no 1 uz 0 mainījās tieši vienu reizi.`,
+      ),
+      top,
+      blocks: [
+        {
+          kind: 'table',
+          caption: x(`Two requests for the last ${UNIT.item}, ${UNIT.sku}`, `Два запроса за последним ${UNIT.item}, ${UNIT.sku}`, `Divi pieprasījumi pēc pēdējā ${UNIT.item}, ${UNIT.sku}`),
+          head: [x('Request', 'Запрос', 'Pieprasījums'), x('For', 'Для кого', 'Kam'), dl.axes.action, dl.axes.check, x('Stock left', 'Остаток', 'Atlikums')],
+          num: [4],
+          rows: [
+            { cells: [t.code(UNIT.request), STAFF.employee, mark(dl.action.committed), mark(dl.check.match), '0'] },
+            { cells: [t.code(UNIT.competing), x('Another employee', 'Другой сотрудник', 'Cits darbinieks'), mark(dl.action.sold_out), mark(dl.check.none), '0'] },
+          ],
+        },
+        {
+          kind: 'facts',
+          rows: [
+            [x('Issue', 'Выдача', 'Izsniegums'), [t.code(UNIT.issue), x('serial', 'серийный номер', 'sērijas numurs'), t.code(UNIT.serial)]],
+            [x('Why only one', 'Почему только одна', 'Kāpēc tikai viens'), x(`${S.name} checks the stock at the moment it writes, and answers 409 out_of_stock to the second request.`, `${S.name} проверяет остаток в момент записи и на второй запрос отвечает 409 out_of_stock.`, `${S.name} pārbauda atlikumu ierakstīšanas brīdī un uz otro pieprasījumu atbild ar 409 out_of_stock.`)],
+            [x('A repeat of the first request', 'Повтор первого запроса', 'Pirmā pieprasījuma atkārtojums'), x('Returns the same issue. Nothing is issued twice.', 'Возвращает ту же выдачу. Дважды ничего не выдаётся.', 'Atgriež to pašu izsniegumu. Nekas netiek izsniegts divreiz.')],
+          ],
+        },
+        t.o.demo,
+      ],
+      acts: { 'revoke-issue': { text: x('Revoke the issue', 'Отозвать выдачу', 'Atsaukt izsniegumu'), kind: 'ink' } },
+    }),
+    'issue-revoked': () => ({
+      title: x('The issue is revoked', 'Выдача отозвана', 'Izsniegums ir atsaukts'),
+      crumb,
+      frame,
+      lead: x(
+        `Issue ${UNIT.issue} was revoked through revoke_issue, the same contract that made it. The readback confirms it, and the audit log has the entry.`,
+        `Выдача ${UNIT.issue} отозвана через revoke_issue — тот же контракт, которым она была сделана. Независимое чтение это подтверждает, запись в журнале аудита есть.`,
+        `Izsniegums ${UNIT.issue} ir atsaukts ar revoke_issue, to pašu līgumu, ar kuru tas tika veikts. Nolasīšana to apstiprina, un audita žurnālā ir ieraksts.`,
+      ),
+      marks: [
+        [dl.axes.action, mark(dl.action.revoked)],
+        [dl.axes.check, mark(dl.check.match)],
+      ],
+      top,
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [x('Revoked by', 'Отозвал', 'Atsauca'), [STAFF.developer, d.now]],
+            [x('Read back', 'Прочитано у источника', 'Nolasīts pie avota'), x(`The issue is revoked, and the stock of ${UNIT.sku} is 1 again.`, `Выдача отозвана, остаток ${UNIT.sku} снова равен 1.`, `Izsniegums ir atsaukts, un ${UNIT.sku} atlikums atkal ir 1.`)],
+            [x('Audit entry', 'Запись аудита', 'Audita ieraksts'), [t.code('issue.revoked'), x('with who, when and the request it answers', 'кто, когда и на какой запрос', 'kas, kad un uz kuru pieprasījumu')]],
+            [x('History', 'История', 'Vēsture'), x('The issue and its receipt stay. A revocation is a new linked operation and erases nothing.', 'Выдача и её квитанция остаются. Отзыв — новая связанная операция, он ничего не стирает.', 'Izsniegums un tā kvīts paliek. Atsaukums ir jauna saistīta operācija un neko neizdzēš.')],
+          ],
+        },
+        t.o.demo,
+      ],
+      acts: { manifest: { text: t.draft, kind: 'primary' } },
+    }),
+  };
+  return states[state]?.();
+};
+
+const manifest: AppBuild = (state, locale, w) => {
+  const x = say3(locale);
+  const t = words(locale);
+  const d = when(locale);
+  const dl = deal(locale);
+  const frame = t.dev;
+  const crumb = S.name;
+  const top = [t.path(4)];
+  const now = S.manifest;
+  const next = now + 1;
+  const back = x('Back to versions', 'К списку версий', 'Atpakaļ pie versijām');
+  const replaced: Cell = { text: x('Replaced', 'Заменена', 'Aizstāta'), tone: 'over' };
+  const inForce: Cell = { text: x('In force', 'Действует', 'Spēkā'), tone: 'lit' };
+  // The versions as the base state shows them; the question to publish is asked over the same list without its link.
+  const listed = (href?: string): AppSpec => ({
+    title: x('Manifest versions', 'Версии манифеста', 'Manifesta versijas'),
+    crumb,
+    frame,
+    lead: x(
+      `Version ${now} is in force in Test. A published version is never edited: a change of meaning becomes a new version.`,
+      `В среде «Тест» действует версия ${now}. Опубликованную версию не правят: изменение смысла становится новой версией.`,
+      `Vidē «Tests» spēkā ir ${now}. versija. Publicētu versiju nelabo: nozīmes maiņa kļūst par jaunu versiju.`,
+    ),
+    top,
+    blocks: [
+      {
+        kind: 'table',
+        caption: x(`Manifest of ${S.name}: ${now} versions and 1 draft`, `Манифест ${S.name}: версий — ${now}, черновик — 1`, `${S.name} manifests: ${now} versijas un 1 melnraksts`),
+        head: [x('Version', 'Версия', 'Versija'), x('Author', 'Автор', 'Autors'), x('Time', 'Время', 'Laiks'), x('State', 'Состояние', 'Stāvoklis'), x('What changed', 'Что изменилось', 'Kas mainījās')],
+        rows: [
+          { cells: [x('Draft', 'Черновик', 'Melnraksts'), STAFF.developer, d.earlier, { text: x('Not published', 'Не опубликован', 'Nav publicēts'), tone: 'open' }, x('An optional fact, and one answer mapped', 'Необязательный факт и один сопоставленный ответ', 'Neobligāts fakts un viena sasaistīta atbilde')] },
+          { cells: [{ text: t.version(now), href }, STAFF.admin, d.yesterday, inForce, x('serial became a required fact', 'serial стал обязательным фактом', 'serial kļuva par obligātu faktu')] },
+          { cells: [t.version(3), STAFF.developer, t.day(21), replaced, x('revoke_issue declared as the compensation', 'revoke_issue объявлен компенсацией', 'revoke_issue deklarēts kā kompensācija')] },
+          { cells: [t.version(2), STAFF.developer, t.day(17), replaced, x(`${S.action} mapped`, `Сопоставлен ${S.action}`, `Sasaistīts ${S.action}`)] },
+          { cells: [t.version(1), STAFF.developer, t.day(14), replaced, x('The first import, read only', 'Первый импорт, только чтение', 'Pirmais imports, tikai lasīšana')] },
+        ],
+      },
+    ],
+  });
+  const states: Record<string, () => AppSpec> = {
+    versions: () => ({
+      ...listed(w.to('open')),
+      acts: { compare: x('Compare with the draft', 'Сравнить с черновиком', 'Salīdzināt ar melnrakstu'), write: { text: x('Write settings', 'Настройки записи', 'Rakstīšanas iestatījumi'), kind: 'plain' } },
+    }),
+    version: () => ({
+      title: x(`Manifest version ${now}`, `Манифест, версия ${now}`, `Manifesta ${now}. versija`),
+      crumb,
+      frame,
+      lead: x(
+        `In force in Test. Published by ${STAFF.admin} on ${d.yesterday}.`,
+        `Действует в среде «Тест». Опубликовала ${STAFF.admin}, ${d.yesterday}.`,
+        `Spēkā vidē «Tests». Publicēja ${STAFF.admin}, ${d.yesterday}.`,
+      ),
+      top,
+      blocks: [
+        {
+          kind: 'table',
+          caption: x(`Operations of version ${now} and their guarantees`, `Операции версии ${now} и их гарантии`, `${now}. versijas operācijas un to garantijas`),
+          head: [t.operation, x('Role in the contract', 'Роль в контракте', 'Loma līgumā'), t.action, t.profile],
+          rows: [
+            { cells: [t.code(API.resolve), t.code('resolve'), x('For both actions', 'Для обоих действий', 'Abām darbībām'), t.code('observe')] },
+            { cells: [t.code(API.execute), t.code('execute'), t.code(S.action), t.code('remote')] },
+            { cells: [t.code(API.readback), t.code('readback'), x('For both actions', 'Для обоих действий', 'Abām darbībām'), t.code('observe')] },
+            { cells: [t.code(API.lookup), t.code('lookup'), x('For both actions', 'Для обоих действий', 'Abām darbībām'), t.code('observe')] },
+            { cells: [t.code(API.revoke), t.code('compensate'), t.code('revoke_issue'), t.code('remote')] },
+          ],
+        },
+        { kind: 'head', text: x('Mapping', 'Сопоставление', 'Sasaiste') },
+        {
+          kind: 'facts',
+          rows: [
+            [x('Required facts', 'Обязательные факты', 'Obligātie fakti'), t.code(FACTS)],
+            [x('Errors', 'Ошибки', 'Kļūdas'), x('5 answers mapped; every other gives Outcome unknown', 'Сопоставлено 5 ответов; любой другой даёт «Исход неизвестен»', 'Sasaistītas 5 atbildes; jebkura cita dod «Iznākums nav zināms»')],
+            [x('Correlation key', 'Ключ корреляции', 'Korelācijas atslēga'), t.code('request_id')],
+            [x('Post-commit event', 'Событие после фиксации', 'Notikums pēc fiksācijas'), t.code('issue.created')],
+            [t.secret, [t.code(SECRET), t.never]],
+            [x('Consent', 'Согласие', 'Piekrišana'), t.each],
+            [t.write, [t.on, x(`enabled by ${STAFF.owner}, ${t.at(22, '16:05')}`, `включил ${STAFF.owner}, ${t.at(22, '16:05')}`, `ieslēdza ${STAFF.owner}, ${t.at(22, '16:05')}`)]],
+          ],
+        },
+      ],
+      acts: { back },
+    }),
+    draft: () => ({
+      title: x(`Draft of version ${next}`, `Черновик версии ${next}`, `${next}. versijas melnraksts`),
+      crumb,
+      frame,
+      lead: x(
+        `Not published. Version ${now} stays in force until you publish this draft.`,
+        `Не опубликован. Версия ${now} действует, пока вы не опубликуете этот черновик.`,
+        `Nav publicēts. ${now}. versija ir spēkā, līdz publicējat šo melnrakstu.`,
+      ),
+      marks: [
+        [x('Published', 'Публикация', 'Publicēšana'), { text: x('Not published', 'Не опубликован', 'Nav publicēts'), tone: 'open' }],
+        [t.tests, { text: x('12 of 12 passed on this draft', 'На этом черновике пройдено 12 из 12', 'Ar šo melnrakstu izturēti 12 no 12'), tone: 'held' }],
+      ],
+      top,
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [x('Author', 'Автор', 'Autors'), [STAFF.developer, d.earlier]],
+            [x('Started from', 'Начат с', 'Sākts no'), t.version(now)],
+            [x('Change 1', 'Изменение 1', '1. izmaiņa'), [t.code('cost_centre'), x('is mapped as an optional fact', 'сопоставлен как необязательный факт', 'sasaistīts kā neobligāts fakts')]],
+            [x('Change 2', 'Изменение 2', '2. izmaiņa'), [t.code('410 unit_retired'), x('now ends the operation with unavailable, where it gave Outcome unknown', 'теперь завершает операцию исходом unavailable, а раньше давал «Исход неизвестен»', 'tagad beidz operāciju ar unavailable, bet agrāk deva «Iznākums nav zināms»')]],
+            [x('After another change', 'После нового изменения', 'Pēc jaunas izmaiņas'), x('The tests must pass again before publishing.', 'Перед публикацией тесты нужно пройти заново.', 'Pirms publicēšanas testi jāiztur vēlreiz.')],
+            [t.write, x('Not changed by publishing: it stays on for the same two actions.', 'Публикация её не меняет: она остаётся включённой для тех же двух действий.', 'Publicēšana to nemaina: tā paliek ieslēgta tām pašām divām darbībām.')],
+          ],
+        },
+        t.o.demo,
+      ],
+      acts: {
+        test: { text: x('Run the tests again', 'Запустить тесты снова', 'Palaist testus vēlreiz'), kind: 'plain' },
+        publish: { text: x(`Publish as version ${next}`, `Опубликовать версию ${next}`, `Publicēt ${next}. versiju`), kind: 'primary' },
+      },
+    }),
+    'publish-confirm': () => ({
+      ...listed(),
+      dialog: {
+        title: x(`Publish version ${next}?`, `Опубликовать версию ${next}?`, `Publicēt ${next}. versiju?`),
+        text: x(
+          `A change of meaning always needs a new version. Version ${now} is not edited and stays in the history with its author.`,
+          `Изменение смысла всегда требует новой версии. Версия ${now} не правится и остаётся в истории вместе со своим автором.`,
+          `Nozīmes maiņai vienmēr vajag jaunu versiju. ${now}. versija netiek labota un paliek vēsturē kopā ar savu autoru.`,
+        ),
+        ends: [
+          [t.version(next), x('In force in Test at once', 'Сразу действует в среде «Тест»', 'Uzreiz spēkā vidē «Tests»')],
+          [t.version(now), x('Replaced, still readable', 'Заменена, остаётся доступной для чтения', 'Aizstāta, paliek lasāma')],
+          [x('Operations already accepted', 'Уже принятые операции', 'Jau pieņemtās operācijas'), x(`Finish under version ${now}`, `Завершаются по версии ${now}`, `Tiek pabeigtas pēc ${now}. versijas`)],
+          [x('New operations', 'Новые операции', 'Jaunās operācijas'), x(`Use version ${next}`, `Идут по версии ${next}`, `Izmanto ${next}. versiju`)],
+          [t.write, x('Unchanged', 'Без изменений', 'Nemainās')],
+          [t.live, x('Not touched', 'Не затрагивается', 'Netiek skarta')],
+        ],
+      },
+      acts: { publish: { text: x(`Publish version ${next}`, `Опубликовать версию ${next}`, `Publicēt ${next}. versiju`), kind: 'ink' } },
+      extra: [{ text: x('Keep the draft', 'Оставить черновиком', 'Atstāt melnrakstu'), href: w.state('draft'), kind: 'quiet', focus: true }],
+    }),
+    compare: () => ({
+      title: x(`Version ${now} and the draft`, `Версия ${now} и черновик`, `${now}. versija un melnraksts`),
+      crumb,
+      frame,
+      lead: x('Two rows differ. Everything else is the same on both sides.', 'Различаются две строки. Всё остальное одинаково с обеих сторон.', 'Atšķiras divas rindas. Viss pārējais abās pusēs ir vienāds.'),
+      top,
+      blocks: [
+        {
+          kind: 'compare',
+          caption: x(`Manifest of ${S.name}: version ${now} and the draft`, `Манифест ${S.name}: версия ${now} и черновик`, `${S.name} manifests: ${now}. versija un melnraksts`),
+          cols: [x(`Version ${now}, in force`, `Версия ${now}, действует`, `${now}. versija, spēkā`), x('Draft', 'Черновик', 'Melnraksts')],
+          same: x('Both', 'Обе', 'Abas'),
+          rows: [
+            { term: t.action, both: t.code(`${S.action}: ${API.execute}`) },
+            { term: x('Required facts', 'Обязательные факты', 'Obligātie fakti'), both: t.code(FACTS) },
+            { term: x('Optional facts', 'Необязательные факты', 'Neobligātie fakti'), a: x('None', 'Нет', 'Nav'), b: t.code('cost_centre'), changed: true, missing: 'a', why: x(`Added by ${STAFF.developer}`, `Добавил ${STAFF.developer}`, `Pievienoja ${STAFF.developer}`) },
+            {
+              term: x('Answer 410 unit_retired', 'Ответ 410 unit_retired', 'Atbilde 410 unit_retired'),
+              a: t.unknown,
+              b: mark(dl.action.unavailable),
+              changed: true,
+              why: x('A change of meaning: the same answer now ends the operation', 'Изменение смысла: тот же ответ теперь завершает операцию', 'Nozīmes maiņa: tā pati atbilde tagad beidz operāciju'),
+            },
+            { term: x('Correlation key', 'Ключ корреляции', 'Korelācijas atslēga'), both: t.code('request_id') },
+            { term: x('Consent', 'Согласие', 'Piekrišana'), both: t.each },
+            { term: t.secret, both: t.code(SECRET) },
+          ],
+        },
+      ],
+      acts: { back },
+    }),
+    'blocked-mapping': () => ({
+      title: x('New writes are blocked', 'Новые записи заблокированы', 'Jauna rakstīšana ir bloķēta'),
+      crumb,
+      frame,
+      lead: x(
+        `${S.name} changed its API, and version ${now} can no longer read a required fact. PactLatch stopped sending new issues instead of guessing.`,
+        `${S.name} изменил свой API, и версия ${now} больше не может прочитать обязательный факт. PactLatch перестал отправлять новые выдачи, вместо того чтобы угадывать.`,
+        `${S.name} mainīja savu API, un ${now}. versija vairs nevar nolasīt obligātu faktu. PactLatch pārstāja sūtīt jaunus izsniegumus, nevis minēja.`,
+      ),
+      top: [
+        ...top,
+        {
+          kind: 'notice',
+          alert: true,
+          title: x('Map the missing field, or roll back', 'Сопоставьте поле или откатите манифест', 'Sasaistiet lauku vai atritiniet manifestu'),
+          text: x('Either one publishes a new version. Until then no new issue is sent.', 'И то и другое публикует новую версию. До этого новые выдачи не отправляются.', 'Abos gadījumos tiek publicēta jauna versija. Līdz tam jauni izsniegumi netiek sūtīti.'),
+        },
+      ],
+      blocks: [
+        {
+          kind: 'parts',
+          items: [
+            { title: x(`New issues, ${S.action}`, `Новые выдачи, ${S.action}`, `Jauni izsniegumi, ${S.action}`), status: { text: x('Blocked', 'Заблокированы', 'Bloķēti'), tone: 'alert' }, note: x('Refused before sending, with this reason. Nothing reaches the source.', 'Отклоняются до отправки, с этой причиной. До источника ничего не доходит.', 'Tiek noraidīti pirms nosūtīšanas, ar šo iemeslu. Avotu nekas nesasniedz.') },
+            { title: x('Earlier issues and their receipts', 'Прежние выдачи и их квитанции', 'Agrākie izsniegumi un to kvītis'), status: { text: x('Readable', 'Доступны для чтения', 'Lasāmi'), tone: 'lit' } },
+            { title: x('Revoking an issue, revoke_issue', 'Отзыв выдачи, revoke_issue', 'Izsnieguma atsaukšana, revoke_issue'), status: { text: x('Works', 'Работает', 'Darbojas'), tone: 'lit' }, note: x('It does not need the missing field.', 'Отсутствующее поле ему не нужно.', 'Trūkstošais lauks tai nav vajadzīgs.') },
+            { title: x('The history of versions', 'История версий', 'Versiju vēsture'), status: { text: x('Readable', 'Доступна для чтения', 'Lasāma'), tone: 'lit' } },
+          ],
+        },
+        {
+          kind: 'facts',
+          rows: [
+            [x('What changed at the source', 'Что изменилось у источника', 'Kas mainījās pie avota'), [x('API 2.5 no longer returns', 'API 2.5 больше не возвращает', 'API 2.5 vairs neatgriež'), t.code('unit.serial')]],
+            [x('Required fact without a field', 'Обязательный факт без поля', 'Obligāts fakts bez lauka'), t.code('serial')],
+            [x('Noticed', 'Замечено', 'Pamanīts'), [d.earlier, x('by the contract tests that run after an update of the source', 'контрактными тестами, которые идут после обновления источника', 'to pamanīja līguma testi, kas darbojas pēc avota atjauninājuma')]],
+            [t.version(3), x('Does not need serial, so its content would restore the writes.', 'Не требует serial, поэтому её содержимое вернуло бы запись.', 'Tai serial nav vajadzīgs, tāpēc tās saturs atjaunotu rakstīšanu.')],
+          ],
+        },
+      ],
+      acts: { fix: { text: x('Map the missing field', 'Сопоставить поле', 'Sasaistīt lauku'), kind: 'primary' }, rollback: { text: x('Roll back to version 3', 'Откатить к версии 3', 'Atritināt uz 3. versiju'), kind: 'plain' } },
+    }),
+    rollback: () => ({
+      title: x('Roll back to version 3', 'Откат к версии 3', 'Atritināšana uz 3. versiju'),
+      crumb,
+      frame,
+      lead: x(
+        `The content of version 3 is published again as version ${next}. Versions 3 and ${now} stay in the history, and no command is sent a second time.`,
+        `Содержимое версии 3 публикуется заново как версия ${next}. Версии 3 и ${now} остаются в истории, и ни одна команда не отправляется повторно.`,
+        `3. versijas saturs tiek publicēts no jauna kā ${next}. versija. 3. un ${now}. versija paliek vēsturē, un neviena komanda netiek sūtīta otrreiz.`,
+      ),
+      top,
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [x('Published as', 'Публикуется как', 'Tiek publicēts kā'), x(`Version ${next}, with the content of version 3`, `Версия ${next} с содержимым версии 3`, `${next}. versija ar 3. versijas saturu`)],
+            [t.version(now), x('Replaced. It stays readable with its author and its time.', 'Заменена. Остаётся доступной для чтения вместе с автором и временем.', 'Aizstāta. Paliek lasāma kopā ar autoru un laiku.')],
+            ['serial', x('No longer a required fact, as in version 3', 'Больше не обязательный факт, как в версии 3', 'Vairs nav obligāts fakts, tāpat kā 3. versijā')],
+            [x('Commands already sent', 'Уже отправленные команды', 'Jau nosūtītās komandas'), x('Not sent again. Each keeps its request_id and its result.', 'Повторно не отправляются. У каждой остаются её request_id и её результат.', 'Atkārtoti netiek sūtītas. Katrai paliek savs request_id un savs rezultāts.')],
+            [x('Operations waiting for admission', 'Операции, ждущие допуска', 'Operācijas, kas gaida pielaidi'), x(`Checked under version ${next} when they are admitted`, `Проверяются по версии ${next} в момент допуска`, `Pielaides brīdī tiek pārbaudītas pēc ${next}. versijas`)],
+            [x('Right needed', 'Нужное право', 'Vajadzīgā tiesība'), [t.code('services.manage'), x('You have it as a developer.', 'Оно у вас есть как у разработчика.', 'Jums kā izstrādātājam tā ir.')]],
+            [x('Recorded', 'Записывается', 'Tiek ierakstīts'), x('Who rolled back and when, in the audit log', 'Кто откатил и когда — в журнале аудита', 'Kas atritināja un kad, audita žurnālā')],
+          ],
+        },
+      ],
+      acts: { confirm: { text: x(`Publish as version ${next}`, `Опубликовать версию ${next}`, `Publicēt ${next}. versiju`), kind: 'ink' } },
+      extra: [{ text: x(`Keep version ${now}`, `Оставить версию ${now}`, `Paturēt ${now}. versiju`), href: w.state('blocked-mapping'), kind: 'quiet' }],
+    }),
+    empty: () => ({
+      title: x('Manifest versions', 'Версии манифеста', 'Manifesta versijas'),
+      crumb,
+      frame,
+      blocks: [
+        {
+          kind: 'empty',
+          title: x('No manifest yet', 'Манифеста пока нет', 'Manifesta vēl nav'),
+          text: x(
+            `A manifest says which operations of ${S.name} PactLatch may call, and how each field and each error is read. The first one appears when you map an operation and save it.`,
+            `Манифест говорит, какие операции ${S.name} может вызывать PactLatch и как читается каждое поле и каждая ошибка. Первый появится, когда вы сопоставите операцию и сохраните её.`,
+            `Manifests nosaka, kuras ${S.name} operācijas PactLatch drīkst izsaukt un kā tiek lasīts katrs lauks un katra kļūda. Pirmais parādīsies, kad sasaistīsiet operāciju un to saglabāsiet.`,
+          ),
+          links: [w.link('create', x('Map an operation', 'Сопоставить операцию', 'Sasaistīt operāciju'), 'primary')],
+        },
+      ],
+    }),
+  };
+  return states[state]?.();
+};
+
+const write: AppBuild = (state, locale, w) => {
+  const x = say3(locale);
+  const t = words(locale);
+  const frame = t.owner;
+  const crumb = S.name;
+  const top = [t.path(5)];
+  const right = t.code('services.enable_write');
+  const two = [t.code(S.action), t.code('revoke_issue')];
+  const enabledAt = t.at(22, '16:05');
+  const asked = x(
+    'This needs the right services.enable_write, which only the owner has. It is recorded with your name.',
+    'Для этого нужно право services.enable_write, которое есть только у владельца. Действие записывается с вашим именем.',
+    'Tam vajadzīga tiesība services.enable_write, kas ir tikai īpašniekam. Darbība tiek ierakstīta ar jūsu vārdu.',
+  );
+  // Write as it stands once it is on; the question to disable it is asked over the same page.
+  const enabled = (): AppSpec => ({
+    title: x('Write is enabled', 'Запись включена', 'Rakstīšana ir ieslēgta'),
+    crumb,
+    frame,
+    lead: x(
+      `${S.name} can carry out approved issues in Test. Each issue still needs its own approval.`,
+      `${S.name} может выполнять одобренные выдачи в среде «Тест». Каждой выдаче по-прежнему нужно своё согласование.`,
+      `${S.name} var izpildīt apstiprinātus izsniegumus vidē «Tests». Katram izsniegumam joprojām vajag savu apstiprinājumu.`,
+    ),
+    marks: [
+      [t.write, t.on],
+      [t.tests, t.passed],
+    ],
+    top,
+    blocks: [
+      {
+        kind: 'facts',
+        rows: [
+          [x('Enabled by', 'Включил', 'Ieslēdza'), [STAFF.owner, x('owner of the organization', 'владелец организации', 'organizācijas īpašnieks')]],
+          [x('When', 'Когда', 'Kad'), enabledAt],
+          [x('Operations', 'Операции', 'Operācijas'), two],
+          [t.environment, x('Test. Live is enabled separately.', '«Тест». Рабочая среда включается отдельно.', '«Tests». Darba vidi ieslēdz atsevišķi.')],
+          [x('Recorded', 'Записано', 'Ierakstīts'), x('In the audit log, with the manifest version', 'В журнале аудита, вместе с версией манифеста', 'Audita žurnālā kopā ar manifesta versiju')],
+        ],
+      },
+    ],
+  });
+  const states: Record<string, () => AppSpec> = {
+    'locked-tests': () => ({
+      title: x('Write is locked', 'Запись заблокирована', 'Rakstīšana ir bloķēta'),
+      crumb,
+      frame,
+      lead: x(
+        `${S.name} is read only. Write can be enabled only after the contract tests pass on the published manifest.`,
+        `${S.name} только читает. Запись можно включить лишь после того, как на опубликованном манифесте пройдут контрактные тесты.`,
+        `${S.name} tikai lasa. Rakstīšanu var ieslēgt tikai pēc tam, kad ar publicēto manifestu ir izturēti līguma testi.`,
+      ),
+      marks: [
+        [t.write, t.off],
+        [t.tests, { text: x('Not passed yet', 'Ещё не пройдены', 'Vēl nav izturēti'), tone: 'open' }],
+      ],
+      top,
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [x('Last run', 'Последний запуск', 'Pēdējais palaidums'), x('Stopped at step 7 of 12, the error mapping', 'Остановился на шаге 7 из 12, на сопоставлении ошибок', 'Apstājās 7. solī no 12, pie kļūdu sasaistes')],
+            [x('Works now', 'Работает сейчас', 'Tagad darbojas'), x('Reading facts, checking results, health', 'Чтение фактов, проверка результатов, готовность', 'Faktu lasīšana, rezultātu pārbaude, gatavība')],
+            [x('Off', 'Выключено', 'Izslēgts'), [...two, x('No command is sent.', 'Команды не отправляются.', 'Komandas netiek sūtītas.')]],
+            [x('Who enables write', 'Кто включает запись', 'Kas ieslēdz rakstīšanu'), [x('Only you, as the owner', 'Только вы как владелец', 'Tikai jūs kā īpašnieks'), right]],
+          ],
+        },
+        t.o.demo,
+      ],
+      acts: { tests: { text: x('Open the contract tests', 'К контрактным тестам', 'Atvērt līguma testus'), kind: 'primary' } },
+    }),
+    confirm: () => ({
+      title: x(`Enable write for ${S.name}`, `Включение записи: ${S.name}`, `Rakstīšanas ieslēgšana: ${S.name}`),
+      crumb,
+      frame,
+      lead: x(
+        'The contract tests passed on the published manifest. Two operations are ready to write.',
+        'Контрактные тесты на опубликованном манифесте пройдены. К записи готовы две операции.',
+        'Līguma testi ar publicēto manifestu ir izturēti. Rakstīšanai ir gatavas divas operācijas.',
+      ),
+      marks: [
+        [t.write, t.off],
+        [t.tests, t.passed],
+      ],
+      top,
+      blocks: [
+        {
+          kind: 'table',
+          caption: x('Operations that will write', 'Операции, которые будут записывать', 'Operācijas, kas rakstīs'),
+          head: [t.operation, t.action, t.tests, x('Retry protection', 'Защита от повторов', 'Aizsardzība pret atkārtojumiem'), x('Outcome lookup', 'Установление исхода', 'Iznākuma noskaidrošana')],
+          rows: [
+            { cells: [t.code(API.execute), t.code(S.action), t.passed, t.code('Idempotency-Key'), t.code(API.lookup)] },
+            { cells: [t.code(API.revoke), t.code('revoke_issue'), t.passed, t.code('Idempotency-Key'), t.code(API.lookup)] },
+          ],
+        },
+      ],
+      dialog: {
+        title: x('Enable write for two operations?', 'Включить запись для двух операций?', 'Ieslēgt rakstīšanu divām operācijām?'),
+        text: asked,
+        ends: [
+          [S.action, x('Agents can issue equipment in Test, after each approval', 'Агенты смогут выдавать оборудование в среде «Тест» после каждого согласования', 'Aģenti varēs izsniegt aprīkojumu vidē «Tests» pēc katra apstiprinājuma')],
+          ['revoke_issue', x('An issue can be revoked through the same contract', 'Выдачу можно будет отозвать через тот же контракт', 'Izsniegumu varēs atsaukt ar to pašu līgumu')],
+          [x('Approval', 'Согласование', 'Apstiprināšana'), x('Still needed for each issue: this approves nothing', 'По-прежнему нужно каждой выдаче: это действие ничего не согласует', 'Joprojām vajadzīga katram izsniegumam: šī darbība neko neapstiprina')],
+          [x('Reading and readback', 'Чтение и проверка чтением', 'Lasīšana un nolasīšana'), x('Unchanged', 'Без изменений', 'Nemainās')],
+          [t.live, x('Not touched: production is enabled separately', 'Не затрагивается: рабочая среда включается отдельно', 'Netiek skarta: darba vidi ieslēdz atsevišķi')],
+          [x('To undo', 'Чтобы отменить', 'Lai atceltu'), x('Disable write on this page: new commands stop', 'Выключите запись на этой странице: новые команды прекратятся', 'Izslēdziet rakstīšanu šajā lapā: jaunas komandas apstāsies')],
+        ],
+      },
+      acts: { enable: { text: x('Enable write', 'Включить запись', 'Ieslēgt rakstīšanu'), kind: 'ink' } },
+      extra: [{ text: x('Keep it read only', 'Оставить только чтение', 'Atstāt tikai lasīšanu'), href: w.state('locked-tests'), kind: 'quiet', focus: true }],
+    }),
+    enabled: () => ({ ...enabled(), acts: { disable: { text: x('Disable write', 'Выключить запись', 'Izslēgt rakstīšanu'), kind: 'plain' } } }),
+    'disable-confirm': () => ({
+      ...enabled(),
+      dialog: {
+        title: x(`Disable write for ${S.name}?`, `Выключить запись для ${S.name}?`, `Izslēgt rakstīšanu: ${S.name}?`),
+        text: asked,
+        ends: [
+          [x('New commands', 'Новые команды', 'Jaunas komandas'), x('Stop at once: none is sent to the service', 'Прекращаются сразу: в сервис не уходит ни одна', 'Apstājas uzreiz: pakalpojumam netiek sūtīta neviena')],
+          [x('Commands already sent', 'Уже отправленные команды', 'Jau nosūtītās komandas'), x('Their outcome is read back as before', 'Их исход читается у источника, как и раньше', 'To iznākumu nolasa pie avota tāpat kā līdz šim')],
+          [x('Readback', 'Независимое чтение', 'Neatkarīgā nolasīšana'), x('Continues', 'Продолжается', 'Turpinās')],
+          [x('Delivery of receipts', 'Доставка квитанций', 'Kvīšu piegāde'), x('Continues', 'Продолжается', 'Turpinās')],
+          ['revoke_issue', x('Stops too: revoking an issue is a write', 'Тоже прекращается: отзыв выдачи — это запись', 'Arī apstājas: izsnieguma atsaukšana ir rakstīšana')],
+          [x('To enable again', 'Чтобы включить снова', 'Lai ieslēgtu atkal'), x('The owner, after the contract tests pass', 'Владелец, после пройденных контрактных тестов', 'Īpašnieks, pēc izturētiem līguma testiem')],
+        ],
+      },
+      acts: { disable: { text: x('Disable write', 'Выключить запись', 'Izslēgt rakstīšanu'), kind: 'ink' } },
+      extra: [{ text: x('Keep write on', 'Оставить включённой', 'Atstāt ieslēgtu'), href: w.state('enabled'), kind: 'quiet', focus: true }],
+    }),
+    unsupported: () => {
+      const missing: Cell = { text: x('Not offered', 'Не предлагается', 'Netiek piedāvāts'), tone: 'over' };
+      return {
+        title: x('Automatic write stays off', 'Автоматическая запись выключена', 'Automātiskā rakstīšana paliek izslēgta'),
+        crumb: H.name,
+        frame,
+        lead: x(
+          `${H.name} gives no protection against a repeated request and no way to ask what became of one. Without both, a lost answer could become a second reservation.`,
+          `${H.name} не защищает от повторного запроса и не даёт спросить, чем он закончился. Без того и другого потерянный ответ мог бы стать второй бронью.`,
+          `${H.name} neaizsargā pret atkārtotu pieprasījumu un neļauj pajautāt, ar ko tas beidzās. Bez abiem pazudusi atbilde varētu kļūt par otru rezervāciju.`,
+        ),
+        marks: [[t.write, t.off]],
+        blocks: [
+          {
+            kind: 'table',
+            caption: x(`What write needs from the source, and what ${H.name} offers`, `Что нужно для записи от источника и что предлагает ${H.name}`, `Kas rakstīšanai vajadzīgs no avota un ko piedāvā ${H.name}`),
+            head: [x('Requirement', 'Требование', 'Prasība'), x(`At ${H.name}`, `В ${H.name}`, `Pakalpojumā ${H.name}`), x('Why it matters', 'Зачем это нужно', 'Kāpēc tas ir svarīgi')],
+            rows: [
+              { cells: [x('Retry protection', 'Защита от повторов', 'Aizsardzība pret atkārtojumiem'), missing, x('A repeated request must return the first result', 'Повторный запрос должен возвращать первый результат', 'Atkārtotam pieprasījumam jāatgriež pirmais rezultāts')] },
+              { cells: [x('Outcome lookup', 'Установление исхода', 'Iznākuma noskaidrošana'), missing, x('After a lost answer the outcome must be readable', 'После потерянного ответа исход должен читаться', 'Pēc pazudušas atbildes iznākumam jābūt nolasāmam')] },
+              { cells: [x('Readback', 'Независимое чтение', 'Neatkarīgā nolasīšana'), { text: x('Works', 'Работает', 'Darbojas'), tone: 'held' }, x('A result is checked at the source', 'Результат проверяется у источника', 'Rezultātu pārbauda pie avota')] },
+            ],
+          },
+          {
+            kind: 'facts',
+            rows: [
+              [x(`${H.action} now`, `${H.action} сейчас`, `${H.action} tagad`), [t.code('observe'), x('It checks a reservation a person made.', 'Проверяет бронь, сделанную человеком.', 'Pārbauda cilvēka veiktu rezervāciju.')]],
+              [x('Enabling write', 'Включение записи', 'Rakstīšanas ieslēgšana'), x('Not offered on this page. Nobody can override it, the owner included.', 'На этой странице не предлагается. Обойти это не может никто, включая владельца.', 'Šajā lapā netiek piedāvāta. To nevar apiet neviens, arī īpašnieks.')],
+              [x('What would change it', 'Что это изменит', 'Kas to mainītu'), x('The source adds both, and the contract tests pass.', 'Источник добавит оба механизма, и контрактные тесты пройдут.', 'Avots pievienos abus mehānismus, un līguma testi būs izturēti.')],
+            ],
+          },
+        ],
+        acts: { actions: { text: x('See the declaration', 'Открыть объявление', 'Atvērt deklarāciju'), kind: 'primary' } },
+      };
+    },
+    forbidden: () => ({
+      title: x('Only the owner can enable write', 'Включить запись может только владелец', 'Rakstīšanu var ieslēgt tikai īpašnieks'),
+      frame: t.dev,
+      lead: x(
+        'You are signed in as a developer. The right to enable write belongs to the owner of the organization alone and cannot be handed to another role.',
+        'Вы вошли как разработчик. Право включать запись есть только у владельца организации и другой роли не передаётся.',
+        'Jūs esat pierakstījies kā izstrādātājs. Tiesība ieslēgt rakstīšanu ir tikai organizācijas īpašniekam, un citai lomai to nevar nodot.',
+      ),
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [x('Right needed', 'Нужное право', 'Vajadzīgā tiesība'), right],
+            [x('Who has it', 'У кого оно есть', 'Kam tā ir'), x('The owner of the organization', 'У владельца организации', 'Organizācijas īpašniekam')],
+            [x('What you can do', 'Что можете вы', 'Ko varat jūs'), x('Run the contract tests and publish the manifest, then ask the owner.', 'Пройти контрактные тесты и опубликовать манифест, затем обратиться к владельцу.', 'Izturēt līguma testus un publicēt manifestu, pēc tam vērsties pie īpašnieka.')],
+          ],
+        },
+      ],
+      acts: { back: x('Back to the manifest', 'К манифесту', 'Atpakaļ pie manifesta') },
+    }),
+  };
+  return states[state]?.();
+};
+
+export const d05a: Record<string, Entry> = {
+  'D05-ACTIONS': { build: actions, frame: 'console', nav: 'actions', base: 'list', noun: ['the actions', 'действия', 'darbības'], part: ['The limits of the actions', 'пределы действий', 'darbību robežas'] },
+  'D05-SERVICES': { build: services, frame: 'console', nav: 'services', base: 'list', noun: ['the services', 'сервисы', 'pakalpojumi'], part: ['The health of the services', 'готовность сервисов', 'pakalpojumu gatavība'] },
+  'D05-CONNECT': { build: connect, frame: 'console', nav: 'services', base: 'method', noun: ['the ways to connect', 'способы подключения', 'pievienošanas veidi'], part: ['The list of ready packages', 'список готовых пакетов', 'gatavo pakotņu saraksts'] },
+  'D05-IMPORT': { build: schema, frame: 'console', nav: 'services', base: 'upload', noun: ['the schema import', 'импорт схемы', 'shēmas imports'], part: ['The size limit', 'предел размера', 'izmēra robeža'] },
+  'D05-MAP': { build: map, frame: 'console', nav: 'services', base: 'operation', noun: ['the mapping', 'сопоставление', 'sasaiste'], part: ['The list of operations', 'список операций', 'operāciju saraksts'] },
+  'D05-TEST': { build: test, frame: 'console', nav: 'services', base: 'ready', noun: ['the contract tests', 'контрактные тесты', 'līguma testi'], part: ['The last run of the tests', 'последний запуск тестов', 'pēdējais testu palaidums'] },
+  'D05-MANIFEST': { build: manifest, frame: 'console', nav: 'services', base: 'versions', noun: ['the manifest versions', 'версии манифеста', 'manifesta versijas'], part: ['The authors of the versions', 'авторы версий', 'versiju autori'] },
+  'D05-WRITE': { build: write, frame: 'console', nav: 'services', base: 'locked-tests', noun: ['the write settings', 'настройки записи', 'rakstīšanas iestatījumi'], part: ['The result of the contract tests', 'результат контрактных тестов', 'līguma testu rezultāts'] },
+};

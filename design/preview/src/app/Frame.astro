@@ -13,7 +13,7 @@ import Mark from '../system/Mark.astro';
 import type { Locale } from '../system/shared/fixture';
 import { LANGUAGES, ORG, PEOPLE, channel as channels, frame as words } from './copy/common';
 import type { Frame } from './spec';
-import { NAV, at, type NavId } from './wire';
+import { NAV, ORG_NAV, PLATFORM_NAV, at, type NavId } from './wire';
 
 interface Props {
   kind: 'console' | 'gate' | 'host' | 'channel';
@@ -38,7 +38,19 @@ const views: [string, string][] =
         : [];
 const env = frame.env ?? 'test';
 const signed = kind === 'console' || frame.signed;
-const items = Object.keys(NAV) as NavId[];
+// The list of sections the page stands in: the cabinet, an organization's console with its groups, or the installation.
+interface Item {
+  text: string;
+  href: string;
+  current?: boolean;
+  sub?: Item[];
+}
+const flat = (map: Record<string, string>): Item[] => Object.entries(map).map(([id, to]) => ({ text: c.items[id as NavId], href: at(locale, to), current: id === nav }));
+const groups = Object.keys(ORG_NAV) as (keyof typeof ORG_NAV)[];
+const group = groups.find((each) => nav && nav in ORG_NAV[each]);
+const onPlatform = Boolean(frame.platform || (nav && nav in PLATFORM_NAV));
+const items: Item[] = group ? groups.map((each) => ({ text: c.groups[each], href: at(locale, Object.values(ORG_NAV[each])[0]), sub: each === group ? flat(ORG_NAV[each]) : undefined })) : flat(onPlatform ? PLATFORM_NAV : NAV);
+const navLabel = group ? c.orgNav : onPlatform ? c.platformNav : c.nav;
 ---
 
 <Fragment set:html={icons} />
@@ -65,6 +77,12 @@ const items = Object.keys(NAV) as NavId[];
       {
         kind === 'console' && (
           <>
+            {onPlatform ? (
+              <span class="env" data-env="production">
+                {c.install}: {c.platform[frame.platform ?? 'cloud']}
+              </span>
+            ) : (
+              <>
             <details class="pick" open={frame.open === 'org'}>
               <summary>
                 <span class="visually-hidden">{c.org}: </span>
@@ -90,6 +108,8 @@ const items = Object.keys(NAV) as NavId[];
             <span class="env" data-env={env === 'live' ? 'production' : 'test'}>
               {c.envLabel}: {c.env[env]}
             </span>
+              </>
+            )}
           </>
         )
       }
@@ -136,7 +156,7 @@ const items = Object.keys(NAV) as NavId[];
   kind === 'console' ? (
     <div class={`container console${frame.bare ? ' console--bare' : ''}`}>
       <aside class="console__side">
-        <nav class="console__nav" aria-label={c.nav}>
+        <nav class:list={['console__nav', group && 'console__nav--groups']} aria-label={navLabel}>
           <details class="pick console__menu" open={frame.open === 'nav'}>
             <summary>
               {c.menu}
@@ -144,21 +164,43 @@ const items = Object.keys(NAV) as NavId[];
               <Icon name="chevron" />
             </summary>
             <ul>
-              {items.map((id) => (
+              {items.map((item) => (
                 <li>
-                  <a href={at(locale, NAV[id])} aria-current={id === nav ? 'page' : undefined}>
-                    {c.items[id]}
+                  <a href={item.href} aria-current={item.current ? 'page' : undefined} data-open={item.sub ? '' : undefined}>
+                    {item.text}
                   </a>
+                  {item.sub && (
+                    <ul class="console__sub">
+                      {item.sub.map((each) => (
+                        <li>
+                          <a href={each.href} aria-current={each.current ? 'page' : undefined}>
+                            {each.text}
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </li>
               ))}
             </ul>
           </details>
           <ul>
-            {items.map((id) => (
+              {items.map((item) => (
               <li>
-                <a href={at(locale, NAV[id])} aria-current={id === nav ? 'page' : undefined}>
-                  {c.items[id]}
+                <a href={item.href} aria-current={item.current ? 'page' : undefined} data-open={item.sub ? '' : undefined}>
+                  {item.text}
                 </a>
+                {item.sub && (
+                  <ul class="console__sub">
+                    {item.sub.map((each) => (
+                      <li>
+                        <a href={each.href} aria-current={each.current ? 'page' : undefined}>
+                          {each.text}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </li>
             ))}
           </ul>

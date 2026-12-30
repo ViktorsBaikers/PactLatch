@@ -86,6 +86,23 @@ const path = section && (spec.crumb || section.text !== spec.title);
             ))}
           </ul>
         )}
+        {spec.dialog.field && (
+          <div class="field">
+            <label class="field__label" for="ask-field">
+              {spec.dialog.field.label}
+            </label>
+            {spec.dialog.field.area ? (
+              <textarea class="input" id="ask-field" name="ask" rows="3" required aria-describedby={spec.dialog.field.hint ? 'ask-field-hint' : undefined} />
+            ) : (
+              <input class="input" id="ask-field" name="ask" type="text" required autocomplete="off" aria-describedby={spec.dialog.field.hint ? 'ask-field-hint' : undefined} />
+            )}
+            {spec.dialog.field.hint && (
+              <p class="field__hint" id="ask-field-hint">
+                {spec.dialog.field.hint}
+              </p>
+            )}
+          </div>
+        )}
         {links.choices.length > 0 ? (
           <Blocks blocks={[{ kind: 'choices', items: links.choices }]} id="ask" />
         ) : (

@@ -40,7 +40,11 @@ export interface Field {
 }
 export type Block =
   | { kind: 'facts'; rows: [string, Cell | Cell[]][] }
-  | { kind: 'table'; caption: string; head: string[]; rows: Row[]; num?: number[] }
+  // pager: the table shows one page of a longer list; said names the rows shown and the total.
+  | { kind: 'table'; caption: string; head: string[]; rows: Row[]; num?: number[]; pager?: { label: string; said: string; prev?: Link; next?: Link } }
+  // Measures against their limits, as a table: the bar only repeats the numbers beside it. caption names the period. share: the part of the limit used, 0 to 1 and above; without one the measure has no bar.
+  // ticks: thresholds on the bar, as parts of the limit. basis says whether the value was measured, estimated or is missing.
+  | { kind: 'meter'; caption: string; head: [what: string, value: string, limit: string, basis: string]; rows: { name: string; value: string; limit: string; share?: number; ticks?: number[]; basis: Cell; note?: string }[] }
   | { kind: 'code'; text: string; label: string; tabs?: { text: string; href: string; current?: boolean }[]; copy?: { action: string; done: string; failed: string; said?: string } }
   | { kind: 'notice'; title?: string; text: string; alert?: boolean; action?: Link; lang?: Locale }
   | { kind: 'filter'; label: string; fields: Field[]; said: string; clear: Link; none: { title: string; text: string; action: Link }; cols?: 'three' | 'four' }

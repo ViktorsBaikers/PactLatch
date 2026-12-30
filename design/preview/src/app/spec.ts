@@ -13,6 +13,8 @@ export interface Frame {
   org?: string;
   // Console only: the screen has no sections of the cabinet beside it.
   bare?: boolean;
+  // Console only: the page belongs to the installation and not to one organization. cloud: a managed cloud that serves many organizations. self: an installation its owner runs.
+  platform?: 'cloud' | 'self';
   // One message of the frame itself: writes paused, support present, the session about to end.
   banner?: Block;
   // A list of the frame drawn open.
@@ -50,10 +52,11 @@ export interface AppSpec {
   actsAt?: 'head';
   // The body draws its own head (the passport).
   bare?: boolean;
-  // This state is seen by somebody who is not signed in to the cabinet: it is drawn in the gate, whatever the frame of its screen.
-  surface?: 'gate';
+  // This state is drawn in another frame than its screen: in the gate for somebody who is not signed in to the cabinet, in the console for the one state of a gate screen that staff see.
+  surface?: 'gate' | 'console';
   // A final action asked again over the screen: what it ends, then the actions of the state, with the focus on the refusal.
-  dialog?: { title: string; text?: string; ends?: [what: string, result: string][] };
+  // field: the one thing the person must write before the action counts: a reason, or the exact name of what is deleted.
+  dialog?: { title: string; text?: string; ends?: [what: string, result: string][]; field?: { label: string; hint?: string; area?: boolean } };
   frame?: Frame;
 }
 // Returns nothing for a state it does not draw itself: a standard state is then derived from the screen's base state.

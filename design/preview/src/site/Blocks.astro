@@ -38,12 +38,53 @@ const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
           ))}
         </dl>
       );
+    if (b.kind === 'meter')
+      return (
+        <table class="table table--stack meter" role="table">
+          <caption>{b.caption}</caption>
+          <thead role="rowgroup">
+            <tr role="row">
+              {b.head.map((name) => (
+                <th role="columnheader" scope="col">
+                  {name}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody role="rowgroup">
+            {b.rows.map((row) => (
+              <tr role="row">
+                <th role="rowheader" scope="row">
+                  {row.name}
+                  {row.note && <span class="note">{row.note}</span>}
+                </th>
+                <td role="cell" data-label={b.head[1]}>
+                  {row.value}
+                  <span class="meter__bar" aria-hidden="true" data-none={row.share === undefined ? '' : undefined} data-full={(row.share ?? 0) >= 1 ? '' : undefined} style={`--share:${Math.min(row.share ?? 0, 1)}`}>
+                    <span class="meter__fill" />
+                    {row.ticks?.map((at) => (
+                      <span class="meter__tick" style={`--at:${at}`} />
+                    ))}
+                  </span>
+                </td>
+                <td role="cell" data-label={b.head[2]}>
+                  {row.limit}
+                </td>
+                <td role="cell" data-label={b.head[3]}>
+                  <Cell value={row.basis} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      );
     if (b.kind === 'table') {
       // A table under a filter is drawn already filtered, so the page is right before any script runs.
       const over = blocks[n - 1];
       const want = over?.kind === 'filter' ? over.fields.filter((field) => field.value).map((field) => [field.name, field.value] as const) : [];
       const out = (row: (typeof b.rows)[number]) => !want.every(([name, value]) => row.keys?.[name] === value);
       return (
+        <>
         <table class="table table--stack" role="table" hidden={want.length > 0 && b.rows.every(out)}>
           <caption>{b.caption}</caption>
           <thead role="rowgroup">
@@ -73,6 +114,14 @@ const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
             ))}
           </tbody>
         </table>
+        {b.pager && (
+          <nav class="pager" aria-label={b.pager.label}>
+            <p>{b.pager.said}</p>
+            {b.pager.prev && <a href={b.pager.prev.href}>{b.pager.prev.text}</a>}
+            {b.pager.next && <a href={b.pager.next.href}>{b.pager.next.text}</a>}
+          </nav>
+        )}
+        </>
       );
     }
     if (b.kind === 'code')

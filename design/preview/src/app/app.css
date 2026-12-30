@@ -240,3 +240,20 @@ table.cmp.cmp--pair, :is(.console__main, .gate) .history time { font-variant-num
 @media (max-width: 22.5rem) {
   .plugin .axes { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* An organization's console has more sections than fit in one list: the groups are the list, and the group of the present page is open. */
+.console__nav a[data-open] { color: var(--color-ink); }
+.console__nav .console__sub { display: grid; border: 0; }
+.console__nav .console__sub a { padding-inline-start: var(--space-md); font-weight: var(--weight-body); }
+@media (max-width: 56rem) {
+  .console__nav--groups > ul { display: none; }
+  .console__nav--groups .console__menu { display: block; }
+  .console__nav--groups .console__menu > ul { display: grid; }
+}
+/* A measure against its limit. The bar repeats the numbers beside it and says nothing they do not. */
+.meter .note { display: block; font-size: var(--text-sm); color: var(--color-muted); }
+.meter__bar { position: relative; display: block; inline-size: min(100%, 14rem); block-size: var(--space-xs); margin-block: var(--space-2xs); border: var(--rule-hair) solid var(--color-ink); }
+.meter__bar[data-none] { border-style: dashed; border-color: var(--color-rule); }
+.meter__fill { position: absolute; inset: 0 auto 0 0; inline-size: calc(var(--share) * 100%); background: var(--color-ink); }
+.meter__bar[data-full] .meter__fill { background: var(--color-accent); }
+.meter__tick { position: absolute; inset-block: calc(var(--space-2xs) * -1); inset-inline-start: calc(var(--at) * 100%); border-inline-start: var(--rule-hair) solid var(--color-ink); }

@@ -863,7 +863,9 @@ const buildLog = (host: Host): AppBuild => (state, locale, w) => {
   };
   // Newest first. A signal and the result it announces are separate rows.
   const rows = (href?: string): Row[] => {
-    const object: Cell = href ? { text: label, href } : label;
+    // A link in a row of the journal stays on one line on a phone: the number of the object, or its kind when it has a title and no number.
+    const short = label.match(/[#№]?\s?[\w-]*\d[\w-]*/)?.[0].trim() ?? cap(p(host.object.one));
+    const object: Cell = href ? { text: short, href } : short;
     const today = (outcome: string) => ({ outcome, day: 'today' });
     return [
       { cells: [d.at.acked, what.delivery, object, mark(d.delivery.acknowledged)], keys: today('result') },
@@ -875,7 +877,7 @@ const buildLog = (host: Host): AppBuild => (state, locale, w) => {
       { cells: [days.yesterday, what.connection, host.site, { text: x('PactLatch answered', 'PactLatch ответил', 'PactLatch atbildēja'), tone: 'held' }], keys: { outcome: 'result', day: 'earlier' } },
     ];
   };
-  const table = (href?: string): Block => ({ kind: 'table', caption: x('Operations, checks and deliveries', 'Операции, проверки и доставки', 'Darbības, pārbaudes un piegādes'), head, rows: rows(href) });
+  const table = (href?: string): Block => ({ kind: 'table', caption: x(`Journal entries. Object: ${label}`, `Записи журнала. Объект: ${label}`, `Žurnāla ieraksti. Objekts: ${label}`), head, rows: rows(href) });
   const states: Record<string, () => AppSpec> = {
     entries: () => ({
       title,

@@ -322,14 +322,14 @@ const buildLife =
         ],
         events: {
           ok: x(
-            `Version ${PKG_NEXT} is installed and the connection passed its check`,
-            `Версия ${PKG_NEXT} установлена, связь прошла проверку`,
-            `Versija ${PKG_NEXT} ir instalēta, un savienojums izturēja pārbaudi`,
+            `Version ${PKG_NEXT} installed`,
+            `Версия ${PKG_NEXT} установлена`,
+            `Versija ${PKG_NEXT} instalēta`,
           ),
           failed: x(
-            `The update failed and version ${PKG_VERSION} was restored`,
-            `Обновление не удалось, версия ${PKG_VERSION} восстановлена`,
-            `Atjaunināšana neizdevās, un versija ${PKG_VERSION} ir atjaunota`,
+            `Failed: ${PKG_VERSION} restored`,
+            `Сбой: возвращена ${PKG_VERSION}`,
+            `Kļūme: atjaunota ${PKG_VERSION}`,
           ),
         },
       }),

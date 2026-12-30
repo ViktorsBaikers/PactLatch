@@ -231,3 +231,6 @@ table.cmp.cmp--pair, :is(.console__main, .gate) .history time { font-variant-num
   .top--fig > .top__fig { grid-column: 1; grid-row: auto; }
 }
 .steps a { display: inline-flex; align-items: center; min-height: var(--target); color: inherit; }
+@media (max-width: 40rem) {
+  .plugin .table--stack :is(tbody, tfoot) :is(th, td)[data-label] { grid-template-columns: 5.5rem minmax(0, 1fr); gap: var(--space-sm); }
+}

@@ -1,5 +1,5 @@
 // D07, the edge of PactLatch: nine profiles of services PactLatch does not run. Before the person leaves, on the way, and after the return.
-// Every service, address, identifier, amount and moment is fictional. A real name stands once on a page, as the plain words of a profile: no partnership is claimed.
+// Every service, address, identifier, amount and moment is fictional. A profile is named by its category, never by a real company or product: no partnership is claimed.
 import { SITES, agent, airline, money, type Locale } from '../../system/shared/fixture';
 import { say3, type Block, type Cell, type Tone } from '../../site/spec';
 import type { AppBuild, AppSpec, Entry } from '../spec';
@@ -26,7 +26,7 @@ const PARTY: Record<Id, { name: string; domain: string; local: string; mode: Mod
   YANDEX: { name: 'Vestnik Calendar', domain: 'vestnik.example', local: 'reader-34', mode: 'observe', evidence: 'contract-only' },
   BILLING: { name: 'Paywell', domain: 'paywell.example', local: 'payer-76', mode: 'remote', evidence: 'official-sandbox' },
   COMMERCE: { name: SITES.shop.name, domain: SITES.shop.domain, local: SITES.shop.link, mode: 'remote', evidence: 'contract-only' },
-  UNKNOWN: { name: stores.site, domain: stores.domain, local: 'clerk-05', mode: 'remote', evidence: 'contract-only' },
+  UNKNOWN: { name: stores.site, domain: stores.domain, local: 'clerk-03', mode: 'remote', evidence: 'contract-only' },
 };
 // What each service calls its own object.
 const REF = { booking: 'HL-48213', post: 'pst_8h4d1r', event: 'evt_6d2p9s', video: 'vid_5n8c3q', item: 'itm_4w7r2k', payment: 'pay_test_7d3k9m', refund: 'rf_test_2q8w4n', order: 'PL-2291', ticket: 'T-5512', issue: 'iss_3t6y8u' };
@@ -50,12 +50,12 @@ const kit = (locale: Locale, id: Id) => {
     nothing: x('Nothing', 'Ничего', 'Nekas'),
     write: x('Write', 'Запись', 'Rakstīšana'),
     off: x('Switched off', 'Отключена', 'Izslēgta'),
-    observed: x('Observed', 'Наблюдалось', 'Novērots'),
+    observed: x('Observed', 'Прочитано', 'Novērots'),
     readBack: x('Read back', 'Перечитано', 'Nolasīts atkārtoti'),
     through: x('Facts are read through', 'Факты читаются через', 'Faktus nolasa caur'),
     saved: x('Saved terms', 'Сохранённые условия', 'Saglabātie noteikumi'),
     kept: x('Kept, unchanged', 'Сохранены без изменений', 'Saglabāti bez izmaiņām'),
-    pending: x('Pending terms', 'Ожидающие условия', 'Gaidošie noteikumi'),
+    pending: x('Pending terms', 'Сохранённые условия', 'Gaidošie noteikumi'),
     same: x('Agreed and now', 'Согласовано и сейчас', 'Saskaņots un tagad'),
     stay: x('Stay', 'Проживание', 'Uzturēšanās'),
     amount: x('Amount', 'Сумма', 'Summa'),
@@ -91,7 +91,11 @@ const kit = (locale: Locale, id: Id) => {
   const done: Marks = [[d.axes.action, mark(d.action.committed)], [d.axes.check, mark(d.check.match)]];
   const readOnly: Marks = [[t.write, ring(t.off, 'over')], [d.axes.check, mark(d.check.match)]];
   // Every page belongs to the approval surface, names the service the person leaves for, and says that its evidence level is an example.
-  const page = (spec: AppSpec): AppSpec => ({ ...spec, frame: { signed: true, party: { name, domain: s.domain, status: p.levels[s.evidence] } }, blocks: [...spec.blocks, p.demo] });
+  // next: the person has not left yet, so the frame says where the next step is. unknown: the outcome is not known, so the evidence level beside the head carries no ring of a fact that holds.
+  const page = (spec: AppSpec, next?: boolean, unknown?: boolean): AppSpec => {
+    const status: Cell = unknown ? { ...p.levels[s.evidence], tone: 'open' } : p.levels[s.evidence];
+    return { ...spec, frame: { signed: true, party: { name, domain: s.domain, status, next } }, blocks: [...spec.blocks, p.demo] };
+  };
   const stages = (items: Stage[]): Block => ({ kind: 'parts', ordered: true, items });
   const compare = (caption: string, cols: [string, string], same: string, rows: Line[], sum = false): Block => ({ kind: 'compare', caption, cols, same, rows, sum });
   // Upload, processing and publication are three facts, each read from its own record of the service.
@@ -131,7 +135,7 @@ interface Told {
 
 const TOLD: Record<Id, (k: Kit) => Told> = {
   BOOKING: ({ x, d, t, m, mono }) => ({
-    profile: x('Booking.com and own lodging systems', 'Booking.com и собственные системы размещения', 'Booking.com un pašu izmitināšanas sistēmas'),
+    profile: x('Lodging and booking services', 'Сервисы размещения и бронирования', 'Izmitināšanas un rezervēšanas pakalpojumi'),
     kind: t.owner,
     write: x("Through the hotel's own side", 'Через сторону самого отеля', 'Caur pašas viesnīcas pusi'),
     sees: x('Dates, guests, room type, taxes, cancellation terms, total, booking ID', 'Даты, гости, тип номера, налоги, условия отмены, итог, идентификатор брони', 'Datumi, viesi, numura tips, nodokļi, atcelšanas noteikumi, kopsumma, rezervācijas ID'),
@@ -149,7 +153,7 @@ const TOLD: Record<Id, (k: Kit) => Told> = {
     error: ['RATE_UNAVAILABLE', x('This rate is no longer available for these dates.', 'Этот тариф больше недоступен на эти даты.', 'Šis tarifs šiem datumiem vairs nav pieejams.')],
   }),
   CARRIER: ({ x, d, t, name, mono }) => ({
-    profile: x('Ryanair, Lufthansa and other carriers', 'Ryanair, Lufthansa и другие перевозчики', 'Ryanair, Lufthansa un citi pārvadātāji'),
+    profile: x('Air carriers', 'Авиаперевозчики', 'Aviopārvadātāji'),
     kind: t.owner,
     write: x('Unavailable through the public channel', 'Недоступна через публичный канал', 'Nav pieejama caur publisko kanālu'),
     sees: x(
@@ -176,7 +180,7 @@ const TOLD: Record<Id, (k: Kit) => Told> = {
     error: ['FARE_HOLD_REJECTED', x('The fare could not be held. Search again.', 'Тариф не удалось удержать. Повторите поиск.', 'Tarifu neizdevās paturēt. Meklējiet vēlreiz.')],
   }),
   META: ({ x, t, name, mono }) => ({
-    profile: 'Instagram, Facebook, Meta',
+    profile: x('Social networks', 'Социальные сети', 'Sociālie tīkli'),
     kind: t.owner,
     write: x('By you, on their publishing page', 'Вами, на их странице публикации', 'Jūs pats, viņu publicēšanas lapā'),
     sees: x(
@@ -196,13 +200,13 @@ const TOLD: Record<Id, (k: Kit) => Told> = {
       [x('Text', 'Текст', 'Teksts'), x('“Tide tables 2027 are in print.”', '«Таблицы приливов 2027 вышли из печати.»', '„Plūdmaiņu tabulas 2027 ir iznākušas.“')],
       [x('Media hash', 'Хеш медиа', 'Medija jaucējvērtība'), mono(HASH.image)],
       [t.visibility, t.followers],
-      [x('Schedule', 'Расписание', 'Grafiks'), x('29 Dec 2026, 14:00 EET', '29 декабря 2026, 14:00 EET', '2026. gada 29. decembrī, 14:00 EET')],
+      [x('Schedule', 'Расписание', 'Grafiks'), x('29 Dec 2026, 15:00 EET', '29 декабря 2026, 15:00 EET', '2026. gada 29. decembrī, 15:00 EET')],
     ],
     ref: [x('External ID', 'Внешний идентификатор', 'Ārējais ID'), mono(REF.post)],
     error: ['MEDIA_FORMAT_REJECTED', x('This image format is not supported.', 'Этот формат изображения не поддерживается.', 'Šis attēla formāts netiek atbalstīts.')],
   }),
   GOOGLE: ({ x, d, t, name, mono }) => ({
-    profile: 'Google Calendar',
+    profile: x('Calendar', 'Календарь', 'Kalendārs'),
     kind: t.adapterOwner,
     write: t.viaApi,
     sees: x('One event: time, zone, attendees, notifications, its ID', 'Одно событие: время, часовой пояс, участники, уведомления, его идентификатор', 'Viens notikums: laiks, laika josla, dalībnieki, paziņojumi, tā ID'),
@@ -224,7 +228,7 @@ const TOLD: Record<Id, (k: Kit) => Told> = {
     error: ['403 calendar_scope_denied', x('Access to this calendar was not granted.', 'Доступ к этому календарю не предоставлен.', 'Piekļuve šim kalendāram nav piešķirta.')],
   }),
   YOUTUBE: ({ x, t, name, mono }) => ({
-    profile: 'YouTube',
+    profile: x('Video hosting', 'Видеохостинг', 'Video mitināšana'),
     kind: t.adapterOwner,
     write: t.viaApi,
     sees: x('Channel, video ID, processing status, visibility', 'Канал, идентификатор видео, статус обработки, видимость', 'Kanāls, video ID, apstrādes statuss, redzamība'),
@@ -245,7 +249,7 @@ const TOLD: Record<Id, (k: Kit) => Told> = {
     error: ['413 upload_too_large', x('The file is larger than this channel may upload.', 'Файл больше, чем разрешено загружать на этот канал.', 'Fails ir lielāks, nekā šajā kanālā atļauts augšupielādēt.')],
   }),
   YANDEX: ({ x, d, t, name, mono }) => ({
-    profile: x('Yandex', 'Яндекс', 'Yandex'),
+    profile: x('Calendar and business API', 'Календарь и бизнес-API', 'Kalendārs un biznesa API'),
     kind: t.owner,
     write: x('Unavailable. Observe: read only', 'Недоступна: режим наблюдения (observe)', 'Nav pieejama: novērošanas režīms (observe)'),
     sees: x(
@@ -296,13 +300,13 @@ const TOLD: Record<Id, (k: Kit) => Told> = {
     error: ['card_declined', x('The card was declined. No amount was reserved.', 'Карта отклонена. Сумма не зарезервирована.', 'Karte noraidīta. Summa nav rezervēta.')],
   }),
   COMMERCE: ({ x, d, t, m, name, mono }) => ({
-    profile: x('E-commerce, CRM and helpdesk', 'Интернет-магазины, CRM и служба поддержки', 'E-komercija, CRM un palīdzības dienests'),
+    profile: x('Shops, CRM and helpdesk', 'Магазины, CRM и служба поддержки', 'Veikali, CRM un palīdzības dienests'),
     kind: t.owner,
     write: x("Through the shop's side, one command at a time", 'Через сторону магазина, по одной команде', 'Caur veikala pusi, pa vienai komandai'),
     sees: x(
-      'The order, its delivery address and shipping state; the ticket, its owner, a reply by its digest',
-      'Заказ, его адрес доставки и состояние отправки; обращение, его ответственный, ответ по дайджесту',
-      'Pasūtījums, tā piegādes adrese un nosūtīšanas stāvoklis; atbalsta pieteikums, tā atbildīgais, atbilde pēc īssavilkuma',
+      'The order, its delivery address and shipping state; the ticket, its assignee, a reply by its digest',
+      'Заказ, его адрес доставки и состояние отправки; обращение, его исполнитель, ответ по дайджесту',
+      'Pasūtījums, tā piegādes adrese un nosūtīšanas stāvoklis; atbalsta pieteikums, tā izpildītājs, atbilde pēc īssavilkuma',
     ),
     blind: x('Other orders, other customers, internal notes of the helpdesk', 'Другие заказы, другие покупатели, внутренние заметки поддержки', 'Citi pasūtījumi, citi klienti, palīdzības dienesta iekšējās piezīmes'),
     there: x(
@@ -321,7 +325,7 @@ const TOLD: Record<Id, (k: Kit) => Told> = {
     error: ['order_already_shipped', x('This order has shipped. Its address can no longer be changed.', 'Заказ уже отправлен. Изменить его адрес больше нельзя.', 'Pasūtījums jau nosūtīts. Tā adresi vairs nevar mainīt.')],
   }),
   UNKNOWN: ({ locale, x, t, name, mono }) => ({
-    profile: x('Business unknown in advance', 'Неизвестный заранее бизнес', 'Iepriekš nezināms uzņēmums'),
+    profile: x('A system unknown in advance', 'Заранее неизвестная система', 'Iepriekš nezināma sistēma'),
     kind: t.generator,
     write: x('Through a contract generated from their schema', 'Через контракт, сгенерированный по их схеме', 'Caur līgumu, kas ģenerēts no viņu shēmas'),
     sees: x(
@@ -505,7 +509,7 @@ const EXTRA: Record<Id, (k: Kit, o: Told) => Record<string, () => AppSpec>> = {
       [x('Media hash', 'Хеш медиа', 'Medija jaucējvērtība'), mono(HASH.image)],
       [t.observed, d.at.observed],
     ];
-    const due = x('29 Dec 2026, 14:00 EET', '29 декабря 2026, 14:00 EET', '2026. gada 29. decembrī, 14:00 EET');
+    const due = x('29 Dec 2026, 15:00 EET', '29 декабря 2026, 15:00 EET', '2026. gada 29. decembrī, 15:00 EET');
     return {
       uploaded: () =>
         page({
@@ -543,7 +547,7 @@ const EXTRA: Record<Id, (k: Kit, o: Told) => Record<string, () => AppSpec>> = {
               o.ref,
               [t.visibility, [t.followers, { text: x('As agreed', 'Как согласовано', 'Kā saskaņots'), tone: 'held' }]],
               [t.published, due],
-              [t.readBack, x('29 Dec 2026, 14:01 EET', '29 декабря 2026, 14:01 EET', '2026. gada 29. decembrī, 14:01 EET')],
+              [t.readBack, x('29 Dec 2026, 15:01 EET', '29 декабря 2026, 15:01 EET', '2026. gada 29. decembrī, 15:01 EET')],
             ]),
           ],
         }),
@@ -861,11 +865,11 @@ const EXTRA: Record<Id, (k: Kit, o: Told) => Record<string, () => AppSpec>> = {
         }),
       'ticket-created': () =>
         page({
-          title: x('Ticket created, owner assigned', 'Обращение создано, ответственный назначен', 'Pieteikums izveidots, atbildīgais piešķirts'),
+          title: x('Ticket created, assignee set', 'Обращение создано, исполнитель назначен', 'Pieteikums izveidots, izpildītājs noteikts'),
           lead: x(
-            `The helpdesk of ${name} has ticket ${REF.ticket} and gave it an owner. Creating a ticket and assigning its owner are two facts, read separately.`,
-            `В службе поддержки ${name} есть обращение ${REF.ticket}, и у него есть ответственный. Создание обращения и назначение ответственного — два факта, они прочитаны по отдельности.`,
-            `${name} palīdzības dienestā ir atbalsta pieteikums ${REF.ticket}, un tam ir atbildīgais. Pieteikuma izveide un atbildīgā piešķiršana ir divi fakti, kas nolasīti atsevišķi.`,
+            `The helpdesk of ${name} has ticket ${REF.ticket} and set its assignee. Creating a ticket and setting its assignee are two facts, read separately.`,
+            `В службе поддержки ${name} есть обращение ${REF.ticket}, и у него есть исполнитель. Создание обращения и назначение исполнителя — два факта, они прочитаны по отдельности.`,
+            `${name} palīdzības dienestā ir atbalsta pieteikums ${REF.ticket}, un tam ir izpildītājs. Pieteikuma izveide un izpildītāja noteikšana ir divi fakti, kas nolasīti atsevišķi.`,
           ),
           marks: done,
           blocks: [
@@ -878,9 +882,9 @@ const EXTRA: Record<Id, (k: Kit, o: Told) => Record<string, () => AppSpec>> = {
                   rows: [ticket, [x('Subject', 'Тема', 'Temats'), x(`Delivery date of order ${REF.order}`, `Срок доставки заказа ${REF.order}`, `Pasūtījuma ${REF.order} piegādes datums`)], [x('Created', 'Создано', 'Izveidots'), d.at.sent]],
                 },
                 {
-                  title: x('Owner of the ticket', 'Ответственный', 'Atbildīgais'),
-                  status: ring(x('Assigned', 'Назначен', 'Piešķirts'), 'held'),
-                  rows: [[x('Owner', 'Ответственный', 'Atbildīgais'), x('Orders desk', 'Отдел заказов', 'Pasūtījumu daļa')], [x('Assigned by', 'Назначил', 'Piešķīra'), x(`The helpdesk of ${name}`, `Служба поддержки ${name}`, `${name} palīdzības dienests`)], [t.readBack, d.at.observed]],
+                  title: x('Assignee', 'Исполнитель', 'Izpildītājs'),
+                  status: ring(x('Set', 'Назначен', 'Noteikts'), 'held'),
+                  rows: [[x('Assignee', 'Исполнитель', 'Izpildītājs'), x('Orders desk', 'Отдел заказов', 'Pasūtījumu daļa')], [x('Set by', 'Назначил', 'Noteica'), x(`The helpdesk of ${name}`, `Служба поддержки ${name}`, `${name} palīdzības dienests`)], [t.readBack, d.at.observed]],
                 },
               ],
             },
@@ -931,7 +935,7 @@ const EXTRA: Record<Id, (k: Kit, o: Told) => Record<string, () => AppSpec>> = {
               [x('Issue', 'Выдача', 'Izsniegums'), pick3(locale, stores.object.label)],
               o.ref,
               [x('Stock', 'Остаток', 'Atlikums'), x('1 before, 0 after: reduced once', 'Было 1, стало 0: уменьшен один раз', 'Bija 1, tagad 0: samazināts vienreiz')],
-              [x('Competing request', 'Конкурирующий запрос', 'Konkurējošais pieprasījums'), mark(d.action.sold_out)],
+              [x('Competing request', 'Конкурирующий запрос', 'Konkurējošais pieprasījums'), { text: x(d.action.sold_out.text, 'Нет в наличии, ничего не сделано', d.action.sold_out.text), tone: d.action.sold_out.tone }],
               o.object[3],
               [x('Audit', 'Аудит', 'Audits'), x('An entry for each step: request, decision, command, readback', 'Запись о каждом шаге: запрос, решение, команда, перечитывание', 'Ieraksts par katru soli: pieprasījums, lēmums, komanda, nolasīšana')],
               [t.readBack, d.at.observed],
@@ -959,9 +963,13 @@ const boundary =
       { kind: 'head', text: t.pending },
       { kind: 'facts', rows: o.object },
     ];
+    // Before leaving the frame names the next step; while the outcome is not known the evidence level carries no solid ring.
+    const ahead = (spec: AppSpec) => page(spec, true);
+    const leaving = (spec: AppSpec) => page(spec, true, true);
+    const unknown = (spec: AppSpec) => page(spec, undefined, true);
     const common: Record<string, () => AppSpec> = {
       level: () =>
-        page({
+        ahead({
           title: x(`${name}: before you leave`, `${name}: перед переходом`, `${name}: pirms pārejas`),
           lead: x(
             `The next step happens at ${name}, a service PactLatch does not run. This page says what PactLatch can vouch for there and what it cannot.`,
@@ -993,7 +1001,7 @@ const boundary =
                 ],
                 [
                   x('Saved before you leave', 'Сохраняется до перехода', 'Tiek saglabāts pirms pārejas'),
-                  x('The pending terms, exactly as you saw them', 'Ожидающие условия в том виде, в каком вы их видели', 'Gaidošie noteikumi tieši tādi, kādus tos redzējāt'),
+                  x('The pending terms, exactly as you saw them', 'Условия в том виде, в каком вы их видели', 'Gaidošie noteikumi tieši tādi, kādus tos redzējāt'),
                 ],
               ],
             },
@@ -1001,11 +1009,11 @@ const boundary =
           acts: { continue: x('Continue to the service', 'Перейти в сервис', 'Pāriet uz pakalpojumu') },
         }),
       handoff: () =>
-        page({
+        leaving({
           title: x(`Leaving for ${name}`, `Переход в ${name}`, `Pāreja uz ${name}`),
           lead: x(
             `${name} opens on its own page. The terms below are saved as pending, and opening that page is not a result.`,
-            `${name} открывается на своей странице. Условия ниже сохранены как ожидающие, а открытие страницы — ещё не результат.`,
+            `${name} открывается на своей странице. Условия ниже сохранены, а открытие страницы — ещё не результат.`,
             `${name} atveras savā lapā. Zemāk redzamie noteikumi ir saglabāti kā gaidoši, un lapas atvēršana vēl nav rezultāts.`,
           ),
           marks: pending,
@@ -1026,11 +1034,11 @@ const boundary =
           ],
         }),
       returned: () =>
-        page({
+        unknown({
           title: x(`Back from ${name}`, `Возврат из ${name}`, `Atgriešanās no ${name}`),
           lead: x(
             'You are back. That is a signal: the outcome stays pending until PactLatch has read the facts through the allowed channel.',
-            'Вы вернулись. Это сигнал: исход остаётся ожидающим, пока PactLatch не прочитает факты по разрешённому каналу.',
+            'Вы вернулись. Это сигнал, а не результат: исход пока не известен, PactLatch ещё не прочитал факты по разрешённому каналу.',
             'Jūs esat atpakaļ. Tas ir signāls: iznākums paliek gaidošs, līdz PactLatch nolasa faktus pa atļauto kanālu.',
           ),
           marks: pending,
@@ -1046,14 +1054,14 @@ const boundary =
             },
             ...terms,
           ],
-          acts: { result: x('Open the result', 'Открыть результат', 'Atvērt rezultātu') },
+          acts: { result: x('Read the facts now', 'Перечитать факты', 'Nolasīt faktus tagad') },
         }),
       interrupted: () =>
-        page({
+        unknown({
           title: x(`${name}: not finished`, `${name}: не завершено`, `${name}: nav pabeigts`),
           lead: x(
             `You came back before the step at ${name} was finished. The terms stay pending: nothing is assumed and nothing is repeated.`,
-            `Вы вернулись до завершения шага в ${name}. Условия остаются ожидающими: ничего не предполагается и ничего не повторяется.`,
+            `Вы вернулись до завершения шага в ${name}. Сохранённые условия не тронуты: ничего не предполагается и ничего не повторяется.`,
             `Jūs atgriezāties, pirms solis pakalpojumā ${name} bija pabeigts. Noteikumi paliek gaidoši: nekas netiek pieņemts un nekas netiek atkārtots.`,
           ),
           marks: pending,

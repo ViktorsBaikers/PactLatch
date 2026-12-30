@@ -25,6 +25,8 @@ interface Fx {
   alt?: { title: string; lead: string; shift: Shift };
   // The stored rows of an order with their amounts.
   rows?: [string, string][];
+  // What allows an action the local role cannot take: before the decision, after it, and what the role still cannot do.
+  basis?: { asked: string; given: string; role: string };
 }
 
 // The test operation of each host.
@@ -56,6 +58,15 @@ const fixture = (locale: Locale): Record<HostId, Fx> => {
         [x('Comments', 'Комментарии', 'Komentāri'), x('Closed', 'Закрыты', 'Slēgti')],
       ],
       none: n.notPublished,
+      basis: {
+        asked: x("The one-time permission of the agent's owner for this post, not given yet", 'Разовое разрешение владельца агента на эту запись, ещё не дано', 'Aģenta īpašnieka vienreizēja atļauja šim ierakstam, vēl nav dota'),
+        given: x("The one-time permission of the agent's owner for this post", 'Разовое разрешение владельца агента на эту запись', 'Aģenta īpašnieka vienreizēja atļauja šim ierakstam'),
+        role: x(
+          `The role "${pick3(locale, HOSTS.WP.agentRole)}" itself cannot publish.`,
+          `Сама роль «${pick3(locale, HOSTS.WP.agentRole)}» публиковать не может.`,
+          `Pati loma «${pick3(locale, HOSTS.WP.agentRole)}» publicēt nevar.`,
+        ),
+      },
       changed: [[2, '8', x(`Edited by ${PEOPLE.admin} at 14:06 EET`, `Изменено: ${PEOPLE.admin}, 14:06 EET`, `Laboja ${PEOPLE.admin}, 14:06 EET`)]],
       stored: [[3, x('Open', 'Открыты', 'Atvērti'), x('The stored post accepts comments', 'Сохранённая запись принимает комментарии', 'Saglabātais ieraksts pieņem komentārus')]],
       read: x('Revision, status, audience, comments', 'Редакция, статус, аудитория, комментарии', 'Redakcija, statuss, auditorija, komentāri'),
@@ -280,6 +291,8 @@ const buildOp = (host: Host): AppBuild => (state, locale, w) => {
     account: x(`Client account of ${PEOPLE.owner}`, `Аккаунт клиента ${PEOPLE.owner}`, `${PEOPLE.owner} klienta konts`),
   };
   const deadline: [string, Cell] = [d.c.labels.decideBy, { text: d.at.decideBy, note: d.at.left }];
+  // Only where the local role cannot take the action itself.
+  const basis = (given: boolean): [string, Cell][] => (f.basis ? [[x('Basis', 'Основание', 'Pamats'), { text: given ? f.basis.given : f.basis.asked, note: f.basis.role }]] : []);
   const where: [string, Cell][] = [
     [t.readAt, d.at.observed],
     [t.from, t.storage],
@@ -320,6 +333,9 @@ const buildOp = (host: Host): AppBuild => (state, locale, w) => {
     ],
     acts: { review: x('Review the new terms', 'Посмотреть новые условия', 'Skatīt jaunos noteikumus') },
   });
+  // The first term the stored object differs in: its name, what was agreed, what is stored.
+  const differs = [f.terms[f.stored[0][0]][0], f.terms[f.stored[0][0]][1], f.stored[0][1]];
+  const stop = (text: string) => (text.endsWith('.') ? text : `${text}.`);
   const alt = () => shifted(f.alt!.title, f.alt!.lead, f.alt!.shift);
   // A fact confirmed by reading the stored object back. The page has no action of its own.
   const confirmed = (title: string, lead: string, blocks: Block[]): AppSpec => ({ title, lead, marks: done, frame, blocks, extra: back });
@@ -335,6 +351,7 @@ const buildOp = (host: Host): AppBuild => (state, locale, w) => {
           rows: [
             [x('Prepared by', 'Подготовил', 'Sagatavoja'), x(`An agent with the role "${role}"`, `Агент с ролью «${role}»`, `Aģents ar lomu «${role}»`)],
             [x('Prepared', 'Подготовлено', 'Sagatavots'), d.at.offered],
+            ...basis(false),
             [t.effect, t.noneYet],
           ],
         },
@@ -354,6 +371,7 @@ const buildOp = (host: Host): AppBuild => (state, locale, w) => {
           rows: [
             [x('Asked', 'Запрошено', 'Pieprasīts'), d.at.offered],
             deadline,
+            ...basis(false),
             [x('Decided in', 'Где принимают решение', 'Kur pieņem lēmumu'), x('The PactLatch approval surface', 'В окне согласования PactLatch', 'PactLatch saskaņošanas logā')],
             [t.effect, t.noneYet],
           ],
@@ -395,7 +413,7 @@ const buildOp = (host: Host): AppBuild => (state, locale, w) => {
         },
         {
           kind: 'notice',
-          title: x('A signal is not a result', 'Сигнал — не результат', 'Signāls nav rezultāts'),
+          title: x('A signal is not a result', 'Сигнал, а не результат', 'Signāls nav rezultāts'),
           text: x(
             `A callback can come twice, late or after a failed write. The result exists only after PactLatch itself reads the ${acc} from the storage of ${host.platform}.`,
             `Обратный вызов может прийти дважды, с опозданием или после неудачной записи. Результат появится только после того, как PactLatch сам прочитает ${acc} в хранилище ${host.platform}.`,
@@ -409,22 +427,28 @@ const buildOp = (host: Host): AppBuild => (state, locale, w) => {
       title: x(`Stored ${one} confirmed`, `Состояние ${gen} подтверждено`, `${cap(gen)} stāvoklis apstiprināts`),
       lead: x(
         `${label}: the stored ${one} was read back and equals what was agreed. The receipt was delivered after the commit.`,
-        `${label}: сохранённое состояние перечитано и совпадает с согласованным. Квитанция доставлена после фиксации.`,
+        `${label}: сохранённое состояние перечитано и совпадает с согласованным. Квитанция доставлена после записи.`,
         `${label}: saglabātais stāvoklis ir nolasīts un atbilst saskaņotajam. Kvīts piegādāta pēc fiksācijas.`,
       ),
       marks: done,
       frame,
-      blocks: [cmp([], true), { kind: 'facts', rows: [[t.fields, f.read], ...where, [x('Receipt delivered', 'Квитанция доставлена', 'Kvīts piegādāta'), d.at.acked]] }],
+      blocks: [cmp([], true), { kind: 'facts', rows: [...basis(true), [t.fields, f.read], ...where, [x('Receipt delivered', 'Квитанция доставлена', 'Kvīts piegādāta'), d.at.acked]] }],
       acts: { receipt: x('Open the receipt', 'Открыть квитанцию', 'Atvērt kvīti'), journal: x('Open the journal', 'Открыть журнал', 'Atvērt žurnālu') },
     }),
     mismatch: () => ({
       title: x(`Stored ${one} differs from agreed`, `Состояние ${gen} отличается от согласованного`, `${cap(gen)} stāvoklis atšķiras no saskaņotā`),
       lead: x(
-        `${label}: the ${one} was stored, and it differs from what was agreed. A decision is needed, and nothing is run again.`,
-        `${label}: объект сохранён и отличается от согласованного. Нужно решение, повторно ничего не выполняется.`,
-        `${label}: objekts ir saglabāts un atšķiras no saskaņotā. Vajadzīgs lēmums, atkārtoti nekas netiek izpildīts.`,
+        `${differs[0]}: agreed ${differs[1]}; stored ${stop(differs[2])} ${label} was written: a decision is needed, and nothing is run again.`,
+        `${differs[0]}: согласовано ${differs[1]}; сохранено ${stop(differs[2])} ${label}: объект записан, нужно решение, повторно ничего не выполняется.`,
+        `${differs[0]}: saskaņots ${differs[1]}; saglabāts ${stop(differs[2])} ${label}: objekts ir saglabāts, vajadzīgs lēmums, atkārtoti nekas netiek izpildīts.`,
       ),
-      marks: axes(d, { action: d.action.committed, check: d.check.mismatch, delivery: d.delivery.acknowledged }),
+      // The alert first. The object was written, so the action and the delivery stay as they are.
+      marks: [
+        [d.axes.check, mark(d.check.mismatch)],
+        [d.axes.action, mark(d.action.committed)],
+        [d.axes.delivery, mark(d.delivery.acknowledged)],
+        [d.axes.group, mark(d.group.none)],
+      ],
       frame,
       blocks: [
         cmp(f.stored, true),
@@ -571,6 +595,7 @@ const buildOp = (host: Host): AppBuild => (state, locale, w) => {
                 [t.storedRevision, held(f.terms[2][1])],
                 [t.storedStatus, held(x('Published', 'Опубликовано', 'Publicēts'))],
                 [f.terms[1][0], f.terms[1][1]],
+                ...basis(true),
                 ...where,
               ],
             },
@@ -786,9 +811,9 @@ const buildOp = (host: Host): AppBuild => (state, locale, w) => {
         confirmed(
           x('Last unit issued once', 'Последняя единица выдана один раз', 'Pēdējā vienība izsniegta vienreiz'),
           x(
-            `${label}: two instances of the agent asked for the last unit at the same moment. One issue was stored, and the other request got sold_out.`,
-            `${label}: два экземпляра агента запросили последнюю единицу одновременно. Сохранена одна выдача, второй запрос получил sold_out.`,
-            `${label}: divi aģenta eksemplāri vienlaikus pieprasīja pēdējo vienību. Saglabāts viens izsniegums, otrs pieprasījums saņēma sold_out.`,
+            `${label}: two requests asked for the last unit at the same moment. One issue was stored, and the other request got sold_out.`,
+            `${label}: два запроса пришли за последней единицей одновременно. Сохранена одна выдача, второй запрос получил sold_out.`,
+            `${label}: divi pieprasījumi vienlaikus prasīja pēdējo vienību. Saglabāts viens izsniegums, otrs pieprasījums saņēma sold_out.`,
           ),
           [
             {
@@ -796,8 +821,9 @@ const buildOp = (host: Host): AppBuild => (state, locale, w) => {
               caption: x('Two requests for one unit', 'Два запроса на одну единицу', 'Divi pieprasījumi vienai vienībai'),
               head: [x('Request', 'Запрос', 'Pieprasījums'), x('Sent', 'Отправлен', 'Nosūtīts'), d.axes.action],
               rows: [
-                { cells: [x('Instance Laptop', 'Экземпляр «Ноутбук»', 'Eksemplārs «Klēpjdators»'), d.at.sent, mark(d.action.committed)] },
-                { cells: [x('Instance Server', 'Экземпляр «Сервер»', 'Eksemplārs «Serveris»'), d.at.sent, { text: d.action.sold_out.text, tone: d.action.sold_out.tone, note: d.action.sold_out.code }] },
+                { cells: [x('Request 1', 'Запрос 1', '1. pieprasījums'), d.at.sent, mark(d.action.committed)] },
+                // One unit of equipment is out of stock, not sold: the Russian word of the shared state is replaced here.
+                { cells: [x('Request 2', 'Запрос 2', '2. pieprasījums'), d.at.sent, { text: x(d.action.sold_out.text, 'Нет в наличии, ничего не сделано', d.action.sold_out.text), tone: d.action.sold_out.tone, note: d.action.sold_out.code }] },
               ],
             },
             {
@@ -851,7 +877,7 @@ const buildLog = (host: Host): AppBuild => (state, locale, w) => {
   const title = x(`Journal of ${host.site}`, `Журнал: ${host.site}`, `Žurnāls: ${host.site}`);
   const head = [x('Time', 'Время', 'Laiks'), x('What', 'Что', 'Kas'), x('Object', 'Объект', 'Objekts'), x('Outcome', 'Исход', 'Iznākums')];
   // A signal has its own word and never the ring of a fact that holds.
-  const signal: Cell = { text: x('Signal, not a result', 'Сигнал, не результат', 'Signāls, nevis rezultāts'), tone: 'open' };
+  const signal: Cell = { text: x('Signal, not a result', 'Сигнал, а не результат', 'Signāls, nevis rezultāts'), tone: 'open' };
   const what = {
     delivery: x('Delivery: receipt', 'Доставка: квитанция', 'Piegāde: kvīts'),
     result: x('Operation: result', 'Операция: результат', 'Darbība: rezultāts'),
@@ -861,6 +887,9 @@ const buildLog = (host: Host): AppBuild => (state, locale, w) => {
     draft: x('Operation: draft prepared', 'Операция: черновик подготовлен', 'Darbība: melnraksts sagatavots'),
     connection: x('Check: connection', 'Проверка: подключение', 'Pārbaude: savienojums'),
   };
+  // A moment of today as the time alone, and the day itself, said once in a caption.
+  const hm = (full: string) => full.slice(full.lastIndexOf(',') + 1).trim();
+  const day = d.at.observed.slice(0, d.at.observed.lastIndexOf(','));
   // Newest first. A signal and the result it announces are separate rows.
   const rows = (href?: string): Row[] => {
     // A link in a row of the journal stays on one line on a phone: the number of the object, or its kind when it has a title and no number.
@@ -868,16 +897,16 @@ const buildLog = (host: Host): AppBuild => (state, locale, w) => {
     const object: Cell = href ? { text: short, href } : short;
     const today = (outcome: string) => ({ outcome, day: 'today' });
     return [
-      { cells: [d.at.acked, what.delivery, object, mark(d.delivery.acknowledged)], keys: today('result') },
-      { cells: [d.at.observed, what.result, object, mark(d.action.committed)], keys: today('result') },
-      { cells: [d.at.observed, what.check, object, mark(d.check.match)], keys: today('result') },
-      { cells: [d.at.sent, what.callback, object, signal], keys: today('signal') },
-      { cells: [d.at.sent, what.message, object, signal], keys: today('signal') },
-      { cells: [d.at.offered, what.draft, object, { text: x('Draft, no effect', 'Черновик, эффекта нет', 'Melnraksts, ietekmes nav'), tone: 'open' }], keys: today('open') },
+      { cells: [hm(d.at.acked), what.delivery, object, mark(d.delivery.acknowledged)], keys: today('result') },
+      { cells: [hm(d.at.observed), what.result, object, mark(d.action.committed)], keys: today('result') },
+      { cells: [hm(d.at.observed), what.check, object, mark(d.check.match)], keys: today('result') },
+      { cells: [hm(d.at.sent), what.callback, object, signal], keys: today('signal') },
+      { cells: [hm(d.at.sent), what.message, object, signal], keys: today('signal') },
+      { cells: [hm(d.at.offered), what.draft, object, { text: x('Draft, no effect', 'Черновик, эффекта нет', 'Melnraksts, ietekmes nav'), tone: 'open' }], keys: today('open') },
       { cells: [days.yesterday, what.connection, host.site, { text: x('PactLatch answered', 'PactLatch ответил', 'PactLatch atbildēja'), tone: 'held' }], keys: { outcome: 'result', day: 'earlier' } },
     ];
   };
-  const table = (href?: string): Block => ({ kind: 'table', caption: x(`Journal entries. Object: ${label}`, `Записи журнала. Объект: ${label}`, `Žurnāla ieraksti. Objekts: ${label}`), head, rows: rows(href) });
+  const table = (href?: string): Block => ({ kind: 'table', caption: x(`Journal entries. Object: ${label}. Times without a date: ${day}`, `Записи журнала. Объект: ${label}. Время без даты: ${day}`, `Žurnāla ieraksti. Objekts: ${label}. Laiks bez datuma: ${day}`), head, rows: rows(href) });
   const states: Record<string, () => AppSpec> = {
     entries: () => ({
       title,
@@ -889,7 +918,7 @@ const buildLog = (host: Host): AppBuild => (state, locale, w) => {
       frame,
       actsAt: 'head',
       blocks: [table(w.to('open'))],
-      acts: { filter: x('Filter the journal', 'Фильтровать журнал', 'Filtrēt žurnālu') },
+      acts: { filter: { text: x('Filter the journal', 'Фильтровать журнал', 'Filtrēt žurnālu'), kind: 'quiet' } },
     }),
     filtered: () => {
       const clear = w.link('clear', x('Clear the filter', 'Сбросить фильтр', 'Notīrīt filtru'));
@@ -942,9 +971,9 @@ const buildLog = (host: Host): AppBuild => (state, locale, w) => {
       blocks: [
         {
           kind: 'table',
-          caption: x('The failed entry and the signal before it', 'Неудачная запись и сигнал перед ней', 'Neizdevies ieraksts un signāls pirms tā'),
+          caption: x(`The failed entry and the signal before it, ${day}`, `Неудачная запись и сигнал перед ней, ${day}`, `Neizdevies ieraksts un signāls pirms tā, ${day}`),
           head,
-          rows: [{ cells: [d.at.observed, what.check, label, { text: x('Read failed', 'Чтение не удалось', 'Nolasīšana neizdevās'), tone: 'alert' }] }, { cells: [d.at.sent, what.callback, label, signal] }],
+          rows: [{ cells: [hm(d.at.observed), what.check, label, { text: x('Read failed', 'Чтение не удалось', 'Nolasīšana neizdevās'), tone: 'alert' }] }, { cells: [hm(d.at.sent), what.callback, label, signal] }],
         },
         {
           kind: 'facts',

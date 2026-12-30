@@ -42,7 +42,7 @@ export function draw(screen: string, state: string, locale: Locale): { entry: En
   const entry = APP[screen];
   const w = wire(locale, screen, state, HOME[entry.frame]);
   const own = entry.build(state, locale, w);
-  if (own && SHOP_PATH.includes(`${screen}/${state}`)) own.top = [shopPath(locale, `${screen}/${state}`), ...(own.top ?? [])];
+  if (own && SHOP_PATH.includes(`${screen}/${state}`)) own.top = [...shopPath(locale, `${screen}/${state}`), ...(own.top ?? [])];
   if (own) return { entry, spec: own, links: resolve(own, w) };
   if (!(STANDARD as readonly string[]).includes(state)) throw new Error(`${screen}/${state}: the builder has no such state`);
   const from = wire(locale, screen, entry.base, HOME[entry.frame]);

@@ -239,8 +239,8 @@ export const HOSTS: Record<HostId, Host> = {
     newer: '3.5',
     site: 'Fernhill Labs stores',
     domain: 'stores.fernhill.example',
-    pkg: ['local runtime', 'локальный runtime', 'lokālā izpildvide'],
-    pkgCap: ['Runtime', 'Runtime', 'Izpildvide'],
+    pkg: ['local runtime', 'локальная среда выполнения', 'lokālā izpildvide'],
+    pkgCap: ['Runtime', 'Среда выполнения', 'Izpildvide'],
     where: ['Administration, then PactLatch', 'Администрирование, затем PactLatch', 'Administrēšana, tad PactLatch'],
     address: '/internal/admin/pactlatch',
     object: { one: ['inventory issue', 'выдача оборудования', 'inventāra izsniegums'], acc: ['inventory issue', 'выдачу оборудования', 'inventāra izsniegumu'], gen: ['inventory issue', 'выдачи оборудования', 'inventāra izsnieguma'], label: ['Issue of laptop L-0412 to Noor Haddad', 'Выдача ноутбука L-0412 для Noor Haddad', 'Klēpjdatora L-0412 izsniegums Noor Haddad'] },
@@ -279,7 +279,7 @@ export function hostFrame(locale: Locale, id: HostId, part: HostPart, env: 'test
   return {
     host: host.site,
     admin: {
-      where: `${host.platform} ${p(['admin', 'админка', 'administrācija'])}: ${p(host.where)}`,
+      where: `${p([`${host.platform} admin`, `Админка ${host.platform}`, `${host.platform} administrācija`])}: ${p(host.where)}`,
       pkg: `${p(host.pkgCap)} ${PKG_VERSION}`,
       label: p(['Sections of PactLatch', 'Разделы PactLatch', 'PactLatch sadaļas']),
       tabs: (['SETUP', 'AGENTS', 'OP', 'LOG', 'LIFE'] as const).map(tab),
@@ -293,7 +293,7 @@ export function hostFrame(locale: Locale, id: HostId, part: HostPart, env: 'test
 
 // The one path the owner asked to see on its own: an agent registered at a WordPress forum goes on to a full order in its shop, and stays the same local member.
 export const SHOP_PATH = ['D07-WP-AGENTS/member', 'D16-PROFILES/upgrade', 'D07-WOO-AGENTS/profile-switched', '', 'D07-EMBED-APPROVAL/summary', 'D07-WOO-OP/committed'];
-export function shopPath(locale: Locale, pair: string): Block {
+export function shopPath(locale: Locale, pair: string): Block[] {
   const texts: Three[] = [
     ['Registered at the forum', 'Регистрация на форуме', 'Reģistrēts forumā'],
     ['L1 extended to L4', 'L1 расширен до L4', 'L1 paplašināts līdz L4'],
@@ -302,12 +302,15 @@ export function shopPath(locale: Locale, pair: string): Block {
     ['Order decided', 'Решение о заказе', 'Lēmums par pasūtījumu'],
     ['Order verified', 'Заказ проверен', 'Pasūtījums pārbaudīts'],
   ];
-  return {
+  // A strip of the demonstration, not a part of any product page: it is said so above it.
+  const label = pick3(locale, ['Demonstration story: from a forum member to a shop order', 'Демонстрационная история: от участника форума до заказа в магазине', 'Demonstrācijas stāsts: no foruma dalībnieka līdz pasūtījumam veikalā']);
+  const strip: Block = {
     kind: 'steps',
-    label: pick3(locale, ['From a forum member to a shop order', 'От участника форума до заказа в магазине', 'No foruma dalībnieka līdz pasūtījumam veikalā']),
+    label,
     items: texts.map((three, i) => (SHOP_PATH[i] ? { text: pick3(locale, three), href: at(locale, SHOP_PATH[i]) } : pick3(locale, three))),
     at: SHOP_PATH.indexOf(pair),
   };
+  return [{ kind: 'text', sim: true, text: label }, strip];
 }
 
 // One part of the package's page for every host: the same builder, given the host it is drawn for.

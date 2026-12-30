@@ -17,14 +17,14 @@ export const proof = (locale: Locale) => {
     none: { text: x('No evidence', 'Доказательств нет', 'Pierādījumu nav'), tone: 'open' },
   } satisfies Record<string, Cell>;
   const results = {
-    pass: { text: x('Pass', 'Пройдено', 'Izturēts'), tone: 'held', note: 'pass' },
-    contract: { text: x('Contract passes', 'Контракт пройден', 'Līgums izturēts'), tone: 'held', note: 'pass' },
-    fail: { text: x('Fail', 'Не пройдено', 'Neizturēts'), tone: 'alert', note: 'fail' },
-    blocked: { text: x('Blocked', 'Заблокировано', 'Bloķēts'), tone: 'alert', note: 'blocked' },
-    unsupported: { text: x('Unsupported', 'Не поддерживается', 'Netiek atbalstīts'), tone: 'open', note: 'unsupported' },
-    stale: { text: x('Stale', 'Устарело', 'Novecojis'), tone: 'over', note: 'stale' },
-    pending: { text: x('Pending', 'Ожидается', 'Gaida'), tone: 'open', note: 'pending' },
-    unverified: { text: x('Version not verified', 'Версия не проверена', 'Versija nav pārbaudīta'), tone: 'open', note: 'unsupported' },
+    pass: { text: x('Pass', 'Пройдено', 'Izturēts'), tone: 'held' },
+    contract: { text: x('Contract passes', 'Контракт пройден', 'Līgums izturēts'), tone: 'held' },
+    fail: { text: x('Fail', 'Не пройдено', 'Neizturēts'), tone: 'alert' },
+    blocked: { text: x('Blocked', 'Заблокировано', 'Bloķēts'), tone: 'alert' },
+    unsupported: { text: x('Unsupported', 'Не поддерживается', 'Netiek atbalstīts'), tone: 'open' },
+    stale: { text: x('Stale', 'Устарело', 'Novecojis'), tone: 'over' },
+    pending: { text: x('Pending', 'Ожидается', 'Gaida'), tone: 'open' },
+    unverified: { text: x('Version not verified', 'Версия не проверена', 'Versija nav pārbaudīta'), tone: 'open' },
   } satisfies Record<string, Cell>;
   const partner = {
     none: { text: x('None claimed', 'Не заявлено', 'Nav apgalvota'), tone: 'over' },
@@ -62,6 +62,7 @@ export const proof = (locale: Locale) => {
     secrets: x('Secrets, private addresses, user data', 'Секреты, закрытые адреса, данные пользователей', 'Noslēpumi, privātas adreses, lietotāju dati'),
     yours: x('This site runs', 'На этом сайте', 'Šajā vietnē darbojas'),
     last: x('Last verified', 'Последняя проверенная', 'Pēdējā pārbaudītā'),
+    lastLevel: x('Evidence of the last verified', 'Доказательство последней проверенной', 'Pēdējās pārbaudītās pierādījums'),
     never: x('A pass is never carried over to a version that was not run.', 'Проход не переносится на версию, которая не запускалась.', 'Veiksme netiek pārnesta uz versiju, kas nav palaista.'),
     expiry: x('When a card expires, accounts keep working: only the promise ends.', 'Когда срок карточки истекает, учётные записи продолжают работать: заканчивается только обещание.', 'Kad kartītes termiņš beidzas, konti turpina darboties: beidzas tikai solījums.'),
     models: { member: x('Separate member', 'Отдельный участник', 'Atsevišķs dalībnieks'), linked: x('Link to an existing account', 'Привязка к существующему аккаунту', 'Saite ar esošu kontu'), service: x('Service role', 'Служебная роль', 'Dienesta loma') },
@@ -88,7 +89,7 @@ export const proof = (locale: Locale) => {
     kind: 'axes',
     items: [
       [labels.result, stale ? results.unverified : result(host)],
-      [labels.partner, host.id === 'WHMCS' ? partner.unconfirmed : partner.none],
+      [labels.partner, partner.none],
       [labels.market, host.market ? market.none : market.absent],
       [labels.level, stale ? levels.none : level(host)],
     ],
@@ -119,7 +120,7 @@ export const proof = (locale: Locale) => {
     ],
   });
   // L1 to L4 and observe against the three subject models: each cell is an evidence level or says why it is not offered.
-  const matrix = (host: Host): Block => {
+  const matrix = (host: Host, stale = false): Block => {
     const own = level(host);
     const lower: Cell = host.proof === 'reference' ? levels['contract-only'] : own;
     const no = (why: string): Cell => ({ text: labels.notOffered, tone: 'over', note: why });
@@ -129,7 +130,7 @@ export const proof = (locale: Locale) => {
     const row = (name: string, cells: Cell[]): Row => ({ cells: [name, ...cells] });
     return {
       kind: 'table',
-      caption: labels.matrix,
+      caption: stale ? `${labels.last}: ${host.platform} ${host.version}. ${labels.matrix}` : labels.matrix,
       head: [labels.profile, labels.models.member, labels.models.linked, labels.models.service],
       rows: [
         row('L1 Identity', [own, own, own]),
@@ -140,8 +141,17 @@ export const proof = (locale: Locale) => {
       ],
     };
   };
+  // One sentence per profile, the same on every screen that names it.
+  const profiles = {
+    l1: { name: 'L1 Identity', says: x('An agent signs in as itself.', 'Агент входит как отдельный участник.', 'Aģents pierakstās kā atsevišķs dalībnieks.') },
+    l2: { name: 'L2 Access', says: x('It acts for a person or a role.', 'Действует от имени человека или роли.', 'Rīkojas cilvēka vai lomas vārdā.') },
+    l3: { name: 'L3 Actions', says: x('It does what a person approved.', 'Делает то, что одобрил человек.', 'Dara to, ko cilvēks apstiprinājis.') },
+    l4: { name: 'L4 Verification', says: x('The result is proven and delivered.', 'Результат доказан и доставлен.', 'Rezultāts ir pierādīts un piegādāts.') },
+    observe: { name: x('Observe: read only', 'Режим наблюдения (observe)', 'Novērošanas režīms (observe)'), says: x('It checks an operation that already exists.', 'Проверяет уже существующую операцию.', 'Pārbauda jau esošu darbību.') },
+  };
   return {
     demo,
+    profiles,
     levels,
     results,
     partner,
@@ -164,7 +174,7 @@ export const proof = (locale: Locale) => {
         rows: [
           [labels.yours, `${host.platform} ${host.newer}`],
           [labels.last, `${host.platform} ${host.version}, ${pick3(locale, host.pkg)} ${PKG_VERSION}, ${dates.tested}`],
-          [labels.level, level(host)],
+          [labels.lastLevel, level(host)],
           [labels.limit, labels.never],
         ],
       },

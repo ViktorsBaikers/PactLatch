@@ -23,7 +23,7 @@ const NEW_DOMAIN: Record<HostId, string> = {
   CMS: 'news.oakham.example',
   PRIVATE: 'stores2.fernhill.example',
 };
-// The only name each site has for the agent of the story.
+// The only identifier each site has for the agent of the story.
 const LOCAL: Record<HostId, string> = {
   WP: 'member-42',
   WOO: 'member-42',
@@ -106,9 +106,14 @@ const buildLife =
     const shopify = host.id === 'SHOPIFY';
     const to = NEW_DOMAIN[host.id];
     const open = pick3(locale, host.object.label);
-    const quiet = (text: string, other: string): Link => ({ text, href: w.state(other), kind: 'quiet' });
-    const off = quiet(x('Disable', 'Отключить', 'Atspējot'), 'disable-confirm');
-    const move = quiet(shopify ? x('Change the domain', 'Сменить домен', 'Mainīt domēnu') : x('Move the site', 'Перенести сайт', 'Pārcelt vietni'), 'move');
+    // A way to a sibling state that no action leads to: a text link, so the page keeps one button.
+    const plain = (text: string, other: string): Link => ({ text, href: w.state(other), kind: 'plain' });
+    const off = plain(x('Disable', 'Отключить', 'Atspējot'), 'disable-confirm');
+    const move = plain(shopify ? x('Change the domain', 'Сменить домен', 'Mainīt domēnu') : x('Move the site', 'Перенести сайт', 'Pārcelt vietni'), 'move');
+    const again = plain(t.reconnect, 'reconnect');
+    // The PactLatch instance and the issuer do not move with the site.
+    const issuer: Cell = { text: `https://id.${host.domain}`, code: true };
+    const issuerLabel = x('PactLatch instance and issuer', 'Сервер PactLatch и эмитент', 'PactLatch serveris un izdevējs (emitents)');
 
     // The base screen, which the question of disabling is asked over.
     const head = {
@@ -292,7 +297,7 @@ const buildLife =
         frame,
         blocks: body,
         acts: { update: x(`Update to ${PKG_NEXT}`, `Обновить до ${PKG_NEXT}`, `Atjaunināt uz ${PKG_NEXT}`) },
-        extra: [off, move],
+        extra: [off, move, again],
       }),
       updating: () => ({
         title: x(`Updating the ${name}`, `Идёт обновление: ${name}`, `Atjaunināšana: ${name}`),
@@ -488,9 +493,9 @@ const buildLife =
         dialog: {
           title: x(`Uninstall the ${pkg} from ${host.site}?`, `Удалить ${pkg} с сайта ${host.site}?`, `Noņemt PactLatch no vietnes ${host.site}?`),
           text: x(
-            'Choose what happens to the history. It is kept unless you erase it, and erasing cannot be undone.',
-            'Выберите, что будет с историей. Она сохраняется, если вы её не сотрёте, а стирание нельзя отменить.',
-            'Izvēlieties, kas notiek ar vēsturi. Tā saglabājas, ja to neizdzēšat, un dzēšanu nevar atsaukt.',
+            'The history is kept. It can be erased afterwards from the page of the removed package, and erasing cannot be undone.',
+            'История сохраняется. Стереть её можно потом, на странице удалённого пакета, и стирание нельзя отменить.',
+            'Vēsture saglabājas. Pēc tam to var dzēst noņemtās pakotnes lapā, un dzēšanu nevar atsaukt.',
           ),
           ends: [
             shopify
@@ -500,17 +505,13 @@ const buildLife =
                 ]
               : [x('Settings and the secret reference', 'Настройки и ссылка на секрет', 'Iestatījumi un atsauce uz noslēpumu'), x('Removed', 'Удаляются', 'Tiek noņemti')],
             [t.subjects, t.own],
-            [t.history, x('Kept or erased: you choose', 'Сохраняется или стирается: решаете вы', 'Saglabājas vai tiek dzēsta: izvēlaties jūs')],
+            [t.history, x('Kept. It can be erased afterwards', 'Сохраняется. Стереть её можно потом', 'Saglabājas. To var dzēst vēlāk')],
             [t.receipts, x('Stay verifiable without this site', 'Остаются проверяемыми без этого сайта', 'Paliek pārbaudāmas bez šīs vietnes')],
             [t.people, t.untouched],
           ],
         },
         acts: { uninstall: { text: x('Uninstall, keep history', 'Удалить, историю оставить', 'Noņemt, vēsturi paturēt'), kind: 'ink' } },
-        extra: [
-          // The dialog holds no form, so the second choice is a second button of the same action.
-          { text: x('Uninstall, erase history', 'Удалить вместе с историей', 'Noņemt kopā ar vēsturi'), href: w.to('uninstall'), kind: 'ink' },
-          { text: x('Keep it installed', 'Не удалять', 'Atstāt instalētu'), href: w.state('disabled'), kind: 'quiet', focus: true },
-        ],
+        extra: [{ text: x('Keep it installed', 'Не удалять', 'Atstāt instalētu'), href: w.state('disabled'), kind: 'quiet', focus: true }],
       }),
       removed: () => ({
         title: x(`${name} removed`, `Удалено: ${name}`, `${name} ir ${fem ? 'noņemta' : 'noņemts'}`),
@@ -529,7 +530,15 @@ const buildLife =
                 x('How a receipt is verified', 'Как проверяется квитанция', 'Kā pārbauda kvīti'),
                 x("By its signature and the issuer's published key", 'По её подписи и опубликованному ключу эмитента', 'Pēc tās paraksta un izdevēja (emitenta) publicētās atslēgas'),
               ],
-              [t.history, x('Kept, as you chose', 'Сохранена, как вы выбрали', 'Saglabāta, kā izvēlējāties')],
+              [t.history, x('Kept', 'Сохранена', 'Saglabāta')],
+              [
+                x('Erasing the history', 'Стирание истории', 'Vēstures dzēšana'),
+                x(
+                  'Done from this page, by a separate decision of yours. It cannot be undone',
+                  'Выполняется с этой страницы, отдельным вашим решением. Отменить его нельзя',
+                  'Notiek no šīs lapas ar atsevišķu jūsu lēmumu. To nevar atsaukt',
+                ),
+              ],
               [t.subjects, t.own],
               [t.agentsIn, x('Not possible here', 'Здесь невозможен', 'Šeit nav iespējama')],
               [t.people, t.untouched],
@@ -539,7 +548,7 @@ const buildLife =
           },
         ],
         acts: { reconnect: t.reconnect },
-        extra: shopify ? [quiet(x('What was deleted', 'Что удалено', 'Kas izdzēsts'), 'data-deleted')] : [],
+        extra: shopify ? [plain(x('What was deleted', 'Что удалено', 'Kas izdzēsts'), 'data-deleted')] : [],
       }),
       move: () => ({
         title: mv.title,
@@ -556,6 +565,7 @@ const buildLife =
               [x('Checked before agents return', 'Проверяется до возвращения агентов', 'Pārbauda, pirms aģenti atgriežas'), mv.checked],
               [t.subjects, x('Each stays the same one: no duplicate accounts', 'Каждый остаётся тем же: дублей учётных записей нет', 'Katrs paliek tas pats: kontu dublikātu nav')],
               [mv.old, [{ text: host.domain, code: true }, x('Stops answering agents', 'Перестаёт отвечать агентам', 'Pārstāj atbildēt aģentiem')]],
+              [issuerLabel, [issuer, x("Stay at their address: only the site's address changes", 'Остаются по своему адресу: меняется только адрес сайта', 'Paliek savā adresē: mainās tikai vietnes adrese')]],
             ],
           },
           {
@@ -595,19 +605,20 @@ const buildLife =
               [x('Roles and history', 'Роли и история', 'Lomas un vēsture'), mv.came],
               [t.secret, mv.secret],
               [mv.old, [{ text: host.domain, code: true }, { text: x('No longer answers agents', 'Агентам больше не отвечает', 'Aģentiem vairs neatbild'), tone: 'over' }]],
-              [t.connection, x(`The same one: ${t.v(2)}`, `То же: ${t.v(2)}`, `Tas pats: ${t.v(2)}`)],
+              [issuerLabel, [issuer, x("Stayed at their address: only the site's address changed", 'Остались по своему адресу: изменился только адрес сайта', 'Palika savā adresē: mainījās tikai vietnes adrese')]],
+              [t.connection, x(`Not changed by the move: ${t.v(2)}`, `При переносе не изменилось: ${t.v(2)}`, `Pārceļot nemainījās: ${t.v(2)}`)],
             ],
           },
         ],
-        acts: { check: t.check },
+        acts: { check: x('Open the address check', 'Открыть проверку адреса', 'Atvērt adreses pārbaudi') },
         extra: [off],
       }),
       reconnect: () => ({
         title: x(`Reconnect ${host.site}`, `Повторное подключение: ${host.site}`, `Atkārtota pievienošana: ${host.site}`),
         lead: x(
-          `Reconnecting creates a new version of the connection: ${t.v(3)}. Nothing of ${t.v(2)} returns by itself.`,
-          `Повторное подключение создаёт новую версию: ${t.v(3)}. Из прежней (${t.v(2)}) само ничего не возвращается.`,
-          `Atkārtota pievienošana izveido jaunu versiju: ${t.v(3)}. No iepriekšējās (${t.v(2)}) nekas neatgriežas pats.`,
+          `Reconnecting creates the next version of the connection: ${t.v(3)}. Nothing of ${t.v(2)} returns by itself.`,
+          `Повторное подключение создаёт следующую версию: ${t.v(3)}. Из прежней (${t.v(2)}) само ничего не возвращается.`,
+          `Atkārtota pievienošana izveido nākamo versiju: ${t.v(3)}. No iepriekšējās (${t.v(2)}) nekas neatgriežas pats.`,
         ),
         frame,
         blocks: [
@@ -618,11 +629,11 @@ const buildLife =
               [x('Earlier connection', 'Прежнее подключение', 'Iepriekšējais savienojums'), { text: x(`Ended: ${t.v(2)}`, `Завершено: ${t.v(2)}`, `Beidzies: ${t.v(2)}`), tone: 'over' }],
               [x('Earlier local subjects', 'Прежние местные субъекты', 'Agrākie vietējie subjekti'), x("3 found in the host's own data", '3 найдены в данных самого хоста', '3 atrasti paša resursdatora datos')],
               [
-                x('Created twice', 'Создаётся дважды', 'Izveidots divreiz'),
+                x('One agent, one subject', 'Один агент, один субъект', 'Viens aģents, viens subjekts'),
                 x(
-                  'None: a returning agent gets its earlier subject or a new one, never both',
-                  'Ни один: вернувшийся агент получает прежнего субъекта или нового, но не обоих',
-                  'Neviens: aģents, kas atgriežas, saņem agrāko subjektu vai jaunu, nekad abus',
+                  'One agent never has two open subjects at this site',
+                  'У одного агента на этом сайте никогда нет двух открытых субъектов',
+                  'Vienam aģentam šajā vietnē nekad nav divu atvērtu subjektu',
                 ),
               ],
               [x('Rights', 'Права', 'Tiesības'), x('Every right is asked for again', 'Каждое право запрашивается заново', 'Katra tiesība tiek prasīta no jauna')],
@@ -635,6 +646,7 @@ const buildLife =
               {
                 name: 'subjects',
                 label: x('Earlier local subjects', 'Прежние местные субъекты', 'Agrākie vietējie subjekti'),
+                value: 'reuse',
                 required: true,
                 choices: [
                   [
@@ -650,16 +662,16 @@ const buildLife =
                     'none',
                     x('Start with none', 'Начать без них', 'Sākt bez tiem'),
                     x(
-                      'Every agent registers as a new local subject. The earlier ones stay closed records.',
-                      'Каждый агент регистрируется как новый местный субъект. Прежние остаются закрытыми записями.',
-                      'Katrs aģents reģistrējas kā jauns vietējais subjekts. Agrākie paliek slēgti ieraksti.',
+                      'Agents register again and get new local subjects. The earlier ones stay closed records and are not linked to the new ones.',
+                      'Агенты регистрируются заново и получают новых местных субъектов. Прежние остаются закрытыми записями и с новыми не связываются.',
+                      'Aģenti reģistrējas no jauna un saņem jaunus vietējos subjektus. Agrākie paliek slēgti ieraksti un ar jaunajiem netiek saistīti.',
                     ),
                   ],
                 ],
                 hint: x(
-                  'Only this site decides this. Neither choice is made for you.',
-                  'Это решает только этот сайт. Ни один вариант не выбран за вас.',
-                  'To izlemj tikai šī vietne. Neviena izvēle nav izdarīta jūsu vietā.',
+                  'Only this site decides this. Reuse is preselected, and you can change it.',
+                  'Это решает только этот сайт. Заранее выбрано использование прежних, выбор можно изменить.',
+                  'To izlemj tikai šī vietne. Iepriekš izvēlēta agrāko izmantošana, un izvēli var mainīt.',
                 ),
               },
             ],
@@ -730,13 +742,13 @@ const buildLife =
                 ],
                 [x('When', 'Когда', 'Kad'), d.now],
                 [t.receipts, x('Kept by their holders and verifiable without this shop', 'Остаются у получателей и проверяемы без этого магазина', 'Paliek pie saņēmējiem un ir pārbaudāmas bez šī veikala')],
-                [t.history, x('Kept at your PactLatch instance, as you chose', 'Сохранена на вашем сервере PactLatch, как вы выбрали', 'Saglabāta jūsu PactLatch serverī, kā izvēlējāties')],
+                [t.history, x('Kept at your PactLatch instance', 'Сохранена на вашем сервере PactLatch', 'Saglabāta jūsu PactLatch serverī')],
                 [x('Customers and orders in Shopify', 'Покупатели и заказы в Shopify', 'Klienti un pasūtījumi Shopify'), x('Not touched', 'Не затронуты', 'Nav skarti')],
                 [t.agentsIn, x('Not possible at this shop', 'В этом магазине невозможен', 'Šajā veikalā nav iespējama')],
               ],
             },
           ],
-          extra: [quiet(t.reconnect, 'reconnect')],
+          extra: [again],
         }),
       },
     };
@@ -769,104 +781,108 @@ const buildAgents =
     const back: Link = { text: x('Back to the list', 'К списку агентов', 'Atpakaļ pie saraksta'), href: w.state('list'), kind: 'quiet' };
     const did = x(`Operation: ${pick3(locale, host.object.label)}`, `Операция: ${pick3(locale, host.object.label)}`, `Darbība: ${pick3(locale, host.object.label)}`);
     const forumRole = pick3(locale, HOSTS.WP.agentRole);
+    const wp = host.id === 'WP';
+    // One name and one sentence per profile, from the registry.
+    const L = p.profiles;
+    const three = x(`${L.l2.name}, ${L.l3.name} and ${L.l4.name}`, `${L.l2.name}, ${L.l3.name} и ${L.l4.name}`, `${L.l2.name}, ${L.l3.name} un ${L.l4.name}`);
+    const once = x("Only with the owner's one-time approval", 'Только с разовым разрешением владельца', 'Tikai ar īpašnieka vienreizēju atļauju');
+    // Each event of the story has its own minute. The profiles were added at d.yesterday; the operation takes its moment from the deal.
+    const day = {
+      role: x('28 Dec 2026, 16:30 EET', '28 декабря 2026, 16:30 EET', '2026. gada 28. decembrī, 16:30 EET'),
+      granted: x('28 Dec 2026, 10:15 EET', '28 декабря 2026, 10:15 EET', '2026. gada 28. decembrī, 10:15 EET'),
+      signIn: x('29 Dec 2026, 13:20 EET', '29 декабря 2026, 13:20 EET', '2026. gada 29. decembrī, 13:20 EET'),
+    };
+    const signed = { time: day.signIn, who: local, what: x('Signed in', 'Вход выполнен', 'Pierakstījās') };
+    const acted = { time: moments.offered, who: local, what: did };
     // At the shop the journal is the path from the forum: the same local subject from registration to its first order.
     const journal = woo
       ? [
           {
             time: d.registered,
             who: HOSTS.WP.site,
-            what: x(`Registered as ${local}, forum role ${forumRole}`, `Зарегистрирован как ${local}, роль на форуме «${forumRole}»`, `Reģistrēts kā ${local}, loma forumā «${forumRole}»`),
+            what: x(
+              `Registered as ${local}, forum role ${forumRole}. ${L.l1.name} only: ${t.v(1)}`,
+              `Зарегистрирован как ${local}, роль на форуме «${forumRole}». Только ${L.l1.name}: ${t.v(1)}`,
+              `Reģistrēts kā ${local}, loma forumā «${forumRole}». Tikai ${L.l1.name}: ${t.v(1)}`,
+            ),
           },
           {
             time: d.yesterday,
             who: host.site,
             what: x(
-              `L3 Actions and L4 Verification added. The same local subject, shop role ${role}, no right to order`,
-              `Добавлены L3 Actions и L4 Verification. Тот же местный субъект, роль в магазине «${role}», права на заказ нет`,
-              `Pievienoti L3 Actions un L4 Verification. Tas pats vietējais subjekts, loma veikalā «${role}», tiesību pasūtīt nav`,
+              `${three} added in one step: ${t.v(2)}. The same local subject, shop role ${role}, no right to order`,
+              `${three} добавлены за один шаг: ${t.v(2)}. Тот же местный субъект, роль в магазине «${role}», права на заказ нет`,
+              `${three} pievienoti vienā solī: ${t.v(2)}. Tas pats vietējais subjekts, loma veikalā «${role}», tiesību pasūtīt nav`,
             ),
           },
-          { time: d.earlier, who: t.owner, what: x(`Granted separately: order up to ${limit}`, `Отдельно разрешено: заказ до ${limit}`, `Atsevišķi atļauts: pasūtījums līdz ${limit}`) },
-          { time: d.now, who: local, what: did },
+          { time: day.granted, who: t.owner, what: x(`Granted separately: order up to ${limit}`, `Отдельно разрешено: заказ до ${limit}`, `Atsevišķi atļauts: pasūtījums līdz ${limit}`) },
+          signed,
+          acted,
         ]
-      : [
-          { time: d.registered, who: host.site, what: x(`Registered as ${local}, role ${role}`, `Зарегистрирован как ${local}, роль «${role}»`, `Reģistrēts kā ${local}, loma «${role}»`) },
-          { time: d.yesterday, who: local, what: x('Signed in', 'Вход выполнен', 'Pierakstījās') },
-          { time: d.earlier, who: local, what: did },
-        ];
+      : [{ time: d.registered, who: host.site, what: x(`Registered as ${local}, role ${role}`, `Зарегистрирован как ${local}, роль «${role}»`, `Reģistrēts kā ${local}, loma «${role}»`) }, signed, acted];
 
-    // Which profiles the change of the story touched: L2 added at the forum, L3 and L4 added at its shop, L3 and L4 switched off elsewhere.
-    const rings: Ring[] = host.id === 'WP' ? ['on', 'new', 'none', 'none', 'none'] : woo ? ['on', 'on', 'new', 'new', 'none'] : ['on', 'on', 'off', 'off', 'none'];
+    // One sequence of connection versions: 1 is L1 only, 2 adds L2, L3 and L4 in one step when the shop opened (the forum and its shop show that same event), 3 is a later limit to L2 (the other eight hosts).
+    const version = wp || woo ? 2 : 3;
+    const rings: Ring[] = wp || woo ? ['on', 'new', 'new', 'new', 'none'] : ['on', 'on', 'off', 'off', 'none'];
     const status: Record<Ring, Cell> = {
       on: { text: x('On', 'Включён', 'Ieslēgts'), tone: 'lit' },
       new: { text: x('On, added now', 'Включён, добавлен сейчас', 'Ieslēgts, pievienots tagad'), tone: 'lit' },
       off: { text: x('Switched off now', 'Выключен сейчас', 'Tagad izslēgts'), tone: 'open' },
       none: { text: x('Not chosen', 'Не выбран', 'Nav izvēlēts'), tone: 'open' },
     };
-    const profiles: [Level['id'], string, string][] = [
-      ['l1', 'L1 Identity', x('An agent signs in as itself.', 'Агент входит как он сам.', 'Aģents pierakstās kā pats.')],
-      ['l2', 'L2 Access', x('It reads what its owner allowed.', 'Читает то, что разрешил владелец.', 'Lasa to, ko atļāvis īpašnieks.')],
-      ['l3', 'L3 Actions', x('It acts within exact, approved terms.', 'Действует в точных одобренных условиях.', 'Rīkojas precīzos, apstiprinātos noteikumos.')],
-      ['l4', 'L4 Verification', x('A result is read back and gets a receipt.', 'Результат перечитывается и получает квитанцию.', 'Rezultāts tiek nolasīts un saņem kvīti.')],
-      [
-        'observe',
-        x('Observe: read only', 'Режим наблюдения (observe)', 'Novērošanas režīms (observe)'),
-        x('A dated receipt for an existing object, no write.', 'Датированная квитанция для существующего объекта, без записи.', 'Datēta kvīts esošam objektam, bez ierakstīšanas.'),
-      ],
-    ];
-    const levels: Level[] = profiles.map(([id, name, says], n): Level => {
+    const ids: Level['id'][] = ['l1', 'l2', 'l3', 'l4', 'observe'];
+    const levels: Level[] = ids.map((id, n): Level => {
       const ring = rings[n];
-      return { id, name, says, status: status[ring], ring: ring === 'new' ? 'on' : ring };
+      return { id, name: L[id].name, says: L[id].says, status: status[ring], ring: ring === 'new' ? 'on' : ring };
     });
-    const switched =
-      host.id === 'WP'
+    const added: Rows = [[x('Profiles added', 'Профили добавлены', 'Profili pievienoti'), d.yesterday]];
+    const switched = wp
+      ? {
+          lead: x(
+            `${three} were added in one step for the shop. On the forum ${local} is the same member, with the same role and history.`,
+            `${three} добавлены за один шаг для магазина. На форуме ${local} остаётся тем же участником, с той же ролью и историей.`,
+            `${three} pievienoti vienā solī veikalam. Forumā ${local} ir tas pats dalībnieks ar to pašu lomu un vēsturi.`,
+          ),
+          rows: [
+            ...added,
+            [t.role, x(`${role}, unchanged`, `«${role}», без изменений`, `«${role}», bez izmaiņām`)],
+            [x('On the forum', 'На форуме', 'Forumā'), x('Nothing changed: the new profiles serve the shop', 'Ничего не изменилось: новые профили относятся к магазину', 'Nekas nav mainījies: jaunie profili attiecas uz veikalu')],
+          ] as Rows,
+        }
+      : woo
         ? {
             lead: x(
-              `L2 Access was added at ${host.site}. ${local} is the same local subject, with the same role and history.`,
-              `На сайте ${host.site} добавлен L2 Access. ${local} остаётся тем же местным субъектом, с той же ролью и историей.`,
-              `Vietnē ${host.site} pievienots L2 Access. ${local} ir tas pats vietējais subjekts ar to pašu lomu un vēsturi.`,
+              `${three} were added in one step when the shop opened. ${local} is the same local subject as on the forum, and this change did not allow buying.`,
+              `${three} добавлены за один шаг, когда открылся магазин. ${local} остаётся тем же местным субъектом, что и на форуме, и покупки это изменение не разрешило.`,
+              `${three} pievienoti vienā solī, kad atvērās veikals. ${local} ir tas pats vietējais subjekts, kas forumā, un pirkt šī izmaiņa neatļāva.`,
             ),
             rows: [
-              [t.role, x(`${role}, unchanged`, `«${role}», без изменений`, `«${role}», bez izmaiņām`)],
+              ...added,
+              [x('Role on the forum', 'Роль на форуме', 'Loma forumā'), x(`${forumRole}, unchanged`, `«${forumRole}», без изменений`, `«${forumRole}», bez izmaiņām`)],
+              [x('Role in the shop', 'Роль в магазине', 'Loma veikalā'), role],
+              [x('Right to order', 'Право на заказ', 'Tiesības pasūtīt'), { text: x('Not given by this change', 'Этим изменением не выдано', 'Ar šo izmaiņu nav piešķirtas'), tone: 'open' }],
               [
-                x('Reading through the API', 'Чтение через API', 'Lasīšana caur API'),
-                x("Not allowed by this change: it needs the owner's separate grant", 'Этим изменением не разрешено: нужно отдельное поручение владельца', 'Ar šo izmaiņu nav atļauta: vajag atsevišķu īpašnieka pilnvarojumu'),
+                x('How it was given', 'Как оно выдано', 'Kā tās piešķirtas'),
+                x(
+                  `The owner was asked separately and granted: order up to ${limit}`,
+                  `Владельца спросили отдельно, и он разрешил: заказ до ${limit}`,
+                  `Īpašniekam jautāja atsevišķi, un viņš atļāva: pasūtījums līdz ${limit}`,
+                ),
               ],
             ] as Rows,
           }
-        : woo
-          ? {
-              lead: x(
-                `L3 Actions and L4 Verification were added when the shop opened. ${local} is the same local subject as on the forum, and this change did not allow buying.`,
-                `L3 Actions и L4 Verification добавлены, когда открылся магазин. ${local} остаётся тем же местным субъектом, что и на форуме, и покупки это изменение не разрешило.`,
-                `L3 Actions un L4 Verification pievienoti, kad atvērās veikals. ${local} ir tas pats vietējais subjekts, kas forumā, un pirkt šī izmaiņa neatļāva.`,
-              ),
-              rows: [
-                [x('Role on the forum', 'Роль на форуме', 'Loma forumā'), x(`${forumRole}, unchanged`, `«${forumRole}», без изменений`, `«${forumRole}», bez izmaiņām`)],
-                [x('Role in the shop', 'Роль в магазине', 'Loma veikalā'), role],
-                [x('Right to order', 'Право на заказ', 'Tiesības pasūtīt'), { text: x('Not given by this change', 'Этим изменением не выдано', 'Ar šo izmaiņu nav piešķirtas'), tone: 'open' }],
-                [
-                  x('How it was given', 'Как оно выдано', 'Kā tās piešķirtas'),
-                  x(
-                    `The owner was asked separately and granted: order up to ${limit}`,
-                    `Владельца спросили отдельно, и он разрешил: заказ до ${limit}`,
-                    `Īpašniekam jautāja atsevišķi, un viņš atļāva: pasūtījums līdz ${limit}`,
-                  ),
-                ],
-              ] as Rows,
-            }
-          : {
-              lead: x(
-                `L3 Actions and L4 Verification were switched off: the connection is limited to L2. ${local} is the same local subject, and earlier results stay readable.`,
-                `L3 Actions и L4 Verification выключены: подключение ограничено L2. ${local} остаётся тем же местным субъектом, прежние результаты доступны для чтения.`,
-                `L3 Actions un L4 Verification ir izslēgti: savienojums ierobežots līdz L2. ${local} ir tas pats vietējais subjekts, un agrākie rezultāti paliek lasāmi.`,
-              ),
-              rows: [
-                [t.role, x(`${role}, unchanged`, `«${role}», без изменений`, `«${role}», bez izmaiņām`)],
-                [x('New writes', 'Новые операции записи', 'Jaunas rakstīšanas darbības'), { text: x('Stopped', 'Остановлены', 'Apturētas'), tone: 'over' }],
-                [x('Results and receipts', 'Результаты и квитанции', 'Rezultāti un kvītis'), x('Stay readable', 'Остаются доступными для чтения', 'Paliek lasāmi')],
-              ] as Rows,
-            };
+        : {
+            lead: x(
+              `${L.l3.name} and ${L.l4.name} were switched off: the connection is limited to ${L.l2.name}. ${local} is the same local subject, and earlier results stay readable.`,
+              `${L.l3.name} и ${L.l4.name} выключены: подключение ограничено ${L.l2.name}. ${local} остаётся тем же местным субъектом, прежние результаты доступны для чтения.`,
+              `${L.l3.name} un ${L.l4.name} ir izslēgti: savienojums ierobežots līdz ${L.l2.name}. ${local} ir tas pats vietējais subjekts, un agrākie rezultāti paliek lasāmi.`,
+            ),
+            rows: [
+              [t.role, x(`${role}, unchanged`, `«${role}», без изменений`, `«${role}», bez izmaiņām`)],
+              [x('New writes', 'Новые операции записи', 'Jaunas rakstīšanas darbības'), { text: x('Stopped', 'Остановлены', 'Apturētas'), tone: 'over' }],
+              [x('Results and receipts', 'Результаты и квитанции', 'Rezultāti un kvītis'), x('Stay readable', 'Остаются доступными для чтения', 'Paliek lasāmi')],
+            ] as Rows,
+          };
 
     const states: Record<string, () => AppSpec> = {
       list: () => ({
@@ -883,7 +899,7 @@ const buildAgents =
             caption: x('3 local subjects marked as agents', '3 местных субъекта с отметкой «агент»', '3 vietējie subjekti ar atzīmi «aģents»'),
             head: [t.local, t.role, t.state, t.last],
             rows: [
-              { cells: [{ text: local, href: w.to('open'), note: agent.name }, role, { text: t.active, tone: 'lit' }, d.earlier] },
+              { cells: [{ text: local, href: w.to('open'), note: agent.name }, role, { text: t.active, tone: 'lit' }, moments.offered] },
               { cells: [{ text: `${stem}-57`, note: 'Mistral' }, role, { text: t.active, tone: 'lit' }, d.yesterday] },
               { cells: [{ text: `${stem}-61`, note: 'Juniper' }, role, { text: x('Paused by its owner', 'Приостановлен владельцем', 'Īpašnieka apturēts'), tone: 'open' }, d.registered] },
             ],
@@ -893,9 +909,9 @@ const buildAgents =
       member: () => ({
         title: x(`Agent ${local}`, `Агент ${local}`, `Aģents ${local}`),
         lead: x(
-          `${local} is the only name ${host.site} has for this agent. It is a separate local subject, and no person signs in as it.`,
-          `${local} — единственное имя этого агента на сайте ${host.site}. Это отдельный местный субъект, и ни один человек под ним не входит.`,
-          `${local} ir vienīgais vārds, ar ko vietne ${host.site} pazīst šo aģentu. Tas ir atsevišķs vietējais subjekts, un neviens cilvēks ar to nepierakstās.`,
+          `${local} is the only identifier of this agent at ${host.site}. It is a separate local subject, and no person signs in as it.`,
+          `${local} — единственный идентификатор этого агента на сайте ${host.site}. Это отдельный местный субъект, и ни один человек под ним не входит.`,
+          `${local} ir vienīgais šī aģenta identifikators vietnē ${host.site}. Tas ir atsevišķs vietējais subjekts, un neviens cilvēks ar to nepierakstās.`,
         ),
         frame,
         blocks: [
@@ -907,7 +923,7 @@ const buildAgents =
               [x('Mark', 'Отметка', 'Atzīme'), x('Agent', 'Агент', 'Aģents')],
               [t.role, role],
               [t.publisher, { text: agent.publisher, code: true }],
-              [x('Agent and version', 'Агент и версия', 'Aģents un versija'), `${agent.name} ${agent.version}`],
+              [x('Name and version, as the publisher states', 'Название и версия по данным издателя', 'Nosaukums un versija pēc izdevēja ziņām'), `${agent.name} ${agent.version}`],
               [x('Registered here', 'Зарегистрирован здесь', 'Reģistrēts šeit'), d.registered],
               [t.state, { text: t.active, tone: 'lit' }],
             ],
@@ -928,7 +944,7 @@ const buildAgents =
             items: [
               { name: t.signIn, said: t.yes },
               { name: base, said: woo ? x(`Yes, up to ${limit} by the owner's grant`, `Да, до ${limit} по поручению владельца`, `Jā, līdz ${limit} pēc īpašnieka pilnvarojuma`) : t.yes },
-              { name: more, said: t.no, refused: true },
+              wp ? { name: more, said: once } : { name: more, said: t.no, refused: true },
             ],
           },
           {
@@ -1057,11 +1073,11 @@ const buildAgents =
         extra: [back],
       }),
       'role-changed': () => ({
-        title: x(`Role of ${local} changed`, `Роль ${local} изменена`, `${local} loma ir mainīta`),
+        title: x(`The role ${role} gained a right`, `Роль «${role}» получила право`, `Loma «${role}» ieguva tiesību`),
         lead: x(
-          `The role ${role} now carries one more right at this site. What ${local} can do did not grow: the owner did not allow that right.`,
-          `Роль «${role}» на этом сайте получила ещё одно право. Возможности ${local} не выросли: владелец этого права не давал.`,
-          `Loma «${role}» šajā vietnē ieguvusi vēl vienu tiesību. ${local} iespējas nav augušas: īpašnieks šo tiesību nav atļāvis.`,
+          `The role ${role} gained one more right at this site. Nothing was widened for ${local}: the owner's limit still holds.`,
+          `Роль «${role}» на этом сайте получила ещё одно право. Для ${local} ничего не расширено: действует ограничение владельца.`,
+          `Loma «${role}» šajā vietnē ieguva vēl vienu tiesību. Aģentam ${local} nekas nav paplašināts: spēkā ir īpašnieka ierobežojums.`,
         ),
         frame,
         blocks: [
@@ -1072,7 +1088,7 @@ const buildAgents =
             rows: [
               { cells: [t.signIn, t.yes, t.yes, { text: t.yes, tone: 'lit' }] },
               { cells: [base, woo ? upTo : t.yes, t.yes, { text: woo ? upTo : t.yes, tone: 'lit' }] },
-              { cells: [more, t.no, x('Yes, added now', 'Да, добавлено сейчас', 'Jā, pievienots tagad'), { text: t.no, tone: 'over' }] },
+              { cells: [more, wp ? once : t.no, x('Yes, added', 'Да, добавлено', 'Jā, pievienots'), { text: wp ? once : t.no, tone: wp ? 'open' : 'over' }] },
             ],
           },
           {
@@ -1080,12 +1096,15 @@ const buildAgents =
             rows: [
               [
                 x('Difference', 'Расхождение', 'Atšķirība'),
-                { text: x('The site allows more than the owner did', 'Сайт разрешает больше, чем владелец', 'Vietne atļauj vairāk nekā īpašnieks'), tone: 'alert', note: 'site_broader' },
+                { text: x('The site allows more than the owner did', 'Сайт разрешает больше, чем владелец', 'Vietne atļauj vairāk nekā īpašnieks'), tone: 'open', note: 'site_broader' },
               ],
               [x('Right added to the role', 'Право, добавленное роли', 'Lomai pievienotā tiesība'), more],
-              [x('Changed', 'Изменено', 'Mainīts'), d.yesterday],
+              [x('Changed', 'Изменено', 'Mainīts'), day.role],
               [x('Changed by', 'Кто изменил', 'Kas mainīja'), admin],
-              [x('Widened automatically', 'Расширено автоматически', 'Paplašināts automātiski'), x('Nothing', 'Ничего', 'Nekas')],
+              [
+                x('For the agent', 'Для агента', 'Aģentam'),
+                x("Nothing was widened: the owner's limit still holds", 'Ничего не расширено: действует ограничение владельца', 'Nekas nav paplašināts: spēkā ir īpašnieka ierobežojums'),
+              ],
               [
                 x('To use the new right', 'Чтобы право заработало', 'Lai tiesība darbotos'),
                 x('The owner is asked separately and decides', 'Владельца спрашивают отдельно, и решает он', 'Īpašniekam jautā atsevišķi, un lemj viņš'),
@@ -1115,7 +1134,14 @@ const buildAgents =
               [x('Registered here', 'Зарегистрирован здесь', 'Reģistrēts šeit'), d.registered],
               ...switched.rows,
               [t.history, x('Continues: nothing starts again', 'Продолжается: ничего не начинается заново', 'Turpinās: nekas nesākas no jauna')],
-              [t.connection, x(`The profiles changed, the subject did not: ${t.v(2)}`, `Изменились профили, но не субъект: ${t.v(2)}`, `Mainījās profili, nevis subjekts: ${t.v(2)}`)],
+              [
+                t.connection,
+                x(
+                  `The profiles changed, the subject did not: ${t.v(version)}. Before: ${t.v(version - 1)}`,
+                  `Изменились профили, но не субъект: ${t.v(version)}. Раньше: ${t.v(version - 1)}`,
+                  `Mainījās profili, nevis subjekts: ${t.v(version)}. Iepriekš: ${t.v(version - 1)}`,
+                ),
+              ],
               [
                 x('New rights', 'Новые права', 'Jaunas tiesības'),
                 x('None from this change. Each is asked from the owner separately', 'Это изменение их не даёт. Каждое запрашивается у владельца отдельно', 'Šī izmaiņa tās nedod. Katra īpašniekam tiek prasīta atsevišķi'),
@@ -1139,7 +1165,7 @@ const buildAgents =
           `Vietnē ${host.site} darbojas ${host.platform} ${host.newer}. Šajā versijā PactLatch neviens nav palaidis, tāpēc par to nekas netiek solīts.`,
         ),
         frame,
-        blocks: [...p.unverified(host), p.matrix(host), { kind: 'text', text: p.labels.expiry }],
+        blocks: [...p.unverified(host), p.matrix(host, true), { kind: 'text', text: p.labels.expiry }],
         extra: [back],
       }),
       'removed-data': () => ({

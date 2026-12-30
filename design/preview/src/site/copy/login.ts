@@ -4,7 +4,7 @@ import { HOST_IDS } from '../../app/copy/hosts';
 import { proof } from '../../app/copy/proof';
 import type { Locale } from '../../system/shared/fixture';
 import { to } from '../routes';
-import { facts, say3, type Block, type Build, type Link, type PageSpec, type Section } from '../spec';
+import { facts, say3, type Block, type Build, type Cell, type Link, type PageSpec, type Section } from '../spec';
 
 type Say = ReturnType<typeof say3>;
 type Item = Extract<Block, { kind: 'levels' }>['items'][number];
@@ -13,43 +13,34 @@ const SCREEN = 'D16-AGENT-LOGIN';
 const LEVELS: LevelId[] = ['l1', 'l2', 'l3', 'l4', 'observe'];
 
 // The seal of the five rings. A page says which of them it is about: a ring that is on is lit, every other one is waited for.
-const seal = (x: Say, each: (id: LevelId) => [Item['ring'], string]): Block => {
-  const says: Record<LevelId, [string, string]> = {
-    l1: ['L1 Identity', x('An agent signs in as itself.', 'Агент входит как отдельный участник.', 'Aģents pierakstās kā atsevišķs dalībnieks.')],
-    l2: ['L2 Access', x('It acts for a person or a role.', 'Действует от имени человека или роли.', 'Rīkojas cilvēka vai lomas vārdā.')],
-    l3: ['L3 Actions', x('It does what a person approved.', 'Делает то, что одобрил человек.', 'Dara to, ko cilvēks apstiprinājis.')],
-    l4: ['L4 Verification', x('The result is proven and delivered.', 'Результат доказан и доставлен.', 'Rezultāts ir pierādīts un piegādāts.')],
-    observe: [x('Observe: read only', 'Режим наблюдения (observe)', 'Novērošanas režīms (observe)'), x('It checks an operation that already exists.', 'Проверяет уже существующую операцию.', 'Pārbauda jau esošu darbību.')],
-  };
-  return {
-    kind: 'levels',
-    label: x('Profiles', 'Профили', 'Profili'),
-    items: LEVELS.map((id): Item => {
-      const [ring, text] = each(id);
-      return { id, name: says[id][0], says: says[id][1], status: { text, tone: ring === 'on' ? 'lit' : 'open' }, ring };
-    }),
-  };
-};
+const seal = (x: Say, profiles: Record<LevelId, { name: string; says: string }>, each: (id: LevelId) => [Item['ring'], string]): Block => ({
+  kind: 'levels',
+  label: x('Profiles', 'Профили', 'Profili'),
+  items: LEVELS.map((id): Item => {
+    const [ring, text] = each(id);
+    return { id, ...profiles[id], status: { text, tone: ring === 'on' ? 'lit' : 'open' }, ring };
+  }),
+});
 
 // The five states are one topic: each page ends with the way to the other four.
 const others = (x: Say, locale: Locale, current: string): Section => {
-  const all: [string, string][] = [
-    ['choose', x('Which profile', 'Какой профиль', 'Kurš profils')],
-    ['packages', x('Which package', 'Какой пакет', 'Kura pakotne')],
-    ['models', x('Account models', 'Модели аккаунта', 'Konta modeļi')],
-    ['l1-alone', x('L1 alone', 'Только L1', 'Tikai L1')],
-    ['unknown-rest', x('No plugin fits', 'Плагина нет', 'Spraudņa nav')],
+  const all: [string, string, string][] = [
+    ['choose', x('Which profile', 'Какой профиль', 'Kurš profils'), x('Five profiles', 'Пять профилей', 'Pieci profili')],
+    ['packages', x('Which package', 'Какой пакет', 'Kura pakotne'), x('Four packages', 'Четыре пакета', 'Četras pakotnes')],
+    ['models', x('Which account', 'Какой аккаунт', 'Kurš konts'), x('Three models', 'Три модели', 'Trīs modeļi')],
+    ['l1-alone', x('Is L1 enough', 'Хватит ли L1', 'Vai pietiek ar L1'), x('L1 alone', 'Только L1', 'Tikai L1')],
+    ['unknown-rest', x('No plugin fits', 'Плагина нет', 'Spraudņa nav'), x('Generator or observe', 'Генератор или observe', 'Ģenerators vai observe')],
   ];
-  return {
-    id: 'more',
+  return facts('more', {
     title: x('Other questions', 'Другие вопросы', 'Citi jautājumi'),
-    blocks: [{ kind: 'acts', links: all.filter(([id]) => id !== current).map(([id, text]): Link => ({ text, href: to(locale, `${SCREEN}/${id}`) })) }],
-  };
+    rows: all.filter(([id]) => id !== current).map(([id, name, text]): [string, Cell] => [name, { text, href: to(locale, `${SCREEN}/${id}`) }]),
+  });
 };
 
 export const login: Build = (state, locale) => {
   const x = say3(locale);
   const p = proof(locale);
+  const notNeeded = x('Not needed', 'Не нужно', 'Nav vajadzīgs');
   const start: Link = { text: x('Start the setup', 'Начать настройку', 'Sākt iestatīšanu'), href: to(locale, 'D16-WIZARD/goal') };
   const sandbox: Link = { text: x('Try the sandbox', 'Открыть песочницу', 'Izmēģināt smilškasti'), href: to(locale, 'D16-SANDBOX/owner-side'), kind: 'quiet' };
   const compat = (kind?: Link['kind']): Link => ({ text: x('Compatibility', 'Совместимость', 'Saderība'), href: to(locale, 'D03-COMPATIBILITY/matrix'), kind });
@@ -58,10 +49,10 @@ export const login: Build = (state, locale) => {
 
   const pages: Record<string, () => PageSpec> = {
     choose: () => ({
-      title: x('Add agent sign-in to your site', 'Вход агентов на вашем сайте', 'Aģentu pierakstīšanās jūsu vietnē'),
+      title: x('Let agents sign in to your site', 'Вход агентов на вашем сайте', 'Aģentu pierakstīšanās jūsu vietnē'),
       lead: x('Start with L1: an agent registers and signs in as itself.', 'Начните с L1: агент регистрируется и входит как отдельный участник.', 'Sāciet ar L1: aģents reģistrējas un pierakstās kā atsevišķs dalībnieks.'),
       acts: [start, sandbox, { text: x('Change profiles', 'Сменить профили', 'Mainīt profilus'), href: to(locale, 'D16-PROFILES/current') }],
-      figure: seal(x, (id) => (id === 'l1' ? ['on', x('Start here', 'Начните здесь', 'Sāciet šeit')] : ['none', x('Add later', 'Добавите позже', 'Pievienosiet vēlāk')])),
+      figure: seal(x, p.profiles, (id) => (id === 'l1' ? ['on', x('Start here', 'Начните здесь', 'Sāciet šeit')] : ['none', x('Add later', 'Добавите позже', 'Pievienosiet vēlāk')])),
       sections: [
         facts('profiles', {
           title: x('Each alone: first success', 'Каждый отдельно: первый успех', 'Katrs atsevišķi: pirmais panākums'),
@@ -81,7 +72,7 @@ export const login: Build = (state, locale) => {
       title: x('Four ways to install it', 'Четыре способа установки', 'Četri instalēšanas veidi'),
       lead: x('A CMS plugin, an SDK, a sidecar or plain REST.', 'Плагин для CMS, SDK, sidecar или обычный REST.', 'CMS spraudnis, SDK, sidecar vai parasts REST.'),
       acts: [start, all('quiet')],
-      figure: seal(x, (id) => (id === 'l1' ? ['on', x('In every package', 'В каждом пакете', 'Katrā pakotnē')] : ['asked', x('Separate dependency', 'Отдельная зависимость', 'Atsevišķa atkarība')])),
+      figure: seal(x, p.profiles, (id) => (id === 'l1' ? ['on', x('In every package', 'В каждом пакете', 'Katrā pakotnē')] : ['asked', x('Separate dependency', 'Отдельная зависимость', 'Atsevišķa atkarība')])),
       sections: [
         facts('packages', {
           title: x('Each package needs', 'Что нужно пакету', 'Kas vajadzīgs pakotnei'),
@@ -109,7 +100,7 @@ export const login: Build = (state, locale) => {
       title: x('Three account models', 'Три модели учётной записи', 'Trīs konta modeļi'),
       lead: x('Your site decides how an agent appears among its accounts.', 'Сайт сам решает, как агент выглядит среди его учётных записей.', 'Vietne pati izlemj, kā aģents izskatās starp tās kontiem.'),
       acts: [start, compat('quiet')],
-      figure: seal(x, (id) =>
+      figure: seal(x, p.profiles, (id) =>
         id === 'l1'
           ? ['on', p.labels.models.member]
           : id === 'l2'
@@ -141,7 +132,7 @@ export const login: Build = (state, locale) => {
       title: x('L1 works on its own', 'L1 работает сам по себе', 'L1 darbojas viens pats'),
       lead: x('No PactLatch cloud, no orders, no payment queue, no L3 or L4.', 'Без облака PactLatch, заказов, очереди платежей и без L3 или L4.', 'Bez PactLatch mākoņa, pasūtījumiem, maksājumu rindas un bez L3 vai L4.'),
       acts: [start, { text: x('See it on WordPress', 'Пример на WordPress', 'Piemērs ar WordPress'), href: to(locale, 'D07-WP-SETUP/installed'), kind: 'quiet' }, { text: x('Quickstart', 'Быстрый старт', 'Ātrais sākums'), href: to(locale, 'D03-QUICKSTART/routes') }],
-      figure: seal(x, (id) => (id === 'l1' ? ['on', x('Enough alone', 'Достаточно одного', 'Pietiek ar to vienu')] : ['none', x('Not needed', 'Не нужен', 'Nav vajadzīgs')])),
+      figure: seal(x, p.profiles, (id) => (id === 'l1' ? ['on', x('Enough alone', 'Достаточно одного', 'Pietiek ar to vienu')] : ['none', x('Not needed', 'Не нужен', 'Nav vajadzīgs')])),
       sections: [
         facts('needs', {
           title: x('L1 needs', 'Для L1 нужно', 'L1 vajag'),
@@ -151,11 +142,14 @@ export const login: Build = (state, locale) => {
             [x('Local mapping', 'Локальное сопоставление', 'Lokāls kartējums'), x('One agent, one member', 'Один агент, один участник', 'Viens aģents, viens dalībnieks')],
           ],
         }),
-        {
-          id: 'without',
+        facts('without', {
           title: x('It works without', 'Работает без', 'Darbojas bez'),
-          blocks: [{ kind: 'text', text: x('The PactLatch cloud, orders, a payment queue, L3 and L4.', 'Облака PactLatch, заказов, очереди платежей, L3 и L4.', 'PactLatch mākoņa, pasūtījumiem, maksājumu rindas, L3 un L4.') }],
-        },
+          rows: [
+            [x('PactLatch cloud', 'Облако PactLatch', 'PactLatch mākonis'), notNeeded],
+            [x('Orders and payments', 'Заказы и платежи', 'Pasūtījumi un maksājumi'), notNeeded],
+            [x('L3 and L4', 'L3 и L4', 'L3 un L4'), notNeeded],
+          ],
+        }),
         others(x, locale, 'l1-alone'),
       ],
     }),
@@ -164,7 +158,7 @@ export const login: Build = (state, locale) => {
       title: x('No plugin for your system', 'Для вашей системы нет плагина', 'Jūsu sistēmai nav spraudņa'),
       lead: x('Connect a REST service with the generator, or only read.', 'Подключите REST-сервис через генератор или только читайте.', 'Pievienojiet REST pakalpojumu ar ģeneratoru vai tikai lasiet.'),
       acts: [start, compat('quiet'), all()],
-      figure: seal(x, (id) => (id === 'observe' ? ['on', x('Read only, no write', 'Только чтение, без записи', 'Tikai lasīšana, bez rakstīšanas')] : ['none', x('Not chosen', 'Не выбран', 'Nav izvēlēts')])),
+      figure: seal(x, p.profiles, (id) => (id === 'observe' ? ['on', x('Read only, no write', 'Только чтение, без записи', 'Tikai lasīšana, bez rakstīšanas')] : ['none', x('Not chosen', 'Не выбран', 'Nav izvēlēts')])),
       sections: [
         {
           id: 'ready',

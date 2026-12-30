@@ -11,12 +11,15 @@ export interface Frame {
   env?: 'test' | 'live';
   // The organization named in the frame; without one the frame says the cabinet is personal.
   org?: string;
+  // Console only: the screen has no sections of the cabinet beside it.
+  bare?: boolean;
   // One message of the frame itself: writes paused, support present, the session about to end.
   banner?: Block;
   // A list of the frame drawn open.
   open?: 'org' | 'nav';
   // Gate only: the service the person came from and will return to.
-  party?: { name: string; domain: string; status: Cell };
+  // next: the person has not been there yet and is about to leave for it.
+  party?: { name: string; domain: string; status: Cell; next?: boolean };
   // Gate only: the owner is signed in on this page, so the frame names them.
   signed?: boolean;
   // Host only: the name of the site whose page this is.

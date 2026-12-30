@@ -134,7 +134,7 @@ const items = Object.keys(NAV) as NavId[];
 </header>
 {
   kind === 'console' ? (
-    <div class="container console">
+    <div class={`container console${frame.bare ? ' console--bare' : ''}`}>
       <aside class="console__side">
         <nav class="console__nav" aria-label={c.nav}>
           <details class="pick console__menu" open={frame.open === 'nav'}>
@@ -187,7 +187,7 @@ const items = Object.keys(NAV) as NavId[];
       }
       {frame.party && (
         <p class="gate__party">
-          {c.returns} <b>{frame.party.name}</b>
+          {frame.party.next ? c.goes : c.returns} <b>{frame.party.name}</b>
           <span class="code">{frame.party.domain}</span>
           <Cell value={frame.party.status} />
         </p>

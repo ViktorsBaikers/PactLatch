@@ -329,6 +329,7 @@ const receipt: AppBuild = (state, locale, w) => {
   const name = x('Receipt', 'Квитанция', 'Kvīts');
   const hidden: Cell = { text: x('Withheld', 'Скрыто', 'Slēpts'), withheld: true };
   const by = x('Decided by', 'Решение принял', 'Lēmumu pieņēma');
+  const shown = x('Shown to', 'Кому показано', 'Kam rādīts');
   const acked: Rows = [[x(`Acknowledged by ${s.shop}`, `Подтвердил ${s.shop}`, `Apstiprināja ${s.shop}`), d.at.acked]];
   const one = (lead: Block, embed: Embed): AppSpec => ({ title, frame: s.frame, blocks: [lead, embed] });
   const states: Record<string, () => AppSpec> = {
@@ -336,7 +337,10 @@ const receipt: AppBuild = (state, locale, w) => {
       one(page, {
         kind: 'embed',
         title: name,
-        rows: [[d.axes.signature, mark(d.signature.signed)]],
+        rows: [
+          [shown, x('The owner of the agent, signed in to PactLatch', 'Владельцу агента, вошедшему в PactLatch', 'Aģenta īpašniekam, kurš pierakstījies PactLatch')],
+          [d.axes.signature, mark(d.signature.signed)],
+        ],
         parts: [
           {
             title: d.axes.action,
@@ -372,8 +376,8 @@ const receipt: AppBuild = (state, locale, w) => {
           kind: 'embed',
           title: name,
           rows: [
+            [shown, x(`Staff of ${s.shop}`, `Сотрудникам ${s.shop}`, `${s.shop} darbiniekiem`)],
             [d.axes.signature, mark(d.signature.masked)],
-            [x('Shown to', 'Кому показано', 'Kam rādīts'), x(`Staff of ${s.shop}`, `Сотрудникам ${s.shop}`, `${s.shop} darbiniekiem`)],
           ],
           parts: [
             {
@@ -381,7 +385,8 @@ const receipt: AppBuild = (state, locale, w) => {
               status: mark(d.action.committed),
               rows: [
                 [l.operation, s.at],
-                [l.total, hidden],
+                [l.item, s.item],
+                [l.total, s.total],
                 [by, hidden],
                 [l.decided, d.at.decided],
               ],
@@ -399,9 +404,9 @@ const receipt: AppBuild = (state, locale, w) => {
           ],
           buttons: [{ text: s.openIn, href: w.to('open'), quiet: true }],
           note: x(
-            'Staff see that the order holds and when. Who decided, the amount and the buyer stay withheld.',
-            'Сотрудники видят, что заказ состоялся и когда. Кто решил, сумма и покупатель скрыты.',
-            'Darbinieki redz, ka pasūtījums ir spēkā un kad. Kas izlēma, summa un pircējs paliek slēpti.',
+            'Staff see the order, its total and when it was confirmed. Who decided and the details of the buyer stay withheld.',
+            'Сотрудники видят заказ, его сумму и время подтверждения. Кто решил и данные покупателя скрыты.',
+            'Darbinieki redz pasūtījumu, tā summu un apstiprināšanas laiku. Kas izlēma un pircēja dati paliek slēpti.',
           ),
         },
       ),
@@ -532,7 +537,7 @@ const member: AppBuild = (state, locale, w) => {
             [x('Known here as', 'Здесь известен как', 'Šeit zināms kā'), name],
             [x(`Role given by ${site}`, `Роль от ${site}`, `${site} piešķirtā loma`), role],
             [x('Rights you granted', 'Права, которые вы дали', 'Jūsu piešķirtās tiesības'), x('Read, write drafts', 'Чтение, черновики', 'Lasīt, rakstīt melnrakstus')],
-            [x('Asked and not granted', 'Запрошено, но не дано', 'Prasīts, bet nav piešķirts'), x('Publish', 'Публикация', 'Publicēšana')],
+            [x('Publish', 'Публикация', 'Publicēšana'), x('Only with your one-time approval', 'Только с вашим разовым разрешением', 'Tikai ar jūsu vienreizēju atļauju')],
             [l.last, draft],
             [x('To pause or revoke', 'Приостановить или отозвать', 'Apturēt vai atsaukt'), x('In PactLatch. It applies here and leaves your other connections as they are', 'В PactLatch. Это действует здесь и не трогает другие ваши подключения', 'PactLatch. Tas attiecas uz šo vietni un neskar citus jūsu savienojumus')],
             [x(`${site} never receives`, `${site} никогда не получает`, `${site} nekad nesaņem`), never],

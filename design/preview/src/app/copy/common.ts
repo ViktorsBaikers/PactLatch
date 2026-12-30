@@ -44,7 +44,7 @@ export const frame = (locale: Locale) => {
       quotas: x('Quotas', 'Квоты', 'Kvotas'),
       notify: x('Notifications', 'Уведомления', 'Paziņojumi'),
       queue: x('Queue', 'Очередь', 'Rinda'),
-      revocations: x('Revocations', 'Отзывы доступа', 'Atsaukumi'),
+      revocations: x('Revocations', 'Отзыв доступа', 'Atsaukumi'),
       disputes: x('Disputes', 'Споры', 'Strīdi'),
       monitor: x('Monitoring', 'Мониторинг', 'Uzraudzība'),
       controls: x('Write controls', 'Управление записью', 'Rakstīšanas vadība'),

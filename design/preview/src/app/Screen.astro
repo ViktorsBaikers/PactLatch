@@ -15,9 +15,10 @@ interface Props {
 const { screen, state, locale } = Astro.props;
 const { entry, spec, links } = draw(screen, state, locale);
 const kind = spec.surface ?? entry.frame;
-const section = kind === 'console' && entry.nav ? { text: words(locale).items[entry.nav], href: at(locale, SECTIONS[entry.nav]) } : undefined;
+const nav = spec.nav ?? entry.nav;
+const section = kind === 'console' && nav ? { text: words(locale).items[nav], href: at(locale, SECTIONS[nav]) } : undefined;
 ---
 
-<Frame kind={kind} locale={locale} pair={`${screen}/${state}`} nav={entry.nav} frame={spec.frame} channel={entry.channel}>
+<Frame kind={kind} locale={locale} pair={`${screen}/${state}`} nav={nav} frame={spec.frame} channel={entry.channel}>
   <View spec={spec} links={links} locale={locale} section={section} />
 </Frame>

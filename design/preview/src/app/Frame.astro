@@ -46,10 +46,12 @@ interface Item {
   sub?: Item[];
 }
 const flat = (map: Record<string, string>): Item[] => Object.entries(map).map(([id, to]) => ({ text: c.items[id as NavId], href: at(locale, to), current: id === nav }));
+// An installation its owner runs has no organizations of a cloud, no abuse desk and no cloud support.
+const SELF_NAV = { environment: PLATFORM_NAV.environment, cost: PLATFORM_NAV.cost };
 const groups = Object.keys(ORG_NAV) as (keyof typeof ORG_NAV)[];
 const group = groups.find((each) => nav && nav in ORG_NAV[each]);
 const onPlatform = Boolean(frame.platform || (nav && nav in PLATFORM_NAV));
-const items: Item[] = group ? groups.map((each) => ({ text: c.groups[each], href: at(locale, Object.values(ORG_NAV[each])[0]), sub: each === group ? flat(ORG_NAV[each]) : undefined })) : flat(onPlatform ? PLATFORM_NAV : NAV);
+const items: Item[] = group ? groups.map((each) => ({ text: c.groups[each], href: at(locale, Object.values(ORG_NAV[each])[0]), sub: each === group ? flat(ORG_NAV[each]) : undefined })) : flat(onPlatform ? (frame.platform === 'self' ? SELF_NAV : PLATFORM_NAV) : NAV);
 const navLabel = group ? c.orgNav : onPlatform ? c.platformNav : c.nav;
 ---
 

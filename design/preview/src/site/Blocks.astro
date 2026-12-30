@@ -60,12 +60,14 @@ const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
                 </th>
                 <td role="cell" data-label={b.head[1]}>
                   {row.value}
-                  <span class="meter__bar" aria-hidden="true" data-none={row.share === undefined ? '' : undefined} data-full={(row.share ?? 0) >= 1 ? '' : undefined} style={`--share:${Math.min(row.share ?? 0, 1)}`}>
-                    <span class="meter__fill" />
-                    {row.ticks?.map((at) => (
-                      <span class="meter__tick" style={`--at:${at}`} />
-                    ))}
-                  </span>
+                  {row.share !== undefined && (
+                    <span class="meter__bar" aria-hidden="true" data-full={row.share >= 1 ? '' : undefined} style={`--share:${Math.min(row.share, 1)}`}>
+                      <span class="meter__fill" />
+                      {row.ticks?.map((at) => (
+                        <span class="meter__tick" style={`--at:${at}`} />
+                      ))}
+                    </span>
+                  )}
                 </td>
                 <td role="cell" data-label={b.head[2]}>
                   {row.limit}

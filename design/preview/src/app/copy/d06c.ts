@@ -8,6 +8,9 @@ import { TRACE, when } from './common';
 import { CLOUD_ORGS, IDS, OPS_IDS, ORG, STAFF, ops } from './ops';
 
 type Org = (typeof CLOUD_ORGS)[number];
+// The states an organization is drawn in: the ones of the fixture, and restricted, which follows an abuse report.
+type OrgState = Org['state'] | 'restricted';
+type Mark = Exclude<Cell, string>;
 type Facts = [string, Cell | Cell[]][];
 const [, , MARLOW, BRINDLE, SALTMARSH, NORTHGATE] = CLOUD_ORGS;
 // Commands used in December and the monthly quota of each organization: demonstration numbers.
@@ -23,20 +26,44 @@ const USE: Record<Org['slug'], [used: number, limit: number]> = {
 const STORED: [number, number] = [2.7, 5];
 const PEAK: [number, number] = [9, 20];
 // Earlier cases of the same person and earlier abuse reports, for the two lists.
-const CASES = { waiting: 'CASE-2011', closed: 'CASE-1987' };
+const CASES = { resolved: 'CASE-2011', closed: 'CASE-1987' };
 const REPORTS = { domain: 'ABR-0308', name: 'ABR-0305', link: 'ABR-0302' };
 const MAIL = `mara.lind@${ORG.domain}`;
 const MASKED = { url: OPS_IDS.recipientBad.replace(/[^/]+$/, '••••'), mail: `m•••@${ORG.domain}` };
+// The minutes of the present day, 29 Dec 2026, that belong to this story alone. The present moment is 14:10 EET.
+const HM = {
+  abuse: '11:10',
+  took: '11:45',
+  packetSeen: '11:50',
+  packetSeenAgain: '12:00',
+  explained: '12:05',
+  granted: '13:00',
+  grantSaid: '13:02',
+  queueSeen: '13:10',
+  operationSeen: '13:25',
+  unmaskRefused: '13:32',
+  asked: '13:40',
+  refused: '14:02',
+  resolved: '14:05',
+  closed: '14:08',
+  now: '14:10',
+};
 
 const words = (locale: Locale) => {
   const x = say3(locale);
+  const day = (time: string) => x(`29 Dec 2026, ${time} EET`, `29 декабря 2026, ${time} EET`, `2026. gada 29. decembrī, ${time} EET`);
   return {
+    day,
+    since: (time: string) => x(`since ${time} EET`, `с ${time} EET`, `kopš ${time} EET`),
+    // «līdz» takes the dative in Latvian, and the dates of the fixture stand in the locative.
+    till: (date: string) => x(`until ${date}`, `до ${date}`, `līdz ${date.replace(/(janvār|decembr)ī/, '$1im')}`),
     state: x('State', 'Состояние', 'Stāvoklis'),
     reasonLabel: x('Reason', 'Причина', 'Iemesls'),
     number: x('Number', 'Номер', 'Numurs'),
     ends: x('Access ends', 'Доступ заканчивается', 'Piekļuve beidzas'),
     owner: x('Owner of the case', 'Ответственный', 'Atbildīgais'),
     due: x('Next reply due', 'Срок следующего ответа', 'Nākamās atbildes termiņš'),
+    nextReply: x('Next reply', 'Следующий ответ', 'Nākamā atbilde'),
     region: x('Storage region', 'Регион хранения', 'Glabāšanas reģions'),
     grantedBy: x('Granted by', 'Кто выдал', 'Piešķīra'),
     never: x('Never', 'Никогда', 'Nekad'),
@@ -51,42 +78,47 @@ const words = (locale: Locale) => {
     live: x('The Live environment', 'Рабочая среда', 'Darba vide'),
     notGranted: x('Not in this grant', 'Не входит в этот доступ', 'Nav šajā piekļuvē'),
     reason: x('A receipt was not delivered to our ERP', 'Квитанция не доставлена в нашу ERP', 'Kvīts netika piegādāta mūsu ERP'),
-    forCase: x(
-      `Case ${OPS_IDS.case}: a receipt was not delivered to our ERP`,
-      `Обращение ${OPS_IDS.case}: квитанция не доставлена в нашу ERP`,
-      `Pieteikums ${OPS_IDS.case}: kvīts netika piegādāta mūsu ERP`,
-    ),
     jonas: x(`${STAFF.support}, cloud support`, `${STAFF.support}, поддержка облака`, `${STAFF.support}, mākoņa atbalsts`),
     toCase: x('Back to the case', 'К обращению', 'Atpakaļ pie pieteikuma'),
-    // Moments after the present one of the story: the reply that resolves the case, the day it is closed, the day it is deleted, the end of an export link.
-    resolvedAt: x('30 Dec 2026, 10:05 EET', '30 декабря 2026, 10:05 EET', '2026. gada 30. decembrī, 10:05 EET'),
-    closedOn: x('30 Dec 2026', '30 декабря 2026', '2026. gada 30. decembrī'),
-    caseGone: x('30 Mar 2027', '30 марта 2027', '2027. gada 30. martā'),
+    // The separate support access: granted at 13:00 EET for 24 hours, for a reason of its own. It is not the diagnostic packet of the case.
+    grantAt: day(HM.granted),
+    grantEnds: x('30 Dec 2026, 13:00 EET', '30 декабря 2026, 13:00 EET', '2026. gada 30. decembrī, 13:00 EET'),
+    grantLeft: x('in 22 h 50 min', 'через 22 ч 50 мин', 'pēc 22 h 50 min'),
+    forGrant: x(
+      `Case ${OPS_IDS.case}: support asked to see the delivery attempts in the queue`,
+      `Обращение ${OPS_IDS.case}: поддержка попросила показать попытки доставки в очереди`,
+      `Pieteikums ${OPS_IDS.case}: atbalsts lūdza parādīt piegādes mēģinājumus rindā`,
+    ),
+    // How far the deadlines of the fixture are from the present moment.
+    dueLeft: x('in 21 h 10 min', 'через 21 ч 10 мин', 'pēc 21 h 10 min'),
+    accessLeft: x('in 6 days 21 h', 'через 6 дней 21 ч', 'pēc 6 dienām 21 h'),
+    // Moments after the present one: the day a closed case is deleted, the end of an export link, the day a scheduled deletion happens.
+    caseGone: x('29 Mar 2027', '29 марта 2027', '2027. gada 29. martā'),
     exportUntil: x('30 Dec 2026, 14:10 EET', '30 декабря 2026, 14:10 EET', '2026. gada 30. decembrī, 14:10 EET'),
+    deleteAt: x('12 Jan 2027, 14:10 EET', '12 января 2027, 14:10 EET', '2027. gada 12. janvārī, 14:10 EET'),
   };
 };
 
-// D06-SUPPORT-ACCESS: the organization's side. Support sees nothing until an owner or administrator grants a scope for a stated time.
+// D06-SUPPORT-ACCESS: the organization's side. Support sees nothing beyond the packet of a case until an owner or administrator grants a scope for a stated time.
 const access: AppBuild = (state, locale, w) => {
   const x = say3(locale);
   const o = ops(locale);
   const t = words(locale);
-  const d = when(locale);
   const frame = o.frame();
   const seen = x('See what support viewed', 'Что смотрела поддержка', 'Ko atbalsts skatīja');
   const granted: Facts = [
     [x('Who', 'Кто', 'Kas'), t.jonas],
-    [t.grantedBy, `${STAFF.admin}, ${o.at.caseOpened}`],
-    [t.reasonLabel, t.forCase],
+    [t.grantedBy, `${STAFF.admin}, ${t.grantAt}`],
+    [t.reasonLabel, t.forGrant],
   ];
   const visible = x('Visible, masked', 'Видно, с маскированием', 'Redzams, maskēts');
   const states: Record<string, () => AppSpec> = {
     none: () => ({
       title: x('Support access', 'Доступ поддержки', 'Atbalsta piekļuve'),
       lead: x(
-        'PactLatch support sees nothing of this organization. Access exists only while you grant it, and it ends by itself.',
-        'Поддержка PactLatch не видит ничего в этой организации. Доступ есть, только пока вы его выдали, и заканчивается он сам.',
-        'PactLatch atbalsts šajā organizācijā neredz neko. Piekļuve pastāv tikai tad, kad to piešķirat, un tā beidzas pati.',
+        'Support has no access to this organization. Access exists only while you grant it here, and it ends by itself.',
+        'У поддержки нет доступа к этой организации. Доступ есть, только пока вы выдали его здесь, и заканчивается он сам.',
+        'Atbalstam nav piekļuves šai organizācijai. Piekļuve pastāv tikai tad, kad to šeit piešķirat, un tā beidzas pati.',
       ),
       frame,
       blocks: [
@@ -101,6 +133,14 @@ const access: AppBuild = (state, locale, w) => {
               x('Read masked data. It never changes anything', 'Читать маскированные данные. Менять она ничего не может', 'Lasīt maskētus datus. Mainīt tas neko nevar'),
             ],
             [
+              x('Diagnostic packets of cases', 'Диагностические пакеты обращений', 'Pieteikumu diagnostikas paketes'),
+              x(
+                'Not this access: a packet releases only its own fields',
+                'Это другой доступ: пакет передаёт только свои поля',
+                'Tā ir cita lieta: pakete nodod tikai savus laukus',
+              ),
+            ],
+            [
               x('Installation', 'Установка', 'Instalācija'),
               x(
                 'Managed cloud. A self-hosted installation has no cloud support to admit',
@@ -111,7 +151,7 @@ const access: AppBuild = (state, locale, w) => {
           ],
         },
       ],
-      acts: { grant: x('Grant temporary access', 'Выдать временный доступ', 'Piešķirt pagaidu piekļuvi') },
+      acts: { grant: x('Grant temporary access', 'Выдать временный доступ', 'Piešķirt uz laiku') },
     }),
     grant: () => ({
       title: x('Grant temporary access', 'Выдать временный доступ', 'Piešķirt pagaidu piekļuvi'),
@@ -128,9 +168,9 @@ const access: AppBuild = (state, locale, w) => {
           submit: x('Grant access', 'Выдать доступ', 'Piešķirt piekļuvi'),
           cancel: { text: t.cancel, href: w.state('none'), kind: 'quiet' },
           note: x(
-            'Sensitive values stay masked, and support cannot unmask them.',
-            'Чувствительные значения остаются маскированными, и поддержка не может их раскрыть.',
-            'Sensitīvās vērtības paliek maskētas, un atbalsts tās nevar atklāt.',
+            'Sensitive values stay masked, and support cannot unmask them. This access is separate from the diagnostic packet of a case.',
+            'Чувствительные значения остаются маскированными, и поддержка не может их раскрыть. Этот доступ не связан с диагностическим пакетом обращения.',
+            'Sensitīvās vērtības paliek maskētas, un atbalsts tās nevar atklāt. Šī piekļuve nav saistīta ar pieteikuma diagnostikas paketi.',
           ),
           fields: [
             {
@@ -161,7 +201,7 @@ const access: AppBuild = (state, locale, w) => {
             {
               name: 'term',
               label: x('Duration', 'Срок', 'Termiņš'),
-              value: '7d',
+              value: '1d',
               options: [
                 ['1d', x('24 hours', '24 часа', '24 stundas')],
                 ['3d', x('3 days', '3 дня', '3 dienas')],
@@ -178,7 +218,7 @@ const access: AppBuild = (state, locale, w) => {
               label: t.reasonLabel,
               area: true,
               required: true,
-              value: `${t.forCase}.`,
+              value: `${t.forGrant}.`,
               hint: x('Shown to support and kept in the audit log.', 'Видна поддержке и остаётся в журнале аудита.', 'Redzams atbalstam un paliek audita žurnālā.'),
             },
           ],
@@ -188,13 +228,13 @@ const access: AppBuild = (state, locale, w) => {
     active: () => ({
       title: x('Support has access', 'У поддержки есть доступ', 'Atbalstam ir piekļuve'),
       lead: x(
-        `${STAFF.support} of cloud support can read the released scope until ${o.at.accessEnds}. Then the access ends by itself.`,
-        `${STAFF.support} из поддержки облака может читать открытую ему область до ${o.at.accessEnds}. Потом доступ закончится сам.`,
-        `${STAFF.support} no mākoņa atbalsta var lasīt atvērto tvērumu. Piekļuve beigsies pati ${o.at.accessEnds}.`,
+        `${STAFF.support} of cloud support can read the scope below ${t.till(t.grantEnds)}. This grant is separate from the diagnostic packet of case ${OPS_IDS.case}, which releases only its own fields.`,
+        `${STAFF.support} из поддержки облака может читать указанную ниже область ${t.till(t.grantEnds)}. Этот доступ не связан с диагностическим пакетом обращения ${OPS_IDS.case}: пакет передаёт только свои поля.`,
+        `${STAFF.support} no mākoņa atbalsta var lasīt zemāk norādīto tvērumu ${t.till(t.grantEnds)}. Šī piekļuve nav saistīta ar pieteikuma ${OPS_IDS.case} diagnostikas paketi: pakete nodod tikai savus laukus.`,
       ),
       marks: [
-        [x('Access', 'Доступ', 'Piekļuve'), { text: x('In force', 'Действует', 'Spēkā'), tone: 'lit' }],
-        [t.ends, o.at.accessEnds],
+        [x('Access', 'Доступ', 'Piekļuve'), { text: x('In force', 'Действует', 'Spēkā'), tone: 'lit', note: t.since(HM.granted) }],
+        [t.ends, { text: t.grantEnds, note: t.grantLeft }],
       ],
       frame,
       blocks: [
@@ -221,9 +261,9 @@ const access: AppBuild = (state, locale, w) => {
     expired: () => ({
       title: x('Support access has ended', 'Доступ поддержки закончился', 'Atbalsta piekļuve ir beigusies'),
       lead: x(
-        `The access ended by itself at the stated time: ${o.at.accessEnds}. Support sees nothing of this organization now.`,
-        `Доступ закончился сам в назначенное время: ${o.at.accessEnds}. Сейчас поддержка не видит в организации ничего.`,
-        `Piekļuve beidzās pati noteiktajā laikā: ${o.at.accessEnds}. Tagad atbalsts organizācijā neredz neko.`,
+        `The access ended by itself at the stated time: ${t.grantEnds}. Support sees nothing of this organization beyond the packet of a case.`,
+        `Доступ закончился сам в назначенное время: ${t.grantEnds}. Сверх пакета обращения поддержка не видит в организации ничего.`,
+        `Piekļuve beidzās pati noteiktajā laikā: ${t.grantEnds}. Ārpus pieteikuma paketes atbalsts organizācijā neredz neko.`,
       ),
       frame,
       blocks: [
@@ -255,14 +295,17 @@ const access: AppBuild = (state, locale, w) => {
         {
           kind: 'facts',
           rows: [
-            [t.state, { text: x('Ended early', 'Закрыт досрочно', 'Izbeigta pirms termiņa'), tone: 'over' }],
+            [t.state, { text: x('Ended early', 'Закрыт досрочно', 'Izbeigta pirms termiņa'), tone: 'over', note: t.since(HM.now) }],
             [x('Ended by', 'Кто закрыл', 'Izbeidza'), STAFF.admin],
-            [x('Would have ended', 'Закончился бы', 'Būtu beigusies'), o.at.accessEnds],
+            [x('Would have ended', 'Закончился бы', 'Būtu beigusies'), t.grantEnds],
             [
               x('Confirmed', 'Подтверждено', 'Apstiprināts'),
               x('By PactLatch itself: the session ran here and is closed', 'Самим PactLatch: сеанс шёл здесь и закрыт', 'Pats PactLatch: sesija notika šeit un ir slēgta'),
             ],
-            [x('Support sees now', 'Что поддержка видит сейчас', 'Ko atbalsts redz tagad'), t.nothing],
+            [
+              x('Support sees now', 'Что поддержка видит сейчас', 'Ko atbalsts redz tagad'),
+              x('Only the packet of the case', 'Только пакет обращения', 'Tikai pieteikuma paketi'),
+            ],
           ],
         },
       ],
@@ -271,9 +314,9 @@ const access: AppBuild = (state, locale, w) => {
     audit: () => ({
       title: x('What support viewed', 'Что смотрела поддержка', 'Ko atbalsts skatīja'),
       lead: x(
-        `Every view of ${STAFF.support} during the access, oldest first. The access only read: nothing was changed.`,
-        `Все просмотры за время доступа, сначала ранние: смотрел ${STAFF.support}. Доступ был только на чтение, ничего не менялось.`,
-        `Visi skatījumi piekļuves laikā, vecākie vispirms: skatīja ${STAFF.support}. Piekļuve bija tikai lasīšanai, nekas netika mainīts.`,
+        `Every view of ${STAFF.support} under this access, oldest first. The access only read: nothing was changed.`,
+        `Все просмотры по этому доступу, сначала ранние: смотрел ${STAFF.support}. Доступ был только на чтение, ничего не менялось.`,
+        `Visi skatījumi ar šo piekļuvi, vecākie vispirms: skatīja ${STAFF.support}. Piekļuve bija tikai lasīšanai, nekas netika mainīts.`,
       ),
       frame,
       blocks: [
@@ -281,13 +324,13 @@ const access: AppBuild = (state, locale, w) => {
           kind: 'history',
           items: [
             {
-              time: o.at.caseOpened,
+              time: t.grantAt,
               who: STAFF.admin,
-              what: x('Granted the access: operations and deliveries, Test, 7 days.', 'Выдала доступ: операции и доставки, «Тест», 7 дней.', 'Piešķīra piekļuvi: operācijas un piegādes, «Tests», 7 dienas.'),
+              what: x('Granted the access: operations and deliveries, Test, 24 hours.', 'Выдала доступ: операции и доставки, «Тест», 24 часа.', 'Piešķīra piekļuvi: operācijas un piegādes, «Tests», 24 stundas.'),
             },
-            { time: d.earlier, who: STAFF.support, what: x('Opened the queue of undelivered receipts.', 'Открыл очередь недоставленных квитанций.', 'Atvēra nepiegādāto kvīšu rindu.') },
+            { time: t.day(HM.queueSeen), who: STAFF.support, what: x('Opened the queue of undelivered receipts.', 'Открыл очередь недоставленных квитанций.', 'Atvēra nepiegādāto kvīšu rindu.') },
             {
-              time: o.at.reconciled,
+              time: t.day(HM.operationSeen),
               who: STAFF.support,
               what: x(
                 `Opened operation ${IDS.operation} and delivery ${OPS_IDS.delivery}. Sensitive values were masked.`,
@@ -296,7 +339,7 @@ const access: AppBuild = (state, locale, w) => {
               ),
             },
             {
-              time: o.at.now,
+              time: t.day(HM.unmaskRefused),
               who: STAFF.support,
               what: x(
                 "Asked to unmask the recipient's answer. Refused: the access does not include unmasking.",
@@ -317,13 +360,13 @@ const access: AppBuild = (state, locale, w) => {
           ],
         },
       ],
-      acts: { back: x('Back to support access', 'К доступу поддержки', 'Atpakaļ pie piekļuves') },
+      acts: { back: { text: x('Back to support access', 'К доступу поддержки', 'Atpakaļ pie piekļuves'), kind: 'quiet' } },
     }),
   };
   return states[state]?.();
 };
 
-// D06-SUPPORT-SESSION: the support person inside the organization, for as long as its grant lasts.
+// D06-SUPPORT-SESSION: the support person inside the organization, for as long as its separate grant lasts.
 const session: AppBuild = (state, locale, w) => {
   const x = say3(locale);
   const o = ops(locale);
@@ -335,9 +378,9 @@ const session: AppBuild = (state, locale, w) => {
       kind: 'notice',
       title: x(`Support session in ${ORG.name}`, `Сеанс поддержки в организации ${ORG.name}`, `Atbalsta sesija organizācijā ${ORG.name}`),
       text: x(
-        `Ends on ${o.at.accessEnds}. You read masked data only, and every view is recorded for the organization.`,
-        `Закончится ${o.at.accessEnds}. Вы читаете только маскированные данные, и каждый просмотр записывается для организации.`,
-        `Beigsies ${o.at.accessEnds}. Jūs lasāt tikai maskētus datus, un katrs skatījums tiek reģistrēts organizācijai.`,
+        `It runs ${t.till(t.grantEnds)}. You read masked data only, and every view is recorded for the organization.`,
+        `Он идёт ${t.till(t.grantEnds)}. Вы читаете только маскированные данные, и каждый просмотр записывается для организации.`,
+        `Tā ilgst ${t.till(t.grantEnds)}. Jūs lasāt tikai maskētus datus, un katrs skatījums tiek reģistrēts organizācijai.`,
       ),
     },
   };
@@ -347,9 +390,9 @@ const session: AppBuild = (state, locale, w) => {
     active: () => ({
       title: x(`${ORG.name}, as support sees it`, `${ORG.name} глазами поддержки`, `${ORG.name} atbalsta skatījumā`),
       lead: x(
-        `${STAFF.admin} admitted you for case ${OPS_IDS.case}. You read the Test environment and change nothing.`,
-        `${STAFF.admin} допустила вас по обращению ${OPS_IDS.case}. Вы читаете среду «Тест» и ничего не меняете.`,
-        `${STAFF.admin} jūs pielaida pieteikuma ${OPS_IDS.case} dēļ. Jūs lasāt vidi «Tests» un neko nemaināt.`,
+        `This session runs under the support access ${STAFF.admin} granted at ${HM.granted} EET, and not under the diagnostic packet of case ${OPS_IDS.case}. You read the Test environment and change nothing.`,
+        `Сеанс идёт по отдельному доступу поддержки, который ${STAFF.admin} выдала в ${HM.granted} EET, а не по диагностическому пакету обращения ${OPS_IDS.case}. Вы читаете среду «Тест» и ничего не меняете.`,
+        `Sesija notiek ar atsevišķu atbalsta piekļuvi, ko ${STAFF.admin} piešķīra ${HM.granted} EET, nevis ar pieteikuma ${OPS_IDS.case} diagnostikas paketi. Jūs lasāt vidi «Tests» un neko nemaināt.`,
       ),
       frame,
       blocks: [
@@ -358,9 +401,14 @@ const session: AppBuild = (state, locale, w) => {
           rows: [
             [x('Organization', 'Организация', 'Organizācija'), ORG.name],
             [x('Environment', 'Среда', 'Vide'), t.test],
-            [t.grantedBy, `${STAFF.admin}, ${o.at.caseOpened}`],
-            [t.reasonLabel, t.forCase],
-            [t.ends, o.at.accessEnds],
+            [x('Runs under', 'На каком основании', 'Uz kāda pamata'), x('A separate support access', 'Отдельный доступ поддержки', 'Atsevišķa atbalsta piekļuve')],
+            [t.grantedBy, `${STAFF.admin}, ${t.grantAt}`],
+            [t.reasonLabel, t.forGrant],
+            [t.ends, { text: t.grantEnds, note: t.grantLeft }],
+            [
+              x('Packet of the case', 'Пакет обращения', 'Pieteikuma pakete'),
+              x('Not part of this session: it opens from the case', 'В этот сеанс не входит: открывается из обращения', 'Nav šīs sesijas daļa: atverama no pieteikuma'),
+            ],
           ],
         },
         {
@@ -391,16 +439,16 @@ const session: AppBuild = (state, locale, w) => {
     ended: () => ({
       title: x('The support session is closed', 'Сеанс поддержки закрыт', 'Atbalsta sesija ir slēgta'),
       lead: x(
-        `The access to ${ORG.name} has ended, so this session was closed. Nothing of the organization is shown.`,
-        `Доступ к организации ${ORG.name} закончился, поэтому сеанс закрыт. Данные организации не показываются.`,
-        `Piekļuve organizācijai ${ORG.name} ir beigusies, tāpēc sesija ir slēgta. Organizācijas dati netiek rādīti.`,
+        `The support access to ${ORG.name} has ended, so this session was closed. Nothing of the organization is shown.`,
+        `Доступ поддержки к организации ${ORG.name} закончился, поэтому сеанс закрыт. Данные организации не показываются.`,
+        `Atbalsta piekļuve organizācijai ${ORG.name} ir beigusies, tāpēc sesija ir slēgta. Organizācijas dati netiek rādīti.`,
       ),
       frame: plain,
       blocks: [
         {
           kind: 'facts',
           rows: [
-            [x('Ended', 'Закончился', 'Beidzās'), o.at.accessEnds],
+            [x('Ended', 'Закончился', 'Beidzās'), t.grantEnds],
             [x('Why', 'Почему', 'Kāpēc'), x('The term set by the organization ran out', 'Истёк срок, заданный организацией', 'Beidzās organizācijas noteiktais termiņš')],
             [x('Your views', 'Ваши просмотры', 'Jūsu skatījumi'), x('Stay in the audit log of the organization', 'Остаются в журнале аудита организации', 'Paliek organizācijas audita žurnālā')],
             [
@@ -447,16 +495,16 @@ const session: AppBuild = (state, locale, w) => {
 };
 
 // D06-SUPPORT-CASE: a person asks for help in text. No call, no voice code, no QR code and no sound is ever required.
+// The diagnostic packet of a case releases only its own fields. Anything wider is the separate grant of D06-SUPPORT-ACCESS.
 const cases: AppBuild = (state, locale, w) => {
   const x = say3(locale);
   const o = ops(locale);
   const t = words(locale);
-  const d = when(locale);
   const frame: Frame = { signed: true, user: STAFF.admin };
   const st = {
     received: x('Received', 'Принято', 'Saņemts'),
     assigned: x('Assigned', 'Назначено', 'Piešķirts'),
-    awaiting: x('Waiting for you', 'Ждёт вашего ответа', 'Gaida jūsu atbildi'),
+    awaiting: x('Waiting for your answer', 'Ждёт вашего ответа', 'Gaida jūsu atbildi'),
     resolved: x('Resolved', 'Решено', 'Atrisināts'),
     reopened: x('Reopened', 'Открыто снова', 'Atvērts no jauna'),
     closed: x('Closed', 'Закрыто', 'Slēgts'),
@@ -474,51 +522,54 @@ const cases: AppBuild = (state, locale, w) => {
     target: x('A target, not a guarantee', 'Цель, а не гарантия', 'Mērķis, nevis garantija'),
     noAck: x('200 without the ACK contract', '200 без контракта ACK', '200 bez ACK līguma'),
     notInPacket: x('Never in a packet', 'В пакет не попадают никогда', 'Paketē nenonāk nekad'),
-    afterAnswer: x('One working day after your answer', 'Один рабочий день после вашего ответа', 'Viena darba diena pēc jūsu atbildes'),
+    beyond: x('Anything beyond the packet', 'Всё, что сверх пакета', 'Viss ārpus paketes'),
+    yours: x('Yours', 'За вами', 'Jūsu'),
+    none: x('None', 'Не ожидается', 'Nav gaidāma'),
     dialogue: x('Open the dialogue', 'Открыть переписку', 'Atvērt saraksti'),
     newCase: x('Write a new case', 'Написать новое обращение', 'Rakstīt jaunu pieteikumu'),
   };
   const id: Cell = { text: OPS_IDS.case, code: true };
   const fromMara = x(`${STAFF.admin}. Delivered to support`, `${STAFF.admin}. Доставлено поддержке`, `${STAFF.admin}. Piegādāts atbalstam`);
-  const fromJonas = x(`${t.jonas}. Delivered by email`, `${t.jonas}. Доставлено по почте`, `${t.jonas}. Piegādāts pa e-pastu`);
+  const fromJonas = x(`${t.jonas}. Accepted by the mail server`, `${t.jonas}. Принято почтовым сервером`, `${t.jonas}. Pasta serveris pieņēma`);
   const asked = x(
     `Our ERP did not get the receipt of operation ${IDS.operation}. The ERP answers 200, yet the receipt stays undelivered.`,
     `Наша ERP не получила квитанцию операции ${IDS.operation}. ERP отвечает 200, но квитанция остаётся недоставленной.`,
     `Mūsu ERP nesaņēma operācijas ${IDS.operation} kvīti. ERP atbild ar 200, taču kvīts joprojām nav piegādāta.`,
   );
-  // The dialogue so far, oldest first.
+  // The dialogue so far, oldest first. It ends with a question of support, so the case waits for the customer.
   const talk = [
     { time: o.at.caseOpened, who: fromMara, what: asked },
     {
-      time: d.earlier,
+      time: t.day(HM.took),
       who: fromJonas,
       what: x(
-        'The receipt reached your ERP, and the ERP answered 200 without the acknowledgement PactLatch waits for. So the receipt is kept as undelivered, and nothing was lost. Does your ERP send the ACK with the digest of the receipt?',
-        'Квитанция дошла до вашей ERP, но ERP ответила 200 без подтверждения, которого ждёт PactLatch. Поэтому квитанция числится недоставленной, и ничего не потеряно. Отправляет ли ваша ERP ACK с дайджестом квитанции?',
-        'Kvīts sasniedza jūsu ERP, taču ERP atbildēja ar 200 bez apstiprinājuma, ko gaida PactLatch. Tāpēc kvīts skaitās nepiegādāta, un nekas nav zaudēts. Vai jūsu ERP sūta ACK ar kvīts jaucējvērtību?',
+        'I took the case. I see the fields you released and nothing else.',
+        'Я взял обращение. Вижу переданные вами поля и больше ничего.',
+        'Es pārņēmu pieteikumu. Redzu jūsu nodotos laukus un neko citu.',
       ),
     },
     {
-      time: o.at.reconciled,
-      who: fromMara,
-      what: x(
-        `It does not. ${STAFF.developer} is adding the ACK now.`,
-        `Нет, не отправляет. ${STAFF.developer} сейчас добавляет ACK.`,
-        `Nē, nesūta. ${STAFF.developer} pašlaik pievieno ACK.`,
-      ),
-    },
-    {
-      time: o.at.now,
+      time: t.day(HM.explained),
       who: fromJonas,
       what: x(
-        'When the ERP acknowledges, choose "Resend the receipt" in the queue of undelivered receipts. The same receipt goes out with the same event ID, and the order is not run again.',
-        'Когда ERP начнёт подтверждать, выберите «Отправить квитанцию повторно» в очереди недоставленных квитанций. Уйдёт та же квитанция с тем же идентификатором события, и заказ повторно не выполняется.',
-        'Kad ERP sāks apstiprināt, nepiegādāto kvīšu rindā izvēlieties «Sūtīt kvīti atkārtoti». Tiks nosūtīta tā pati kvīts ar to pašu notikuma ID, un pasūtījums netiek izpildīts vēlreiz.',
+        'The packet shows that your ERP answered 200 without the acknowledgement PactLatch waits for. So the receipt is kept as undelivered, and nothing was lost. To see every delivery attempt I need access to the queue: you can grant it under Support access, for a time you choose.',
+        'По пакету видно, что ваша ERP ответила 200 без подтверждения, которого ждёт PactLatch. Поэтому квитанция числится недоставленной, и ничего не потеряно. Чтобы увидеть все попытки доставки, мне нужен доступ к очереди: его можно выдать в разделе «Доступ поддержки» на выбранный вами срок.',
+        'Pakete rāda, ka jūsu ERP atbildēja ar 200 bez apstiprinājuma, ko gaida PactLatch. Tāpēc kvīts skaitās nepiegādāta, un nekas nav zaudēts. Lai redzētu visus piegādes mēģinājumus, man vajadzīga piekļuve rindai: to var piešķirt sadaļā «Atbalsta piekļuve» uz jūsu izvēlētu laiku.',
+      ),
+    },
+    { time: t.day(HM.grantSaid), who: fromMara, what: x('Granted for 24 hours.', 'Выдала на 24 часа.', 'Piešķīru uz 24 stundām.') },
+    {
+      time: t.day(HM.asked),
+      who: fromJonas,
+      what: x(
+        'Every attempt got 200 without the ACK. Does your ERP send the ACK with the digest of the receipt?',
+        'Все попытки получили 200 без ACK. Отправляет ли ваша ERP ACK с дайджестом квитанции?',
+        'Visi mēģinājumi saņēma 200 bez ACK. Vai jūsu ERP sūta ACK ar kvīts jaucējvērtību?',
       ),
     },
   ];
   const solved = {
-    time: t.resolvedAt,
+    time: t.day(HM.resolved),
     who: fromJonas,
     what: x(
       'Your ERP now acknowledges with a matching digest, and the receipt was resent with the same event ID. The order was not run again. I am marking the case as resolved.',
@@ -526,24 +577,36 @@ const cases: AppBuild = (state, locale, w) => {
       'Tagad jūsu ERP apstiprina saņemšanu ar atbilstošu jaucējvērtību, un kvīts ir nosūtīta atkārtoti ar to pašu notikuma ID. Pasūtījums netika izpildīts vēlreiz. Atzīmēju pieteikumu kā atrisinātu.',
     ),
   };
+  // After a question of support the turn is the customer's: no deadline of support is shown.
+  const waiting: [string, Cell][] = [
+    [t.state, { text: st.awaiting, tone: 'alert', note: t.since(HM.asked) }],
+    [t.owner, STAFF.support],
+    [t.nextReply, n.yours],
+  ];
+  const afterAnswer: Facts = [
+    [
+      x('After your answer', 'После вашего ответа', 'Pēc jūsu atbildes'),
+      { text: x('Support replies within one working day', 'Поддержка отвечает в течение одного рабочего дня', 'Atbalsts atbild vienas darba dienas laikā'), note: n.target },
+    ],
+  ];
   const states: Record<string, () => AppSpec> = {
     compose: () => ({
       title: x('Write to support', 'Написать в поддержку', 'Rakstīt atbalstam'),
       lead: x(
-        'Everything happens in text, here and by email. A call is never required.',
-        'Всё решается текстом: здесь и по почте. Звонить не придётся.',
-        'Viss notiek rakstiski: šeit un e-pastā. Zvanīt nevajadzēs.',
+        `You write as ${STAFF.admin} of ${ORG.name}. Everything happens in text, and a call is never required.`,
+        `Вы пишете как ${STAFF.admin}, ${ORG.name}. Всё решается текстом, звонить не придётся.`,
+        `Jūs rakstāt kā ${STAFF.admin} no ${ORG.name}. Viss notiek rakstiski, un zvanīt nevajadzēs.`,
       ),
       frame,
       blocks: [
         {
           kind: 'form',
-          action: w.to('send'),
-          submit: x('Send the case', 'Отправить обращение', 'Nosūtīt pieteikumu'),
+          action: w.to('preview-diagnostics'),
+          submit: x('Next: diagnostics', 'Далее: диагностика', 'Tālāk: diagnostika'),
           note: x(
-            'Cloud support answers in text. On a self-hosted installation the case goes to its own operator.',
-            'Поддержка облака отвечает текстом. В своей установке обращение получает её собственный оператор.',
-            'Mākoņa atbalsts atbild rakstiski. Pašu instalācijā pieteikumu saņem tās operators.',
+            'Nothing is sent on this step. On the next one you see the diagnostic packet and choose whether it goes with the case.',
+            'На этом шаге ничего не отправляется. На следующем вы увидите диагностический пакет и решите, прилагать ли его.',
+            'Šajā solī nekas netiek sūtīts. Nākamajā jūs redzēsiet diagnostikas paketi un izlemsiet, vai to pievienot.',
           ),
           fields: [
             { name: 'reason', label: x('Reason', 'Причина обращения', 'Pieteikuma iemesls'), value: t.reason, required: true },
@@ -553,9 +616,9 @@ const cases: AppBuild = (state, locale, w) => {
               area: true,
               value: asked,
               hint: x(
-                'Do not paste secrets or payloads. Diagnostics are added separately, and only if you release them.',
-                'Не вставляйте секреты и содержимое запросов. Диагностика добавляется отдельно и только с вашего разрешения.',
-                'Neielīmējiet noslēpumus un pieprasījumu saturu. Diagnostiku pievieno atsevišķi un tikai ar jūsu atļauju.',
+                'Do not paste secrets or payloads. Diagnostics are added separately, and only if you agree.',
+                'Не вставляйте секреты и содержимое запросов. Диагностика добавляется отдельно и только с вашего согласия.',
+                'Neielīmējiet noslēpumus un pieprasījumu saturu. Diagnostiku pievieno atsevišķi un tikai ar jūsu piekrišanu.',
               ),
             },
             {
@@ -588,10 +651,10 @@ const cases: AppBuild = (state, locale, w) => {
               label: x('How to tell you about a reply', 'Как сообщить вам об ответе', 'Kā jums paziņot par atbildi'),
               value: 'email',
               choices: [
-                ['email', x('By email and in the cabinet', 'По почте и в кабинете', 'Pa e-pastu un kabinetā'), MAIL],
+                ['email', x('By email and in your account', 'По почте и в личном кабинете', 'Pa e-pastu un jūsu kontā'), MAIL],
                 [
-                  'cabinet',
-                  x('In the cabinet only', 'Только в кабинете', 'Tikai kabinetā'),
+                  'account',
+                  x('In your account only', 'Только в личном кабинете', 'Tikai jūsu kontā'),
                   x(
                     'A notice in the notification center. No call, no voice code and no sound.',
                     'Уведомление в центре уведомлений. Без звонков, голосовых кодов и звуковых сигналов.',
@@ -602,13 +665,17 @@ const cases: AppBuild = (state, locale, w) => {
             },
           ],
         },
+        {
+          kind: 'text',
+          text: x(
+            'Cloud support answers in text. On a self-hosted installation the case goes to its own operator.',
+            'Поддержка облака отвечает текстом. В своей установке обращение получает её собственный оператор.',
+            'Mākoņa atbalsts atbild rakstiski. Pašu instalācijā pieteikumu saņem tās operators.',
+          ),
+        },
       ],
-      acts: { 'preview-diagnostics': { text: x('Preview the diagnostics', 'Просмотреть диагностику', 'Skatīt diagnostiku'), kind: 'plain' } },
-      extra: [
-        { text: x('Your cases', 'Ваши обращения', 'Jūsu pieteikumi'), href: w.state('list'), kind: 'quiet' },
-        { text: x('A reply that did not arrive', 'Ответ, который не дошёл', 'Atbilde, kas nepienāca'), href: w.state('reply-undelivered'), kind: 'quiet' },
-        { text: x('What support sees', 'Что видит поддержка', 'Ko redz atbalsts'), href: w.state('support-view'), kind: 'quiet' },
-      ],
+      acts: { send: { text: x('Send the text only', 'Отправить только текст', 'Sūtīt tikai tekstu'), kind: 'plain' } },
+      extra: [{ text: x('Your cases', 'Ваши обращения', 'Jūsu pieteikumi'), href: w.state('list'), kind: 'quiet' }],
     }),
     diagnostics: () => {
       const choice: [string, string][] = [
@@ -620,30 +687,37 @@ const cases: AppBuild = (state, locale, w) => {
         label,
         value,
         options: choice,
-        hint: x(`Sent as: ${sent}`, `Уйдёт как: ${sent}`, `Tiks nosūtīts kā: ${sent}`),
+        hint: value === 'omit' ? x('Not sent', 'Не отправляется', 'Netiek sūtīts') : x(`Sent as: ${sent}`, `Уйдёт как: ${sent}`, `Tiks nosūtīts kā: ${sent}`),
       });
       return {
         title: x('Preview of the diagnostics', 'Предпросмотр диагностики', 'Diagnostikas priekšskatījums'),
         lead: x(
-          'These fields would go to support with your case, masked as shown. Leave out any of them: the case is sent either way.',
-          'Эти поля уйдут в поддержку вместе с обращением в таком маскированном виде. Любое можно не отправлять: обращение уйдёт в любом случае.',
-          'Šie lauki nonāks atbalstā kopā ar pieteikumu, maskēti tā, kā parādīts. Jebkuru var nesūtīt: pieteikums tiks nosūtīts jebkurā gadījumā.',
+          `These fields of ${ORG.name} would go to support with your case, masked as shown. Leave out any of them, or send the case without the packet.`,
+          `Эти поля организации ${ORG.name} уйдут в поддержку вместе с обращением в таком маскированном виде. Любое можно исключить, а обращение можно отправить и без пакета.`,
+          `Šie organizācijas ${ORG.name} lauki nonāktu atbalstā kopā ar pieteikumu, maskēti tā, kā parādīts. Jebkuru var izlaist, un pieteikumu var nosūtīt arī bez paketes.`,
         ),
         frame,
         blocks: [
           {
             kind: 'facts',
             rows: [
-              [t.ends, { text: o.at.accessEnds, note: x('Then the packet is deleted', 'После этого пакет удаляется', 'Pēc tam pakete tiek dzēsta') }],
+              [t.ends, { text: o.at.accessEnds, note: x(`${t.accessLeft}; then the packet is deleted`, `${t.accessLeft}; после этого пакет удаляется`, `${t.accessLeft}; pēc tam pakete tiek dzēsta`) }],
               [t.payloads, { text: n.notInPacket, withheld: true }],
               [t.secrets, { text: n.notInPacket, withheld: true }],
+              [
+                n.beyond,
+                {
+                  text: x('Not released: it needs a separate grant from you', 'Не передаётся: нужен отдельный доступ от вас', 'Netiek nodots: vajadzīga atsevišķa jūsu piekļuve'),
+                  withheld: true,
+                },
+              ],
             ],
           },
           {
             kind: 'form',
             action: w.to('send'),
-            submit: x('Send with diagnostics', 'Отправить с диагностикой', 'Nosūtīt ar diagnostiku'),
-            cancel: { text: t.toCase, href: w.state('compose'), kind: 'quiet' },
+            submit: x('Send the case', 'Отправить обращение', 'Nosūtīt pieteikumu'),
+            cancel: { text: x('Back', 'Назад', 'Atpakaļ'), href: w.state('compose'), kind: 'quiet' },
             fields: [
               field('operation', n.operation, IDS.operation),
               field('delivery', n.delivery, `${OPS_IDS.delivery}, ${OPS_IDS.event}`),
@@ -657,16 +731,21 @@ const cases: AppBuild = (state, locale, w) => {
                 required: true,
                 choices: [
                   [
-                    'yes',
+                    'agree',
+                    x('I agree to send these fields', 'Соглашаюсь отправить эти поля', 'Piekrītu nosūtīt šos laukus'),
                     x(
-                      `I release the chosen fields to PactLatch support until ${o.at.accessEnds}`,
-                      `Я передаю выбранные поля поддержке PactLatch до ${o.at.accessEnds}`,
-                      `Es nododu izvēlētos laukus PactLatch atbalstam; piekļuve beidzas ${o.at.accessEnds}`,
+                      `This packet releases these fields only, ${t.till(o.at.accessEnds)}. Anything more needs a separate grant from you.`,
+                      `Пакет передаёт только эти поля, ${t.till(o.at.accessEnds)}. Для всего остального нужен отдельный доступ от вас.`,
+                      `Pakete nodod tikai šos laukus, ${t.till(o.at.accessEnds)}. Visam pārējam vajadzīga atsevišķa jūsu piekļuve.`,
                     ),
+                  ],
+                  [
+                    'without',
+                    x('Send without diagnostics', 'Отправить без диагностики', 'Nosūtīt bez diagnostikas'),
                     x(
-                      'Support sees these fields and nothing else. Every view is recorded, and you can end the access earlier.',
-                      'Поддержка видит эти поля и больше ничего. Каждый просмотр записывается, и доступ можно закрыть раньше.',
-                      'Atbalsts redz šos laukus un neko citu. Katrs skatījums tiek reģistrēts, un piekļuvi var izbeigt agrāk.',
+                      'The case goes with your text only. No field of the packet is sent.',
+                      'Обращение уйдёт только с вашим текстом. Ни одно поле пакета не отправляется.',
+                      'Pieteikums tiek nosūtīts tikai ar jūsu tekstu. Neviens paketes lauks netiek sūtīts.',
                     ),
                   ],
                 ],
@@ -679,9 +758,9 @@ const cases: AppBuild = (state, locale, w) => {
     received: () => ({
       title: x('The case is received', 'Обращение принято', 'Pieteikums ir saņemts'),
       lead: x(
-        `Your case has the number ${OPS_IDS.case}. A reply in text is due by ${o.at.caseDue}.`,
-        `Обращению присвоен номер ${OPS_IDS.case}. Текстовый ответ ожидается до ${o.at.caseDue}.`,
-        `Pieteikumam piešķirts numurs ${OPS_IDS.case}. Rakstiskas atbildes termiņš: ${o.at.caseDue}.`,
+        `${ORG.name}: your case has the number ${OPS_IDS.case}. A reply in text is due by ${o.at.caseDue}.`,
+        `${ORG.name}: обращению присвоен номер ${OPS_IDS.case}. Текстовый ответ ожидается до ${o.at.caseDue}.`,
+        `${ORG.name}: pieteikumam piešķirts numurs ${OPS_IDS.case}. Rakstiska atbilde gaidāma ${t.till(o.at.caseDue)}.`,
       ),
       frame,
       blocks: [
@@ -689,7 +768,7 @@ const cases: AppBuild = (state, locale, w) => {
           kind: 'facts',
           rows: [
             [t.number, id],
-            [t.state, { text: st.received, tone: 'open' }],
+            [t.state, { text: st.received, tone: 'open', note: t.since('11:20') }],
             [
               t.owner,
               x(
@@ -698,32 +777,32 @@ const cases: AppBuild = (state, locale, w) => {
                 'Mākoņa atbalsts. Tālāk pieteikumu pārņems konkrēts cilvēks',
               ),
             ],
-            [t.due, { text: o.at.caseDue, note: n.target }],
+            [t.due, { text: o.at.caseDue, note: x(`${t.dueLeft}: a target, not a guarantee`, `${t.dueLeft}: цель, а не гарантия`, `${t.dueLeft}: mērķis, nevis garantija`) }],
             [t.reasonLabel, t.reason],
             [n.priority, n.ordinary],
             [n.diagnostics, { text: x('Released, masked', 'Передана, маскирована', 'Nodota, maskēta'), note: `${t.ends}: ${o.at.accessEnds}` }],
             [
               x('How you are told', 'Как вам сообщат', 'Kā jums paziņos'),
-              x('By email and in the cabinet. No call is needed', 'По почте и в кабинете. Звонок не нужен', 'Pa e-pastu un kabinetā. Zvans nav vajadzīgs'),
+              x('By email and in your account. No call is needed', 'По почте и в личном кабинете. Звонок не нужен', 'Pa e-pastu un jūsu kontā. Zvans nav vajadzīgs'),
             ],
           ],
         },
       ],
-      events: { assigned: x('A support person took the case', 'Сотрудник поддержки взял обращение', 'Atbalsta darbinieks pārņēma pieteikumu') },
+      events: { assigned: x('Support took the case', 'Поддержка взяла обращение', 'Atbalsts pārņēma pieteikumu') },
     }),
     assigned: () => {
       const released = x('Released', 'Передано', 'Nodots');
       return {
         title: x('Support took your case', 'Поддержка взяла обращение', 'Atbalsts pārņēma pieteikumu'),
         lead: x(
-          `${STAFF.support} of cloud support owns case ${OPS_IDS.case} now. He sees only what you released.`,
-          `Обращение ${OPS_IDS.case} теперь ведёт ${STAFF.support} из поддержки облака. Он видит только то, что вы передали.`,
-          `Pieteikumu ${OPS_IDS.case} tagad ved ${STAFF.support} no mākoņa atbalsta. Viņš redz tikai to, ko jūs nodevāt.`,
+          `${STAFF.support} of cloud support owns case ${OPS_IDS.case} of ${ORG.name} now. He sees only the fields you released.`,
+          `Обращение ${OPS_IDS.case} организации ${ORG.name} теперь ведёт ${STAFF.support} из поддержки облака. Он видит только переданные вами поля.`,
+          `Organizācijas ${ORG.name} pieteikumu ${OPS_IDS.case} tagad ved ${STAFF.support} no mākoņa atbalsta. Viņš redz tikai jūsu nodotos laukus.`,
         ),
         marks: [
-          [t.state, { text: st.assigned, tone: 'lit' }],
-          [t.due, o.at.caseDue],
-          [t.ends, o.at.accessEnds],
+          [t.state, { text: st.assigned, tone: 'held', note: t.since(HM.took) }],
+          [t.due, { text: o.at.caseDue, note: t.dueLeft }],
+          [t.ends, { text: o.at.accessEnds, note: t.accessLeft }],
         ],
         frame,
         blocks: [
@@ -737,7 +816,7 @@ const cases: AppBuild = (state, locale, w) => {
               { name: n.trace, said: released },
               { name: n.email, said: x('Left out by you', 'Вы не отправили', 'Jūs nenosūtījāt'), refused: true },
               { name: t.payloads, said: n.notInPacket, refused: true },
-              { name: x('Anything else of the organization', 'Всё остальное в организации', 'Viss pārējais organizācijā'), said: x('Not visible', 'Не видно', 'Nav redzams'), refused: true },
+              { name: n.beyond, said: x('Only with a separate grant from you', 'Только по отдельному доступу от вас', 'Tikai ar atsevišķu jūsu piekļuvi'), refused: true },
             ],
           },
         ],
@@ -747,15 +826,11 @@ const cases: AppBuild = (state, locale, w) => {
     thread: () => ({
       title: x('The dialogue of the case', 'Переписка по обращению', 'Pieteikuma sarakste'),
       lead: x(
-        `${OPS_IDS.case}: ${t.reason}. Each message says who wrote it and whether it reached the other side.`,
-        `${OPS_IDS.case}: ${t.reason}. У каждого сообщения указано, кто его написал и дошло ли оно.`,
-        `${OPS_IDS.case}: ${t.reason}. Pie katras ziņas ir norādīts, kas to rakstīja un vai tā sasniedza otru pusi.`,
+        `${ORG.name}, ${OPS_IDS.case}: ${t.reason}. Each message says who wrote it and how far it got.`,
+        `${ORG.name}, ${OPS_IDS.case}: ${t.reason}. У каждого сообщения указано, кто его написал и докуда оно дошло.`,
+        `${ORG.name}, ${OPS_IDS.case}: ${t.reason}. Pie katras ziņas ir norādīts, kas to rakstīja un cik tālu tā nonāca.`,
       ),
-      marks: [
-        [t.state, { text: st.assigned, tone: 'lit' }],
-        [t.owner, STAFF.support],
-        [t.due, o.at.caseDue],
-      ],
+      marks: waiting,
       frame,
       blocks: [
         { kind: 'history', items: talk },
@@ -763,7 +838,11 @@ const cases: AppBuild = (state, locale, w) => {
           kind: 'form',
           action: w.state('thread'),
           submit: x('Send the reply', 'Отправить ответ', 'Nosūtīt atbildi'),
-          note: x('Text only. No call is needed to go on.', 'Только текст. Чтобы продолжить, звонить не нужно.', 'Tikai teksts. Lai turpinātu, zvanīt nevajag.'),
+          note: x(
+            'Text only. Support then answers within one working day: a target, not a guarantee.',
+            'Только текст. После этого поддержка отвечает в течение одного рабочего дня: это цель, а не гарантия.',
+            'Tikai teksts. Pēc tam atbalsts atbild vienas darba dienas laikā: tas ir mērķis, nevis garantija.',
+          ),
           fields: [{ name: 'reply', label: x('Your reply', 'Ваш ответ', 'Jūsu atbilde'), area: true, required: true }],
         },
       ],
@@ -775,43 +854,49 @@ const cases: AppBuild = (state, locale, w) => {
     'awaiting-customer': () => ({
       title: x('Support waits for your answer', 'Поддержка ждёт вашего ответа', 'Atbalsts gaida jūsu atbildi'),
       lead: x(
-        `${STAFF.support} asked a question in case ${OPS_IDS.case}. The case stays open while it waits for you.`,
-        `${STAFF.support} задал вопрос по обращению ${OPS_IDS.case}. Пока оно ждёт вас, обращение остаётся открытым.`,
-        `${STAFF.support} uzdeva jautājumu pieteikumā ${OPS_IDS.case}. Kamēr tas gaida jūs, pieteikums paliek atvērts.`,
+        `${STAFF.support} asked a question in case ${OPS_IDS.case} of ${ORG.name}. The case stays open while it waits for you.`,
+        `${STAFF.support} задал вопрос по обращению ${OPS_IDS.case} организации ${ORG.name}. Пока оно ждёт вас, обращение остаётся открытым.`,
+        `${STAFF.support} uzdeva jautājumu organizācijas ${ORG.name} pieteikumā ${OPS_IDS.case}. Kamēr tas gaida jūs, pieteikums paliek atvērts.`,
       ),
-      marks: [
-        [t.state, { text: st.awaiting, tone: 'alert' }],
-        [t.owner, STAFF.support],
-        [t.due, n.afterAnswer],
-      ],
+      marks: waiting,
       frame,
-      blocks: [{ kind: 'history', items: talk.slice(1, 2) }],
+      blocks: [
+        { kind: 'history', items: talk.slice(-1) },
+        { kind: 'facts', rows: afterAnswer },
+      ],
       acts: { reply: x('Reply in the case', 'Ответить в обращении', 'Atbildēt pieteikumā') },
     }),
     'reply-undelivered': () => ({
       title: x('A reply did not reach you', 'Ответ до вас не дошёл', 'Atbilde jūs nesasniedza'),
       lead: x(
-        `Your mail server refused the email with a reply to case ${OPS_IDS.case}. The reply itself is in the case, and nothing was lost.`,
-        `Ваш почтовый сервер отклонил письмо с ответом по обращению ${OPS_IDS.case}. Сам ответ лежит в обращении, и ничего не потеряно.`,
-        `Jūsu pasta serveris noraidīja vēstuli ar atbildi pieteikumā ${OPS_IDS.case}. Pati atbilde ir pieteikumā, un nekas nav zaudēts.`,
+        `Your mail server refused the email with a reply to case ${OPS_IDS.case} of ${ORG.name}. The reply itself is in the case, and nothing was lost.`,
+        `Ваш почтовый сервер отклонил письмо с ответом по обращению ${OPS_IDS.case} организации ${ORG.name}. Сам ответ лежит в обращении, и ничего не потеряно.`,
+        `Jūsu pasta serveris noraidīja vēstuli ar atbildi organizācijas ${ORG.name} pieteikumā ${OPS_IDS.case}. Pati atbilde ir pieteikumā, un nekas nav zaudēts.`,
       ),
       frame,
       blocks: [
         {
           kind: 'facts',
           rows: [
-            [x('Reply from', 'Ответ от', 'Atbildi rakstīja'), `${t.jonas}, ${d.earlier}`],
-            [x('Email to', 'Письмо на адрес', 'Vēstule uz adresi'), { text: MASKED.mail, code: true }],
-            [x('Delivery by email', 'Доставка по почте', 'Piegāde pa e-pastu'), { text: x('Refused by the mail server', 'Отклонено почтовым сервером', 'Pasta serveris noraidīja'), tone: 'alert' }],
+            [x('Reply from', 'Ответ от', 'Atbildi rakstīja'), `${t.jonas}, ${t.day(HM.refused)}`],
+            [x('Email to', 'Письмо на адрес', 'Vēstule uz adresi'), { text: MAIL, code: true }],
+            [
+              x('Delivery by email', 'Доставка по почте', 'Piegāde pa e-pastu'),
+              { text: x('Refused by the mail server', 'Отклонено почтовым сервером', 'Pasta serveris noraidīja'), tone: 'alert', note: t.since(HM.refused) },
+            ],
             [x('Sent again', 'Повторная отправка', 'Atkārtota sūtīšana'), x('No: the refusal is permanent', 'Нет: отказ постоянный', 'Nē: atteikums ir pastāvīgs')],
             [x('The reply', 'Ответ', 'Atbilde'), { text: x('Kept in the case', 'Хранится в обращении', 'Glabājas pieteikumā'), tone: 'held' }],
             [
               x('How you are told now', 'Как вам сообщают теперь', 'Kā jums paziņo tagad'),
               x(
-                'In the cabinet: a notice for each new reply, with no email and no call',
-                'В кабинете: уведомление о каждом новом ответе, без писем и звонков',
-                'Kabinetā: paziņojums par katru jaunu atbildi, bez vēstulēm un zvaniem',
+                'In your account: a notice for each new reply, with no email and no call',
+                'В личном кабинете: уведомление о каждом новом ответе, без писем и звонков',
+                'Jūsu kontā: paziņojums par katru jaunu atbildi, bez vēstulēm un zvaniem',
               ),
+            ],
+            [
+              x('Where to change this', 'Где это изменить', 'Kur to mainīt'),
+              x('Settings, Notifications: the address and the channel', 'Настройки, «Уведомления»: адрес и канал', 'Iestatījumi, «Paziņojumi»: adrese un kanāls'),
             ],
           ],
         },
@@ -821,12 +906,12 @@ const cases: AppBuild = (state, locale, w) => {
     resolved: () => ({
       title: x('The case is resolved', 'Обращение решено', 'Pieteikums ir atrisināts'),
       lead: x(
-        `${STAFF.support} marked case ${OPS_IDS.case} as resolved with the reply below. If it is not, reopen it in text.`,
-        `${STAFF.support} отметил обращение ${OPS_IDS.case} как решённое ответом ниже. Если это не так, откройте его снова текстом.`,
-        `${STAFF.support} atzīmēja pieteikumu ${OPS_IDS.case} kā atrisinātu ar zemāk redzamo atbildi. Ja tā nav, atveriet to no jauna rakstiski.`,
+        `${STAFF.support} marked case ${OPS_IDS.case} of ${ORG.name} as resolved with the reply below. If it is not, reopen it in text.`,
+        `${STAFF.support} отметил обращение ${OPS_IDS.case} организации ${ORG.name} как решённое ответом ниже. Если это не так, откройте его снова текстом.`,
+        `${STAFF.support} atzīmēja organizācijas ${ORG.name} pieteikumu ${OPS_IDS.case} kā atrisinātu ar zemāk redzamo atbildi. Ja tā nav, atveriet to no jauna rakstiski.`,
       ),
       marks: [
-        [t.state, { text: st.resolved, tone: 'held' }],
+        [t.state, { text: st.resolved, tone: 'held', note: t.since(HM.resolved) }],
         [t.owner, STAFF.support],
       ],
       frame,
@@ -836,9 +921,9 @@ const cases: AppBuild = (state, locale, w) => {
     reopened: () => ({
       title: x('The case is open again', 'Обращение снова открыто', 'Pieteikums atkal ir atvērts'),
       lead: x(
-        'One message in text reopened it. No call, no voice code and no phone were needed.',
-        'Его снова открыло одно текстовое сообщение. Не понадобились ни звонок, ни голосовой код, ни телефон.',
-        'To no jauna atvēra viena rakstiska ziņa. Nebija vajadzīgs ne zvans, ne balss kods, ne tālrunis.',
+        `One message in text reopened case ${OPS_IDS.case} of ${ORG.name}. No call, no voice code and no phone were needed.`,
+        `Обращение ${OPS_IDS.case} организации ${ORG.name} снова открыто одним текстовым сообщением. Не понадобились ни звонок, ни голосовой код, ни телефон.`,
+        `Organizācijas ${ORG.name} pieteikumu ${OPS_IDS.case} no jauna atvēra viena rakstiska ziņa. Nebija vajadzīgs ne zvans, ne balss kods, ne tālrunis.`,
       ),
       frame,
       blocks: [
@@ -846,14 +931,14 @@ const cases: AppBuild = (state, locale, w) => {
           kind: 'facts',
           rows: [
             [t.number, { text: OPS_IDS.case, code: true, note: x('The same number', 'Тот же номер', 'Tas pats numurs') }],
-            [t.state, { text: st.reopened, tone: 'lit' }],
+            [t.state, { text: st.reopened, tone: 'held', note: t.since(HM.now) }],
             [x('Dialogue', 'Переписка', 'Sarakste'), x('The same thread, with every earlier message', 'Та же переписка, со всеми прежними сообщениями', 'Tā pati sarakste ar visām iepriekšējām ziņām')],
             [
               x('Your message', 'Ваше сообщение', 'Jūsu ziņa'),
               x('The receipt of a second operation is still not delivered.', 'Квитанция ещё одной операции по-прежнему не доставлена.', 'Vēl vienas operācijas kvīts joprojām nav piegādāta.'),
             ],
             [t.owner, t.jonas],
-            [t.due, { text: x('One working day after your message', 'Один рабочий день после вашего сообщения', 'Viena darba diena pēc jūsu ziņas'), note: n.target }],
+            [t.due, { text: x('Within one working day of your message', 'В течение рабочего дня после вашего сообщения', 'Vienas darba dienas laikā pēc jūsu ziņas'), note: n.target }],
           ],
         },
       ],
@@ -862,9 +947,9 @@ const cases: AppBuild = (state, locale, w) => {
     closed: () => ({
       title: x('The case is closed', 'Обращение закрыто', 'Pieteikums ir slēgts'),
       lead: x(
-        'Nothing more is expected from you. The diagnostics and then the case are deleted on the dates below, and you can delete both now.',
-        'От вас больше ничего не требуется. Диагностика, а затем и обращение удаляются в указанные ниже сроки; удалить их можно и сейчас.',
-        'No jums vairs nekas netiek gaidīts. Diagnostika un pēc tam pieteikums tiek dzēsti zemāk norādītajos datumos; abus var dzēst arī tagad.',
+        `Case ${OPS_IDS.case} of ${ORG.name} is closed, and nothing more is expected from you. The diagnostics and then the case are deleted on the dates below, or now if you ask.`,
+        `Обращение ${OPS_IDS.case} организации ${ORG.name} закрыто, от вас больше ничего не требуется. Диагностика, а затем и обращение удаляются в указанные ниже сроки или сейчас, если вы попросите.`,
+        `Organizācijas ${ORG.name} pieteikums ${OPS_IDS.case} ir slēgts, un no jums vairs nekas netiek gaidīts. Diagnostika un pēc tam pieteikums tiek dzēsti zemāk norādītajos datumos vai tagad, ja to lūdzat.`,
       ),
       frame,
       blocks: [
@@ -872,15 +957,14 @@ const cases: AppBuild = (state, locale, w) => {
           kind: 'facts',
           rows: [
             [t.number, id],
-            [t.state, { text: st.closed, tone: 'over' }],
-            [x('Closed', 'Закрыто', 'Slēgts'), t.closedOn],
+            [t.state, { text: st.closed, tone: 'over', note: t.since(HM.closed) }],
             [
               x('Diagnostics are deleted', 'Диагностика удаляется', 'Diagnostika tiek dzēsta'),
-              { text: o.at.accessEnds, note: x('7 days after you released them', 'Через 7 дней после передачи', '7 dienas pēc nodošanas') },
+              { text: o.at.accessEnds, note: x(`${t.accessLeft}: 7 days after the release`, `${t.accessLeft}: 7 дней после передачи`, `${t.accessLeft}: 7 dienas pēc nodošanas`) },
             ],
             [
               x('The case is deleted', 'Обращение удаляется', 'Pieteikums tiek dzēsts'),
-              { text: t.caseGone, note: x('90 days after closing', 'Через 90 дней после закрытия', '90 dienas pēc slēgšanas') },
+              { text: t.caseGone, note: x('in 90 days, counted from the closing', 'через 90 дней, считая от закрытия', 'pēc 90 dienām, skaitot no slēgšanas') },
             ],
             [x('What stays after that', 'Что остаётся после этого', 'Kas paliek pēc tam'), x('The number and the dates', 'Номер и даты', 'Numurs un datumi')],
           ],
@@ -893,9 +977,9 @@ const cases: AppBuild = (state, locale, w) => {
       return {
         title: x('The case is deleted', 'Обращение удалено', 'Pieteikums ir dzēsts'),
         lead: x(
-          'You asked for it, and the messages and the diagnostics are gone. Only the number and the dates remain.',
-          'Вы об этом попросили, и сообщений и диагностики больше нет. Остались только номер и даты.',
-          'Jūs to lūdzāt, un ziņu un diagnostikas vairs nav. Palikuši tikai numurs un datumi.',
+          `You asked for it: the messages and the diagnostics of case ${OPS_IDS.case} of ${ORG.name} are gone. Only the number and the dates remain.`,
+          `По вашей просьбе сообщения и диагностика обращения ${OPS_IDS.case} организации ${ORG.name} удалены. Остались только номер и даты.`,
+          `Pēc jūsu lūguma organizācijas ${ORG.name} pieteikuma ${OPS_IDS.case} ziņas un diagnostika ir dzēstas. Palikuši tikai numurs un datumi.`,
         ),
         frame,
         blocks: [
@@ -904,11 +988,11 @@ const cases: AppBuild = (state, locale, w) => {
             rows: [
               [t.number, id],
               [x('Opened', 'Открыто', 'Atvērts'), o.at.caseOpened],
-              [x('Closed', 'Закрыто', 'Slēgts'), t.closedOn],
-              [x('Deleted', 'Удалено', 'Dzēsts'), { text: t.closedOn, note: x('On your request', 'По вашему запросу', 'Pēc jūsu lūguma') }],
+              [x('Closed', 'Закрыто', 'Slēgts'), t.day(HM.closed)],
+              [x('Deleted', 'Удалено', 'Dzēsts'), { text: o.at.now, note: x('On your request', 'По вашему запросу', 'Pēc jūsu lūguma') }],
               [x('Messages', 'Сообщения', 'Ziņas'), gone],
               [n.diagnostics, gone],
-              [x('Access of support', 'Доступ поддержки', 'Atbalsta piekļuve'), { text: x('Ended', 'Закрыт', 'Izbeigta'), tone: 'over' }],
+              [x('Packet access of support', 'Доступ поддержки к пакету', 'Atbalsta piekļuve paketei'), { text: x('Ended', 'Закрыт', 'Izbeigta'), tone: 'over' }],
             ],
           },
         ],
@@ -919,7 +1003,11 @@ const cases: AppBuild = (state, locale, w) => {
       const open = w.to('open');
       return {
         title: x('Your cases', 'Ваши обращения', 'Jūsu pieteikumi'),
-        lead: x('Every case you opened. Each is answered in text.', 'Все обращения, которые вы открывали. На каждое отвечают текстом.', 'Visi jūsu atvērtie pieteikumi. Uz katru atbild rakstiski.'),
+        lead: x(
+          `The cases you opened for ${ORG.name}. Each is answered in text.`,
+          `Обращения, которые вы открывали от имени ${ORG.name}. На каждое отвечают текстом.`,
+          `Pieteikumi, ko atvērāt organizācijas ${ORG.name} vārdā. Uz katru atbild rakstiski.`,
+        ),
         frame,
         actsAt: 'head',
         acts: { new: n.newCase },
@@ -927,23 +1015,23 @@ const cases: AppBuild = (state, locale, w) => {
           {
             kind: 'table',
             caption: x('Your cases, newest first', 'Ваши обращения, сначала новые', 'Jūsu pieteikumi, jaunākie vispirms'),
-            head: [t.number, t.reasonLabel, t.state, t.due],
+            head: [t.number, t.reasonLabel, t.state, t.nextReply],
             rows: [
-              { cells: [{ text: OPS_IDS.case, href: open }, t.reason, { text: st.assigned, tone: 'lit' }, o.at.caseDue] },
+              { cells: [{ text: OPS_IDS.case, href: open }, t.reason, { text: st.awaiting, tone: 'alert', note: t.since(HM.asked) }, n.yours] },
               {
                 cells: [
-                  { text: CASES.waiting, href: open },
-                  x('Sign-in through our identity provider fails in Test', 'Вход через нашего поставщика идентификации не работает в среде «Тест»', 'Pierakstīšanās caur mūsu identitātes nodrošinātāju neizdodas vidē «Tests»'),
-                  { text: st.awaiting, tone: 'alert' },
-                  n.afterAnswer,
+                  { text: CASES.resolved, href: open },
+                  x('Sign-in fails in Test', 'Не работает вход в «Тесте»', 'Neizdodas pierakstīties'),
+                  { text: st.resolved, tone: 'held', note: x('since 22 Dec 2026', 'с 22 декабря 2026', 'kopš 2026. gada 22. decembra') },
+                  n.none,
                 ],
               },
               {
                 cells: [
                   { text: CASES.closed, href: open },
                   x('How long exports are kept', 'Сколько хранятся выгрузки', 'Cik ilgi glabājas eksporti'),
-                  { text: st.closed, tone: 'over' },
-                  x('None: the case is closed', 'Нет: обращение закрыто', 'Nav: pieteikums ir slēgts'),
+                  { text: st.closed, tone: 'over', note: x('since 3 Dec 2026', 'с 3 декабря 2026', 'kopš 2026. gada 3. decembra') },
+                  n.none,
                 ],
               },
             ],
@@ -958,13 +1046,13 @@ const cases: AppBuild = (state, locale, w) => {
         title: x('What the customer released', 'Что передал клиент', 'Ko klients nodeva'),
         crumb: OPS_IDS.case,
         lead: x(
-          `${STAFF.admin} of ${ORG.name} released these fields for the case. You see nothing else, and each view is recorded.`,
-          `${STAFF.admin} из ${ORG.name} передала эти поля по обращению. Больше вы ничего не видите, и каждый просмотр записывается.`,
-          `${STAFF.admin} no ${ORG.name} nodeva šos laukus pieteikumam. Neko citu jūs neredzat, un katrs skatījums tiek reģistrēts.`,
+          `${STAFF.admin} of ${ORG.name} released these fields with the case. The packet shows you nothing else, and each view is recorded.`,
+          `${STAFF.admin} из ${ORG.name} передала эти поля вместе с обращением. Больше пакет вам ничего не показывает, и каждый просмотр записывается.`,
+          `${STAFF.admin} no ${ORG.name} nodeva šos laukus kopā ar pieteikumu. Neko citu pakete jums nerāda, un katrs skatījums tiek reģistrēts.`,
         ),
         marks: [
-          [t.ends, o.at.accessEnds],
-          [t.due, o.at.caseDue],
+          [t.state, { text: x('Waiting for the customer', 'Ждёт ответа клиента', 'Gaida klienta atbildi'), tone: 'open', note: t.since(HM.asked) }],
+          [x('Packet open', 'Пакет открыт', 'Pakete atvērta'), { text: t.till(o.at.accessEnds), note: t.accessLeft }],
         ],
         frame: o.platform('cloud', STAFF.support),
         blocks: [
@@ -980,15 +1068,28 @@ const cases: AppBuild = (state, locale, w) => {
               { cells: [n.trace, { text: TRACE, code: true }] },
               { cells: [x("The customer's email", 'Почта клиента', 'Klienta e-pasts'), hidden(x('Left out by the customer', 'Клиент не отправил', 'Klients nenosūtīja'))] },
               { cells: [t.payloads, hidden(n.notInPacket)] },
-              { cells: [x('Everything else of the organization', 'Всё остальное в организации', 'Viss pārējais organizācijā'), hidden(x('No access', 'Нет доступа', 'Nav piekļuves'))] },
             ],
           },
-          { kind: 'head', text: x('Recorded views', 'Записанные просмотры', 'Reģistrētie skatījumi') },
+          {
+            kind: 'facts',
+            rows: [
+              [x('Separate access', 'Отдельный доступ', 'Atsevišķa piekļuve'), { text: x('In force', 'Действует', 'Spēkā'), tone: 'held', note: t.since(HM.granted) }],
+              [
+                x('What it is', 'Что это', 'Kas tā ir'),
+                x(
+                  `A grant of its own by ${STAFF.admin}, ${t.till(t.grantEnds)}: the Test queue, masked. It is not part of this packet`,
+                  `Самостоятельный доступ, который выдала ${STAFF.admin}, ${t.till(t.grantEnds)}: очередь среды «Тест», с маскированием. В этот пакет он не входит`,
+                  `Atsevišķa piekļuve, ko piešķīra ${STAFF.admin}, ${t.till(t.grantEnds)}: vides «Tests» rinda, maskēta. Šajā paketē tā neietilpst`,
+                ),
+              ],
+            ],
+          },
+          { kind: 'head', text: x('Recorded views of the packet', 'Записанные просмотры пакета', 'Reģistrētie paketes skatījumi') },
           {
             kind: 'history',
             items: [
-              { time: d.earlier, who: STAFF.support, what: x('Opened the released fields.', 'Открыл переданные поля.', 'Atvēra nodotos laukus.') },
-              { time: o.at.now, who: STAFF.support, what: x('Opened the released fields again.', 'Снова открыл переданные поля.', 'Vēlreiz atvēra nodotos laukus.') },
+              { time: t.day(HM.packetSeen), who: STAFF.support, what: x('Opened the released fields.', 'Открыл переданные поля.', 'Atvēra nodotos laukus.') },
+              { time: t.day(HM.packetSeenAgain), who: STAFF.support, what: x('Opened the released fields again.', 'Снова открыл переданные поля.', 'Vēlreiz atvēra nodotos laukus.') },
             ],
           },
           {
@@ -1010,16 +1111,17 @@ const cases: AppBuild = (state, locale, w) => {
 // What the two cloud screens share: the states of an organization in words and the numbers in the reader's notation.
 const cloud = (locale: Locale) => {
   const x = say3(locale);
-  const text: Record<Org['state'], string> = {
+  const text: Record<OrgState, string> = {
     active: x('Active', 'Активна', 'Aktīva'),
     suspended: x('Suspended', 'Приостановлена', 'Apturēta'),
     restricted: x('Restricted', 'Ограничена', 'Ierobežota'),
     'deletion-scheduled': x('Deletion scheduled', 'Удаление назначено', 'Dzēšana ieplānota'),
   };
-  const tone = { active: 'lit', suspended: 'alert', restricted: 'alert', 'deletion-scheduled': 'open' } as const;
+  // A working organization is an ordinary fact; one that is stopped, limited or about to be deleted needs somebody.
+  const tone = { active: 'held', suspended: 'alert', restricted: 'alert', 'deletion-scheduled': 'alert' } as const;
   return {
     text,
-    said: (state: Org['state']): Cell => ({ text: text[state], tone: tone[state] }),
+    said: (state: OrgState, note?: string): Mark => ({ text: text[state], tone: tone[state], note }),
     num: (value: number) => String(value).replace(/\B(?=(\d{3})+$)/g, locale === 'en' ? ',' : '\u00a0'),
     dec: (value: number) => (locale === 'en' ? String(value) : String(value).replace('.', ',')),
     gb: x('GB', 'ГБ', 'GB'),
@@ -1036,23 +1138,27 @@ const orgs: AppBuild = (state, locale, w) => {
   const t = words(locale);
   const c = cloud(locale);
   const frame = o.platform('cloud');
-  const rows = (count: number) => x(`Rows 1 to ${count} of ${count}`, `Строки 1–${count} из ${count}`, `Rindas 1.–${count}. no ${count}`);
-  const table = (shown: number, open?: string): Block => ({
+  // What stands under a state: since when it holds, or the report that is open about the organization.
+  const under: Partial<Record<Org['slug'], string>> = {
+    'brindle-sailing': x('since 18 Dec 2026', 'с 18 декабря 2026', 'kopš 2026. gada 18. decembra'),
+    saltmarsh: x(`open report ${OPS_IDS.abuse}`, `открыта жалоба ${OPS_IDS.abuse}`, `atvērta sūdzība ${OPS_IDS.abuse}`),
+    northgate: x('since 27 Dec 2026', 'с 27 декабря 2026', 'kopš 2026. gada 27. decembra'),
+  };
+  const table = (open?: string): Block => ({
     kind: 'table',
     caption: x(
-      'Organizations and the commands they used in December 2026, month to date',
-      'Организации и использованные ими команды: декабрь 2026, с начала месяца',
-      'Organizācijas un to izlietotās komandas: 2026. gada decembris, no mēneša sākuma',
+      'Commands used in December 2026, month to date, of the monthly quota. Measured.',
+      'Команды за декабрь 2026 с начала месяца, из месячной квоты. Измерено.',
+      'Komandas 2026. gada decembrī no mēneša sākuma, no mēneša kvotas. Izmērīts.',
     ),
-    head: [x('Organization', 'Организация', 'Organizācija'), t.region, t.state, x('Commands, of the quota', 'Команды, из квоты', 'Komandas, no kvotas'), o.meterHead[3]],
+    head: [x('Organization', 'Организация', 'Organizācija'), x('Region', 'Регион', 'Reģions'), t.state, x('Commands', 'Команды', 'Komandas')],
     rows: CLOUD_ORGS.map((org): Row => {
       const [used, limit] = USE[org.slug];
       return {
-        cells: [{ text: org.name, href: open }, { text: org.region, code: true }, c.said(org.state), x(`${c.num(used)} of ${c.num(limit)}`, `${c.num(used)} из ${c.num(limit)}`, `${c.num(used)} no ${c.num(limit)}`), o.basis.fact],
+        cells: [{ text: org.name, href: open }, { text: org.region, code: true }, c.said(org.state, under[org.slug]), x(`${c.num(used)} of ${c.num(limit)}`, `${c.num(used)} из ${c.num(limit)}`, `${c.num(used)} no ${c.num(limit)}`)],
         keys: { state: org.state, region: org.region },
       };
     }),
-    pager: { label: x('Pages', 'Страницы', 'Lapas'), said: rows(shown) },
   });
   const filter = (clear: Link, region = ''): Block => ({
     kind: 'filter',
@@ -1084,23 +1190,34 @@ const orgs: AppBuild = (state, locale, w) => {
   });
   const clearText = x('Clear the filter', 'Сбросить фильтр', 'Notīrīt filtru');
   const idle = CLOUD_ORGS.filter((org) => org.state !== 'active').length;
-  const north = CLOUD_ORGS.filter((org) => org.region === OPS_IDS.regionStandby).length;
   const states: Record<string, () => AppSpec> = {
     list: () => ({
       title: c.title,
       lead: x(
-        `This managed cloud serves ${CLOUD_ORGS.length} organizations. ${idle} of them are not active, and the state says why.`,
-        `Это управляемое облако обслуживает ${CLOUD_ORGS.length} организаций. ${idle} из них не активны: состояние говорит почему.`,
-        `Šis pārvaldītais mākonis apkalpo ${CLOUD_ORGS.length} organizācijas. ${idle} no tām nav aktīvas: stāvoklis pasaka, kāpēc.`,
+        `This managed cloud serves ${CLOUD_ORGS.length} organizations, and ${idle} of them are not active.`,
+        `Это управляемое облако обслуживает ${CLOUD_ORGS.length} организаций, ${idle} из них не активны.`,
+        `Šis pārvaldītais mākonis apkalpo ${CLOUD_ORGS.length} organizācijas, ${idle} no tām nav aktīvas.`,
       ),
+      top: [
+        {
+          kind: 'notice',
+          alert: true,
+          title: x('One abuse report waits for a decision', 'Одна жалоба ждёт решения', 'Viena sūdzība gaida lēmumu'),
+          text: x(
+            `${OPS_IDS.abuse} is about ${SALTMARSH.name}. The organization stays active until you decide.`,
+            `${OPS_IDS.abuse} касается организации ${SALTMARSH.name}. Пока решения нет, организация остаётся активной.`,
+            `${OPS_IDS.abuse} ir par organizāciju ${SALTMARSH.name}. Kamēr lēmuma nav, organizācija paliek aktīva.`,
+          ),
+        },
+      ],
       frame,
       actsAt: 'head',
       acts: {
-        create: c.create,
+        create: { text: c.create, kind: 'plain' },
         filter: { text: x('Filter by region', 'Фильтр по региону', 'Filtrēt pēc reģiona'), kind: 'quiet' },
-        abuse: { text: x('Abuse reports', 'Жалобы на злоупотребления', 'Sūdzības par ļaunprātību'), kind: 'plain' },
+        abuse: { text: x('Open abuse reports', 'Открыть жалобы', 'Atvērt sūdzības'), kind: 'primary' },
       },
-      blocks: [filter({ text: clearText, href: w.state('list') }), table(CLOUD_ORGS.length, w.to('open')), o.demo],
+      blocks: [filter({ text: clearText, href: w.state('list') }), table(w.to('open')), o.demo],
     }),
     create: () => ({
       title: c.create,
@@ -1160,7 +1277,7 @@ const orgs: AppBuild = (state, locale, w) => {
           `Rādītas tikai organizācijas, kuru dati glabājas reģionā ${OPS_IDS.regionStandby}. Filtrs saglabājas lapas adresē.`,
         ),
         frame,
-        blocks: [filter(clear, OPS_IDS.regionStandby), table(north), o.demo],
+        blocks: [filter(clear, OPS_IDS.regionStandby), table(), o.demo],
       };
     },
     'self-host': () => ({
@@ -1173,44 +1290,41 @@ const orgs: AppBuild = (state, locale, w) => {
       frame: o.platform('self'),
       blocks: [
         {
-          kind: 'pairs',
-          sides: [
-            {
-              title: x('In a managed cloud', 'В управляемом облаке', 'Pārvaldītā mākonī'),
-              rows: [
-                [x('Organizations', 'Организации', 'Organizācijas'), x('Created by the cloud operator', 'Создаёт оператор облака', 'Izveido mākoņa operators')],
-                [x('Quotas', 'Квоты', 'Kvotas'), x('Set by the cloud operator', 'Задаёт оператор облака', 'Nosaka mākoņa operators')],
-                [x('Suspension and deletion', 'Приостановка и удаление', 'Apturēšana un dzēšana'), x('Decided by the cloud operator', 'Решает оператор облака', 'Lemj mākoņa operators')],
-                [x('Support', 'Поддержка', 'Atbalsts'), x('Cloud support, with a temporary grant only', 'Поддержка облака, только по временному доступу', 'Mākoņa atbalsts, tikai ar pagaidu piekļuvi')],
-              ],
-            },
-            {
-              title: x('On your installation', 'В вашей установке', 'Jūsu instalācijā'),
-              rows: [
-                [x('Organizations', 'Организации', 'Organizācijas'), x('You create them in the console', 'Вы создаёте их в консоли', 'Jūs tās izveidojat konsolē')],
-                [x('Quotas', 'Квоты', 'Kvotas'), x('You set them yourself', 'Вы задаёте их сами', 'Jūs tās nosakāt paši')],
-                [x('License', 'Лицензия', 'Licence'), x('No key, and no check at start or later', 'Ключа нет, проверки нет ни при запуске, ни позже', 'Atslēgas nav, pārbaudes nav ne startējot, ne vēlāk')],
-                [x('Billing', 'Счета', 'Norēķini'), x('None', 'Нет', 'Nav')],
-                [x('Updates', 'Обновления', 'Atjauninājumi'), x('You choose when', 'Вы сами выбираете время', 'Laiku izvēlaties jūs')],
-                [
-                  x('Support', 'Поддержка', 'Atbalsts'),
-                  x('Your own operator. Nobody outside has access', 'Ваш собственный оператор. Ни у кого извне доступа нет', 'Jūsu pašu operators. Nevienam no ārpuses nav piekļuves'),
-                ],
-              ],
-            },
+          kind: 'facts',
+          rows: [
+            [
+              x('Organizations', 'Организации', 'Organizācijas'),
+              x(
+                'You create them, and each is managed in its own console: members, roles, quotas',
+                'Вы создаёте их сами, и каждая управляется в своей консоли: участники, роли, квоты',
+                'Jūs tās izveidojat paši, un katru pārvalda tās konsolē: dalībnieki, lomas, kvotas',
+              ),
+            ],
+            [
+              x('Side list of the installation', 'Боковой список установки', 'Instalācijas sānu saraksts'),
+              x('Only Environment and Cost', 'Только «Среда» и «Стоимость»', 'Tikai «Vide» un «Izmaksas»'),
+            ],
+            [x('License', 'Лицензия', 'Licence'), x('No key, and no check at start or later', 'Ключа нет, проверки нет ни при запуске, ни позже', 'Atslēgas nav, pārbaudes nav ne startējot, ne vēlāk')],
+            [x('Billing', 'Счета', 'Norēķini'), x('None', 'Нет', 'Nav')],
+            [
+              x('Cloud operator', 'Оператор облака', 'Mākoņa operators'),
+              x(
+                'None: nobody outside can limit, suspend or delete anything here',
+                'Нет: никто извне не может здесь что-либо ограничить, приостановить или удалить',
+                'Nav: neviens no ārpuses šeit neko nevar ierobežot, apturēt vai dzēst',
+              ),
+            ],
+            [x('Support', 'Поддержка', 'Atbalsts'), x('Your own operator', 'Ваш собственный оператор', 'Jūsu pašu operators')],
           ],
         },
-      ],
-      extra: [
-        { text: x('State of the environment', 'Состояние среды', 'Vides stāvoklis'), href: at(locale, 'D06-ENVIRONMENT/status'), kind: 'quiet' },
-        { text: x('Cost and limits', 'Стоимость и пределы', 'Izmaksas un robežas'), href: at(locale, 'D06-COST/overview'), kind: 'quiet' },
       ],
     }),
     'abuse-queue': () => {
       const open = w.to('open');
       const about = (name: string) => x(`About ${name}`, `Об организации ${name}`, `Par organizāciju ${name}`);
-      const report = (number: string, org: Org, claim: string, evidence: string, age: string, status: Cell): Row => ({ cells: [{ text: number, href: open, note: about(org.name) }, claim, evidence, age, status] });
+      const report = (number: string, org: Org, claim: Cell, evidence: Cell, status: Cell): Row => ({ cells: [{ text: number, href: open, note: about(org.name) }, claim, evidence, status] });
       return {
+        nav: 'abuse',
         title: x('Abuse reports', 'Жалобы на злоупотребления', 'Sūdzības par ļaunprātību'),
         lead: x(
           'Confidential reports about organizations and their agents. A report is a claim until it is checked, and the reporter is never disclosed.',
@@ -1222,55 +1336,63 @@ const orgs: AppBuild = (state, locale, w) => {
           {
             kind: 'table',
             caption: x('Reports of abuse, newest first', 'Жалобы на злоупотребления, сначала новые', 'Sūdzības par ļaunprātību, jaunākās vispirms'),
-            head: [x('Report', 'Жалоба', 'Sūdzība'), x('What is claimed', 'Что заявлено', 'Kas tiek apgalvots'), x('Evidence', 'Доказательства', 'Pierādījumi'), x('Age', 'Давность', 'Vecums'), t.state],
+            head: [x('Report', 'Жалоба', 'Sūdzība'), x('What is claimed', 'Что заявлено', 'Kas tiek apgalvots'), x('Evidence', 'Доказательства', 'Pierādījumi'), t.state],
             rows: [
               report(
                 OPS_IDS.abuse,
                 SALTMARSH,
-                x(
-                  'Mass registrations: one publisher registered 240 agents in an hour',
-                  'Массовые регистрации: один издатель зарегистрировал 240 агентов за час',
-                  'Masveida reģistrācijas: viens izdevējs stundas laikā reģistrēja 240 aģentus',
-                ),
+                {
+                  text: x('Mass registrations', 'Массовые регистрации', 'Masveida reģistrācijas'),
+                  note: x('240 agents in an hour, one publisher', '240 агентов за час, один издатель', '240 aģenti stundā, viens izdevējs'),
+                },
                 x('Registration log', 'Журнал регистраций', 'Reģistrāciju žurnāls'),
-                x('3 hours', '3 часа', '3 stundas'),
-                { text: x('Waits for your decision', 'Ждёт вашего решения', 'Gaida jūsu lēmumu'), tone: 'alert' },
+                {
+                  text: x('Waits for your decision', 'Ждёт вашего решения', 'Gaida jūsu lēmumu'),
+                  tone: 'alert',
+                  note: x(`since ${HM.abuse} EET, 3 h`, `с ${HM.abuse} EET, 3 ч`, `kopš ${HM.abuse} EET, 3 h`),
+                },
               ),
               report(
                 REPORTS.domain,
                 NORTHGATE,
-                x(
-                  'A lost domain: the publisher no longer controls its domain',
-                  'Утрата домена: издатель больше не управляет своим доменом',
-                  'Zaudēts domēns: izdevējs vairs nepārvalda savu domēnu',
-                ),
-                x('Domain record, read today', 'Запись домена, прочитана сегодня', 'Domēna ieraksts, nolasīts šodien'),
-                x('1 day', '1 день', '1 diena'),
-                { text: x('The organization was asked', 'Организации задан вопрос', 'Organizācijai uzdots jautājums'), tone: 'open' },
+                {
+                  text: x('A lost domain', 'Утрата домена', 'Zaudēts domēns'),
+                  note: x('The publisher no longer controls it', 'Издатель больше им не управляет', 'Izdevējs to vairs nepārvalda'),
+                },
+                { text: x('Domain record', 'Запись домена', 'Domēna ieraksts'), note: x('read 09:30 EET', 'прочитана в 09:30 EET', 'nolasīts 09:30 EET') },
+                {
+                  text: x('The organization was asked', 'Организации задан вопрос', 'Organizācijai uzdots jautājums'),
+                  tone: 'open',
+                  note: x('since 28 Dec, 1 day', 'с 28 декабря, 1 день', 'kopš 28. decembra, 1 diena'),
+                },
               ),
               report(
                 REPORTS.name,
                 MARLOW,
-                x(
-                  "Impersonation of a publisher: an agent carries another publisher's name",
-                  'Присвоение имени издателя: агент носит имя другого издателя',
-                  'Izdevēja vārda piesavināšanās: aģents nes cita izdevēja vārdu',
-                ),
-                x('The two agent names, side by side', 'Два имени агентов рядом', 'Abi aģentu vārdi blakus'),
-                x('4 days', '4 дня', '4 dienas'),
-                { text: x('Dismissed: not confirmed', 'Отклонена: не подтвердилась', 'Noraidīta: neapstiprinājās'), tone: 'over' },
+                {
+                  text: x('Impersonation of a publisher', 'Присвоение имени издателя', 'Izdevēja vārda piesavināšanās'),
+                  note: x("An agent carries another publisher's name", 'Агент носит имя другого издателя', 'Aģents nes cita izdevēja vārdu'),
+                },
+                x('The two agent names', 'Два имени агентов', 'Abi aģentu vārdi'),
+                {
+                  text: x('Dismissed: not confirmed', 'Отклонена: не подтвердилась', 'Noraidīta: neapstiprinājās'),
+                  tone: 'over',
+                  note: x('since 25 Dec, 4 days', 'с 25 декабря, 4 дня', 'kopš 25. decembra, 4 dienas'),
+                },
               ),
               report(
                 REPORTS.link,
                 BRINDLE,
-                x(
-                  'A false link: an agent claims a tie that the service denies',
-                  'Ложная связь: агент заявляет о связи, которую сервис отрицает',
-                  'Nepatiesa saikne: aģents apgalvo saikni, ko pakalpojums noliedz',
-                ),
+                {
+                  text: x('A false link', 'Ложная связь', 'Nepatiesa saikne'),
+                  note: x('An agent claims a tie the service denies', 'Агент заявляет о связи, которую сервис отрицает', 'Aģents apgalvo saikni, ko pakalpojums noliedz'),
+                },
                 x('A statement of the service', 'Заявление сервиса', 'Pakalpojuma paziņojums'),
-                x('9 days', '9 дней', '9 dienas'),
-                { text: x('Closed: the link was removed', 'Закрыта: связь удалена', 'Slēgta: saikne noņemta'), tone: 'over' },
+                {
+                  text: x('Closed: the link was removed', 'Закрыта: связь удалена', 'Slēgta: saikne noņemta'),
+                  tone: 'over',
+                  note: x('since 20 Dec, 9 days', 'с 20 декабря, 9 дней', 'kopš 20. decembra, 9 dienas'),
+                },
               ),
             ],
           },
@@ -1294,11 +1416,10 @@ const orgs: AppBuild = (state, locale, w) => {
               'Жалобу на карточку в каталоге рассматривает модерация каталога, у которой своя апелляция.',
               'Sūdzību par ierakstu katalogā izskata kataloga moderācija, kurai ir sava apelācija.',
             ),
-            action: w.link('directory', x('Open the directory moderation', 'Открыть модерацию каталога', 'Atvērt kataloga moderāciju')),
+            action: w.link('directory', x('Directory moderation', 'Модерация каталога', 'Kataloga moderācija')),
           },
           o.demo,
         ],
-        extra: [{ text: c.toList, href: w.state('list'), kind: 'quiet' }],
       };
     },
     empty: () => ({
@@ -1321,7 +1442,7 @@ const orgs: AppBuild = (state, locale, w) => {
   return states[state]?.();
 };
 
-// D06-CLOUD-ORG: one organization as the cloud operator manages it. Every state is the same organization, the one the abuse report is about.
+// D06-CLOUD-ORG: one organization as the cloud operator manages it. Every state is the same organization: the active one an abuse report is open about.
 const oneOrg: AppBuild = (state, locale, w) => {
   const x = say3(locale);
   const o = ops(locale);
@@ -1333,15 +1454,17 @@ const oneOrg: AppBuild = (state, locale, w) => {
   const name = one.name;
   const [used, limit] = USE[one.slug];
   const pct = Math.round((used / limit) * 100);
-  const regionMark: [string, Cell] = [t.region, { text: one.region, code: true }];
-  const marks = (is: Org['state']): [string, Cell][] => [[t.state, c.said(is)], regionMark];
+  const marks = (is: OrgState, note?: string): [string, Cell][] => [
+    [t.state, c.said(is, note)],
+    [t.region, { text: one.region, code: true }],
+  ];
+  // The head of the object: the organization's name, with what is true of it now.
   const head = {
-    title: x('Quotas and region', 'Квоты и регион', 'Kvotas un reģions'),
-    crumb: name,
+    title: name,
     lead: x(
-      `${name} is active and stores its data in ${one.region}. No quota is at its limit.`,
-      `Организация ${name} активна, её данные хранятся в регионе ${one.region}. Ни одна квота не достигла предела.`,
-      `Organizācija ${name} ir aktīva, un tās dati glabājas reģionā ${one.region}. Neviena kvota nav sasniegusi robežu.`,
+      `The organization is active and stores its data in ${one.region}. No quota is at its limit, and abuse report ${OPS_IDS.abuse} about it is open.`,
+      `Организация активна, её данные хранятся в регионе ${one.region}. Ни одна квота не достигла предела; по ней открыта жалоба ${OPS_IDS.abuse}.`,
+      `Organizācija ir aktīva, un tās dati glabājas reģionā ${one.region}. Neviena kvota nav sasniegusi robežu; par to ir atvērta sūdzība ${OPS_IDS.abuse}.`,
     ),
     marks: marks('active'),
     frame,
@@ -1386,8 +1509,8 @@ const oneOrg: AppBuild = (state, locale, w) => {
   const delivery = x('Delivery of receipts', 'Доставка квитанций', 'Kvīšu piegāde');
   const verification = x('Verification of receipts', 'Проверка квитанций', 'Kvīšu pārbaude');
   const revoking = x('Revoking access', 'Отзыв доступа', 'Piekļuves atsaukšana');
-  const works: Cell = { text: x('Works as before', 'Работает как раньше', 'Darbojas kā iepriekš'), tone: 'lit' };
-  const right = x('This needs the right cloud.orgs.manage.', 'Нужно право cloud.orgs.manage.', 'Vajadzīgas tiesības cloud.orgs.manage.');
+  const works: Cell = { text: x('Works as before', 'Работает как раньше', 'Darbojas kā iepriekš'), tone: 'held' };
+  const right = x('It needs the right cloud.orgs.manage.', 'Нужно право cloud.orgs.manage.', 'Vajadzīgas tiesības cloud.orgs.manage.');
   const holds = x(
     'Settings, manifests, policies, members, operations, receipts and the audit log',
     'Настройки, манифесты, политики, участники, операции, квитанции и журнал аудита',
@@ -1403,6 +1526,16 @@ const oneOrg: AppBuild = (state, locale, w) => {
     `Жалоба ${OPS_IDS.abuse}: один издатель зарегистрировал 240 агентов за час`,
     `Sūdzība ${OPS_IDS.abuse}: viens izdevējs stundas laikā reģistrēja 240 aģentus`,
   );
+  // The two limits of a restriction, named with the same words before the decision and after it.
+  const limits = {
+    registering: x('Registering new agents', 'Регистрация новых агентов', 'Jaunu aģentu reģistrācija'),
+    publishing: x('Publishing to the directory', 'Публикация в каталоге', 'Publicēšana katalogā'),
+    how: x(
+      'For 7 days new registrations of this publisher and its new listings in the directory wait for a review',
+      '7 дней новые регистрации этого издателя и его новые карточки в каталоге ждут проверки',
+      '7 dienas šī izdevēja jaunas reģistrācijas un tā jauni ieraksti katalogā gaida pārbaudi',
+    ),
+  };
   const states: Record<string, () => AppSpec> = {
     active: () => ({
       ...head,
@@ -1411,16 +1544,24 @@ const oneOrg: AppBuild = (state, locale, w) => {
         {
           kind: 'facts',
           rows: [
+            [
+              x('Abuse reports', 'Жалобы на злоупотребления', 'Sūdzības par ļaunprātību'),
+              { text: x(`${OPS_IDS.abuse} is open`, `${OPS_IDS.abuse} открыта`, `${OPS_IDS.abuse} ir atvērta`), tone: 'alert', note: x('nothing is limited', 'ничего не ограничено', 'nekas nav ierobežots') },
+            ],
             [x('Data', 'Данные', 'Dati'), { text: x('Export the data', 'Выгрузить данные', 'Eksportēt datus'), href: w.to('export') }],
-            [x('Safe update', 'Безопасное обновление', 'Drošs atjauninājums'), { text: x('Planned: see the update', 'Запланировано: открыть обновление', 'Ieplānots: atvērt atjauninājumu'), href: w.to('update') }],
+            [
+              x('Safe update', 'Безопасное обновление', 'Drošs atjauninājums'),
+              { text: x('See the update', 'Открыть обновление', 'Atvērt atjauninājumu'), href: w.to('update'), note: x('planned', 'запланировано', 'ieplānots') },
+            ],
           ],
         },
         o.demo,
       ],
+      // The two dangerous actions stand last and lighter, and each asks again in its own dialog.
       acts: {
         limit: { text: x('Change limits', 'Изменить пределы', 'Mainīt robežas'), kind: 'primary' },
-        suspend: { text: x('Suspend', 'Приостановить', 'Apturēt'), kind: 'plain' },
-        delete: { text: x('Delete', 'Удалить', 'Dzēst'), kind: 'plain' },
+        suspend: { text: x('Suspend', 'Приостановить', 'Apturēt'), kind: 'quiet' },
+        delete: { text: x('Delete', 'Удалить', 'Dzēst'), kind: 'quiet' },
       },
     }),
     limit: () => ({
@@ -1503,30 +1644,29 @@ const oneOrg: AppBuild = (state, locale, w) => {
       };
     },
     suspended: () => ({
-      title: x('The organization is suspended', 'Организация приостановлена', 'Organizācija ir apturēta'),
-      crumb: name,
+      title: name,
       lead: x(
-        `${STAFF.cloud} suspended ${name} on ${o.at.now}. Writes are stopped, and everything that only reads keeps working.`,
-        `${STAFF.cloud} приостановила организацию ${name} ${o.at.now}. Запись остановлена, а всё, что только читает, продолжает работать.`,
-        `${STAFF.cloud} apturēja organizāciju ${name} ${o.at.now}. Rakstīšana ir apturēta, bet viss, kas tikai lasa, turpina darboties.`,
+        `${STAFF.cloud} suspended the organization on ${o.at.now}. Writes are stopped, and everything that only reads keeps working.`,
+        `${STAFF.cloud} приостановила организацию ${o.at.now}. Запись остановлена, а всё, что только читает, продолжает работать.`,
+        `${STAFF.cloud} apturēja organizāciju ${o.at.now}. Rakstīšana ir apturēta, bet viss, kas tikai lasa, turpina darboties.`,
       ),
-      marks: marks('suspended'),
+      marks: marks('suspended', t.since(HM.now)),
       frame,
       blocks: [
         {
-          kind: 'parts',
-          items: [
-            { title: writes, status: { text: x('Stopped', 'Остановлены', 'Apturētas'), tone: 'alert' } },
-            { title: readback, status: works },
-            { title: delivery, status: works },
-            { title: verification, status: works },
+          kind: 'facts',
+          rows: [
+            [writes, { text: x('Stopped', 'Остановлены', 'Apturētas'), tone: 'alert' }],
+            [readback, works],
+            [delivery, works],
+            [verification, works],
+            [revoking, works],
           ],
         },
         {
           kind: 'facts',
           rows: [
             [x('Suspended by', 'Кто приостановил', 'Apturēja'), STAFF.cloud],
-            [x('When', 'Когда', 'Kad'), o.at.now],
             [
               t.reasonLabel,
               x(
@@ -1593,9 +1733,9 @@ const oneOrg: AppBuild = (state, locale, w) => {
       title: x('The export is ready', 'Выгрузка готова', 'Eksports ir gatavs'),
       crumb: name,
       lead: x(
-        `The archive of ${name} can be downloaded until ${t.exportUntil}. Then the file is deleted, and a new export has to be started.`,
-        `Архив организации ${name} можно скачать до ${t.exportUntil}. Потом файл удаляется, и выгрузку нужно начинать заново.`,
-        `Organizācijas ${name} arhīva saite beigs darboties ${t.exportUntil}. Pēc tam fails tiek dzēsts, un eksports jāsāk no jauna.`,
+        `The archive of ${name} can be downloaded ${t.till(t.exportUntil)}. Then the file is deleted, and a new export has to be started.`,
+        `Архив организации ${name} можно скачать ${t.till(t.exportUntil)}. Потом файл удаляется, и выгрузку нужно начинать заново.`,
+        `Organizācijas ${name} arhīvu var lejupielādēt ${t.till(t.exportUntil)}. Pēc tam fails tiek dzēsts, un eksports jāsāk no jauna.`,
       ),
       frame,
       blocks: [
@@ -1604,7 +1744,7 @@ const oneOrg: AppBuild = (state, locale, w) => {
           rows: [
             [x('Export', 'Выгрузка', 'Eksports'), { text: OPS_IDS.export, code: true }],
             [x('Ready', 'Готова', 'Gatavs'), o.at.now],
-            [x('Link valid until', 'Ссылка действует до', 'Saites termiņš'), t.exportUntil],
+            [x('The link stops working', 'Ссылка перестаёт работать', 'Saite beidz darboties'), { text: t.exportUntil, note: x('in 24 h', 'через 24 ч', 'pēc 24 h') }],
             [x('Holds', 'Содержит', 'Satur'), holds],
             [
               x('Never in it', 'Никогда не содержит', 'Nekad nesatur'),
@@ -1620,7 +1760,7 @@ const oneOrg: AppBuild = (state, locale, w) => {
           ],
         },
       ],
-      acts: { back: toOrg },
+      acts: { back: { text: toOrg, kind: 'quiet' } },
     }),
     'delete-confirm': () => ({
       ...head,
@@ -1628,9 +1768,9 @@ const oneOrg: AppBuild = (state, locale, w) => {
       dialog: {
         title: x(`Delete ${name}?`, `Удалить организацию ${name}?`, `Dzēst organizāciju ${name}?`),
         text: x(
-          `The data is deleted after ${d.until}, and until then one action cancels the deletion. ${right}`,
-          `Данные удаляются после ${d.until}, а до этого удаление отменяется одним действием. ${right}`,
-          `Dati tiek dzēsti, kad beidzas termiņš: ${d.until}. Līdz tam dzēšanu atceļ viena darbība. ${right}`,
+          `The data is deleted on ${t.deleteAt}, in 14 days, and until then one action cancels the deletion. ${right}`,
+          `Данные удаляются ${t.deleteAt}, через 14 дней, а до этого удаление отменяется одним действием. ${right}`,
+          `Dati tiek dzēsti ${t.deleteAt}, pēc 14 dienām, un līdz tam dzēšanu atceļ viena darbība. ${right}`,
         ),
         ends: [
           [writes, x('Stop at once', 'Останавливаются сразу', 'Apstājas uzreiz')],
@@ -1638,37 +1778,43 @@ const oneOrg: AppBuild = (state, locale, w) => {
           [x('Data of the organization', 'Данные организации', 'Organizācijas dati'), x('Deleted when the term ends', 'Удаляются по истечении срока', 'Tiek dzēsti, termiņam beidzoties')],
           [receipts, x('Stay verifiable offline, without this cloud', 'Остаются проверяемыми офлайн, без этого облака', 'Paliek pārbaudāmas bezsaistē, bez šī mākoņa')],
         ],
-        field: { label: x('Name of the organization', 'Название организации', 'Organizācijas nosaukums'), hint: x(`Write it exactly: ${name}`, `Введите точно: ${name}`, `Ierakstiet precīzi: ${name}`) },
+        field: {
+          label: x('Name of the organization', 'Название организации', 'Organizācijas nosaukums'),
+          hint: x(
+            `The deletion is scheduled only when this matches exactly: ${name}`,
+            `Удаление назначается, только если название совпадает точно: ${name}`,
+            `Dzēšana tiek ieplānota tikai tad, ja nosaukums sakrīt precīzi: ${name}`,
+          ),
+        },
       },
       acts: {
         delete: {
-          text: x('Delete the organization', 'Удалить организацию', 'Dzēst organizāciju'),
+          text: x('Schedule the deletion', 'Назначить удаление', 'Ieplānot dzēšanu'),
           kind: 'ink',
           says: x(
-            `The deletion of ${name} is scheduled. It can be cancelled until ${d.until}.`,
-            `Удаление организации ${name} будет назначено. Отменить его можно до ${d.until}.`,
-            `Organizācijas ${name} dzēšana tiks ieplānota. Atcelšanas termiņš beidzas ${d.until}.`,
+            `The deletion of ${name} is scheduled for ${t.deleteAt}. It can be cancelled until then.`,
+            `Удаление организации ${name} назначается на ${t.deleteAt}. До этого его можно отменить.`,
+            `Organizācijas ${name} dzēšana tiek ieplānota: ${t.deleteAt}. Līdz tam to var atcelt.`,
           ),
         },
         cancel: { text: x('Keep the organization', 'Оставить организацию', 'Paturēt organizāciju'), focus: true, says: t.unchanged },
       },
     }),
     'deletion-scheduled': () => ({
-      title: x('Deletion is scheduled', 'Удаление назначено', 'Dzēšana ir ieplānota'),
-      crumb: name,
+      title: name,
       lead: x(
-        `${name} will be deleted after ${d.until}. Until then one action cancels the deletion, and nothing is lost.`,
-        `Организация ${name} будет удалена после ${d.until}. До этого удаление отменяется одним действием, и ничего не теряется.`,
-        `Organizācija ${name} tiks dzēsta, kad beigsies termiņš: ${d.until}. Līdz tam dzēšanu atceļ viena darbība, un nekas netiek zaudēts.`,
+        `The organization will be deleted on ${t.deleteAt}, in 14 days. Until then one action cancels the deletion, and nothing is lost.`,
+        `Организация будет удалена ${t.deleteAt}, через 14 дней. До этого удаление отменяется одним действием, и ничего не теряется.`,
+        `Organizācija tiks dzēsta ${t.deleteAt}, pēc 14 dienām. Līdz tam dzēšanu atceļ viena darbība, un nekas netiek zaudēts.`,
       ),
-      marks: marks('deletion-scheduled'),
+      marks: marks('deletion-scheduled', t.since(HM.now)),
       frame,
       blocks: [
         {
           kind: 'facts',
           rows: [
-            [x('Scheduled by', 'Кто назначил', 'Ieplānoja'), `${STAFF.cloud}, ${o.at.now}`],
-            [x('Can be cancelled until', 'Можно отменить до', 'Atcelšanas termiņš'), d.until],
+            [x('Scheduled by', 'Кто назначил', 'Ieplānoja'), STAFF.cloud],
+            [x('Deleted on', 'Дата удаления', 'Dzēšanas datums'), { text: t.deleteAt, note: x('in 14 days', 'через 14 дней', 'pēc 14 dienām') }],
             [
               x('Now', 'Сейчас', 'Tagad'),
               x('Writes are stopped. Members can read and export', 'Запись остановлена. Участники могут читать и выгружать данные', 'Rakstīšana ir apturēta. Dalībnieki var lasīt un eksportēt'),
@@ -1692,7 +1838,7 @@ const oneOrg: AppBuild = (state, locale, w) => {
         {
           kind: 'facts',
           rows: [
-            [x('Deleted', 'Удалена', 'Dzēsta'), d.until],
+            [x('Deleted', 'Удалена', 'Dzēsta'), t.deleteAt],
             [x('Data and members', 'Данные и участники', 'Dati un dalībnieki'), { text: x('Deleted', 'Удалены', 'Dzēsti'), tone: 'over' }],
             [receipts, { text: x('Verifiable offline', 'Проверяются офлайн', 'Pārbaudāmas bezsaistē'), tone: 'held' }],
             [
@@ -1730,7 +1876,7 @@ const oneOrg: AppBuild = (state, locale, w) => {
               title: x('Planned', 'Запланировано', 'Ieplānots'),
               status: { text: x('The present stage', 'Текущий этап', 'Pašreizējais posms'), tone: 'lit' },
               rows: [
-                [x('Not before', 'Не раньше', 'Ne agrāk kā'), o.at.handover],
+                [x('Not before', 'Не раньше', 'Ne agrāk kā'), { text: o.at.handover, note: x('in 18 h 50 min', 'через 18 ч 50 мин', 'pēc 18 h 50 min') }],
                 [x('The organization', 'Организация', 'Organizācija'), x('Told in its console', 'Предупреждена в её консоли', 'Brīdināta tās konsolē')],
               ],
             },
@@ -1755,9 +1901,10 @@ const oneOrg: AppBuild = (state, locale, w) => {
           ],
         },
       ],
-      acts: { back: toOrg },
+      acts: { back: { text: toOrg, kind: 'quiet' } },
     }),
     'abuse-report': () => ({
+      nav: 'abuse',
       title: x(`Abuse report ${OPS_IDS.abuse}`, `Жалоба ${OPS_IDS.abuse}`, `Sūdzība ${OPS_IDS.abuse}`),
       crumb: name,
       lead: x(
@@ -1783,7 +1930,7 @@ const oneOrg: AppBuild = (state, locale, w) => {
           items: [
             {
               title: x('The claim', 'Что заявлено', 'Apgalvojums'),
-              status: { text: x('Received 3 hours ago', 'Получена 3 часа назад', 'Saņemta pirms 3 stundām'), tone: 'open' },
+              status: { text: x(`Received ${HM.abuse} EET, 3 h ago`, `Получена в ${HM.abuse} EET, 3 ч назад`, `Saņemta ${HM.abuse} EET, pirms 3 h`), tone: 'open' },
               rows: [
                 [x('Kind', 'Вид', 'Veids'), x('Mass registrations', 'Массовые регистрации', 'Masveida reģistrācijas')],
                 [x('Reporter', 'Заявитель', 'Iesniedzējs'), { text: x('Not disclosed', 'Не раскрывается', 'Netiek atklāts'), withheld: true }],
@@ -1837,83 +1984,61 @@ const oneOrg: AppBuild = (state, locale, w) => {
         },
         o.demo,
       ],
+      // Three ways out of equal weight: the evidence does not establish intent, so none of them is the suggested one.
       acts: {
         restrict: {
-          text: x('Restrict registrations', 'Ограничить регистрации', 'Ierobežot reģistrācijas'),
-          says: x(
-            'New registrations of this publisher are limited for 7 days. Everything else keeps working, and the organization can appeal.',
-            'Новые регистрации этого издателя ограничиваются на 7 дней. Всё остальное продолжает работать, а организация может подать апелляцию.',
-            'Šī izdevēja jaunas reģistrācijas tiek ierobežotas uz 7 dienām. Viss pārējais turpina darboties, un organizācija var iesniegt apelāciju.',
-          ),
+          text: x('Restrict the publisher', 'Ограничить издателя', 'Ierobežot izdevēju'),
+          kind: 'quiet',
+          says: x(`${limits.how}; everything else keeps working. ${right}`, `${limits.how}; всё остальное продолжает работать. ${right}`, `${limits.how}; viss pārējais turpina darboties. ${right}`),
         },
         suspend: {
-          text: x('Suspend the organization', 'Приостановить организацию', 'Apturēt organizāciju'),
+          text: x('Suspend the organization', 'Приостановить работу', 'Apturēt organizāciju'),
+          kind: 'quiet',
           says: x(
-            'Writes of the whole organization would stop. You are asked again first.',
-            'Запись всей организации остановится. Сначала вас спросят ещё раз.',
-            'Visas organizācijas rakstīšana apstātos. Vispirms jums pajautās vēlreiz.',
+            `Writes of the whole organization stop, after you confirm in a dialog. ${right}`,
+            `Запись всей организации останавливается после вашего подтверждения в диалоге. ${right}`,
+            `Visas organizācijas rakstīšana apstājas pēc jūsu apstiprinājuma dialogā. ${right}`,
           ),
         },
         dismiss: {
           text: x('Dismiss the report', 'Отклонить жалобу', 'Noraidīt sūdzību'),
+          kind: 'quiet',
           says: x(
-            'The report is closed as not confirmed. Nothing is limited, and the reporter is told the outcome.',
-            'Жалоба закрывается как неподтверждённая. Ничего не ограничивается, заявителю сообщают итог.',
-            'Sūdzība tiek slēgta kā neapstiprināta. Nekas netiek ierobežots, un iesniedzējam paziņo iznākumu.',
+            `The report is closed as not confirmed, and nothing is limited. ${right}`,
+            `Жалоба закрывается как неподтверждённая, ничего не ограничивается. ${right}`,
+            `Sūdzība tiek slēgta kā neapstiprināta, un nekas netiek ierobežots. ${right}`,
           ),
         },
       },
     }),
     restricted: () => {
-      const limited: Cell = { text: x('Limited', 'Ограничена', 'Ierobežota'), tone: 'alert' };
-      const how = x('How', 'Как', 'Kā');
+      const limited = (note: string): Cell => ({ text: x('Limited', 'Ограничена', 'Ierobežota'), tone: 'alert', note });
       return {
-        title: x('The organization is restricted', 'Организация ограничена', 'Organizācija ir ierobežota'),
-        crumb: name,
-        lead: x(
-          `Registrations by one publisher of ${name} are limited until ${d.until}. Everything else works, and the organization can appeal.`,
-          `Регистрации одного издателя организации ${name} ограничены до ${d.until}. Всё остальное работает, и организация может подать апелляцию.`,
-          `Viena organizācijas ${name} izdevēja reģistrācijas ir ierobežotas; ierobežojums beidzas ${d.until}. Viss pārējais darbojas, un organizācija var iesniegt apelāciju.`,
-        ),
-        marks: marks('restricted'),
+        nav: 'abuse',
+        title: name,
+        lead: x(`${limits.how}. Everything else works, and the organization can appeal.`, `${limits.how}. Всё остальное работает, и организация может подать апелляцию.`, `${limits.how}. Viss pārējais darbojas, un organizācija var iesniegt apelāciju.`),
+        marks: marks('restricted', t.since(HM.now)),
         frame,
         blocks: [
           {
-            kind: 'parts',
-            items: [
-              {
-                title: x('Registering new agents', 'Регистрация новых агентов', 'Jaunu aģentu reģistrācija'),
-                status: limited,
-                rows: [
-                  [
-                    how,
-                    x(
-                      'Each new registration of this publisher waits for a review',
-                      'Каждая новая регистрация этого издателя ждёт проверки',
-                      'Katra šī izdevēja jauna reģistrācija gaida pārbaudi',
-                    ),
-                  ],
-                ],
-              },
-              {
-                title: x('Publishing to the directory', 'Публикация в каталоге', 'Publicēšana katalogā'),
-                status: limited,
-                rows: [[how, x('New listings of this publisher wait for a review', 'Новые карточки этого издателя ждут проверки', 'Šī izdevēja jauni ieraksti gaida pārbaudi')]],
-              },
-              { title: revoking, status: works },
-              { title: x('Reading results and receipts', 'Чтение результатов и квитанций', 'Rezultātu un kvīšu lasīšana'), status: works },
-              {
-                title: x('Agents and connections that exist', 'Существующие агенты и подключения', 'Esošie aģenti un savienojumi'),
-                status: { text: x('Work as before', 'Работают как раньше', 'Darbojas kā iepriekš'), tone: 'lit' },
-              },
+            kind: 'facts',
+            rows: [
+              [limits.registering, limited(x('each new one of this publisher waits for a review', 'каждая новая у этого издателя ждёт проверки', 'katra jauna šim izdevējam gaida pārbaudi'))],
+              [limits.publishing, limited(x('each new listing of this publisher waits for a review', 'каждая новая карточка этого издателя ждёт проверки', 'katrs jauns šī izdevēja ieraksts gaida pārbaudi'))],
+              [revoking, works],
+              [x('Reading results and receipts', 'Чтение результатов и квитанций', 'Rezultātu un kvīšu lasīšana'), works],
+              [
+                x('Agents and connections that exist', 'Существующие агенты и подключения', 'Esošie aģenti un savienojumi'),
+                { text: x('Work as before', 'Работают как раньше', 'Darbojas kā iepriekš'), tone: 'held' },
+              ],
             ],
           },
           {
             kind: 'facts',
             rows: [
               [t.reasonLabel, claim],
-              [x('Restricted by', 'Кто ограничил', 'Ierobežoja'), `${STAFF.cloud}, ${o.at.now}`],
-              [x('Ends', 'Заканчивается', 'Beidzas'), { text: d.until, note: x('By itself', 'Само', 'Pats no sevis') }],
+              [x('Restricted by', 'Кто ограничил', 'Ierobežoja'), STAFF.cloud],
+              [x('Ends', 'Заканчивается', 'Beidzas'), { text: d.until, note: x('in 7 days, by itself', 'через 7 дней, само', 'pēc 7 dienām, pats no sevis') }],
               [
                 x('Appeal', 'Апелляция', 'Apelācija'),
                 x(

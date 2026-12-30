@@ -62,7 +62,7 @@ export const CLOUD_ORGS = [
   { name: 'Quay Forum', slug: 'quay-forum', region: 'eu-central', state: 'active' },
   { name: 'Marlow Library', slug: 'marlow-library', region: 'eu-north', state: 'active' },
   { name: 'Brindle Sailing Club', slug: 'brindle-sailing', region: 'eu-central', state: 'suspended' },
-  { name: 'Saltmarsh Outfitters', slug: 'saltmarsh', region: 'eu-central', state: 'restricted' },
+  { name: 'Saltmarsh Outfitters', slug: 'saltmarsh', region: 'eu-central', state: 'active' },
   { name: 'Northgate Hosting', slug: 'northgate', region: 'eu-north', state: 'deletion-scheduled' },
 ] as const;
 

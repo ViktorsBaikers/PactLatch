@@ -54,6 +54,8 @@ export interface AppSpec {
   bare?: boolean;
   // This state is drawn in another frame than its screen: in the gate for somebody who is not signed in to the cabinet, in the console for the one state of a gate screen that staff see.
   surface?: 'gate' | 'console';
+  // This state belongs to another section of the console than the rest of its screen.
+  nav?: NavId;
   // A final action asked again over the screen: what it ends, then the actions of the state, with the focus on the refusal.
   // field: the one thing the person must write before the action counts: a reason, or the exact name of what is deleted.
   dialog?: { title: string; text?: string; ends?: [what: string, result: string][]; field?: { label: string; hint?: string; area?: boolean } };

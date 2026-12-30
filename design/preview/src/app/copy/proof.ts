@@ -9,11 +9,11 @@ export const proof = (locale: Locale) => {
   const demo: Block = { kind: 'text', sim: true, text: x('Demonstration data: nothing was tested, no partnership is claimed.', 'Демонстрационные данные: ничего не проверялось, партнёрство не заявляется.', 'Demonstrācijas dati: nekas nav pārbaudīts, partnerība netiek apgalvota.') };
   // The four levels of evidence, and the card a private system keeps for itself.
   const levels = {
-    'contract-only': { text: x('Contract tests only', 'Только контрактные тесты', 'Tikai līguma testi'), tone: 'open', note: 'contract-only' },
-    reference: { text: x("The project's own stand", 'Собственный стенд проекта', 'Paša projekta stends'), tone: 'held', note: 'reference' },
-    'official-sandbox': { text: x('Official sandbox', 'Официальная песочница', 'Oficiālā smilškaste'), tone: 'held', note: 'official-sandbox' },
-    'live-verified': { text: x('Confirmed live environment', 'Подтверждённая живая среда', 'Apstiprināta dzīvā vide'), tone: 'lit', note: 'live-verified' },
-    local: { text: x('Local card, not published', 'Локальная карточка, не публикуется', 'Lokāla kartīte, netiek publicēta'), tone: 'held', note: 'local' },
+    'contract-only': { text: x('Contract tests only', 'Только контрактные тесты', 'Tikai līguma testi'), tone: 'open' },
+    reference: { text: x("The project's own stand", 'Собственный стенд проекта', 'Paša projekta stends'), tone: 'held' },
+    'official-sandbox': { text: x('Official sandbox', 'Официальная песочница', 'Oficiālā smilškaste'), tone: 'held' },
+    'live-verified': { text: x('Confirmed live environment', 'Подтверждённая живая среда', 'Apstiprināta dzīvā vide'), tone: 'lit' },
+    local: { text: x('Local card, not published', 'Локальная карточка, не публикуется', 'Lokāla kartīte, netiek publicēta'), tone: 'held' },
     none: { text: x('No evidence', 'Доказательств нет', 'Pierādījumu nav'), tone: 'open' },
   } satisfies Record<string, Cell>;
   const results = {

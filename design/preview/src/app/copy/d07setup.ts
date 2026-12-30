@@ -543,7 +543,7 @@ const build =
             top: [
               {
                 kind: 'notice',
-                title: `${p.labels.level}: ${level.text} (${level.note})`,
+                title: `${p.labels.level}: ${level.text}`,
                 text: x(
                   `Stated here, inside the module, and on every card. Before Live, run a test operation on your own ${host.platform} and read the stored ${pick3(locale, host.object.acc)} back.`,
                   `Указано здесь, в самом модуле, и на каждой карточке. Перед рабочей средой запустите тестовую операцию на своём ${host.platform} и перечитайте сохранённый ${pick3(locale, host.object.acc)}.`,

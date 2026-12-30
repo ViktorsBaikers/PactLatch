@@ -234,7 +234,7 @@ table.cmp.cmp--pair, :is(.console__main, .gate) .history time { font-variant-num
 @media (max-width: 40rem) {
   .plugin .table--stack :is(tbody, tfoot) :is(th, td)[data-label] { grid-template-columns: 5.5rem minmax(0, 1fr); gap: var(--space-sm); }
 }
-.console--bare { grid-template-columns: minmax(0, 1fr); }
+.console.console--bare { grid-template-columns: minmax(0, 1fr); }
 .console--bare .console__side { display: none; }
 .plugin .axes > * { min-width: 0; }
 @media (max-width: 22.5rem) {

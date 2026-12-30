@@ -267,4 +267,4 @@ The interface says what happened, to what, and what the person can do. It does n
 - Approval of this version of the whole set by the owner (`design/handoff.json`).
 - The owner's review of the RU and LV wording (ND-02).
 - Outlined, font-free exports of the lockup, and PNG exports of the favicon and the social image for hosts that do not take SVG.
-- The 2,641 inventory states are not drawn yet; this system is what they will be drawn with.
+- Of the 2,671 inventory states those of D05, D06 and D12 to D15 are not drawn yet; this system is what they will be drawn with.

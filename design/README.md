@@ -1,6 +1,6 @@
 # PactLatch · Design index
 
-Status: **design in progress, not accepted**. This folder holds the information architecture and user experience of every PactLatch surface, the isolated preview and the design checks, for specification 2.1 (`../PRD.md`) and design brief 2.1 (`../HALLMARK.md`). The visual direction is concept C (OD-14) and its system is in `../DESIGN.md`. The states of D01 to D04 and D08 to D11 are drawn in the preview with that system; the states of the other eight groups are not drawn yet. Check results are never written into this file: they live in the summary and artifacts of each `ci` run.
+Status: **design in progress, not accepted**. This folder holds the information architecture and user experience of every PactLatch surface, the isolated preview and the design checks, for specification 2.1 (`../PRD.md`) and design brief 2.1 (`../HALLMARK.md`). The visual direction is concept C (OD-14) and its system is in `../DESIGN.md`. The states of D01 to D04, D07 to D11 and D16 are drawn in the preview with that system; the states of the other six groups are not drawn yet. Check results are never written into this file: they live in the summary and artifacts of each `ci` run.
 
 ## Migration from 1.4 to 2.1
 
@@ -11,7 +11,7 @@ Package M00 of the PRD moved this folder from the 1.4 brief and its design tooli
 | Base | Commit `53352b0`, [run 52227282778](https://github.com/ViktorsBaikers/PactLatch/actions/runs/52227282778): 161 screens, 36 flows, 1,816 pending states, 468 not applicable, 72 linked criteria, 52,893 frames in the full matrix |
 | Kept | Every screen, state, flow and criterion link of the base, under the same ID with the same meaning, except the 3 screens that `id_map` in the migration map replaces: `D04-GRANT` by `D12-GRANT`, `D04-GRANT-NEW` by `D12-CONSENT`, `D04-REVOKE` by `D13-REVOKE`. Their states, flow steps, criterion links and registry entries are carried to the successors |
 | Added | 66 screens and, after the replacement, 825 more applicable states than the base, 23 flows, groups D09 to D16, features K01 to K05, criteria AC-101 to AC-200, the release register |
-| Now | 224 screens, 2,641 applicable states, 605 not applicable, 59 flows, 152 criteria with something to look at, 77,388 state frames in the full matrix |
+| Now | 224 screens, 2,671 applicable states, 605 not applicable, 59 flows, 152 criteria with something to look at, 78,288 state frames in the full matrix |
 | History | The 1.4 concepts and the files of the earlier design tooling stay in Git at the base commit. The folder named under `frozen` in the migration map must stay byte for byte as it was. No active design input may name the earlier tooling; the migration map is the one place that does |
 | Checked in CI | A lost screen, state, flow step or criterion link; an ID reused with another route, title, kind or applicability; a replaced ID that is in the inventory again, or whose successor is missing or not applicable; a registry that requires less than it did at the base; a changed historical file. The base commit is also restored into a temporary copy and must pass its own self-test |
 
@@ -57,7 +57,7 @@ Waiting for the owner:
 
 | File | Content |
 |---|---|
-| [`inventory.json`](inventory.json) | 224 screens in D01 to D16, 2,641 applicable states, 605 states marked not applicable with a reason, 59 flows, the index from each criterion to its screens and flows, and the evidence type and lead package of all 200 criteria. The only source of the link between an ID and its state |
+| [`inventory.json`](inventory.json) | 224 screens in D01 to D16, 2,671 applicable states, 605 states marked not applicable with a reason, 59 flows, the index from each criterion to its screens and flows, and the evidence type and lead package of all 200 criteria. The only source of the link between an ID and its state |
 | [`flows.md`](flows.md) | F-01 to F-36 with alternatives, failures and recovery; the journeys `journey:J01` to `journey:J10` and `journey:R1` to `journey:R7`; the handoff paths `handoff:H1` to `handoff:H6` |
 | [`migration.json`](migration.json) | The base commit, what was kept, replaced and added, the owner decisions, the questions waiting for the owner |
 | `../PRODUCT.md` | Product context: audiences, vocabulary, trust boundaries, constraints |
@@ -77,9 +77,9 @@ How the inventory was produced: compact screen and flow definitions were written
 
 - `screen_id` is `Dnn-NAME`; `nn` is the surface group, `01` to `16`. `state_id` is lowercase kebab-case, unique inside its screen.
 - The pair `screen_id/state_id` names one state. It does not change with theme, language or width; those are parameters of the preview.
-- Every pair has a planned preview path `s/{screen_id}/{state_id}/` and a planned result path `evidence/results/{screen_id}/{state_id}.json`. The `status` field of a pair never says more than the last CI run showed: the pairs of D01 to D04 and D08 to D11 are `ready` or `verified`, every other pair is `pending`.
+- Every pair has a planned preview path `s/{screen_id}/{state_id}/` and a planned result path `evidence/results/{screen_id}/{state_id}.json`. The `status` field of a pair never says more than the last CI run showed: the pairs of D01 to D04, D07 to D11 and D16 are `ready` or `verified`, every other pair is `pending`.
 - A screen may list `variants`: route variants that share its states and differ in data (43 integration slugs, 20 documentation sections).
-- D07 host states carry a `lifecycle` step. Each of the ten hosts covers all ten steps: install, configure, permissions, connection, operation, result, recheck, log, update, disable.
+- D07 host states carry a `lifecycle` step. Each of the ten hosts covers all twelve steps: install, configure, permissions, connection, operation, result, recheck, log, update, disable, migrate, reconnect.
 - A state of one of the five 2.1 functions carries `feature` (K01 to K05) and, for a mandatory state, `feature_state`.
 - Flow IDs have a namespace: `F-01` to `F-36`, `journey:J01`, `journey:R1`, `handoff:H1`. Release items are `release:R01` to `release:R26`; `journey:R1` and `release:R01` are different things and are never written without the prefix.
 - An ID is never reused. A rename or a replacement needs an entry in `migration.json` → `id_map`; without one CI reports the old ID as lost, and a replaced ID that comes back is rejected.
@@ -96,7 +96,7 @@ An asterisk marks a screen added in 2.1.
 | D04 Sign-in and cabinet | 12 | 135 | 19 | 0 | `D04-SIGNIN`, `D04-RECOVERY`, `D04-INVITE`, `D04-ORG-SELECT`, `D04-ORG-CREATE`, `D04-ONBOARD`, `D04-SHELL`, `D04-HOME`, `D04-AGENTS`, `D04-DEVICES`, `D04-HISTORY`, `D04-SETTINGS` |
 | D05 Developer and administrator | 23 | 269 | 26 | 0 | `D05-ACTIONS`, `D05-SERVICES`, `D05-CONNECT`, `D05-IMPORT`, `D05-MAP`, `D05-TEST`, `D05-MANIFEST`, `D05-WRITE`, `D05-AGENT-APPS`, `D05-MEMBERS`, `D05-ROLES`, `D05-POLICIES`, `D05-POLICY-EDIT`, `D05-POLICY-SIM`, `D05-POLICY-PUBLISH`, `D05-QUOTAS`, `D05-CREDENTIALS`, `D05-SIGNING-KEYS`, `D05-SUBSCRIPTIONS`, `D05-NOTIFY`, `D05-CONFIG-TRANSFER`, `D05-PRODUCTION`, `D05-AUDIT` |
 | D06 Operations, support and cloud | 21 | 273 | 22 | 4 | `D06-QUEUE`, `D06-SEARCH`, `D06-OPERATION`, `D06-RECONCILE`, `D06-REDELIVER`, `D06-INVESTIGATE`, `D06-DISPUTE`, `D06-COMPENSATE`, `D06-EXPORT`, `D06-MONITOR`, `D06-CONTROLS`, `D06-RECOVERY`, `D06-RETENTION`, `D06-SUPPORT-ACCESS`, `D06-SUPPORT-SESSION`, `D06-CLOUD-ORGS`, `D06-CLOUD-ORG`, `D06-REVOCATIONS`\*, `D06-SUPPORT-CASE`\*, `D06-COST`\*, `D06-ENVIRONMENT`\* |
-| D07 Embedding and CMS | 63 | 916 | 87 | 11 | Unchanged from 1.4: `D07-EMBED-APPROVAL`, `-STATUS`, `-RECEIPT`; per host `D07-{HOST}-SETUP`, `-OP`, `-LOG`, `-LIFE` for `WP`, `WOO`, `DRUPAL`, `JOOMLA`, `WHMCS`, `MAGENTO`, `PRESTA`, `SHOPIFY`, `CMS`, `PRIVATE`; external boundary `D07-EXT-{PROFILE}`. Added: `D07-EMBED-AGENT` and `D07-{HOST}-AGENTS` for the same ten hosts |
+| D07 Embedding and CMS | 63 | 946 | 87 | 11 | Unchanged from 1.4: `D07-EMBED-APPROVAL`, `-STATUS`, `-RECEIPT`; per host `D07-{HOST}-SETUP`, `-OP`, `-LOG`, `-LIFE` for `WP`, `WOO`, `DRUPAL`, `JOOMLA`, `WHMCS`, `MAGENTO`, `PRESTA`, `SHOPIFY`, `CMS`, `PRIVATE`; external boundary `D07-EXT-{PROFILE}`. Added: `D07-EMBED-AGENT` and `D07-{HOST}-AGENTS` for the same ten hosts. Added for a move and a reconnection: `move`, `moved` and `reconnect` in every `D07-{HOST}-LIFE` |
 | D08 Notifications, export and terminal | 24 | 155 | 159 | 3 | `D08-INBOX`, `D08-NOTIF-PREFS`, `D08-LIVE-NOTICE`, `D08-LINK`, `D08-EMAIL-DECISION`, `D08-EMAIL-RESULT`, `D08-EMAIL-GRANT`, `D08-EMAIL-ACCESS`, `D08-EMAIL-ADMIN`, `D08-EMAIL-OPS`, `D08-EXPORT-RECEIPT`, `D08-PRINT`, `D08-AGENT-MSG`, `D08-CLI-INIT`, `D08-CLI-DOCTOR`, `D08-CLI-DEMO`, `D08-CLI-CONNECTOR`, `D08-CLI-VERIFY`, `D08-CLI-EXPORT`, `D08-CLI-MIGRATE`, `D08-CLI-COMMON`, `D08-EMAIL-IDENTITY`\*, `D08-CLI-REVOKE`\*, `D08-AGENT-IDENTITY`\* |
 | D09 Registry and registration wizard | 5 | 70 | 7 | 5 | `D09-AGENTS`\*, `D09-NEW`\*, `D09-CLAIM`\*, `D09-IMPORT`\*, `D09-RECOVERY`\* |
 | D10 Passport, publisher and instances | 7 | 94 | 6 | 7 | `D10-AGENT`\*, `D10-PASSPORT`\*, `D10-INSTANCES`\*, `D10-VERSIONS`\*, `D10-TRANSFER`\*, `D10-PUBLISHERS`\*, `D10-CARD`\* |
@@ -106,7 +106,7 @@ An asterisk marks a screen added in 2.1.
 | D14 Trust, reputation and appeals | 6 | 79 | 9 | 6 | `D14-TRUST`\*, `D14-POLICY`\*, `D14-DIRECTORY`\*, `D14-MODERATION`\*, `D14-APPEAL`\*, `D14-PACKET`\* |
 | D15 Organizations and federation | 5 | 68 | 1 | 5 | `D15-ORG-AGENTS`\*, `D15-ISSUERS`\*, `D15-MIGRATION`\*, `D15-PRIVACY`\*, `D15-DIRECTORY-SYNC`\* |
 | D16 Integration for the service owner | 5 | 62 | 16 | 5 | `D16-AGENT-LOGIN`\*, `D16-WIZARD`\*, `D16-SANDBOX`\*, `D16-PROFILES`\*, `D16-SIMULATION`\* |
-| **Total** | **224** | **2,641** | **605** | **66** | |
+| **Total** | **224** | **2,671** | **605** | **66** | |
 
 ## Registers of 2.1
 
@@ -401,10 +401,10 @@ What the automated checks do not cover: keyboard order, focus return, screen rea
 
 ## Not done in this step
 
-- The states of D05 to D07 and D12 to D16 are not drawn, so their pairs are `pending`. Where a drawn page leads into one of these groups, [`flows.md`](flows.md#what-is-drawn) says where it leads instead.
+- The states of D05, D06 and D12 to D15 are not drawn, so their pairs are `pending`. Where a drawn page leads into one of these groups, [`flows.md`](flows.md#what-is-drawn) says where it leads instead.
 - No owner approval of a version of the whole set and no `handoff.json`.
 - No independent review and no manual pass with a keyboard, a screen reader or 200% zoom. [`evidence/`](evidence/) records this as open.
 - The legal pages of D02 are drafts that show "pending owner review"; the publisher, the production address (`pactlatch.example` stands in for it) and the support channels are not confirmed by the owner.
 - `HALLMARK.md` and `PRD.md` are not in the repository. Both are required sources, so a candidate run stays blocked until the owner adds them.
 - The screens, states, routes and permissions of D09 to D16 are an information-architecture draft that the owner has not reviewed (ND-03).
-- Human-facing labels in EN, RU and LV are written for D01 to D04 and D08 to D11 only, and the RU and LV texts are drafts no native editor has read. For the other groups the state titles in the inventory describe what a state must convey, not its final copy.
+- Human-facing labels in EN, RU and LV are written for D01 to D04, D07 to D11 and D16 only, and the RU and LV texts are drafts no native editor has read. For the other groups the state titles in the inventory describe what a state must convey, not its final copy.

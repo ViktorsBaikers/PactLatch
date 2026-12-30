@@ -2,7 +2,7 @@
 // The texts state what the PRD commits the product to. Legal wording is the owner's to check: each text carries its status.
 import { REPOSITORY, type Locale } from '../../system/shared/fixture';
 import { PAGES, to } from '../routes';
-import { facts, pick, type Block, type Build, type Listed } from '../spec';
+import { facts, pick, type Block, type Build, type Link, type Listed } from '../spec';
 
 const STATUS = {
   en: { version: 'Text version', live: '1.0', draft: 'Draft 1', status: 'Status', inForce: 'In force since 3 Nov 2026', notInForce: 'Not in force', pendingTitle: 'Pending owner review', pending: 'This text is a draft. It is not a public commitment until the owner has checked it.', source: 'Read the source', repo: 'Open the repository' },
@@ -299,8 +299,9 @@ const SUPPORT = {
 export const support: Build = (state, locale) => {
   const t = SUPPORT[locale];
   const parts = state === 'unverified-contact' ? [t.unverified, t.channels] : [t.channels, t.case];
-  // Support cases (D06) are not drawn as states yet: the action leads to the abuse form, the nearest written channel that is.
-  return { title: t.title, lead: t.lead, acts: [{ text: t.abuse, href: to(locale, 'D02-REPORT-ABUSE/form'), kind: 'quiet' }, repo(locale)], sections: parts.map((part, n) => facts(`part-${n + 1}`, part)) };
+  // A contact that is not verified cannot open a case: that state keeps only the public channels.
+  const open: Link[] = state === 'unverified-contact' ? [] : [{ text: t.open, href: to(locale, 'D06-SUPPORT-CASE/compose'), kind: 'primary' }];
+  return { title: t.title, lead: t.lead, acts: [...open, { text: t.abuse, href: to(locale, 'D02-REPORT-ABUSE/form'), kind: 'quiet' }, repo(locale)], sections: parts.map((part, n) => facts(`part-${n + 1}`, part)) };
 };
 
 const ABUSE = {

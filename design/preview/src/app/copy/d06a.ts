@@ -228,7 +228,7 @@ const queue: AppBuild = (state, locale, w) => {
         { name: 'delivery', label: d.axes.delivery, options: pick([d.delivery.acknowledged, d.delivery.pending, d.delivery.dead_letter]), value: chosen.delivery },
         { name: 'group', label: d.axes.group, options: pick([d.group.none, d.group.partial, d.group.needs_attention]), value: chosen.group },
       ],
-      said: x('{n} of {all} rows shown', 'Показано строк: {n} из {all}', 'Parādītas {n} no {all} rindām'),
+      said: x('{n} of the {all} rows on this page match', 'Подходит строк: {n} из {all} на этой странице', 'Atbilst {n} no {all} šīs lapas rindām'),
       clear: link,
       none: {
         title: x('Nothing matches the filters', 'Под фильтры ничего не подходит', 'Filtriem nekas neatbilst'),

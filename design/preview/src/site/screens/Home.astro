@@ -24,7 +24,7 @@ const h = home(locale);
 const live = state !== 'no-script';
 const view = state === 'what-the-site-sees' ? 'forum' : undefined;
 const changed = state === 'receipt-changed' || !live;
-const signin = to(locale, 'D03-QUICKSTART/l1-forum');
+const signin = to(locale, 'D16-AGENT-LOGIN/choose');
 const playground = to(locale, 'D02-PLAYGROUND/flight-fee-changed');
 const start = to(locale, 'D02-PLAYGROUND/flight');
 const catalogue = integrations('all', locale).sections[0].blocks.flatMap((block) => (block.kind === 'table' ? [{ ...block, rows: block.rows.slice(0, 4) }] : block.kind === 'text' ? [block] : []));

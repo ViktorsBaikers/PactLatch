@@ -160,7 +160,7 @@ export const quickstart: Build = (state, locale) => {
     return { title: t.resultTitle, lead: t.resultLead, acts: [go(locale, 'verify', t.verify), go(locale, 'docs', t.docs)], sections: [{ id: 'receipt', title: t.receipt, blocks: [{ kind: 'axes', items: t.axes.map(([name, text], n) => [name, n < 3 ? { text, tone: 'held' } : text]) }, { kind: 'facts', rows: [[t.kept[0], { text: 'rcp-demo-0002', code: true }], [t.kept[1], { text: 'demo-2026-2', code: true }], [t.kept[2], t.kept[3]]] }, example] }, facts('negative', t.negative)] };
   if (state === 'troubleshoot') return { title: t.troubleTitle, lead: t.troubleLead, acts: [{ text: t.back, href: steps, kind: 'quiet' }], sections: [{ id: 'codes', title: t.codes, blocks: [{ kind: 'table', caption: t.codesCaption, head: t.codesHead, rows: rows(t.codeRows), num: [0] }] }] };
   // The registration wizard (D16) is not drawn as states yet: the next step leads to the article that covers it.
-  if (state === 'l1-forum') return { title: t.l1Title, lead: t.l1Lead, acts: [{ text: t.next, href: to(locale, ARTICLE) }], sections: [facts('what', t.what), facts('who', t.who)] };
+  if (state === 'l1-forum') return { title: t.l1Title, lead: t.l1Lead, acts: [{ text: t.next, href: to(locale, 'D16-AGENT-LOGIN/choose') }], sections: [facts('what', t.what), facts('who', t.who)] };
   return { title: t.title, lead: t.lead, acts: [{ text: t.forum, href: to(locale, 'D03-QUICKSTART/l1-forum') }], sections: [{ id: 'routes', title: t.routes, blocks: [{ kind: 'table', caption: t.caption, head: t.head, rows: t.list.map(([name, ...rest]) => ({ cells: [{ text: name, href: steps }, ...rest] })) }] }, facts('alone', t.alone)] };
 };
 

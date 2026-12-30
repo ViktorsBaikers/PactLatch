@@ -207,7 +207,7 @@ const wizard: AppBuild = (state, locale, w) => {
         { kind: 'code', label: x('The published document', 'Опубликованный документ', 'Publicētais dokuments'), text: DOC, copy: t.copy },
         { kind: 'text', text: x('The document holds no secrets, no member names and no history.', 'В документе нет секретов, имён участников и истории.', 'Dokumentā nav noslēpumu, dalībnieku vārdu un vēstures.') },
       ],
-      events: { ok: x('Origin, issuers and versions match', 'Источник, эмитенты и версии совпали', 'Izcelsme, izdevēji un versijas sakrīt'), failed: x('A check failed', 'Проверка не прошла', 'Pārbaude neizdevās') },
+      events: { ok: x('Metadata matches', 'Метаданные совпали', 'Metadati sakrīt'), failed: x('A check failed', 'Проверка не прошла', 'Pārbaude neizdevās') },
       extra: [back('package')],
     }),
     'metadata-failed': () => ({
@@ -742,7 +742,7 @@ const simulation: AppBuild = (state, locale, w) => {
         { kind: 'facts', rows: [file, [x('Records read', 'Прочитано записей', 'Nolasīti ieraksti'), x('64 of 100', '64 из 100', '64 no 100')], schema] },
         { kind: 'busy', text: x('Importing the sample.', 'Импортируем выборку.', 'Importē izlasi.'), rows: 2 },
       ],
-      events: { ok: x('All 100 records match the schema', 'Все 100 записей соответствуют схеме', 'Visi 100 ieraksti atbilst shēmai'), bad: x('Some records do not match the schema', 'Часть записей не соответствует схеме', 'Daļa ierakstu neatbilst shēmai') },
+      events: { ok: x('All 100 records fit', 'Все 100 записей подошли', 'Visi 100 ieraksti der'), bad: x('Some records do not fit', 'Часть записей не подошла', 'Daļa ierakstu neder') },
     }),
     'schema-error': () => ({
       title,

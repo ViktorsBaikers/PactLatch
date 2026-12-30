@@ -2,7 +2,7 @@
 
 Written by the author of the design (an AI coding assistant working for the owner in this repository). Nobody independent of the author has reviewed the design, and no person has tested it by hand. Where a model in a fresh context read the frames, the text says so; that is not an independent human review.
 
-This folder says what was checked, by what, and what was not. The numbers come from CI run [52675082649](https://github.com/ViktorsBaikers/PactLatch/actions/runs/52675082649) on commit `9241725`; a later run supersedes them, and its summary is on the run's page. Results by ID are run artifacts and are not committed: `results/{screen_id}/{state_id}.json` in the artifact `design-report`, and the frames `frames/{screen_id}/{state_id}/{width}_{theme}_{locale}.png` in the encrypted artifacts `review-N` (how to open them is in [`../README.md`](../README.md)).
+This folder says what was checked, by what, and what was not. The numbers come from CI run [52789358456](https://github.com/ViktorsBaikers/PactLatch/actions/runs/52789358456) on commit `3a1a8e5`; a later run supersedes them, and its summary is on the run's page. Results by ID are run artifacts and are not committed: `results/{screen_id}/{state_id}.json` in the artifact `design-report`, and the frames `frames/{screen_id}/{state_id}/{width}_{theme}_{locale}.png` in the encrypted artifacts `review-N` (how to open them is in [`../README.md`](../README.md)).
 
 | File | Holds |
 |---|---|
@@ -38,7 +38,12 @@ Every automated check ran in GitHub Actions. Nothing was built, rendered, linted
 | [52647480667](https://github.com/ViktorsBaikers/PactLatch/actions/runs/52647480667) | `26efe2f` | Passed with no violation. 1,003 of 1,008 verified; gate 77 on the five states of `D16-AGENT-LOGIN` (F-18); no job over the budget |
 | [52656715898](https://github.com/ViktorsBaikers/PactLatch/actions/runs/52656715898) | `01c7200` | The answers to the fourth fresh read. Passed with no violation. 1,006 of 1,008 verified; gate 49b on two pairs at 1024 px (F-20); one capture job over the budget (F-21) |
 | [52665365198](https://github.com/ViktorsBaikers/PactLatch/actions/runs/52665365198) | `198f7cd` | The links of the site into D16 and the fix of F-20. Passed with no violation and no finding of the detector, 1,008 of 1,008 verified. The author read its frames and found C-59, a broken layout no check had seen, and C-60 |
-| [52675082649](https://github.com/ViktorsBaikers/PactLatch/actions/runs/52675082649) | `9241725` | The run these files describe. 946 of 946 states of D07 and 62 of 62 of D16 verified, 1,861 states in all, no violation, 54,071 frames. Not verified: none |
+| [52675082649](https://github.com/ViktorsBaikers/PactLatch/actions/runs/52675082649) | `9241725` | 946 of 946 states of D07 and 62 of 62 of D16 verified, 1,861 states in all, no violation, 54,071 frames. Not verified: none |
+| [52684233096](https://github.com/ViktorsBaikers/PactLatch/actions/runs/52684233096) | `a575827` | Failed in the checker's self-test: the script that wrote the statuses of D07 and D16 had also renamed the path of the check of two states of the embedded part. The site was unchanged |
+| [52692653590](https://github.com/ViktorsBaikers/PactLatch/actions/runs/52692653590) | `cfde595` | Passed with no violation: the two paths are back, 1,861 states verified |
+| [52749808579](https://github.com/ViktorsBaikers/PactLatch/actions/runs/52749808579) | `bbb15f5` | First render of the 562 states of D05 and D06: 16,860 new frames, no axe finding. Build passed, so every transition of the two groups matched the inventory and no state with an unknown outcome carried the ring or the word of a done one. 554 verified, 8 ready: gate 49b on eight pairs (F-22). The frames of this run were read by the fifth fresh reviewer, and the author's measure of their widths found F-23 |
+| [52773412721](https://github.com/ViktorsBaikers/PactLatch/actions/runs/52773412721) | `899ba65` | The answers to the fifth fresh read and the fixes for F-22 and F-23. Passed with no violation and no finding of the detector: 562 of 562 states of D05 and D06 verified, 2,423 in all. The author read 12 of its frames and measured the width of all of them |
+| [52789358456](https://github.com/ViktorsBaikers/PactLatch/actions/runs/52789358456) | `3a1a8e5` | The run these files describe. The support page of the site opens a case in D06 and the filter of the queue counts the rows of its page. 274 of 274 states of D05 and 288 of 288 of D06 verified, 2,423 states in all, no violation, 70,931 frames. Not verified: none |
 
 ## Status by group
 
@@ -50,8 +55,8 @@ A state is `ready` when it is rendered and `verified` when every frame of its ma
 | D02 | Public site and demo | 74 | 74 | 0 | 0 |
 | D03 | Documentation, catalogue and verification | 75 | 75 | 0 | 0 |
 | D04 | Sign-in and cabinet | 135 | 135 | 0 | 0 |
-| D05 | Developer and administrator | 269 | 0 | 0 | 269 |
-| D06 | Operations, support and cloud | 273 | 0 | 0 | 273 |
+| D05 | Developer and administrator | 274 | 274 | 0 | 0 |
+| D06 | Operations, support and cloud | 288 | 288 | 0 | 0 |
 | D07 | Embedding and CMS | 946 | 946 | 0 | 0 |
 | D08 | Notifications, export and terminal | 155 | 155 | 0 | 0 |
 | D09 | Registry and registration wizard | 70 | 70 | 0 | 0 |
@@ -63,7 +68,7 @@ A state is `ready` when it is rendered and `verified` when every frame of its ma
 | D15 | Organizations and federation | 68 | 0 | 0 | 68 |
 | D16 | Integration for the service owner | 62 | 62 | 0 | 0 |
 
-The ten drawn groups produced 53,988 state frames in this run. On a screen (4,470 frames of D02 and D03, 11,460 of D04, D09, D10 and D11, 5,010 of D01, 1,590 of D08, 28,380 of D07 and 1,860 of D16): every applicable state at 320, 390, 768, 1280 and 1920 px, in the light and the dark theme, in EN, RU and LV. Off a screen, all of D08: 702 frames of email (HTML at 320 and 600 px in both themes, plain text at both widths), 42 of print (A4 and Letter, print media), 408 of the terminal (80 and 120 columns, with and without colour) and 66 of agent messages, each in three languages.
+The twelve drawn groups produced 70,848 state frames in this run. On a screen (4,470 frames of D02 and D03, 11,460 of D04, D09, D10 and D11, 5,010 of D01, 1,590 of D08, 28,380 of D07, 1,860 of D16, 8,220 of D05 and 8,640 of D06): every applicable state at 320, 390, 768, 1280 and 1920 px, in the light and the dark theme, in EN, RU and LV. Off a screen, all of D08: 702 frames of email (HTML at 320 and 600 px in both themes, plain text at both widths), 42 of print (A4 and Letter, print media), 408 of the terminal (80 and 120 columns, with and without colour) and 66 of agent messages, each in three languages.
 
 ## Manual checks
 
@@ -78,6 +83,11 @@ The ten drawn groups produced 53,988 state frames in this run. On a screen (4,47
 | D07: a real external service reached, left and returned from | Not done. Every service is fictional and no request leaves the preview |
 | D16: the wizard walked on a real site, a schema imported, operations mapped, a policy run dry on real facts | Not done. A form leads to the state its action names; nothing is imported or evaluated |
 | K05: any combination of platform, package, database and profile tested | Not done. Every card, level, date and digest is demonstration data and each page that shows one says so |
+| D05: a service connected, a schema imported, operations mapped and tested against a real system; a credential made, rotated or revoked; a policy simulated on recorded requests and published by two real people; a member removed by a real directory | Not done. Every service, key, policy, member and number is demonstration data; a form leads to the state its action names |
+| D06: a queue of real operations, a reconciliation against a real source, a receipt delivered again; monitoring, cost, duty, an incident, a backup, a restore, a switch of region or a rollback on a real installation, managed or self-hosted | Not done. No installation exists. Every measure, amount, time and name is demonstration data and each page that shows a measure says how it is known |
+| D06: a support case sent and answered by email, a diagnostic packet opened by a support person, an abuse report moderated | Not done. Nothing is sent; the dialogue and the packet are drawn |
+| D05 and D06 with 1,000 rows, a long incident or many open disputes | Not done. A list shows its first page of 6 to 10 rows with the count of all rows in words; the longest list drawn has ten rows |
+| A page wider than its window | Not checked by CI. The author measured the width of every frame of two runs with a script on a workstation (F-23 in [`audit.md`](audit.md)); that is a reading of CI artifacts, not a check |
 | The same fact said the same way in every channel | Read by the author and by the third fresh reviewer on the pairs they opened; no automated check compares channels |
 | Screen reader output (NVDA, VoiceOver) | Not done |
 | 200% zoom and text spacing | Not done |
@@ -90,7 +100,7 @@ The ten drawn groups produced 53,988 state frames in this run. On a screen (4,47
 
 - `PRD.md` and `HALLMARK.md` are not in the repository. CI lists both as missing sources, so a candidate run stays blocked until they are added or the registry changes.
 - The publisher, the production address (the prototype uses `pactlatch.example`), the contact channels and the legal texts are not confirmed.
-- The open findings in [`critique.md`](critique.md), first of all C-05 to C-13, C-30 to C-36, C-40 to C-44 and C-51 to C-58.
+- The open findings in [`critique.md`](critique.md), first of all C-05 to C-13, C-30 to C-36, C-40 to C-44, C-51 to C-58, C-67 and C-77 to C-80.
 - What the author assumed for the work screens, listed in [`critique.md`](critique.md#assumed-for-the-work-screens): invented names and figures, where the side list leads, the links the inventory does not model.
 - Capture jobs ran over their time budget (1,440 s) in three runs: one in 52523980514, four in 52634931063 and one in 52656715898 (F-19, F-21 in [`audit.md`](audit.md)); no job did in the run these files describe. A slow runner can still push a job over, and with six groups still to draw the plan of shards in `checks/` will need more of them.
 - `components/embed.css` changed: the embedded buttons start at the left edge with the mark before the label, and the block carries the name PactLatch. A change to a component of the system, made for `D11-EMBED`.
@@ -106,3 +116,11 @@ The ten drawn groups produced 53,988 state frames in this run. On a screen (4,47
 - What the author assumed for D07 and D16, listed in [`critique.md`](critique.md#assumed-for-the-work-screens): the sites, versions, names of secrets and roles on each platform, the story of Quay Forum and its shop, the commands of the generator, the fictional services at the edge.
 - A real platform is named only as the host a package is written for, in plain words. The nine screens of external services show fictional services and name their profile by its category; the names the specification gives those profiles stay in the inventory and in the catalogue of D03.
 - The capture plan now allows 1.5 s per frame (it was 1.1 s), after four capture jobs of run 52634931063 ran over their time budget. A change in `checks/policy.json` that makes more, shorter jobs.
+- A page wider than its window is cut off at the edge, and no check measures it (F-23 in [`audit.md`](audit.md)). The author's measure of the frames of run 52773412721: no page of D05 or D06 is wider than its window; in the groups drawn earlier 25 pairs are (D02 14, D03 5, D07 4, the pages of the system 2). Those groups carry the status `verified` and were not changed in this task beyond the shared rule for tables. A check of the page width belongs in `check.mjs`; adding it is the owner's decision because it would turn verified states back to ready.
+- The inventory gained 20 states for D05 and D06, asked for by the request for these groups and by the brief: `backups`, `restore-confirm`, `rollback-confirm`, `duty`, `incidents`, `incident` and `runbooks` in `D06-ENVIRONMENT`; `abuse-queue` in `D06-CLOUD-ORGS`; `abuse-report` and `restricted` in `D06-CLOUD-ORG`; `list`, `thread`, `reply-undelivered`, `support-view` and `deleted` in `D06-SUPPORT-CASE` (AC-187); `directory-managed` and `deactivated` in `D05-MEMBERS`; `awaiting-second` and `second-review` in `D05-POLICY-PUBLISH` (flow F-20); `admission` in `D05-SERVICES`. Fifteen of them stand under no criterion: which criterion each belongs to is the owner's to say.
+- One transition of the inventory changed: `publish` in `D05-POLICY-PUBLISH/confirm` leads to `awaiting-second`, not to `published`, because the page says a second person must approve. `awaiting-second` gained the action `withdraw`. If a policy may be published by one person, both go back.
+- The console of an organization has 23 sections in four groups (Integration, Rules, Operations, Organization), and the installation has pages of its own outside any organization: five sections in a managed cloud (Environment, Cost, Organizations, Abuse reports, Support), two on a self-hosted installation (Environment, Cost). The groups, their names and their order are the author's.
+- New parts live in the preview's stylesheet and code, not in `components/`: a measure with its limit as a bar (`meter`), the line under a long list that says which rows are shown (`pager`), a field inside a confirmation (`dialog.field`), the grouped side list. If they are to be parts of the system, they move there.
+- What the author assumed for D05 and D06, listed in [`critique.md`](critique.md#assumed-for-the-work-screens): the people and their roles, the services, every identifier, amount, limit, time and price, the story of one incident, what stops at 100% of a budget, who may do what.
+- At 100% of the spending limit the pages draw this reading: nothing that adds cost is started (no capacity is added, optional tasks stop), while sign-in, new operations, revocation, receipts and backups are served within the capacity already paid for. The specification says new spending stops and that revocation and accepted commitments are kept; it does not say whether sign-in and new operations count as new spending (C-67).
+- The scenes of D14 and D15 that D05 and D06 lead into (moderation of the directory, an appeal, the packet of a dispute, the company directory, agents left without a responsible person) and of D13 (a revocation at one site) are not drawn: 11 transitions of D05 and D06 lead to the index of their group.

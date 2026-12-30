@@ -4,7 +4,7 @@ Transitions between screens and systems, including refusal, errors and recovery.
 [`inventory.json`](inventory.json); each pair keeps its meaning across theme, language and width. Flows F-01 to F-12 are the eleven
 journeys of AC-081 (lost response and lost ACK are separate flows).
 
-Status: design in progress. The states of D01 to D04, D07 to D11 and D16 are drawn in the preview and checked by CI on every push; the states of the other six groups are not drawn yet, so a flow that enters one of them is drawn only as far as its last drawn state ([what is drawn](#what-is-drawn)). F-01 to F-36 are the flows of the 1.4 inventory with the same IDs, titles and steps; the steps of F-04 and F-17 that stood on the three replaced cabinet screens are written with their successors in D12 and D13 (`migration.json` → `id_map`). The journeys and handoff paths of 2.1 follow them.
+Status: design in progress. The states of D01 to D11 and D16 are drawn in the preview and checked by CI on every push; the states of the other four groups (D12 to D15) are not drawn yet, so a flow that enters one of them is drawn only as far as its last drawn state ([what is drawn](#what-is-drawn)). F-01 to F-36 are the flows of the 1.4 inventory with the same IDs, titles and steps; the steps of F-04 and F-17 that stood on the three replaced cabinet screens are written with their successors in D12 and D13 (`migration.json` → `id_map`). The journeys and handoff paths of 2.1 follow them.
 
 ## Rules that hold in every flow
 
@@ -24,19 +24,20 @@ Status: design in progress. The states of D01 to D04, D07 to D11 and D16 are dra
 
 ## What is drawn
 
-Every state of D01 (approval and receipt), D02 (public site and demo), D03 (documentation, catalogue and verification), D04 (sign-in and cabinet), D07 (embedding and CMS), D08 (notifications, export and terminal), D09 (registry and registration wizard), D10 (passport, publisher and instances), D11 (registration at a service and sign-in) and D16 (integration for the service owner) has a page in the preview at `s/{screen_id}/{state_id}/`. Inside these ten groups each action of the inventory leads to the state it names. Where an action names a state of a group that is not drawn yet, the page links elsewhere and says so here:
+Every state of D01 (approval and receipt), D02 (public site and demo), D03 (documentation, catalogue and verification), D04 (sign-in and cabinet), D05 (developer and administrator), D06 (operations, support and cloud), D07 (embedding and CMS), D08 (notifications, export and terminal), D09 (registry and registration wizard), D10 (passport, publisher and instances), D11 (registration at a service and sign-in) and D16 (integration for the service owner) has a page in the preview at `s/{screen_id}/{state_id}/`. Inside these twelve groups each action of the inventory leads to the state it names. Where an action names a state of a group that is not drawn yet, the page links elsewhere and says so here:
 
 | From | Action | State the inventory names | Where the drawn page leads | Why |
 |---|---|---|---|---|
-| `D02-SUPPORT/channels` | Open a case | `D06-SUPPORT-CASE/…` | `D02-REPORT-ABUSE/form` | D06 is not drawn |
-| D01, D04, D07 to D11 and D16 | 34 of their 1,248 transitions: 6 into D05, 5 into D06, 10 into D12, 8 into D13, 3 into D14, 2 into D15. Ten of them leave D01: to a standing grant (D12), to the access center (D13), to an operator (D06) and to an appeal (D14). One leaves D16: a copied draft of a policy is activated by a separate approval (D12) | The state named | The index of that group, `/g/Dnn/`, which lists the state as planned | The group is not drawn |
+| D01, D04 to D11 and D16 | 34 of their 1,778 transitions: 10 into D12, 10 into D13, 9 into D14, 5 into D15. Seven leave D01: to a standing grant (D12), to the access center (D13) and to an appeal (D14). Five leave D05: from the admission of agents at a service to the trusted issuers (D15), the applications and the rules of the directory (D14), and from the members to the company directory and to the agents left without a responsible person (D15). Six leave D06: to the packet of a dispute, the moderation of the directory and an appeal (D14), and to a revocation at one site (D13). One leaves D16: a copied draft of a policy is activated by a separate approval (D12) | The state named | The index of that group, `/g/Dnn/`, which lists the state as planned | The group is not drawn |
 | The cabinet's side list | Connections | `D13-CONNECTIONS/by-agent` | `/g/D13/` | D13 is not drawn |
 
 "Register an agent" on the home page now opens `D09-AGENTS/first-run`, and `D02-HOME/what-the-site-sees` links to `D10-PASSPORT/recipient-forum`. The eight transitions of D04, D10 and D11 into D01 and D08 now lead to the drawn states: a decision that waits in the cabinet opens `D01-APPROVE`, an entry of the history opens `D01-RESULT`. "Add agent sign-in" on the home page and "Register the site" in the quickstart now open `D16-AGENT-LOGIN/choose`; the 37 transitions of D07 into D01, D04 and D11 and the one of D16 into D03 lead to the drawn states.
 
-### Work screens (D01, D04, D07 to D11, D16)
+Since D05 and D06 are drawn, "Open a case" on `D02-SUPPORT/channels` opens `D06-SUPPORT-CASE/compose`, and the eleven transitions of D01, D04, D07 to D11 and D16 into D05 and D06 lead to the states they name: a dispute goes to the operator's queue, the draft of a policy copied in D16 opens in the editor of D05.
 
-- The transitions come from `inventory.json`, not from the page. A state names an action or an event by its ID and the build looks up where it leads. The build stops, listing every case at once, when a state draws a transition the inventory does not give it or leaves one out. Of the 1,248 transitions of these groups 1,153 are actions a person takes and 95 are events the system produces.
+### Work screens (D01, D04 to D11, D16)
+
+- The transitions come from `inventory.json`, not from the page. A state names an action or an event by its ID and the build looks up where it leads. The build stops, listing every case at once, when a state draws a transition the inventory does not give it or leaves one out. Of the 1,778 transitions of these groups 1,660 are actions a person takes and 118 are events the system produces.
 - An event is drawn as a link under the words "Simulation. What the system does next", so each path can be walked by hand: for example `D09-NEW/instance-proof` offers "The installation proved its key" and "Another instance answered".
 - The seven standard states (loading, partial, stale, forbidden, error, offline, reopen) are derived from the screen's base state by one rule each, in `preview/src/app/standard.ts`, unless the inventory gives that state a requirement or an action of its own. A partial state adds the part that did not load as a named row; stale and offline keep the data readable and switch the form's submit off with the reason beside it; forbidden shows the address and nothing about the object.
 - A state whose ID ends in `-confirm` is the question asked over the screen it belongs to: a modal sheet that lists what ends, with the focus on the refusal. The final action is the ink button.
@@ -51,6 +52,15 @@ Every state of D01 (approval and receipt), D02 (public site and demo), D03 (docu
 - The embedded part (`D07-EMBED-*`) is one block inside a page of the host with its own paper and ink. It shows a summary and a status and opens the decision in PactLatch; the host cannot press its buttons. The receipt shown to the staff of a host withholds who decided and the buyer.
 - The nine screens `D07-EXT-*` are the edge of PactLatch, drawn in the gate: the level of support before leaving, the hand-off, the return, the interruption, the service's own error, and reading only. Every service is fictional. Stages stay apart: reserved, paid and ticketed; uploaded, processed and published; authorised, captured and refunded.
 - D16. `D16-AGENT-LOGIN` is a page of the public site at `/developers/agent-login`: the seal of five rings with L1 lit, one sentence and two actions. `D16-WIZARD`, `D16-PROFILES` and `D16-SIMULATION` are a console with no sections beside it; `D16-SANDBOX` is drawn in the gate for a visitor. The wizard starts from what the owner wants agents to do and ends at L1 working; `unknown-system` is the path for a system unknown in advance (import of a schema, mapping of operations, a local test); `compat-check` shows the card of K05. A change of levels shows the seal before and after and what is kept.
+- D05 and D06, the console of an organization. The side list has 23 sections in four groups: Integration (services, actions, agent applications, recipients of events, credentials), Rules (policies, quotas, notifications), Operations (the queue, revocations, disputes, monitoring, write controls, recovery, exports) and Organization (members, roles, signing keys, audit, retention, support access, transfer of configuration, production). The group of the open page is open and the others are closed; on a narrow screen all of them stay inside the list "Sections". A state can belong to another section than the rest of its screen and says so (`nav` in its specification): the abuse reports of `D06-CLOUD-ORGS` and `D06-CLOUD-ORG`.
+- The installation. `D06-ENVIRONMENT`, `D06-COST`, `D06-CLOUD-ORGS`, `D06-CLOUD-ORG`, `D06-SUPPORT-SESSION` and `D06-SUPPORT-CASE/support-view` are pages outside any organization, with their own bar that says "Managed cloud" or "Self-hosted installation". A managed cloud has five sections: Environment, Cost, Organizations, Abuse reports, Support. A self-hosted installation has two, Environment and Cost: `D06-ENVIRONMENT/backups`, `restore-confirm` and `runbooks` are drawn in that profile with the owner's own people on duty, and `D06-CLOUD-ORGS/self-host` says where organizations are managed instead.
+- Connecting a service (`D05-CONNECT`, `D05-IMPORT`, `D05-MAP`, `D05-TEST`, `D05-MANIFEST`, `D05-WRITE`) is one path of six steps; the mapping has seven parts and says which one is open in a line. Write is a step of its own, locked until the tests pass, and production is another (`D05-PRODUCTION`).
+- A policy is published by two people. `D05-POLICY-PUBLISH/confirm` asks, `awaiting-second` waits and lets the author withdraw, `second-review` is what the other person sees, with what changes and the right the approval needs. The inventory was changed for this: `publish` led to `published` before.
+- An unknown outcome in D06 follows the rule of D01: in `D06-OPERATION` and `D06-RECONCILE` the states `indeterminate`, `pending-verification`, `investigating`, `stale` and `source-unavailable` cannot carry the ring or the word of a done action or of a matching fact, and the build stops if one does. Nobody can mark an operation as succeeded by hand (`D06-INVESTIGATE/no-manual-success`); a receipt sent again proves nothing about access (`D06-REVOCATIONS/overdue`).
+- A measure is a row "thing, now, limit" with a bar only where a limit exists, and its table says once how the numbers are known: measured, estimated or not available. A long list shows its first page, the count of all rows in words and the next page.
+- An incident (`D06-ENVIRONMENT/incidents`, `incident`, `duty`, `runbooks`) is the cloud's: it names who leads, the severity in words, what is known, what the cloud suspended, what an organization paused itself, what keeps working, when the next update is due, and keeps the internal log apart from the published sentence. `status`, `switch-confirm`, `switched`, `rollback-confirm`, `backups` and `restore-confirm` say the window of possible loss before the action.
+- Support (`D06-SUPPORT-CASE`) is text only and is drawn in the gate for the person who writes: `compose`, the preview of the diagnostic packet with a choice per field (`diagnostics`), `list`, `thread`, `reply-undelivered`, `support-view` (what the support person sees), `deleted`. A packet releases its fields and nothing else; wider access is a separate grant on `D06-SUPPORT-ACCESS` with its own end, and `D06-SUPPORT-SESSION` names the grant it runs under.
+- Abuse (`D06-CLOUD-ORGS/abuse-queue`, `D06-CLOUD-ORG/abuse-report`, `restricted`): a report is confidential, the page says what was checked and what is not established, and the three ways out are equal choices with their consequences; a restriction names every limit before it is applied, its end and the way to appeal (D14, not drawn).
 - Every decision page of D11 lists what that one service receives (the name made for it, the publisher, the version) and what it never receives (the owner's name, the agent's identifier, the other instances, the other connections), and then the rights, none of which is granted by registering or signing in.
 - D01 and D08 share one vocabulary, `preview/src/app/copy/deal.ts`: each state of the action, of the fact check, of the delivery and of the group has one word per language, one ring and one stable code. A screen shows the word with its ring; an email, a printed page, terminal output and an agent's message show the word with the code. The four are never folded into one status: the head of a result carries all four, a receipt has a part for each.
 - An outcome that is not known is never drawn as a done one. Its ring is dashed, its words say what is not known, and the only actions are to read the status again, to open the history or to open a dispute; nothing offers to send the order again. The build stops if a state with an unknown outcome carries the ring of a fact that holds in its head or the words of a done result as a status.
@@ -648,11 +658,13 @@ AC: AC-063
 | 3 | admin | compares it with the published version | `D05-POLICY-EDIT/compare` |
 | 4 | admin | runs the simulation | `D05-POLICY-SIM/ready` |
 | 5 | admin | reads which decisions would change | `D05-POLICY-SIM/result` |
-| 6 | admin | publishes | `D05-POLICY-PUBLISH/confirm` |
-| 7 | admin | sees it published | `D05-POLICY-PUBLISH/published` |
-| 8 | admin | rolls back | `D05-POLICY-PUBLISH/rollback-confirm` |
-| 9 | admin | sees the rollback as a new version | `D05-POLICY-PUBLISH/rolled-back` |
-| 10 | admin | reads both versions and authors | `D05-POLICIES/history` |
+| 6 | admin | asks to publish | `D05-POLICY-PUBLISH/confirm` |
+| 7 | admin | waits for a second person, and can withdraw the request | `D05-POLICY-PUBLISH/awaiting-second` |
+| 8 | second admin | reads what changes and approves | `D05-POLICY-PUBLISH/second-review` |
+| 9 | admin | sees it published | `D05-POLICY-PUBLISH/published` |
+| 10 | admin | rolls back | `D05-POLICY-PUBLISH/rollback-confirm` |
+| 11 | admin | sees the rollback as a new version | `D05-POLICY-PUBLISH/rolled-back` |
+| 12 | admin | reads both versions and authors | `D05-POLICIES/history` |
 
 Alternatives, failures and recovery:
 
@@ -760,6 +772,7 @@ Alternatives, failures and recovery:
 | quota reached | `D05-QUOTAS/exceeded`, `D08-AGENT-MSG/rate-limited` | Refused before admission |
 | deletion cancelled in time | `D06-CLOUD-ORG/active` | Back to active |
 | platform update | `D06-CLOUD-ORG/update` | Planned, in progress or rolled back |
+| a report of abuse arrives | `D06-CLOUD-ORGS/abuse-queue`, `D06-CLOUD-ORG/abuse-report`, `D06-CLOUD-ORG/restricted` | Checked first; a restriction names its limits, its end and the appeal |
 
 <a id="f-25"></a>
 
@@ -784,6 +797,8 @@ Alternatives, failures and recovery:
 | support opens an organization without a grant | `D06-SUPPORT-SESSION/forbidden` | Nothing shown |
 | access ended early | `D06-SUPPORT-ACCESS/revoked` | Session closes |
 | notifications | `D08-EMAIL-ADMIN/support-granted`, `D08-EMAIL-ADMIN/support-ended` | Text only |
+| the person writes to support | `D06-SUPPORT-CASE/compose`, `diagnostics`, `thread`, `support-view` | A packet releases named fields only; wider access is a separate grant |
+| a reply cannot be delivered by email | `D06-SUPPORT-CASE/reply-undelivered` | It stays in the case and another channel is offered |
 
 <a id="f-26"></a>
 
@@ -913,6 +928,9 @@ Alternatives, failures and recovery:
 | change feed gap | `D06-MONITOR/cdc-gap` | Unconfirmed data cannot permit writes |
 | someone asks to mark success by hand | `D06-INVESTIGATE/no-manual-success` | An outcome needs evidence |
 | source down | `D06-MONITOR/source-down` | Stated |
+| the region fails | `D06-ENVIRONMENT/status`, `switch-confirm`, `switched`, `incident` | The window of possible loss is said before the switch; the incident names who leads |
+| a restore or a rollback is needed | `D06-ENVIRONMENT/backups`, `restore-confirm`, `rollback-confirm` | The copy, its age and what is undone are named first |
+| who is on duty | `D06-ENVIRONMENT/duty`, `runbooks` | Text channels only; an instruction per role |
 
 <a id="f-31"></a>
 

@@ -33,7 +33,7 @@ function kit() {
     fs.writeFileSync(path.join(base, file), typeof content === 'string' ? content : JSON.stringify(content));
   };
   const state = (screen, id, actions = []) => ({
-    state_id: id, kind: 'normal', title: id, actions, ac: [], preview: `s/${screen}/${id}/`, check: `evidence/results/${screen}/${id}.json`, status: 'verified',
+    state_id: id, kind: 'normal', title: id, actions, ac: [], preview: `s/${screen}/${id}/`, check: `evidence/results/${screen}/${id}.json`, status: 'verified', ...(actions.length ? {} : { end: true }),
   });
   const screen = (id, route, states) => ({
     screen_id: id, group: id.slice(0, 3), title: id, route, matrix: 'web', roles: ['user'], permissions: ['use'], prd: ['8.2'], ac: ['AC-001'],
@@ -290,6 +290,14 @@ const cases = {
     fs.rmSync(path.join(k.root, 'design/handoff.json'));
     has(k.run().gaps, 'SOURCE_MISSING', 'DESIGN.md');
     decided(await k.verify(), 'BLOCKED', 'HANDOFF_MISSING');
+  },
+  'A-010: a state with no way out that is not marked as an end is a gap': () => {
+    const k = kit();
+    delete k.inventory.screens[1].states[0].end;
+    k.saveInventory();
+    const r = k.run();
+    assert.deepEqual(r.violations, []);
+    has(r.gaps, 'STATE_NO_EXIT', 'D01-TWO/second');
   },
   'draft: a pending state is a gap, not a violation': () => {
     const k = kit();

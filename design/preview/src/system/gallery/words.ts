@@ -122,7 +122,7 @@ const en = {
     sealSay: 'Drawn from the name PactLatch itself. Used large, where the mark would be lost.',
     social: 'Social image',
     socialSay: '1200 by 630. CI renders it in both themes.',
-    colour: 'Colour',
+    colour: 'Color',
     colourSay: 'Two inks on paper. Copper by day and brass by night mark what is lit.',
     token: 'Token',
     day: 'Day',

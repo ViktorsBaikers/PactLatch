@@ -29,12 +29,14 @@ export const PAGES = {
   governance: { path: '/governance', pair: 'D02-GOVERNANCE/overview' },
   support: { path: '/support', pair: 'D02-SUPPORT/channels' },
   abuse: { path: '/report-abuse', pair: 'D02-REPORT-ABUSE/form' },
-  security: { path: '/security', pair: 'D02-SECURITY/default' },
-  privacy: { path: '/privacy', pair: 'D02-PRIVACY/default' },
-  terms: { path: '/terms', pair: 'D02-TERMS/default' },
+  // A legal text opens as what it is today: a draft that waits for the owner's review.
+  security: { path: '/security', pair: 'D02-SECURITY/pending-owner-review' },
+  privacy: { path: '/privacy', pair: 'D02-PRIVACY/pending-owner-review' },
+  terms: { path: '/terms', pair: 'D02-TERMS/pending-owner-review' },
   license: { path: '/license', pair: 'D02-LICENSE/default' },
-  subprocessors: { path: '/subprocessors', pair: 'D02-SUBPROCESSORS/list' },
+  subprocessors: { path: '/subprocessors', pair: 'D02-SUBPROCESSORS/pending-owner' },
   accessibility: { path: '/accessibility', pair: 'D02-ACCESSIBILITY/statement' },
+  directory: { path: '/directory', pair: 'D14-DIRECTORY/search' },
 } as const;
 export type PageId = keyof typeof PAGES;
 
@@ -44,10 +46,10 @@ export const MENU: [group: 'start' | 'build' | 'run' | 'project' | 'legal', page
   ['start', ['home', 'quickstart', 'playground', 'verify']],
   ['build', ['docs', 'api', 'protocol', 'integrations', 'benchmarks']],
   ['run', ['selfhost', 'cloud', 'releases', 'policy', 'status']],
-  ['project', ['community', 'governance', 'support', 'abuse']],
+  ['project', ['directory', 'community', 'governance', 'support', 'abuse']],
   ['legal', ['security', 'privacy', 'terms', 'license', 'subprocessors', 'accessibility']],
 ];
-export const FOOT: PageId[] = ['security', 'privacy', 'terms', 'license', 'status', 'community', 'support'];
+export const FOOT: PageId[] = ['security', 'privacy', 'terms', 'license', 'subprocessors', 'accessibility', 'abuse', 'status', 'community', 'support'];
 
 // The route a screen is served at. Screens with no route of their own (the shell, the error pages) have none and are not indexed.
 const ROUTE: Record<string, string> = {

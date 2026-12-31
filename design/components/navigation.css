@@ -40,7 +40,7 @@
 .tab[data-hovered] { color: var(--color-ink); text-decoration-color: var(--color-rule); }
 .tab[data-selected] { color: var(--color-ink); text-decoration-color: var(--color-accent); }
 .tab[data-focus-visible] { outline: var(--rule-strong) solid var(--color-focus); outline-offset: 2px; }
-.tab[data-disabled] { text-decoration-line: line-through; cursor: not-allowed; }
+.tab[data-disabled] { text-decoration-line: none; cursor: not-allowed; }
 .tabs__panel { padding-block-start: var(--space-lg); outline-offset: 4px; }
 
 /* The steps of a registration: numbered, the present one named in ink. */

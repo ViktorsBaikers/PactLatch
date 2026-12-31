@@ -35,7 +35,7 @@ export default function Playground({ locale, scenario: first, knobs: preset, jso
   return (
     <div className="container work">
       <div className="work__in">
-        <fieldset className="options">
+        <fieldset className="options options--row">
           <legend className="field__label">{c.scenario}</legend>
           {SCENARIOS.map((id) => (
             <label key={id} className="radio" data-selected={id === scenario ? '' : undefined}>
@@ -86,6 +86,10 @@ export default function Playground({ locale, scenario: first, knobs: preset, jso
             </select>
           </div>
         </fieldset>
+        <p className="work__now">
+          <Status tone={TONES[o.state]}>{c.states[o.state]}</Status>
+          <a href="#play-decision">{c.decision}</a>
+        </p>
         <div className="acts">
           {o.delivery === 'pending' && (
             <button className="btn btn--primary" type="button" onClick={() => set({ recovered: true })}>
@@ -99,9 +103,11 @@ export default function Playground({ locale, scenario: first, knobs: preset, jso
             {c.walkthrough}
           </a>
         </div>
+        {o.delivery === 'pending' && <p className="note">{c.recoverNote}</p>}
       </div>
       <div className="work__out">
-        <h2>{c.decision}</h2>
+        <h2 id="play-decision">{c.decision}</h2>
+        <p className="sim">{c.simShort}</p>
         <p className="lead" role="status">
           {sentence(o, knobs, c)}
         </p>
@@ -117,10 +123,10 @@ export default function Playground({ locale, scenario: first, knobs: preset, jso
           ))}
           <div>
             <dt>{c.axes.effects}</dt>
-            <dd className="num">{o.effects}</dd>
+            <dd className="num">{o.effects ?? c.states.unknown}</dd>
           </div>
         </dl>
-        <table className="cmp">
+        <table className="cmp cmp--rec">
           <caption className="visually-hidden">{c.compare}</caption>
           <thead>
             <tr>
@@ -133,8 +139,8 @@ export default function Playground({ locale, scenario: first, knobs: preset, jso
             {o.lines.map((line) => (
               <tr key={line.id} data-changed={line.changed ? '' : undefined}>
                 <th scope="row">{c.lines[line.id as keyof typeof c.lines]}</th>
-                <td>{shown(line.agreed, c, locale)}</td>
-                <td>{shown(line.observed, c, locale)}</td>
+                <td data-label={c.agreed}>{shown(line.agreed, c, locale)}</td>
+                <td data-label={c.observed}>{shown(line.observed, c, locale)}</td>
               </tr>
             ))}
           </tbody>
@@ -142,7 +148,11 @@ export default function Playground({ locale, scenario: first, knobs: preset, jso
         <dl className="facts">
           <div>
             <dt>{c.charged}</dt>
-            <dd className="num">{done && o.charged ? money(o.charged, locale) : c.nothing}</dd>
+            <dd className="num">{o.charged === null ? c.states.unknown : done && o.charged ? money(o.charged, locale) : c.nothing}</dd>
+          </div>
+          <div>
+            <dt>{c.delivered}</dt>
+            <dd>{o.delivery === 'pending' ? c.nothingYet : c.receipts[o.state]}</dd>
           </div>
           <div>
             <dt>{c.copies}</dt>

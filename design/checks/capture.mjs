@@ -76,6 +76,8 @@ for (const t of targets) {
         lang: document.documentElement.lang,
         overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
         text: document.body.innerText.trim().length,
+        // A value written into the page without its words: an object or nothing at all printed as text.
+        raw: /\[object Object\]|\bundefined\b|\bNaN\b/.exec(document.body.innerText)?.[0] ?? null,
         rows: [...document.querySelectorAll('[data-pair]')].map((x) => x.getAttribute('data-pair')),
         links: [...document.querySelectorAll('a[href^="/s/"]')].map((x) => x.getAttribute('href').slice(3, -1)),
       }));
@@ -85,6 +87,7 @@ for (const t of targets) {
       if (!seen.text && !t.sheet) find('EMPTY', 'the page shows no text');
       if (seen.lang !== (v.locale ?? 'en')) find('LANG', `the page language is "${seen.lang}"`);
       if (seen.overflow) find('OVERFLOW', 'content is wider than the viewport');
+      if (seen.raw) find('TEXT', `the page prints "${seen.raw}"`);
       const audit = new AxeBuilder({ page }).withTags(TAGS);
       // A comparison sheet frames pages that are audited on their own.
       if (t.sheet) audit.exclude('iframe');
@@ -99,6 +102,9 @@ for (const t of targets) {
       if (whole) await page.evaluate((h) => document.documentElement.style.setProperty('--screen', `${h}px`), size.height);
       if (whole) await page.setViewportSize({ width: size.width, height: Math.max(size.height, await page.evaluate(() => document.documentElement.scrollHeight)) });
       const png = await page.screenshot({ fullPage: whole });
+      // The page clips what leaves it sideways, so its scroll width says nothing. The frame of the whole page does: it is as wide as the content.
+      const wide = png.readUInt32BE(16) / (await page.evaluate(() => devicePixelRatio));
+      if (whole && wide > size.width) find('OVERFLOW', `the page is ${wide} px wide in a window of ${size.width} px`);
       frame = `${t.pair}/${key}.png`;
       fs.mkdirSync(path.dirname(path.join(FRAMES, frame)), { recursive: true });
       fs.writeFileSync(path.join(FRAMES, frame), png);

@@ -12,7 +12,7 @@ const levels = (x: Say) => ({
   template: x('Owner template', 'Шаблон владельца', 'Īpašnieka veidne'),
   local: x('Verified locally', 'Проверено локально', 'Pārbaudīts lokāli'),
   sandbox: x('Official sandbox', 'Официальная песочница', 'Oficiālā smilškaste'),
-  live: x('Live integration', 'Живая интеграция', 'Dzīva integrācija'),
+  live: x('Live integration', 'Интеграция в рабочей среде', 'Integrācija darba vidē'),
   contract: x('Contract tests only', 'Только контрактные тесты', 'Tikai līguma testi'),
 });
 const TONE: Record<string, Tone> = { template: 'open', local: 'held', sandbox: 'held', live: 'lit', contract: 'open' };
@@ -20,20 +20,26 @@ const any = (x: Say) => x('Any', 'Любой', 'Jebkurš');
 const options = (x: Say, list: [string, string][]): [string, string][] => [['', any(x)], ...list];
 
 // Each row: name, platform, type, guarantee profile, evidence level, and the state of the card it opens.
+// A row named after a real platform is an owner template and says "Not tested": no level is shown beside a real name until a real check exists.
 const ENTRIES = (x: Say): [string, string, string, string, string, string][] => [
-  ['WordPress', 'cms', 'plugin', 'remote', 'local', 'verified-local'],
-  ['WooCommerce', 'shop', 'plugin', 'remote', 'local', 'partial-operations'],
-  ['WHMCS', 'billing', 'plugin', 'remote', 'contract', 'contract-only'],
+  ['WordPress', 'cms', 'plugin', 'remote', 'template', 'owner-template'],
+  ['WooCommerce', 'shop', 'plugin', 'remote', 'template', 'owner-template'],
+  ['WHMCS', 'billing', 'plugin', 'remote', 'template', 'owner-template'],
   ['Drupal, Joomla', 'cms', 'plugin', 'remote', 'template', 'owner-template'],
   ['Shopify', 'shop', 'adapter', 'remote', 'template', 'owner-template'],
   [x('Booking.com, own stay systems', 'Booking.com, свои системы размещения', 'Booking.com, savas izmitināšanas sistēmas'), 'travel', 'template', 'assisted', 'template', 'owner-template'],
   [x('Airline carriers', 'Авиаперевозчики', 'Aviopārvadātāji'), 'travel', 'template', 'assisted', 'template', 'write-unavailable'],
   ['Instagram, Facebook, Meta', 'social', 'template', 'assisted', 'template', 'owner-template'],
   [x('Google Calendar, YouTube', 'Google Календарь, YouTube', 'Google kalendārs, YouTube'), 'social', 'adapter', 'remote', 'template', 'owner-template'],
-  ['Yandex', 'social', 'template', 'observe', 'template', 'write-unavailable'],
-  [x('Subscriptions, payments', 'Подписки, платежи', 'Abonementi, maksājumi'), 'billing', 'adapter', 'remote', 'sandbox', 'official-sandbox'],
+  ['Yandex', 'social', 'template', 'observe', 'template', 'owner-template'],
+  [x('Subscriptions, payments', 'Подписки, платежи', 'Abonementi, maksājumi'), 'billing', 'adapter', 'remote', 'template', 'owner-template'],
   [x('Shops, CRM, helpdesk', 'Магазины, CRM, служба поддержки', 'Veikali, CRM, palīdzības dienests'), 'shop', 'template', 'remote', 'template', 'owner-template'],
   [x('Unknown REST service', 'Неизвестный REST-сервис', 'Nezināms REST pakalpojums'), 'own', 'generator', 'remote', 'template', 'owner-template'],
+  // Invented products: the only rows that carry a level above a template.
+  ['Example CMS', 'cms', 'plugin', 'remote', 'local', 'verified-local'],
+  ['Example Shop', 'shop', 'plugin', 'remote', 'local', 'partial-operations'],
+  ['Example Billing', 'billing', 'plugin', 'remote', 'contract', 'contract-only'],
+  ['Example Payments', 'billing', 'adapter', 'remote', 'sandbox', 'official-sandbox'],
 ];
 
 export const integrations: Build = (state, locale) => {
@@ -43,10 +49,11 @@ export const integrations: Build = (state, locale) => {
   const types: [string, string][] = [['plugin', x('Plugin', 'Плагин', 'Spraudnis')], ['adapter', x('Adapter', 'Адаптер', 'Adapteris')], ['template', x('Template', 'Шаблон', 'Veidne')], ['generator', x('Generator', 'Генератор', 'Ģenerators')]];
   const chosen: Record<string, string> = state === 'filtered' ? { level: 'local' } : state === 'no-match' ? { platform: 'billing', level: 'live' } : {};
   const field = (name: string, label: string, list: [string, string][]): Field => ({ name, label, options: options(x, list), value: chosen[name] });
+  const untested = x('Not tested', 'Не проверено', 'Nav pārbaudīts');
   const generate: Link = { text: x('Generate an adapter', 'Сгенерировать адаптер', 'Ģenerēt adapteri'), href: to(locale, `${CARD}/owner-template`) };
   const rows: Row[] = ENTRIES(x).map(([name, platform, type, guarantee, lvl, card]) => ({
     keys: { platform, type, guarantee, level: lvl },
-    cells: [{ text: name, href: to(locale, `${CARD}/${card}`) }, { text: guarantee, code: true }, { text: level[lvl as keyof typeof level], tone: TONE[lvl] }],
+    cells: [{ text: name, href: to(locale, `${CARD}/${card}`) }, { text: guarantee, code: true }, lvl === 'template' ? { text: level.template, tone: TONE.template, note: untested } : { text: level[lvl as keyof typeof level], tone: TONE[lvl], demo: x('demo', 'демо', 'demo') }],
   }));
   return {
     title: x('Integrations', 'Интеграции', 'Integrācijas'),
@@ -57,6 +64,7 @@ export const integrations: Build = (state, locale) => {
         id: 'catalogue',
         title: x('Catalogue', 'Каталог', 'Katalogs'),
         blocks: [
+          sim(x),
           {
             kind: 'filter',
             cols: 'four',
@@ -72,7 +80,6 @@ export const integrations: Build = (state, locale) => {
             none: { title: x('No integration matches', 'Ничего не подходит', 'Nekas neatbilst'), text: x('Clear the filters, or generate an adapter for a service that is not listed.', 'Сбросьте фильтры или сгенерируйте адаптер для сервиса, которого нет в списке.', 'Notīriet filtrus vai ģenerējiet adapteri pakalpojumam, kura nav sarakstā.'), action: generate },
           },
           { kind: 'table', caption: x('Demonstration entries. Nothing here was tested.', 'Демонстрационные записи. Ничего из этого не проверялось.', 'Demonstrācijas ieraksti. Nekas no tā nav pārbaudīts.'), head: [x('Integration', 'Интеграция', 'Integrācija'), x('Guarantee', 'Гарантия', 'Garantija'), x('Evidence', 'Доказательство', 'Pierādījums')], rows },
-          sim(x),
         ],
       },
       facts('levels', {
@@ -81,7 +88,7 @@ export const integrations: Build = (state, locale) => {
           [level.template, x('Written by the owner, unchecked', 'Написан владельцем, не проверен', 'Rakstījis īpašnieks, nav pārbaudīts')],
           [level.local, x('Passed on our stand, dated', 'Прошёл на нашем стенде, с датой', 'Izturēts mūsu stendā, ar datumu')],
           [level.sandbox, x("Passed in the vendor's sandbox", 'Прошёл в песочнице поставщика', 'Izturēts piegādātāja smilškastē')],
-          [level.live, x('Passed on a confirmed live environment', 'Прошёл в подтверждённой живой среде', 'Izturēts apstiprinātā dzīvā vidē')],
+          [level.live, x('Passed on a confirmed live environment', 'Прошёл в подтверждённой рабочей среде', 'Izturēts apstiprinātā darba vidē')],
           [level.contract, x('Contract only. No certified status', 'Только контракт. Сертифицированного статуса нет', 'Tikai līgums. Sertificēta statusa nav')],
         ],
       }),
@@ -103,27 +110,28 @@ export const integration: Build = (state, locale) => {
     title: x('Operations', 'Операции', 'Operācijas'),
     blocks: [{ kind: 'table', caption: x('What each operation can do', 'Что может каждая операция', 'Ko var katra operācija'), head: opsHead, rows: list.map(([name, g, limit]) => ({ cells: [name, g === '' ? { text: none, tone: 'over' } : { text: g, code: true }, limit] })) }, example],
   });
+  const marked = (section: Section): Section => ({ ...section, blocks: [example, ...section.blocks] });
   const evidence = (lvl: keyof typeof level, checked: string, version: string, covered: string, limit: string, extra: [string, Cell][] = []): Section =>
-    facts('evidence', {
+    marked(facts('evidence', {
       title: x('Evidence', 'Доказательство', 'Pierādījums'),
       rows: [[x('Level', 'Уровень', 'Līmenis'), { text: level[lvl], tone: TONE[lvl] }], [x('Checked', 'Проверено', 'Pārbaudīts'), checked], [x('Version', 'Версия', 'Versija'), version], [x('The check covered', 'Проверка охватила', 'Pārbaude aptvēra'), covered], ...extra, [x('Limit', 'Ограничение', 'Ierobežojums'), limit]],
-    });
+    }));
   const card = (title: string, lead: string, sections: Section[], more?: Block[]): PageSpec => ({ title, lead, acts: [install, compat, all], more, sections });
   const notChecked = x('Not checked by the project', 'Проектом не проверено', 'Projekts nav pārbaudījis');
-  const wp = 'WordPress';
+  const wp = 'Example CMS';
   const wpOps: [string, string, string][] = [
     [x('Register and sign in', 'Регистрация и вход', 'Reģistrācija un pierakstīšanās'), 'L1', x('No transactions at this level', 'На этом уровне нет транзакций', 'Šajā līmenī nav transakciju')],
     [x('Write a draft', 'Написать черновик', 'Rakstīt melnrakstu'), 'remote', x('Read back before it is reported', 'Перечитывается до отчёта', 'Nolasa pirms ziņošanas')],
     [x('Publish', 'Опубликовать', 'Publicēt'), 'remote', x("Needs a person's approval", 'Нужно одобрение человека', 'Vajadzīgs cilvēka apstiprinājums')],
   ];
   const wooOps: [string, string, string][] = [
-    [x('Create an order', 'Создать заказ', 'Izveidot pasūtījumu'), 'remote', x('HPOS stores only', 'Только магазины с HPOS', 'Tikai veikali ar HPOS')],
-    [x('Change a fee', 'Изменить сбор', 'Mainīt nodevu'), 'remote', x('Needs a new approval', 'Нужно новое согласие', 'Vajadzīgs jauns apstiprinājums')],
+    [x('Create an order', 'Создать заказ', 'Izveidot pasūtījumu'), 'remote', x('Stores with the new order tables only', 'Только магазины с новыми таблицами заказов', 'Tikai veikali ar jaunajām pasūtījumu tabulām')],
+    [x('Change a fee', 'Изменить сбор', 'Mainīt nodevu'), 'remote', x('Needs a new approval', 'Нужно новое одобрение', 'Vajadzīgs jauns apstiprinājums')],
     [x('Refund', 'Возврат', 'Atmaksa'), 'remote', x('Up to the paid amount', 'Не больше оплаченной суммы', 'Ne vairāk par samaksāto summu')],
     [x('Adjust stock directly', 'Править остатки напрямую', 'Tieši mainīt atlikumus'), '', x("Bypasses the shop's own logic", 'Обходит логику самого магазина', 'Apiet paša veikala loģiku')],
   ];
   const wpLead = x('Agents register and sign in as their own members. Drafts and posts are optional.', 'Агенты регистрируются и входят как отдельные участники. Черновики и публикации — по желанию.', 'Aģenti reģistrējas un pierakstās kā atsevišķi dalībnieki. Melnraksti un publikācijas ir pēc izvēles.');
-  const wpVersion = x('Plugin 2.1.0, WordPress 6.7', 'Плагин 2.1.0, WordPress 6.7', 'Spraudnis 2.1.0, WordPress 6.7');
+  const wpVersion = x('Plugin 2.1.0, Example CMS 6.7', 'Плагин 2.1.0, Example CMS 6.7', 'Spraudnis 2.1.0, Example CMS 6.7');
 
   if (state === 'install' || state === 'download-unavailable') {
     const missing = state === 'download-unavailable';
@@ -139,16 +147,16 @@ export const integration: Build = (state, locale) => {
       ? {
           id: 'build',
           title: x('Build it from source', 'Соберите из исходного кода', 'Būvējiet no pirmkoda'),
-          blocks: [{ kind: 'code', label: x('Build commands', 'Команды сборки', 'Būvēšanas komandas'), text: 'git clone https://github.com/ViktorsBaikers/PactLatch\ncd PactLatch\nmake wordpress-plugin' }, { kind: 'facts', rows: [[x('Result', 'Результат', 'Rezultāts'), x('A ZIP you install like any plugin', 'ZIP, который ставится как любой плагин', 'ZIP, ko instalē kā jebkuru spraudni')], [x('Checksum', 'Контрольная сумма', 'Kontrolsumma'), x('Arrives with the first release', 'Появится с первым выпуском', 'Būs ar pirmo laidienu')]] }, { kind: 'text', sim: true, text: x('Example commands. The build target is not in the repository yet.', 'Примеры команд. Цели сборки в репозитории пока нет.', 'Komandu piemēri. Būvēšanas mērķa repozitorijā vēl nav.') }],
+          blocks: [{ kind: 'code', label: x('Build commands', 'Команды сборки', 'Būvēšanas komandas'), text: 'git clone https://github.com/ViktorsBaikers/PactLatch\ncd PactLatch\nmake example-cms-plugin' }, { kind: 'facts', rows: [[x('Result', 'Результат', 'Rezultāts'), x('A ZIP you install like any plugin', 'ZIP, который ставится как любой плагин', 'ZIP, ko instalē kā jebkuru spraudni')], [x('Checksum', 'Контрольная сумма', 'Kontrolsumma'), x('Arrives with the first release', 'Появится с первым выпуском', 'Būs ar pirmo laidienu')]] }, { kind: 'text', sim: true, text: x('Example commands. The build target is not in the repository yet.', 'Примеры команд. Цели сборки в репозитории пока нет.', 'Komandu piemēri. Būvēšanas mērķa repozitorijā vēl nav.') }],
         }
       : {
           id: 'download',
           title: x('Download', 'Загрузка', 'Lejupielāde'),
-          blocks: [{ kind: 'facts', rows: [[x('File', 'Файл', 'Fails'), { text: 'pactlatch-wordpress-2.1.0.zip', code: true }], ['SHA-256', { text: '9f2c41d8…', code: true, note: x('first bytes', 'первые байты', 'pirmie baiti') }]] }, { kind: 'code', label: x('Install command', 'Команда установки', 'Instalēšanas komanda'), text: 'wp plugin install pactlatch-wordpress-2.1.0.zip --activate' }, example],
+          blocks: [{ kind: 'facts', rows: [[x('File', 'Файл', 'Fails'), { text: 'pactlatch-example-cms-2.1.0.zip', code: true }], [x('Published', 'Опубликован', 'Publicēts'), { text: x('Not yet', 'Пока нет', 'Vēl nav'), tone: 'open' }]] }, { kind: 'code', label: 'SHA-256', text: 'a395e5b1d93f7a12d1827f0fd52fc8e99b68efb09b25f436c666bb8b5e53438f' }, { kind: 'code', label: x('Three checks, in this order', 'Три проверки в таком порядке', 'Trīs pārbaudes šādā secībā'), text: 'sha256sum --check pactlatch-example-cms-2.1.0.zip.sha256\ngh attestation verify pactlatch-example-cms-2.1.0.zip --repo ViktorsBaikers/PactLatch\ngh attestation verify pactlatch-example-cms-2.1.0.zip --repo ViktorsBaikers/PactLatch --predicate-type https://spdx.dev/Document' }, example],
         };
     return {
-      title: x('Install the WordPress plugin', 'Установка плагина для WordPress', 'WordPress spraudņa instalēšana'),
-      lead: missing ? x('No built package exists yet. Build it from source instead.', 'Готового пакета пока нет. Соберите его из исходного кода.', 'Gatavas pakotnes vēl nav. Būvējiet to no pirmkoda.') : x('Requirements, the download, and four steps.', 'Требования, загрузка и четыре шага.', 'Prasības, lejupielāde un četri soļi.'),
+      title: x('Install the Example CMS plugin', 'Установка плагина для Example CMS', 'Example CMS spraudņa instalēšana'),
+      lead: missing ? x('No built package exists yet. Build it from source instead.', 'Готового пакета пока нет. Соберите его из исходного кода.', 'Gatavas pakotnes vēl nav. Būvējiet to no pirmkoda.') : x('Requirements, the file with its checksum, and four steps.', 'Требования, файл с контрольной суммой и четыре шага.', 'Prasības, fails ar kontrolsummu un četri soļi.'),
       acts: [{ text: x('Diagnostics', 'Диагностика', 'Diagnostika'), href: to(locale, `${CARD}/diagnostics`), kind: 'quiet' }, compat, all],
       sections: missing ? [download, requirements, steps] : [requirements, download, steps],
     };
@@ -175,17 +183,17 @@ export const integration: Build = (state, locale) => {
   if (state === 'live')
     return card(wp, wpLead, [evidence('live', x('12 Dec 2026', '12 декабря 2026', '2026. gada 12. decembrī'), wpVersion, x('Sign-in on quayforum.example, a fictional site', 'Вход на quayforum.example, вымышленном сайте', 'Pierakstīšanos vietnē quayforum.example, kas ir izdomāta'), x('Holds for this version on this site only', 'Действует для этой версии только на этом сайте', 'Attiecas uz šo versiju tikai šajā vietnē')), ops(wpOps)]);
   if (state === 'official-sandbox')
-    return card(x('Subscriptions and payments', 'Подписки и платежи', 'Abonementi un maksājumi'), x('Authorise, capture and refund through a payment provider. Card data never passes through an agent.', 'Авторизация, списание и возврат через платёжного провайдера. Данные карт не проходят через агента.', 'Autorizācija, iekasēšana un atmaksa caur maksājumu sniedzēju. Karšu dati neiet caur aģentu.'), [
-      evidence('sandbox', x('18 Nov 2026', '18 ноября 2026', '2026. gada 18. novembrī'), x('Adapter 2.1.0', 'Адаптер 2.1.0', 'Adapteris 2.1.0'), x('Authorise, capture, refund', 'Авторизацию, списание, возврат', 'Autorizāciju, iekasēšanu, atmaksu'), x('A sandbox is not a live account', 'Песочница — не живая учётная запись', 'Smilškaste nav dzīvs konts'), [[x('Request reference', 'Ссылка на запрос', 'Pieprasījuma atsauce'), { text: 'req-…41c7', code: true, note: x('anonymised', 'обезличена', 'anonimizēta') }]]),
-      ops([[x('Authorise', 'Авторизация', 'Autorizācija'), 'remote', x("On the provider's own form", 'На форме самого провайдера', 'Paša sniedzēja veidlapā')], [x('Capture', 'Списание', 'Iekasēšana'), 'remote', x('Only the approved amount', 'Только согласованная сумма', 'Tikai apstiprinātā summa')], [x('Refund', 'Возврат', 'Atmaksa'), 'remote', x('A separate approval', 'Отдельное согласие', 'Atsevišķs apstiprinājums')]]),
+    return card('Example Payments', x('Authorize, capture and refund through a payment provider. Card data never passes through an agent.', 'Авторизация, списание и возврат через платёжного провайдера. Данные карт не проходят через агента.', 'Autorizācija, iekasēšana un atmaksa caur maksājumu sniedzēju. Karšu dati neiet caur aģentu.'), [
+      evidence('sandbox', x('18 Nov 2026', '18 ноября 2026', '2026. gada 18. novembrī'), x('Adapter 2.1.0', 'Адаптер 2.1.0', 'Adapteris 2.1.0'), x('Authorize, capture, refund', 'Авторизацию, списание, возврат', 'Autorizāciju, iekasēšanu, atmaksu'), x('A sandbox is not a live account', 'Песочница — не рабочая учётная запись', 'Smilškaste nav darba konts'), [[x('Request reference', 'Ссылка на запрос', 'Pieprasījuma atsauce'), { text: 'req-…41c7', code: true, note: x('anonymised', 'обезличена', 'anonimizēta') }]]),
+      ops([[x('Authorize', 'Авторизация', 'Autorizācija'), 'remote', x("On the provider's own form", 'На форме самого провайдера', 'Paša sniedzēja veidlapā')], [x('Capture', 'Списание', 'Iekasēšana'), 'remote', x('Only the approved amount', 'Только одобренная сумма', 'Tikai apstiprinātā summa')], [x('Refund', 'Возврат', 'Atmaksa'), 'remote', x('A separate approval', 'Отдельное одобрение', 'Atsevišķs apstiprinājums')]]),
     ]);
   if (state === 'contract-only')
     return card(
-      'WHMCS',
+      'Example Billing',
       x('Services, invoices and renewals. Only the contract is tested, because no licensed stand exists.', 'Услуги, счета и продления. Проверен только контракт: лицензированного стенда нет.', 'Pakalpojumi, rēķini un pagarinājumi. Pārbaudīts tikai līgums, jo licencēta stenda nav.'),
       [
         evidence('contract', x('3 Nov 2026', '3 ноября 2026', '2026. gada 3. novembrī'), x('Module 2.1.0', 'Модуль 2.1.0', 'Modulis 2.1.0'), x('The contract, against a reference server', 'Контракт на эталонном сервере', 'Līgumu pret etalona serveri'), x('No certified status until a licensed stand exists', 'Нет сертифицированного статуса, пока нет лицензированного стенда', 'Nav sertificēta statusa, kamēr nav licencēta stenda')),
-        ops([[x('Renew a service', 'Продлить услугу', 'Pagarināt pakalpojumu'), 'remote', x("Never marked paid on an agent's word", 'Не помечается оплаченным со слов агента', 'Netiek atzīmēts kā apmaksāts pēc aģenta vārda')], [x('Read an invoice', 'Прочитать счёт', 'Nolasīt rēķinu'), 'observe', x('Reading only', 'Только чтение', 'Tikai lasīšana')], [x('Change a plan', 'Сменить план', 'Mainīt plānu'), 'remote', x('A separate approval', 'Отдельное согласие', 'Atsevišķs apstiprinājums')]]),
+        ops([[x('Renew a service', 'Продлить услугу', 'Pagarināt pakalpojumu'), 'remote', x("Never marked paid on an agent's word", 'Не помечается оплаченным со слов агента', 'Netiek atzīmēts kā apmaksāts pēc aģenta vārda')], [x('Read an invoice', 'Прочитать счёт', 'Nolasīt rēķinu'), 'observe', x('Reading only', 'Только чтение', 'Tikai lasīšana')], [x('Change a plan', 'Сменить план', 'Mainīt plānu'), 'remote', x('A separate approval', 'Отдельное одобрение', 'Atsevišķs apstiprinājums')]]),
       ],
       [{ kind: 'notice', text: x('This is not a partner confirmation.', 'Это не подтверждение партнёрства.', 'Tas nav partnera apstiprinājums.') }],
     );
@@ -200,13 +208,13 @@ export const integration: Build = (state, locale) => {
       [{ kind: 'notice', text: x('No execute is offered for this profile.', 'Для этого профиля исполнение не предлагается.', 'Šim profilam izpilde netiek piedāvāta.') }],
     );
   if (state === 'partial-operations')
-    return card('WooCommerce', x('The official API allows some operations and not others. Each row says why.', 'Официальный API разрешает одни операции и не разрешает другие. В каждой строке указана причина.', 'Oficiālais API atļauj dažas operācijas un neatļauj citas. Katrā rindā norādīts iemesls.'), [ops(wooOps), evidence('local', x('3 Nov 2026', '3 ноября 2026', '2026. gada 3. novembrī'), x('Extension 2.1.0, WooCommerce 9.4', 'Расширение 2.1.0, WooCommerce 9.4', 'Paplašinājums 2.1.0, WooCommerce 9.4'), x('Draft order, changed fee, saved order read back', 'Черновик заказа, изменённый сбор, чтение сохранённого заказа', 'Pasūtījuma melnrakstu, mainītu nodevu, saglabātā pasūtījuma nolasīšanu'), x('Stock is never reduced twice', 'Остаток не списывается дважды', 'Atlikums netiek samazināts divreiz'))]);
+    return card('Example Shop', x('The official API allows some operations and not others. Each row says why.', 'Официальный API разрешает одни операции и не разрешает другие. В каждой строке указана причина.', 'Oficiālais API atļauj dažas operācijas un neatļauj citas. Katrā rindā norādīts iemesls.'), [ops(wooOps), evidence('local', x('3 Nov 2026', '3 ноября 2026', '2026. gada 3. novembrī'), x('Extension 2.1.0, Example Shop 9.4', 'Расширение 2.1.0, Example Shop 9.4', 'Paplašinājums 2.1.0, Example Shop 9.4'), x('Draft order, changed fee, saved order read back', 'Черновик заказа, изменённый сбор, чтение сохранённого заказа', 'Pasūtījuma melnrakstu, mainītu nodevu, saglabātā pasūtījuma nolasīšanu'), x('Stock is never reduced twice', 'Остаток не списывается дважды', 'Atlikums netiek samazināts divreiz'))]);
   if (state === 'mapping-incomplete') {
     const blocked: Cell = { text: x('Blocked', 'Заблокировано', 'Bloķēts'), tone: 'alert' };
     const open: Cell = { text: x('Available', 'Доступно', 'Pieejams'), tone: 'held' };
     return card(
-      'WooCommerce',
-      x('A WooCommerce update changed the order schema. New writes are blocked until the mapping is checked.', 'Обновление WooCommerce изменило схему заказа. Новые записи заблокированы, пока сопоставление не проверено.', 'WooCommerce atjauninājums mainīja pasūtījuma shēmu. Jauni ieraksti ir bloķēti, līdz kartējums ir pārbaudīts.'),
+      'Example Shop',
+      x('A Example Shop update changed the order schema. New writes are blocked until the mapping is checked.', 'Обновление Example Shop изменило схему заказа. Новые записи заблокированы, пока сопоставление не проверено.', 'Example Shop atjauninājums mainīja pasūtījuma shēmu. Jauni ieraksti ir bloķēti, līdz kartējums ir pārbaudīts.'),
       [
         { id: 'now', title: x('What works now', 'Что работает сейчас', 'Kas darbojas tagad'), blocks: [{ kind: 'table', caption: x('Operations after the update', 'Операции после обновления', 'Operācijas pēc atjauninājuma'), head: [x('Operation', 'Операция', 'Operācija'), x('Now', 'Сейчас', 'Tagad'), x('Why', 'Почему', 'Kāpēc')], rows: [[x('Create an order', 'Создать заказ', 'Izveidot pasūtījumu'), blocked, x('Two fields have no mapping', 'У двух полей нет сопоставления', 'Diviem laukiem nav kartējuma')], [x('Refund', 'Возврат', 'Atmaksa'), blocked, x('Depends on the same fields', 'Зависит от тех же полей', 'Atkarīgs no tiem pašiem laukiem')], [x('Read an order', 'Прочитать заказ', 'Nolasīt pasūtījumu'), open, x('Reading is unchanged', 'Чтение не изменилось', 'Lasīšana nav mainījusies')], [x('History and receipts', 'История и квитанции', 'Vēsture un kvītis'), open, x('Already issued, still verifiable', 'Уже выданы и проверяемы', 'Jau izdotas un pārbaudāmas')]].map((cells) => ({ cells })) }, example] },
         facts('next', { title: x('What happens next', 'Что дальше', 'Kas notiks tālāk'), rows: [[x('Mapping', 'Сопоставление', 'Kartējums'), x('Completed and tested against 9.5', 'Дополняется и проверяется на 9.5', 'Tiek papildināts un pārbaudīts ar 9.5')], [x('Compatibility', 'Совместимость', 'Saderība'), x('The pass for 9.5 is not claimed', 'Проход для 9.5 не заявляется', 'Versijai 9.5 veiksme netiek apgalvota')], [x('Your shop', 'Ваш магазин', 'Jūsu veikals'), x('Keeps working for people', 'Продолжает работать для людей', 'Turpina darboties cilvēkiem')]] }),
@@ -215,8 +223,8 @@ export const integration: Build = (state, locale) => {
     );
   }
   return card(
-    x('Booking.com and own stay systems', 'Booking.com и свои системы размещения', 'Booking.com un savas izmitināšanas sistēmas'),
-    x("A template the property's own team completes. The project has not verified it.", 'Шаблон, который дополняет команда самого объекта. Проект его не проверял.', 'Veidne, ko papildina pašas naktsmītnes komanda. Projekts to nav pārbaudījis.'),
+    x('An owner template', 'Шаблон владельца', 'Īpašnieka veidne'),
+    x('A template the team of a platform completes itself. The project has not tested it. The example is a stay system.', 'Шаблон, который дополняет команда самой платформы. Проект его не проверял. Пример — система размещения.', 'Veidne, ko papildina pašas platformas komanda. Projekts to nav pārbaudījis. Piemērs ir izmitināšanas sistēma.'),
     [
       evidence('template', notChecked, x('Template 2.1', 'Шаблон 2.1', 'Veidne 2.1'), x('Nothing yet', 'Пока ничего', 'Vēl neko'), x('A test on a local copy gives no official status', 'Тест на локальной копии не даёт официального статуса', 'Tests lokālā kopijā nedod oficiālu statusu')),
       ops([[x('Search rooms', 'Искать номера', 'Meklēt numurus'), 'observe', x('Reading only', 'Только чтение', 'Tikai lasīšana')], [x('Hold a stay', 'Забронировать', 'Rezervēt'), 'assisted', x("Hands off to the property's own page", 'Передаёт на страницу самого объекта', 'Nodod naktsmītnes pašas lapai')], [x('Cancel', 'Отменить', 'Atcelt'), 'assisted', x('A cancellation that became paid needs a new decision', 'Отмена, ставшая платной, требует нового решения', 'Atcelšanai, kas kļuvusi par maksas, vajag jaunu lēmumu')]]),
@@ -228,30 +236,31 @@ export const compatibility: Build = (state, locale) => {
   const x = say3(locale);
   const matrix: Link = { text: x('Back to the matrix', 'Назад к матрице', 'Atpakaļ pie matricas'), href: to(locale, `${COMPAT}/matrix`), kind: 'quiet' };
   const safe: Link = { text: x('Install safely', 'Безопасная установка', 'Droša instalēšana'), href: to(locale, `${CARD}/install`) };
+  const recheck: Link = { text: x('Ask for a recheck', 'Запросить перепроверку', 'Lūgt atkārtotu pārbaudi'), href: to(locale, `${COMPAT}/pending`), kind: 'quiet' };
   const submit: Link = { text: x('Submit an integration', 'Предложить интеграцию', 'Iesniegt integrāciju'), href: to(locale, `${COMPAT}/submit`) };
   const r = {
     pass: { text: x('Pass', 'Пройдено', 'Izturēts'), tone: 'held' } as Cell,
     fail: { text: x('Fail', 'Не пройдено', 'Neizturēts'), tone: 'alert' } as Cell,
     stale: { text: x('Stale', 'Устарело', 'Novecojis'), tone: 'over' } as Cell,
     pending: { text: x('Pending', 'Ожидается', 'Gaida'), tone: 'open' } as Cell,
-    unsupported: { text: x('Unsupported', 'Не поддерживается', 'Netiek atbalstīts'), tone: 'open' } as Cell,
+    unsupported: { text: x('Not tested', 'Не проверено', 'Nav pārbaudīts'), tone: 'open' } as Cell,
     contract: { text: x('Contract passes', 'Контракт пройден', 'Līgums izturēts'), tone: 'held' } as Cell,
   };
   const noPartner: Cell = { text: x('None claimed', 'Не заявлено', 'Nav apgalvota'), tone: 'over' };
   const d = { nov: x('3 Nov 2026', '3 ноября 2026', '2026. gada 3. novembrī'), feb: x('1 Feb 2027', '1 февраля 2027', '2027. gada 1. februārī'), dec: x('12 Dec 2026', '12 декабря 2026', '2026. gada 12. decembrī') };
   const stand = x('Project stand, MariaDB 11.4', 'Стенд проекта, MariaDB 11.4', 'Projekta stends, MariaDB 11.4');
   const example = sim(x);
-  const title = x('WordPress compatibility', 'Совместимость WordPress', 'WordPress saderība');
+  const title = x('Example CMS compatibility', 'Совместимость Example CMS', 'Example CMS saderība');
 
   if (state === 'matrix') {
     const pick = (name: string, label: string, list: [string, string][]): Field => ({ name, label, options: options(x, list) });
     const rows: Row[] = [
-      { keys: { version: '6.7', platform: 'wordpress', db: 'mariadb', action: 'signin', model: 'member', level: 'reference' }, cells: [{ text: x('WordPress 6.7, plugin 2.1.0', 'WordPress 6.7, плагин 2.1.0', 'WordPress 6.7, spraudnis 2.1.0'), href: to(locale, `${COMPAT}/detail`) }, stand, d.nov, r.pass, x('Sign-in only', 'Только вход', 'Tikai pierakstīšanās')] },
-      { keys: { version: '6.7', platform: 'woocommerce', db: 'mariadb', action: 'order', model: 'linked', level: 'reference' }, cells: [{ text: x('WooCommerce 9.4, plugin 2.1.0', 'WooCommerce 9.4, плагин 2.1.0', 'WooCommerce 9.4, spraudnis 2.1.0'), href: to(locale, `${COMPAT}/reference`) }, stand, d.nov, r.pass, x('HPOS stores only', 'Только магазины с HPOS', 'Tikai veikali ar HPOS')] },
-      { keys: { version: '6.7', platform: 'wordpress', db: 'mariadb', action: 'signin', model: 'member', level: 'live-verified' }, cells: [{ text: x('WordPress 6.7, live site', 'WordPress 6.7, живой сайт', 'WordPress 6.7, dzīva vietne'), href: to(locale, `${COMPAT}/live-verified`) }, 'quayforum.example', d.dec, r.pass, x('This site only', 'Только этот сайт', 'Tikai šī vietne')] },
-      { keys: { version: '6.6', platform: 'wordpress', db: 'mysql', action: 'signin', model: 'member', level: 'reference' }, cells: [{ text: x('WordPress 6.6, plugin 2.0.4', 'WordPress 6.6, плагин 2.0.4', 'WordPress 6.6, spraudnis 2.0.4'), href: to(locale, `${COMPAT}/stale`) }, x('Project stand, MySQL 8.4', 'Стенд проекта, MySQL 8.4', 'Projekta stends, MySQL 8.4'), x('2 Sep 2026', '2 сентября 2026', '2026. gada 2. septembrī'), r.stale, x('Proof expired 1 Dec 2026', 'Доказательство истекло 1 декабря 2026', 'Pierādījums beidzās 2026. gada 1. decembrī')] },
-      { keys: { version: '6.7', platform: 'woocommerce', db: 'mariadb', action: 'order', model: 'linked', level: 'reference' }, cells: [{ text: x('WooCommerce 9.5, plugin 2.1.0', 'WooCommerce 9.5, плагин 2.1.0', 'WooCommerce 9.5, spraudnis 2.1.0'), href: to(locale, `${COMPAT}/pending`) }, stand, x('Expected', 'Ожидается', 'Gaidāms'), r.pending, x('No claim yet', 'Обещаний пока нет', 'Solījumu vēl nav')] },
-      { keys: { version: '6.8', platform: 'wordpress', db: '', action: 'signin', model: 'member', level: '' }, cells: [{ text: 'WordPress 6.8', href: to(locale, `${COMPAT}/unsupported-version`) }, x('Not tested', 'Не проверялось', 'Nav pārbaudīts'), '', r.unsupported, x('Last verified: 6.7', 'Последняя проверенная: 6.7', 'Pēdējā pārbaudītā: 6.7')] },
+      { keys: { version: '6.7', platform: 'cms', db: 'mariadb', action: 'signin', model: 'member', level: 'reference' }, cells: [{ text: x('Example CMS 6.7, plugin 2.1.0', 'Example CMS 6.7, плагин 2.1.0', 'Example CMS 6.7, spraudnis 2.1.0'), href: to(locale, `${COMPAT}/detail`) }, stand, d.nov, r.pass, noPartner, x('Sign-in only', 'Только вход', 'Tikai pierakstīšanās')] },
+      { keys: { version: '6.7', platform: 'shop', db: 'mariadb', action: 'order', model: 'linked', level: 'reference' }, cells: [{ text: x('Example Shop 9.4, plugin 2.1.0', 'Example Shop 9.4, плагин 2.1.0', 'Example Shop 9.4, spraudnis 2.1.0'), href: to(locale, `${COMPAT}/reference`) }, stand, d.nov, r.pass, noPartner, x('Stores with the new order tables only', 'Только магазины с новыми таблицами заказов', 'Tikai veikali ar jaunajām pasūtījumu tabulām')] },
+      { keys: { version: '6.7', platform: 'cms', db: 'mariadb', action: 'signin', model: 'member', level: 'live-verified' }, cells: [{ text: x('Example CMS 6.7, live site', 'Example CMS 6.7, рабочий сайт', 'Example CMS 6.7, darba vietne'), href: to(locale, `${COMPAT}/live-verified`) }, 'quayforum.example', d.dec, r.pass, noPartner, x('This site only', 'Только этот сайт', 'Tikai šī vietne')] },
+      { keys: { version: '6.6', platform: 'cms', db: 'mysql', action: 'signin', model: 'member', level: 'reference' }, cells: [{ text: x('Example CMS 6.6, plugin 2.0.4', 'Example CMS 6.6, плагин 2.0.4', 'Example CMS 6.6, spraudnis 2.0.4'), href: to(locale, `${COMPAT}/stale`) }, x('Project stand, MySQL 8.4', 'Стенд проекта, MySQL 8.4', 'Projekta stends, MySQL 8.4'), x('2 Sep 2026', '2 сентября 2026', '2026. gada 2. septembrī'), r.stale, noPartner, x('Proof expired 1 Dec 2026', 'Доказательство истекло 1 декабря 2026', 'Pierādījums beidzās 2026. gada 1. decembrī')] },
+      { keys: { version: '6.7', platform: 'shop', db: 'mariadb', action: 'order', model: 'linked', level: 'reference' }, cells: [{ text: x('Example Shop 9.5, plugin 2.1.0', 'Example Shop 9.5, плагин 2.1.0', 'Example Shop 9.5, spraudnis 2.1.0'), href: to(locale, `${COMPAT}/pending`) }, stand, x('Expected', 'Ожидается', 'Gaidāms'), r.pending, noPartner, x('No claim yet', 'Обещаний пока нет', 'Solījumu vēl nav')] },
+      { keys: { version: '6.8', platform: 'cms', db: '', action: 'signin', model: 'member', level: '' }, cells: [{ text: 'Example CMS 6.8', href: to(locale, `${COMPAT}/unsupported-version`) }, x('No stand', 'Стенда нет', 'Stenda nav'), x('Never', 'Никогда', 'Nekad'), r.unsupported, noPartner, x('Last verified: 6.7', 'Последняя проверенная: 6.7', 'Pēdējā pārbaudītā: 6.7')] },
     ];
     return {
       title,
@@ -262,24 +271,21 @@ export const compatibility: Build = (state, locale) => {
           id: 'matrix',
           title: x('Tested combinations', 'Проверенные сочетания', 'Pārbaudītās kombinācijas'),
           blocks: [
+            example,
             {
               kind: 'filter',
               cols: 'three',
               label: x('Filter combinations', 'Фильтр сочетаний', 'Filtrēt kombinācijas'),
               fields: [
-                pick('version', x('WordPress version', 'Версия WordPress', 'WordPress versija'), [['6.6', '6.6'], ['6.7', '6.7'], ['6.8', '6.8']]),
-                pick('platform', x('Platform', 'Платформа', 'Platforma'), [['wordpress', 'WordPress'], ['woocommerce', 'WooCommerce']]),
-                pick('db', x('Database', 'База данных', 'Datubāze'), [['mariadb', 'MariaDB'], ['mysql', 'MySQL']]),
-                pick('action', x('Action', 'Действие', 'Darbība'), [['signin', x('Sign-in', 'Вход', 'Pierakstīšanās')], ['order', x('Order', 'Заказ', 'Pasūtījums')]]),
-                pick('model', x('Account model', 'Модель аккаунта', 'Konta modelis'), [['member', x('Separate member', 'Отдельный участник', 'Atsevišķs dalībnieks')], ['linked', x('Linked account', 'Связанный аккаунт', 'Saistīts konts')]]),
+                pick('version', x('Platform version', 'Версия платформы', 'Platformas versija'), [['6.6', '6.6'], ['6.7', '6.7'], ['6.8', '6.8']]),
+                pick('platform', x('Platform', 'Платформа', 'Platforma'), [['cms', 'Example CMS'], ['shop', 'Example Shop']]),
                 pick('level', x('Level', 'Уровень', 'Līmenis'), [['reference', 'reference'], ['official-sandbox', 'official-sandbox'], ['live-verified', 'live-verified']]),
               ],
               said: x('Showing {n} of {all}', 'Показано {n} из {all}', 'Parādīti {n} no {all}'),
               clear: { text: x('Clear filters', 'Сбросить фильтры', 'Notīrīt filtrus'), href: to(locale, `${COMPAT}/matrix`) },
               none: { title: x('Nothing was tested like this', 'Такое сочетание не проверялось', 'Šāda kombinācija nav pārbaudīta'), text: x('A pass is never carried over to a combination that was not tested.', 'Проход не переносится на сочетание, которое не проверялось.', 'Veiksme netiek pārnesta uz kombināciju, kas nav pārbaudīta.'), action: submit },
             },
-            { kind: 'table', caption: x('Demonstration rows. Nothing here was tested.', 'Демонстрационные строки. Ничего из этого не проверялось.', 'Demonstrācijas rindas. Nekas no tā nav pārbaudīts.'), head: [x('Combination', 'Сочетание', 'Kombinācija'), x('Environment', 'Среда', 'Vide'), x('Checked', 'Проверено', 'Pārbaudīts'), x('Result', 'Результат', 'Rezultāts'), x('Limit', 'Ограничение', 'Ierobežojums')], rows },
-            example,
+            { kind: 'table', caption: x('Demonstration rows. Nothing here was tested.', 'Демонстрационные строки. Ничего из этого не проверялось.', 'Demonstrācijas rindas. Nekas no tā nav pārbaudīts.'), head: [x('Combination', 'Сочетание', 'Kombinācija'), x('Environment', 'Среда', 'Vide'), x('Checked', 'Проверено', 'Pārbaudīts'), x('Result', 'Результат', 'Rezultāts'), x('Partnership', 'Партнёрство', 'Partnerība'), x('Limit', 'Ограничение', 'Ierobežojums')], rows },
           ],
         },
         facts('read', { title: x('How to read a row', 'Как читать строку', 'Kā lasīt rindu'), rows: [[x('Result', 'Результат', 'Rezultāts'), x('For exactly this combination', 'Ровно для этого сочетания', 'Tieši šai kombinācijai')], [x('Partnership', 'Партнёрство', 'Partnerība'), x('Separate. A test never implies it', 'Отдельно. Из теста оно не следует', 'Atsevišķi. No testa tā neizriet')], [x('Expiry', 'Срок', 'Termiņš'), x('30 days for changing services, 90 for pinned packages', '30 дней для меняющихся сервисов, 90 для закреплённых пакетов', '30 dienas mainīgiem pakalpojumiem, 90 fiksētām pakotnēm')]] }),
@@ -289,11 +295,12 @@ export const compatibility: Build = (state, locale) => {
   if (state === 'submit')
     return {
       title: x('Submit an integration', 'Предложить интеграцию', 'Iesniegt integrāciju'),
-      lead: x('Run the conformance set in your own CI and send the report. It is a request until we repeat it.', 'Запустите конформанс-набор в своём CI и отправьте отчёт. Это заявка, пока мы его не повторим.', 'Palaidiet atbilstības komplektu savā CI un nosūtiet pārskatu. Tas ir pieteikums, līdz mēs to atkārtojam.'),
-      acts: [matrix],
+      lead: x('Run the conformance set in your own CI. Reports are not accepted yet: there is no release to test against.', 'Запустите конформанс-набор в своём CI. Отчёты пока не принимаются: нет выпуска, с которым их сверять.', 'Palaidiet atbilstības komplektu savā CI. Pārskati vēl netiek pieņemti: nav laidiena, pret ko tos pārbaudīt.'),
+      acts: [matrix, safe],
+      more: [{ kind: 'notice', title: x('Not open yet', 'Пока не открыто', 'Vēl nav atvērts'), text: x('Sending a report opens with the first release. Until then a report stays with you as a local card.', 'Отправка отчёта откроется с первым выпуском. До тех пор отчёт остаётся у вас как локальная карточка.', 'Pārskata nosūtīšana tiks atvērta ar pirmo laidienu. Līdz tam pārskats paliek pie jums kā lokāla kartīte.') }],
       sections: [
         { id: 'run', title: x('Run it yourself', 'Запустите сами', 'Palaidiet paši'), blocks: [{ kind: 'code', label: x('Conformance command', 'Команда конформанса', 'Atbilstības komanda'), text: 'pactlatch conformance run --report report.json' }, { kind: 'facts', rows: [[x('Needs', 'Нужно', 'Vajag'), x('The open schemas and the generated adapter', 'Открытые схемы и сгенерированный адаптер', 'Atvērtās shēmas un ģenerēto adapteri')], [x('Leaves out', 'Исключает', 'Izlaiž'), x('Secrets, private addresses, user data', 'Секреты, закрытые адреса, данные пользователей', 'Noslēpumus, privātas adreses, lietotāju datus')]] }, { kind: 'text', sim: true, text: x('Example command. No release is published yet.', 'Пример команды. Выпусков пока нет.', 'Komandas piemērs. Laidienu vēl nav.') }] },
-        facts('after', { title: x('What your report becomes', 'Чем становится ваш отчёт', 'Par ko kļūst jūsu pārskats'), rows: [[x('Imported', 'Импортирован', 'Importēts'), { text: x('A request', 'Заявка', 'Pieteikums'), tone: 'open' }], [x('Repeated by us, in isolation', 'Повторён нами в изоляции', 'Mēs atkārtojām izolēti'), { text: x('A verified card', 'Проверенная карточка', 'Pārbaudīta kartīte'), tone: 'held' }], [x('A private system', 'Частная система', 'Privāta sistēma'), x('A local card, never published', 'Локальная карточка, не публикуется', 'Lokāla kartīte, netiek publicēta')]] }),
+        facts('after', { title: x('What your report becomes', 'Чем становится ваш отчёт', 'Par ko kļūst jūsu pārskats'), rows: [[x('Where to send it', 'Куда отправлять', 'Kur sūtīt'), { text: x('Not open yet', 'Пока не открыто', 'Vēl nav atvērts'), tone: 'open' }], [x('Imported', 'Импортирован', 'Importēts'), { text: x('A request', 'Заявка', 'Pieteikums'), tone: 'open' }], [x('Repeated by us, in isolation', 'Повторён нами в изоляции', 'Mēs atkārtojām izolēti'), { text: x('A verified card', 'Проверенная карточка', 'Pārbaudīta kartīte'), tone: 'held' }], [x('A private system', 'Частная система', 'Privāta sistēma'), x('A local card, never published', 'Локальная карточка, не публикуется', 'Lokāla kartīte, netiek publicēta')]] }),
       ],
     };
   if (state === 'none')
@@ -305,32 +312,32 @@ export const compatibility: Build = (state, locale) => {
     };
 
   // One row, opened. The test result and the partnership are two statuses and are never merged.
-  interface One { name: string; lead: string; result: Cell; partner?: Cell; level: string; until: string; env: string; limit: string; notice?: Block; acts?: Link[]; history?: boolean; action?: string; profile?: string }
-  const wp67 = x('WordPress 6.7, plugin 2.1.0', 'WordPress 6.7, плагин 2.1.0', 'WordPress 6.7, spraudnis 2.1.0');
-  const woo95 = x('WooCommerce 9.5, plugin 2.1.0', 'WooCommerce 9.5, плагин 2.1.0', 'WooCommerce 9.5, spraudnis 2.1.0');
+  interface One { name: string; lead: string; result: Cell; partner?: Cell; level: string; until: string; env: string; limit: string; notice?: Block; history?: boolean; action?: string; profile?: string }
+  const wp67 = x('Example CMS 6.7, plugin 2.1.0', 'Example CMS 6.7, плагин 2.1.0', 'Example CMS 6.7, spraudnis 2.1.0');
+  const woo95 = x('Example Shop 9.5, plugin 2.1.0', 'Example Shop 9.5, плагин 2.1.0', 'Example Shop 9.5, spraudnis 2.1.0');
   const signin = x('Sign-in only, no purchases', 'Только вход, без покупок', 'Tikai pierakstīšanās, bez pirkumiem');
   const ONE: Record<string, One> = {
     detail: { name: wp67, lead: x('The cleaned report behind one row of the matrix.', 'Очищенный отчёт за одной строкой матрицы.', 'Attīrītais pārskats aiz vienas matricas rindas.'), result: r.pass, level: 'reference', until: d.feb, env: stand, limit: signin },
     pass: { name: wp67, lead: x('Compatible for exactly the tested combination, and for nothing else.', 'Совместимо ровно для проверенного сочетания и ни для чего больше.', 'Saderīgs tieši pārbaudītajai kombinācijai un nekam citam.'), result: r.pass, level: 'reference', until: d.feb, env: stand, limit: x('Another version, database or action is another row', 'Другая версия, база или действие — другая строка', 'Cita versija, datubāze vai darbība ir cita rinda') },
-    reference: { name: x('WooCommerce 9.4, plugin 2.1.0', 'WooCommerce 9.4, плагин 2.1.0', 'WooCommerce 9.4, spraudnis 2.1.0'), lead: x("Verified on the project's own stand.", 'Проверено на собственном стенде проекта.', 'Pārbaudīts paša projekta stendā.'), result: r.pass, level: 'reference', until: d.feb, env: stand, limit: x("Our stand is not the vendor's environment", 'Наш стенд — не среда поставщика', 'Mūsu stends nav piegādātāja vide'), action: x('Order', 'Заказ', 'Pasūtījums'), profile: 'L3' },
-    'official-sandbox': { name: x('Payments adapter 2.1.0', 'Платёжный адаптер 2.1.0', 'Maksājumu adapteris 2.1.0'), lead: x("Verified in the vendor's official sandbox.", 'Проверено в официальной песочнице поставщика.', 'Pārbaudīts piegādātāja oficiālajā smilškastē.'), result: r.pass, level: 'official-sandbox', until: x('18 Dec 2026', '18 декабря 2026', '2026. gada 18. decembrī'), env: x('Vendor sandbox, test keys', 'Песочница поставщика, тестовые ключи', 'Piegādātāja smilškaste, testa atslēgas'), limit: x('A sandbox is not a live account', 'Песочница — не живая учётная запись', 'Smilškaste nav dzīvs konts'), action: x('Authorise and capture', 'Авторизация и списание', 'Autorizācija un iekasēšana'), profile: 'L3' },
-    'live-verified': { name: x('WordPress 6.7, live site', 'WordPress 6.7, живой сайт', 'WordPress 6.7, dzīva vietne'), lead: x('Verified on a confirmed live environment. The site is fictional.', 'Проверено в подтверждённой живой среде. Сайт вымышлен.', 'Pārbaudīts apstiprinātā dzīvā vidē. Vietne ir izdomāta.'), result: r.pass, level: 'live-verified', until: x('11 Jan 2027', '11 января 2027', '2027. gada 11. janvārī'), env: x('quayforum.example, MariaDB 11.4', 'quayforum.example, MariaDB 11.4', 'quayforum.example, MariaDB 11.4'), limit: x('This site only', 'Только этот сайт', 'Tikai šī vietne') },
-    'contract-only': { name: x('WHMCS 8.11, module 2.1.0', 'WHMCS 8.11, модуль 2.1.0', 'WHMCS 8.11, modulis 2.1.0'), lead: x('Contract tests only. This is never a partner confirmation.', 'Только контрактные тесты. Это не подтверждение партнёрства.', 'Tikai līguma testi. Tas nekad nav partnera apstiprinājums.'), result: r.contract, partner: { text: x('Not confirmed', 'Не подтверждено', 'Nav apstiprināta'), tone: 'over' }, level: 'contract-only', until: d.feb, env: x('Reference server, no licensed stand', 'Эталонный сервер, лицензированного стенда нет', 'Etalona serveris, licencēta stenda nav'), limit: x('No certified status', 'Нет сертифицированного статуса', 'Nav sertificēta statusa'), action: x('Renew a service', 'Продлить услугу', 'Pagarināt pakalpojumu'), profile: 'L3' },
+    reference: { name: x('Example Shop 9.4, plugin 2.1.0', 'Example Shop 9.4, плагин 2.1.0', 'Example Shop 9.4, spraudnis 2.1.0'), lead: x("Verified on the project's own stand.", 'Проверено на собственном стенде проекта.', 'Pārbaudīts paša projekta stendā.'), result: r.pass, level: 'reference', until: d.feb, env: stand, limit: x("Our stand is not the vendor's environment", 'Наш стенд — не среда поставщика', 'Mūsu stends nav piegādātāja vide'), action: x('Order', 'Заказ', 'Pasūtījums'), profile: 'L3' },
+    'official-sandbox': { name: x('Payments adapter 2.1.0', 'Платёжный адаптер 2.1.0', 'Maksājumu adapteris 2.1.0'), lead: x("Verified in the vendor's official sandbox.", 'Проверено в официальной песочнице поставщика.', 'Pārbaudīts piegādātāja oficiālajā smilškastē.'), result: r.pass, level: 'official-sandbox', until: x('18 Dec 2026', '18 декабря 2026', '2026. gada 18. decembrī'), env: x('Vendor sandbox, test keys', 'Песочница поставщика, тестовые ключи', 'Piegādātāja smilškaste, testa atslēgas'), limit: x('A sandbox is not a live account', 'Песочница — не рабочая учётная запись', 'Smilškaste nav darba konts'), action: x('Authorize and capture', 'Авторизация и списание', 'Autorizācija un iekasēšana'), profile: 'L3' },
+    'live-verified': { name: x('Example CMS 6.7, live site', 'Example CMS 6.7, рабочий сайт', 'Example CMS 6.7, darba vietne'), lead: x('Verified on a confirmed live environment. The site is fictional.', 'Проверено в подтверждённой рабочей среде. Сайт вымышлен.', 'Pārbaudīts apstiprinātā darba vidē. Vietne ir izdomāta.'), result: r.pass, level: 'live-verified', until: x('11 Jan 2027', '11 января 2027', '2027. gada 11. janvārī'), env: x('quayforum.example, MariaDB 11.4', 'quayforum.example, MariaDB 11.4', 'quayforum.example, MariaDB 11.4'), limit: x('This site only', 'Только этот сайт', 'Tikai šī vietne') },
+    'contract-only': { name: x('Example Billing 8.11, module 2.1.0', 'Example Billing 8.11, модуль 2.1.0', 'Example Billing 8.11, modulis 2.1.0'), lead: x('Contract tests only. This is never a partner confirmation.', 'Только контрактные тесты. Это не подтверждение партнёрства.', 'Tikai līguma testi. Tas nekad nav partnera apstiprinājums.'), result: r.contract, partner: { text: x('Not confirmed', 'Не подтверждено', 'Nav apstiprināta'), tone: 'over' }, level: 'contract-only', until: d.feb, env: x('Reference server, no licensed stand', 'Эталонный сервер, лицензированного стенда нет', 'Etalona serveris, licencēta stenda nav'), limit: x('No certified status', 'Нет сертифицированного статуса', 'Nav sertificēta statusa'), action: x('Renew a service', 'Продлить услугу', 'Pagarināt pakalpojumu'), profile: 'L3' },
     pending: { name: woo95, lead: x('A check is expected and has not run. Nothing is claimed until it does.', 'Проверка ожидается и ещё не запускалась. До запуска ничего не заявляется.', 'Pārbaude ir gaidāma un vēl nav palaista. Līdz tam nekas netiek apgalvots.'), result: r.pending, level: 'reference', until: x('Not set', 'Не задан', 'Nav noteikts'), env: stand, limit: x('Use 9.4 until this runs', 'Используйте 9.4, пока проверка не пройдёт', 'Lietojiet 9.4, līdz pārbaude notiek'), action: x('Order', 'Заказ', 'Pasūtījums'), profile: 'L3' },
-    fail: { name: woo95, lead: x('The check failed. The positive claim is withdrawn for this version.', 'Проверка не пройдена. Положительное обещание для этой версии отозвано.', 'Pārbaude neizdevās. Pozitīvais apgalvojums šai versijai ir atsaukts.'), result: r.fail, level: 'reference', until: x('Withdrawn 20 Dec 2026', 'Отозвано 20 декабря 2026', 'Atsaukts 2026. gada 20. decembrī'), env: stand, limit: x('Use 9.4, the last version that passed', 'Используйте 9.4 — последнюю прошедшую версию', 'Lietojiet 9.4, pēdējo izturējušo versiju'), notice: { kind: 'notice', alert: true, text: x('After a fee change, the saved order did not match what was approved.', 'После изменения сбора сохранённый заказ не совпал с согласованным.', 'Pēc nodevas maiņas saglabātais pasūtījums nesakrita ar apstiprināto.') }, action: x('Order', 'Заказ', 'Pasūtījums'), profile: 'L3' },
-    stale: { name: x('WordPress 6.6, plugin 2.0.4', 'WordPress 6.6, плагин 2.0.4', 'WordPress 6.6, spraudnis 2.0.4'), lead: x('The proof expired. The pass is withdrawn and the history stays.', 'Срок доказательства истёк. Проход отозван, история остаётся.', 'Pierādījuma termiņš beidzies. Veiksme ir atsaukta, vēsture paliek.'), result: r.stale, level: 'reference', until: x('Expired 1 Dec 2026', 'Истекло 1 декабря 2026', 'Beidzies 2026. gada 1. decembrī'), env: x('Project stand, MySQL 8.4', 'Стенд проекта, MySQL 8.4', 'Projekta stends, MySQL 8.4'), limit: x('Accounts keep working: only the promise ended', 'Учётные записи работают: закончилось только обещание', 'Konti turpina darboties: beidzies tikai solījums'), acts: [{ text: x('Ask for a recheck', 'Запросить перепроверку', 'Lūgt atkārtotu pārbaudi'), href: to(locale, `${COMPAT}/pending`), kind: 'quiet' }], history: true },
+    fail: { name: woo95, lead: x('The check failed. The positive claim is withdrawn for this version.', 'Проверка не пройдена. Положительное обещание для этой версии отозвано.', 'Pārbaude neizdevās. Pozitīvais apgalvojums šai versijai ir atsaukts.'), result: r.fail, level: 'reference', until: x('Withdrawn 20 Dec 2026', 'Отозвано 20 декабря 2026', 'Atsaukts 2026. gada 20. decembrī'), env: stand, limit: x('Use 9.4, the last version that passed', 'Используйте 9.4 — последнюю прошедшую версию', 'Lietojiet 9.4, pēdējo izturējušo versiju'), notice: { kind: 'notice', alert: true, text: x('After a fee change, the saved order did not match what was approved.', 'После изменения сбора сохранённый заказ не совпал с одобренным.', 'Pēc nodevas maiņas saglabātais pasūtījums nesakrita ar apstiprināto.') }, action: x('Order', 'Заказ', 'Pasūtījums'), profile: 'L3' },
+    stale: { name: x('Example CMS 6.6, plugin 2.0.4', 'Example CMS 6.6, плагин 2.0.4', 'Example CMS 6.6, spraudnis 2.0.4'), lead: x('The proof expired. The pass is withdrawn and the history stays.', 'Срок доказательства истёк. Проход отозван, история остаётся.', 'Pierādījuma termiņš beidzies. Veiksme ir atsaukta, vēsture paliek.'), result: r.stale, level: 'reference', until: x('Expired 1 Dec 2026', 'Истекло 1 декабря 2026', 'Beidzies 2026. gada 1. decembrī'), env: x('Project stand, MySQL 8.4', 'Стенд проекта, MySQL 8.4', 'Projekta stends, MySQL 8.4'), limit: x('Accounts keep working: only the promise ended', 'Учётные записи работают: закончилось только обещание', 'Konti turpina darboties: beidzies tikai solījums'), history: true },
     unavailable: { name: wp67, lead: x('The registry cannot be updated right now. This card carries its own expiry.', 'Реестр сейчас не обновляется. Срок действия указан на самой карточке.', 'Reģistru pašlaik nevar atjaunināt. Šai kartītei ir savs derīguma termiņš.'), result: r.pass, level: 'reference', until: d.feb, env: stand, limit: signin, notice: { kind: 'notice', text: x('Last updated 3 Nov 2026. Treat this card as expired after 1 Feb 2027.', 'Последнее обновление 3 ноября 2026. После 1 февраля 2027 считайте карточку истёкшей.', 'Pēdējoreiz atjaunināts 2026. gada 3. novembrī. Pēc 2027. gada 1. februāra uzskatiet kartīti par beigušos.') } },
-    'unsupported-version': { name: 'WordPress 6.8', lead: x('This version was not tested. A pass is never carried over to it.', 'Эта версия не проверялась. Проход на неё не переносится.', 'Šī versija nav pārbaudīta. Veiksme uz to netiek pārnesta.'), result: r.unsupported, level: x('none', 'нет', 'nav'), until: x('Not set', 'Не задан', 'Nav noteikts'), env: x('Not tested. Last verified: WordPress 6.7', 'Не проверялось. Последняя проверенная: WordPress 6.7', 'Nav pārbaudīts. Pēdējā pārbaudītā: WordPress 6.7'), limit: x('Stay on 6.7, or try 6.8 in the sandbox first', 'Оставайтесь на 6.7 или сначала попробуйте 6.8 в песочнице', 'Palieciet pie 6.7 vai vispirms izmēģiniet 6.8 smilškastē'), acts: [safe] },
+    'unsupported-version': { name: 'Example CMS 6.8', lead: x('This version was not tested. A pass is never carried over to it.', 'Эта версия не проверялась. Проход на неё не переносится.', 'Šī versija nav pārbaudīta. Veiksme uz to netiek pārnesta.'), result: r.unsupported, level: x('none', 'нет', 'nav'), until: x('Not set', 'Не задан', 'Nav noteikts'), env: x('Not tested. Last verified: Example CMS 6.7', 'Не проверялось. Последняя проверенная: Example CMS 6.7', 'Nav pārbaudīts. Pēdējā pārbaudītā: Example CMS 6.7'), limit: x('Stay on 6.7, or try 6.8 in the sandbox first', 'Оставайтесь на 6.7 или сначала попробуйте 6.8 в песочнице', 'Palieciet pie 6.7 vai vispirms izmēģiniet 6.8 smilškastē'), notice: { kind: 'notice', title: x('Unknown version', 'Неизвестная версия', 'Nezināma versija'), text: x('6.8 is newer than every row of the registry. A recheck adds it as a pending row, and nothing is promised until it runs.', '6.8 новее всех строк реестра. Перепроверка добавит её как ожидающую строку, и до запуска ничего не обещано.', '6.8 ir jaunāka par visām reģistra rindām. Atkārtota pārbaude to pievieno kā gaidošu rindu, un līdz palaišanai nekas netiek solīts.') } },
     'no-readback': { name: x('Generated adapter, host with no readback', 'Сгенерированный адаптер, хост без обратного чтения', 'Ģenerēts adapteris, resursdators bez nolasīšanas'), lead: x('This host cannot be read back, so level 4 is not announced.', 'Этот хост нельзя перечитать, поэтому уровень 4 не объявляется.', 'Šo resursdatoru nevar nolasīt, tāpēc 4. līmenis netiek izziņots.'), result: r.pass, level: 'reference', until: d.feb, env: x('Project stand, reference server', 'Стенд проекта, эталонный сервер', 'Projekta stends, etalona serveris'), limit: x('No readback, so no confirmed effect and no L4', 'Нет обратного чтения — нет подтверждённого эффекта и L4', 'Nav nolasīšanas, tātad nav apstiprināta efekta un L4'), action: x('Issue an item to an employee', 'Выдать инвентарь сотруднику', 'Izsniegt inventāru darbiniekam'), profile: x('L3 at most', 'Не выше L3', 'Ne augstāk par L3') },
   };
   const one = ONE[state];
-  const report = JSON.stringify({ id: `cmp-${state}`, result: state === 'contract-only' ? 'pass' : ['pass', 'fail', 'stale', 'pending'].find((id) => one.result === r[id as keyof typeof r]) ?? 'unsupported', level: one.level === 'none' || one.level === 'нет' || one.level === 'nav' ? null : one.level, partnership: 'none', test_set: 'sha256:51b07ae3', evidence: 'cleaned' }, null, 2);
+  const report = JSON.stringify({ id: `cmp-${state}`, result: state === 'contract-only' ? 'pass' : ['pass', 'fail', 'stale', 'pending'].find((id) => one.result === r[id as keyof typeof r]) ?? 'not_tested', level: one.level === 'none' || one.level === 'нет' || one.level === 'nav' ? null : one.level, partnership: 'none', test_set: 'sha256:51b07ae3', evidence: 'cleaned' }, null, 2);
   const sections: Section[] = [
-    { id: 'statuses', title: x('Two separate statuses', 'Два отдельных статуса', 'Divi atsevišķi statusi'), blocks: [{ kind: 'axes', items: [[x('Test result', 'Результат теста', 'Testa rezultāts'), one.result], [x('Partnership', 'Партнёрство', 'Partnerība'), one.partner ?? noPartner], [x('Level', 'Уровень', 'Līmenis'), { text: one.level, code: true }], [x('Valid until', 'Действует до', 'Derīgs līdz'), one.until]] }, { kind: 'facts', rows: [[x('Limit', 'Ограничение', 'Ierobežojums'), one.limit]] }, example] },
+    { id: 'statuses', title: x('Two separate statuses', 'Два отдельных статуса', 'Divi atsevišķi statusi'), blocks: [example, { kind: 'axes', items: [[x('Test result', 'Результат теста', 'Testa rezultāts'), one.result], [x('Partnership', 'Партнёрство', 'Partnerība'), one.partner ?? noPartner], [x('Level', 'Уровень', 'Līmenis'), { text: one.level, code: true }], [x('Valid until', 'Действует до', 'Derīgs līdz'), one.until]] }, { kind: 'facts', rows: [[x('Limit', 'Ограничение', 'Ierobežojums'), one.limit]] }] },
     facts('environment', { title: x('What was actually run', 'Что запускалось на самом деле', 'Kas patiesībā tika palaists'), rows: [[x('Environment', 'Среда', 'Vide'), one.env], [x('Action', 'Действие', 'Darbība'), one.action ?? x('Sign-in', 'Вход', 'Pierakstīšanās')], [x('Profile', 'Профиль', 'Profils'), one.profile ?? 'L1'], [x('Method', 'Метод', 'Metode'), x('Conformance set in CI', 'Конформанс-набор в CI', 'Atbilstības komplekts CI')]] }),
     one.history
       ? { id: 'history', title: x('History', 'История', 'Vēsture'), blocks: [{ kind: 'history', items: [{ time: x('1 Dec 2026', '1 декабря 2026', '2026. gada 1. decembrī'), who: x('Registry', 'Реестр', 'Reģistrs'), what: x('Proof expired after 90 days. Pass withdrawn.', 'Доказательство истекло через 90 дней. Проход отозван.', 'Pierādījums beidzās pēc 90 dienām. Veiksme atsaukta.') }, { time: x('17 Nov 2026', '17 ноября 2026', '2026. gada 17. novembrī'), who: x('Registry', 'Реестр', 'Reģistrs'), what: x('Recheck due in 14 days. None ran.', 'Перепроверка нужна через 14 дней. Не запускалась.', 'Atkārtota pārbaude jāveic 14 dienu laikā. Netika palaista.') }, { time: x('2 Sep 2026', '2 сентября 2026', '2026. gada 2. septembrī'), who: x('Release job', 'Задача выпуска', 'Laidiena uzdevums'), what: x('Passed on the project stand.', 'Пройдено на стенде проекта.', 'Izturēts projekta stendā.') }] }, example] }
       : { id: 'report', title: x('The cleaned report', 'Очищенный отчёт', 'Attīrītais pārskats'), blocks: [{ kind: 'code', label: x('Report', 'Отчёт', 'Pārskats'), text: report }, { kind: 'facts', rows: [[x('Left out', 'Исключено', 'Izlaists'), x('Secrets, private addresses, user data', 'Секреты, закрытые адреса, данные пользователей', 'Noslēpumi, privātas adreses, lietotāju dati')]] }, example] },
   ];
-  return { title: one.name, lead: one.lead, acts: [...(one.acts ?? []), one.acts?.[0]?.kind === 'quiet' ? { ...matrix, kind: 'plain' } : matrix, ...(one.acts?.includes(safe) ? [] : [safe])], more: one.notice ? [one.notice] : undefined, sections };
+  return { title: one.name, lead: one.lead, acts: state === 'pending' ? [matrix, safe, submit] : [recheck, safe, submit, { ...matrix, kind: 'plain' }], more: one.notice ? [one.notice] : undefined, sections };
 };

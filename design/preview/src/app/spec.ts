@@ -27,7 +27,8 @@ export interface Frame {
   // Host only: the name of the site whose page this is.
   host?: string;
   // Host only: the page is the package's own page inside the host's admin. where: its place in the host's own menu, in words. facts: what every screen of the package names (the site in scope, the environment).
-  admin?: { where: string; pkg: string; label: string; tabs: { text: string; href: string; current?: boolean }[]; facts?: [string, string][] };
+  // menu: the host's own menu, in plain words and neutral ink, with the item the package's page stands under. It shows where the page lives and leads nowhere.
+  admin?: { where: string; pkg: string; label: string; tabs: { text: string; href: string; current?: boolean }[]; facts?: [string, string][]; menu?: { place: 'side' | 'top'; items: string[]; current: number } };
   // Whose cabinet this is, when it is not the owner's of the fixture.
   user?: string;
 }
@@ -82,4 +83,6 @@ export interface Entry {
   part?: Three;
   // The address of the page when the inventory's route is not one: a page inside a host's admin.
   path?: string;
+  // The sentence of a standard state for this screen, where the common one would not be true of it.
+  says?: Partial<Record<'stale' | 'offline' | 'reopen' | 'forbidden', Three>>;
 }

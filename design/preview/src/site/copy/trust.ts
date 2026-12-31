@@ -5,14 +5,14 @@ import { PAGES, to } from '../routes';
 import { facts, pick, type Block, type Build, type Link, type Listed } from '../spec';
 
 const STATUS = {
-  en: { version: 'Text version', live: '1.0', draft: 'Draft 1', status: 'Status', inForce: 'In force since 3 Nov 2026', notInForce: 'Not in force', pendingTitle: 'Pending owner review', pending: 'This text is a draft. It is not a public commitment until the owner has checked it.', source: 'Read the source', repo: 'Open the repository' },
-  ru: { version: 'Версия текста', live: '1.0', draft: 'Черновик 1', status: 'Статус', inForce: 'Действует с 3 ноября 2026', notInForce: 'Не действует', pendingTitle: 'Ожидает проверки владельцем', pending: 'Этот текст — черновик. Он не является публичным обязательством, пока владелец его не проверил.', source: 'Открыть исходный текст', repo: 'Открыть репозиторий' },
-  lv: { version: 'Teksta versija', live: '1.0', draft: '1. melnraksts', status: 'Statuss', inForce: 'Spēkā no 2026. gada 3. novembra', notInForce: 'Nav spēkā', pendingTitle: 'Gaida īpašnieka pārbaudi', pending: 'Šis teksts ir melnraksts. Tas nav publiska apņemšanās, kamēr īpašnieks to nav pārbaudījis.', source: 'Lasīt pirmtekstu', repo: 'Atvērt repozitoriju' },
+  en: { version: 'Text version', draft: 'Draft 1', status: 'Status', notInForce: 'Not in force', effect: 'Takes effect', effectWhen: 'After the publisher is confirmed and the owner has reviewed this text', pendingTitle: 'Pending owner review', pending: 'This text is a draft. It is not a public commitment until the owner has checked it.', source: 'Read the source', repo: 'Open the repository' },
+  ru: { version: 'Версия текста', draft: 'Черновик 1', status: 'Статус', notInForce: 'Не действует', effect: 'Вступает в силу', effectWhen: 'После подтверждения издателя и проверки этого текста владельцем', pendingTitle: 'Ожидает проверки владельцем', pending: 'Этот текст — черновик. Он не является публичным обязательством, пока владелец его не проверил.', source: 'Открыть исходный текст', repo: 'Открыть репозиторий' },
+  lv: { version: 'Teksta versija', draft: '1. melnraksts', status: 'Statuss', notInForce: 'Nav spēkā', effect: 'Stājas spēkā', effectWhen: 'Kad izdevējs ir apstiprināts un īpašnieks ir pārbaudījis šo tekstu', pendingTitle: 'Gaida īpašnieka pārbaudi', pending: 'Šis teksts ir melnraksts. Tas nav publiska apņemšanās, kamēr īpašnieks to nav pārbaudījis.', source: 'Lasīt pirmtekstu', repo: 'Atvērt repozitoriju' },
 };
-// Every legal text shows which version it is and whether it is in force.
+// Every legal text shows which version it is and that it is not in force: no text takes effect while the publisher is not confirmed.
 function standing(locale: Locale, pending: boolean): Block[] {
   const t = pick(locale, STATUS);
-  const rows: Block = { kind: 'facts', rows: [[t.version, pending ? t.draft : t.live], [t.status, pending ? { text: t.notInForce, tone: 'open' } : { text: t.inForce, tone: 'held' }]] };
+  const rows: Block = { kind: 'facts', rows: [[t.version, t.draft], [t.status, { text: t.notInForce, tone: 'open' }], [t.effect, t.effectWhen]] };
   return pending ? [{ kind: 'notice', title: t.pendingTitle, text: t.pending }, rows] : [rows];
 }
 const repo = (locale: Locale, file = '') => ({ text: pick(locale, STATUS)[file ? 'source' : 'repo'], href: `${REPOSITORY}${file}` });
@@ -139,9 +139,9 @@ const TERMS: Record<Locale, Text & { license: string }> = {
   lv: {
     title: 'Noteikumi',
     lead: 'Ko vietnes un programmas lietošana uzliek jums un projektam.',
-    license: 'Licence',
+    license: 'License',
     parts: [
-      { title: 'Programma', rows: [['Licence', 'Apache-2.0 kodolam'], ['Garantija', 'Nav, kā teikts licencē'], ['Savs serveris', 'Neprasa kontu pie mums']] },
+      { title: 'Programma', rows: [['License', 'Apache-2.0 kodolam'], ['Garantija', 'Nav, kā teikts licencē'], ['Savs serveris', 'Neprasa kontu pie mums']] },
       { title: 'Šī vietne', rows: [['Demonstrācijas', 'Izdomāti dati, bez īstiem pasūtījumiem'], ['Veiktspējas skaitļi', 'Tikai kopā ar metodi un datiem'], ['Juridiskie teksti', 'Katram ir versija un statuss']] },
       { title: 'Jūsu aģents', rows: [['Lēmumi', 'Jūsu: aģents neapstiprina jūsu vietā'], ['Piekļuve', 'To var apturēt jebkurā pakalpojumā'], ['Lejupielādēta kopija', 'Nav atsaucama']] },
     ],
@@ -155,7 +155,7 @@ const LICENSE: Record<Locale, Text> = {
     lead: 'The core is Apache-2.0. CMS packages are distributed separately under GPL-compatible terms.',
     parts: [
       { title: 'What is under which license', rows: [['Core, SDKs, CLI', 'Apache-2.0'], ['WordPress and other CMS packages', 'GPL-compatible, shipped separately'], ['Documentation', 'Stated in the repository'], ['Fonts', 'Onest and Sometype Mono, OFL 1.1']] },
-      { title: 'Third-party notices', rows: [['Dependencies', 'Listed in NOTICE with their licenses'], ['Releases', 'Each ships an SBOM'], ['Trademarks', 'Other names belong to their owners']] },
+      { title: 'Third-party notices', rows: [['Dependencies', 'Listed in NOTICE with their licenses'], ['Releases', 'Each will ship an SBOM. None is published yet'], ['Trademarks', 'Other names belong to their owners']] },
     ],
   },
   ru: {
@@ -163,15 +163,15 @@ const LICENSE: Record<Locale, Text> = {
     lead: 'Ядро распространяется под Apache-2.0. Пакеты для CMS поставляются отдельно на GPL-совместимых условиях.',
     parts: [
       { title: 'Что под какой лицензией', rows: [['Ядро, SDK, CLI', 'Apache-2.0'], ['Пакеты для WordPress и других CMS', 'GPL-совместимые, поставляются отдельно'], ['Документация', 'Указано в репозитории'], ['Шрифты', 'Onest и Sometype Mono, OFL 1.1']] },
-      { title: 'Сторонние уведомления', rows: [['Зависимости', 'Перечислены в NOTICE с лицензиями'], ['Выпуски', 'К каждому приложен SBOM'], ['Товарные знаки', 'Чужие названия принадлежат владельцам']] },
+      { title: 'Сторонние уведомления', rows: [['Зависимости', 'Перечислены в NOTICE с лицензиями'], ['Выпуски', 'К каждому будет приложен SBOM. Выпусков пока нет'], ['Товарные знаки', 'Чужие названия принадлежат владельцам']] },
     ],
   },
   lv: {
-    title: 'Licence',
+    title: 'License',
     lead: 'Kodols ir ar Apache-2.0 licenci. CMS pakotnes tiek izplatītas atsevišķi ar GPL saderīgiem noteikumiem.',
     parts: [
       { title: 'Kas ar kādu licenci', rows: [['Kodols, SDK, CLI', 'Apache-2.0'], ['WordPress un citu CMS pakotnes', 'Saderīgas ar GPL, piegādā atsevišķi'], ['Dokumentācija', 'Norādīts repozitorijā'], ['Fonti', 'Onest un Sometype Mono, OFL 1.1']] },
-      { title: 'Trešo pušu paziņojumi', rows: [['Atkarības', 'Uzskaitītas NOTICE ar licencēm'], ['Laidieni', 'Katram pievienots SBOM'], ['Preču zīmes', 'Citi nosaukumi pieder to īpašniekiem']] },
+      { title: 'Trešo pušu paziņojumi', rows: [['Atkarības', 'Uzskaitītas NOTICE ar licencēm'], ['Laidieni', 'Katram tiks pievienots SBOM. Laidienu vēl nav'], ['Preču zīmes', 'Citi nosaukumi pieder to īpašniekiem']] },
     ],
   },
 };
@@ -193,7 +193,7 @@ export const subprocessors: Build = (state, locale) => {
     sections: [
       pending
         ? facts('list', { title: t.hidden, lead: t.hiddenLead, rows: t.rowsHidden })
-        : { id: 'list', title: t.processor, blocks: [{ kind: 'table', caption: t.list, head: [t.purpose, t.processor, t.territory], rows: t.rows.map(([a, b, c]) => ({ cells: [a, b.includes('.') ? { text: b, code: true } : b, c] })) }, { kind: 'text', text: t.note, sim: true }] },
+        : { id: 'list', title: t.processor, blocks: [{ kind: 'text', text: t.note, sim: true }, { kind: 'table', caption: t.list, head: [t.purpose, t.processor, t.territory], rows: t.rows.map(([a, b, c]) => ({ cells: [a, b.includes('.') ? { text: b, code: true } : b, c] })) }] },
     ],
   };
 };
@@ -205,8 +205,8 @@ const ACCESS: Record<Locale, Text & { report: string }> = {
     report: 'Report a barrier',
     parts: [
       { title: 'What was checked', lead: 'The target is WCAG 2.2 AA.', rows: [['By tools', 'Every page, two themes, three languages, five widths'], ['By a person', 'Not yet: keyboard, zoom and screen reader'], ['Contrast', 'Computed for every ink on every paper']] },
-      { title: 'Known to fail', rows: [['Manual review', 'Not done, so gaps may remain'], ['Russian and Latvian', 'Drafts, not checked by a native reader'], ['Captions', 'No video is published yet']] },
-      { title: 'Built in', rows: [['Keyboard', 'Every action, with a visible focus'], ['Motion', 'Stops with your system setting'], ['Colour', 'Never the only sign of a change'], ['No voice or phone', 'Text is always enough']] },
+      { title: 'Known to fail', lead: 'Until a person has checked them, these count as failing.', rows: [['Keyboard, by a person', 'Not checked: the order of focus may be wrong'], ['Zoom to 400%', 'Not checked by a person'], ['Screen reader', 'Not checked with any reader'], ['Page width', 'In the last audit nine pages scrolled sideways on a phone. Corrected, not measured again'], ['Russian and Latvian', 'Drafts, not checked by a native reader']] },
+      { title: 'Built in', rows: [['Keyboard', 'Every action, with a visible focus'], ['Motion', 'Stops with your system setting'], ['Color', 'Never the only sign of a change'], ['No voice or phone', 'Text is always enough']] },
     ],
   },
   ru: {
@@ -215,7 +215,7 @@ const ACCESS: Record<Locale, Text & { report: string }> = {
     report: 'Сообщить о барьере',
     parts: [
       { title: 'Что проверено', lead: 'Цель — WCAG 2.2 AA.', rows: [['Инструментами', 'Каждая страница, две темы, три языка, пять ширин'], ['Человеком', 'Пока нет: клавиатура, масштаб и экранный диктор'], ['Контраст', 'Вычислен для каждой краски на каждой бумаге']] },
-      { title: 'Известные недостатки', rows: [['Ручная проверка', 'Не проведена, пробелы возможны'], ['Русский и латышский', 'Черновики, не вычитаны носителем'], ['Субтитры', 'Видео пока не публикуется']] },
+      { title: 'Известные недостатки', lead: 'Пока человек их не проверил, они считаются недостатками.', rows: [['Клавиатура, проверка человеком', 'Не проводилась: порядок фокуса может быть неверным'], ['Масштаб 400%', 'Человеком не проверялся'], ['Экранный диктор', 'Ни с одним не проверялось'], ['Ширина страницы', 'В последнем аудите девять страниц на телефоне прокручивались вбок. Исправлено, повторно не измерено'], ['Русский и латышский', 'Черновики, не вычитаны носителем']] },
       { title: 'Заложено в систему', rows: [['Клавиатура', 'Любое действие, с видимым фокусом'], ['Движение', 'Останавливается по настройке системы'], ['Цвет', 'Никогда не единственный признак изменения'], ['Без голоса и телефона', 'Текста всегда достаточно']] },
     ],
   },
@@ -225,7 +225,7 @@ const ACCESS: Record<Locale, Text & { report: string }> = {
     report: 'Ziņot par šķērsli',
     parts: [
       { title: 'Kas pārbaudīts', lead: 'Mērķis ir WCAG 2.2 AA.', rows: [['Ar rīkiem', 'Katra lapa, divi motīvi, trīs valodas, pieci platumi'], ['Cilvēks', 'Vēl ne: tastatūra, tālummaiņa un ekrāna lasītājs'], ['Kontrasts', 'Aprēķināts katrai tintei uz katra papīra']] },
-      { title: 'Zināmie trūkumi', rows: [['Manuāla pārbaude', 'Nav veikta, nepilnības iespējamas'], ['Krievu un latviešu', 'Melnraksti, nav pārbaudījis dzimtās valodas lasītājs'], ['Subtitri', 'Video vēl netiek publicēts']] },
+      { title: 'Zināmie trūkumi', lead: 'Kamēr cilvēks tos nav pārbaudījis, tie skaitās trūkumi.', rows: [['Tastatūra, cilvēka pārbaude', 'Nav veikta: fokusa secība var būt nepareiza'], ['Tālummaiņa līdz 400%', 'Cilvēks nav pārbaudījis'], ['Ekrāna lasītājs', 'Nav pārbaudīts ne ar vienu'], ['Lapas platums', 'Pēdējā auditā deviņas lapas tālrunī ritinājās sāniski. Izlabots, atkārtoti nav mērīts'], ['Krievu un latviešu', 'Melnraksti, nav pārbaudījis dzimtās valodas lasītājs']] },
       { title: 'Iebūvēts sistēmā', rows: [['Tastatūra', 'Katra darbība, ar redzamu fokusu'], ['Kustība', 'Apstājas pēc sistēmas iestatījuma'], ['Krāsa', 'Nekad nav vienīgā izmaiņu pazīme'], ['Bez balss un tālruņa', 'Ar tekstu vienmēr pietiek']] },
     ],
   },
@@ -239,7 +239,7 @@ const GOVERN: Record<Locale, Text> = {
     parts: [
       { title: 'How a decision is made', rows: [['Proposal', 'An issue or a pull request, in public'], ['Review', 'By the owner of the module'], ['Record', 'The decision log in the repository']] },
       { title: 'Who owns what', lead: 'Roles are listed. People are named once they are assigned.', rows: [['Core and protocol', 'Role open'], ['Integrations', 'Role open'], ['Site and docs', 'Role open'], ['Security response', 'Role open']] },
-      { title: 'When a maintainer is away', rows: [['Backup', 'Each module has a second owner'], ['No answer', 'The backup takes over the review'], ['Handover', 'Written down and rehearsed']] },
+      { title: 'When a maintainer is away', rows: [['Backup', 'Each module will have a second owner. The roles are open today'], ['No answer', 'The backup takes over the review'], ['Handover', 'Written down and rehearsed']] },
     ],
   },
   ru: {
@@ -248,7 +248,7 @@ const GOVERN: Record<Locale, Text> = {
     parts: [
       { title: 'Как принимается решение', rows: [['Предложение', 'Issue или pull request, публично'], ['Проверка', 'Владельцем модуля'], ['Запись', 'Журнал решений в репозитории']] },
       { title: 'Кто за что отвечает', lead: 'Перечислены роли. Имена появятся после назначения.', rows: [['Ядро и протокол', 'Роль свободна'], ['Интеграции', 'Роль свободна'], ['Сайт и документация', 'Роль свободна'], ['Реакция на уязвимости', 'Роль свободна']] },
-      { title: 'Если сопровождающий недоступен', rows: [['Замена', 'У каждого модуля есть второй владелец'], ['Нет ответа', 'Проверку берёт на себя замена'], ['Передача', 'Описана и отрепетирована']] },
+      { title: 'Если сопровождающий недоступен', rows: [['Замена', 'У каждого модуля будет второй владелец. Сегодня роли свободны'], ['Нет ответа', 'Проверку берёт на себя замена'], ['Передача', 'Описана и отрепетирована']] },
     ],
   },
   lv: {
@@ -257,7 +257,7 @@ const GOVERN: Record<Locale, Text> = {
     parts: [
       { title: 'Kā pieņem lēmumu', rows: [['Priekšlikums', 'Issue vai pull request, publiski'], ['Pārbaude', 'To veic moduļa īpašnieks'], ['Ieraksts', 'Lēmumu žurnāls repozitorijā']] },
       { title: 'Kam kas pieder', lead: 'Uzskaitītas lomas. Vārdi parādīsies pēc iecelšanas.', rows: [['Kodols un protokols', 'Loma brīva'], ['Integrācijas', 'Loma brīva'], ['Vietne un dokumentācija', 'Loma brīva'], ['Reaģēšana uz ievainojamībām', 'Loma brīva']] },
-      { title: 'Ja uzturētājs nav pieejams', rows: [['Aizvietotājs', 'Katram modulim ir otrs īpašnieks'], ['Nav atbildes', 'Pārbaudi pārņem aizvietotājs'], ['Nodošana', 'Aprakstīta un izmēģināta']] },
+      { title: 'Ja uzturētājs nav pieejams', rows: [['Aizvietotājs', 'Katram modulim būs otrs īpašnieks. Šodien lomas ir brīvas'], ['Nav atbildes', 'Pārbaudi pārņem aizvietotājs'], ['Nodošana', 'Aprakstīta un izmēģināta']] },
     ],
   },
 };
@@ -301,18 +301,20 @@ export const support: Build = (state, locale) => {
   const parts = state === 'unverified-contact' ? [t.unverified, t.channels] : [t.channels, t.case];
   // A contact that is not verified cannot open a case: that state keeps only the public channels.
   const open: Link[] = state === 'unverified-contact' ? [] : [{ text: t.open, href: to(locale, 'D06-SUPPORT-CASE/compose'), kind: 'primary' }];
-  return { title: t.title, lead: t.lead, acts: [...open, { text: t.abuse, href: to(locale, 'D02-REPORT-ABUSE/form'), kind: 'quiet' }, repo(locale)], sections: parts.map((part, n) => facts(`part-${n + 1}`, part)) };
+  const targets = [open[0]?.href, `${REPOSITORY}/discussions`, `${REPOSITORY}/issues`, to(locale, PAGES.security.pair)];
+  const linked = (part: Listed): Listed => (part === t.channels ? { ...part, rows: part.rows.map(([name, text], n): Listed['rows'][number] => [name, targets[n] ? { text: text as string, href: targets[n] } : text]) } : part);
+  return { title: t.title, lead: t.lead, acts: [...open, { text: t.abuse, href: to(locale, 'D02-REPORT-ABUSE/form'), kind: 'quiet' }, repo(locale)], sections: parts.map((part, n) => facts(`part-${n + 1}`, linked(part))) };
 };
 
 const ABUSE = {
-  en: { title: 'Report abuse', lead: 'A taken name, a lost domain, a false connection or mass requests. In writing.', support: 'Support', form: 'What happened', kind: 'What it is about', kinds: ['A name was taken', 'A domain was lost', 'A false connection', 'Mass requests'], subject: 'Which agent, publisher or domain', details: 'What you saw', detailsHint: 'Leave out passwords, tokens and card numbers.', contact: 'Where to answer you', send: 'Send the report', note: 'Demonstration: nothing is sent.', sentTitle: 'Report registered', sentLead: 'Your report has a number. Nothing else is needed from you now.', sent: { title: 'What happens next', rows: [['Number', { text: 'AB-2026-0042', code: true }], ['Registered', '28 Dec 2026, 14:12 EET'], ['First assessment', 'Within one working day'], ['Decision, or why it is late', 'Within five working days']] as [string, string | { text: string; code: boolean }][] }, another: 'Send another report' },
-  ru: { title: 'Сообщить о нарушении', lead: 'Присвоенное имя, утраченный домен, ложная связь или массовые заявки. Письменно.', support: 'Поддержка', form: 'Что произошло', kind: 'О чём сообщение', kinds: ['Присвоено имя', 'Утрачен домен', 'Ложная связь', 'Массовые заявки'], subject: 'Какой агент, издатель или домен', details: 'Что вы увидели', detailsHint: 'Не указывайте пароли, токены и номера карт.', contact: 'Куда вам ответить', send: 'Отправить сообщение', note: 'Демонстрация: ничего не отправляется.', sentTitle: 'Сообщение зарегистрировано', sentLead: 'У сообщения есть номер. Больше от вас сейчас ничего не нужно.', sent: { title: 'Что дальше', rows: [['Номер', { text: 'AB-2026-0042', code: true }], ['Зарегистрировано', '28 декабря 2026, 14:12 EET'], ['Первичная оценка', 'В течение одного рабочего дня'], ['Решение или причина задержки', 'В течение пяти рабочих дней']] as [string, string | { text: string; code: boolean }][] }, another: 'Отправить ещё одно' },
-  lv: { title: 'Ziņot par pārkāpumu', lead: 'Piesavināts vārds, zaudēts domēns, viltus savienojums vai masveida pieteikumi. Rakstiski.', support: 'Atbalsts', form: 'Kas notika', kind: 'Par ko ir ziņojums', kinds: ['Piesavināts vārds', 'Zaudēts domēns', 'Viltus savienojums', 'Masveida pieteikumi'], subject: 'Kurš aģents, izdevējs vai domēns', details: 'Ko jūs redzējāt', detailsHint: 'Nenorādiet paroles, pilnvaras un karšu numurus.', contact: 'Kur jums atbildēt', send: 'Nosūtīt ziņojumu', note: 'Demonstrācija: nekas netiek nosūtīts.', sentTitle: 'Ziņojums reģistrēts', sentLead: 'Ziņojumam ir numurs. Šobrīd no jums nekas vairāk nav vajadzīgs.', sent: { title: 'Kas notiks tālāk', rows: [['Numurs', { text: 'AB-2026-0042', code: true }], ['Reģistrēts', '2026. gada 28. decembrī, 14:12 EET'], ['Pirmais novērtējums', 'Vienas darba dienas laikā'], ['Lēmums vai kavēšanās iemesls', 'Piecu darba dienu laikā']] as [string, string | { text: string; code: boolean }][] }, another: 'Nosūtīt vēl vienu' },
+  en: { title: 'Report abuse', lead: 'A taken name, a lost domain, a false connection or mass requests. In writing.', support: 'Support', form: 'What happened', kind: 'What it is about', kinds: ['A name was taken', 'A domain was lost', 'A false connection', 'Mass requests'], subject: 'Which agent, publisher or domain', details: 'What you saw', detailsHint: 'Leave out passwords, tokens and card numbers.', contact: 'Where to answer you', send: 'Send the report', note: 'Demonstration: nothing is sent.', sentNote: 'Demonstration: nothing was sent, and the number is an example. The terms are targets, not promises, until a publisher is confirmed.', sentTitle: 'Report registered', sentLead: 'Your report has a number. Nothing else is needed from you now.', sent: { title: 'What happens next', rows: [['Number', { text: 'AB-2026-0042', code: true }], ['Registered', '29 Dec 2026, 14:12 EET'], ['First assessment', 'Target: one working day'], ['Decision, or why it is late', 'Target: five working days']] as [string, string | { text: string; code: boolean }][] }, another: 'Send another report' },
+  ru: { title: 'Сообщить о нарушении', lead: 'Присвоенное имя, утраченный домен, ложная связь или массовые заявки. Письменно.', support: 'Поддержка', form: 'Что произошло', kind: 'О чём сообщение', kinds: ['Присвоено имя', 'Утрачен домен', 'Ложная связь', 'Массовые заявки'], subject: 'Какой агент, издатель или домен', details: 'Что вы увидели', detailsHint: 'Не указывайте пароли, токены и номера карт.', contact: 'Куда вам ответить', send: 'Отправить сообщение', note: 'Демонстрация: ничего не отправляется.', sentNote: 'Демонстрация: ничего не отправлено, номер — пример. Сроки — цели, а не обещания, пока издатель не подтверждён.', sentTitle: 'Сообщение зарегистрировано', sentLead: 'У сообщения есть номер. Больше от вас сейчас ничего не нужно.', sent: { title: 'Что дальше', rows: [['Номер', { text: 'AB-2026-0042', code: true }], ['Зарегистрировано', '29 декабря 2026, 14:12 EET'], ['Первичная оценка', 'Цель: один рабочий день'], ['Решение или причина задержки', 'Цель: пять рабочих дней']] as [string, string | { text: string; code: boolean }][] }, another: 'Отправить ещё одно' },
+  lv: { title: 'Ziņot par pārkāpumu', lead: 'Piesavināts vārds, zaudēts domēns, viltus savienojums vai masveida pieteikumi. Rakstiski.', support: 'Atbalsts', form: 'Kas notika', kind: 'Par ko ir ziņojums', kinds: ['Piesavināts vārds', 'Zaudēts domēns', 'Viltus savienojums', 'Masveida pieteikumi'], subject: 'Kurš aģents, izdevējs vai domēns', details: 'Ko jūs redzējāt', detailsHint: 'Nenorādiet paroles, pilnvaras un karšu numurus.', contact: 'Kur jums atbildēt', send: 'Nosūtīt ziņojumu', note: 'Demonstrācija: nekas netiek nosūtīts.', sentNote: 'Demonstrācija: nekas nav nosūtīts, un numurs ir piemērs. Termiņi ir mērķi, nevis solījumi, kamēr izdevējs nav apstiprināts.', sentTitle: 'Ziņojums reģistrēts', sentLead: 'Ziņojumam ir numurs. Šobrīd no jums nekas vairāk nav vajadzīgs.', sent: { title: 'Kas notiks tālāk', rows: [['Numurs', { text: 'AB-2026-0042', code: true }], ['Reģistrēts', '2026. gada 29. decembrī, 14:12 EET'], ['Pirmais novērtējums', 'Mērķis: viena darba diena'], ['Lēmums vai kavēšanās iemesls', 'Mērķis: piecas darba dienas']] as [string, string | { text: string; code: boolean }][] }, another: 'Nosūtīt vēl vienu' },
 };
 export const abuse: Build = (state, locale) => {
   const t = ABUSE[locale];
   const back = { ...page(locale, 'support', t.support), kind: 'quiet' as const };
-  if (state === 'sent') return { title: t.sentTitle, lead: t.sentLead, acts: [{ text: t.another, href: to(locale, 'D02-REPORT-ABUSE/form'), kind: 'quiet' }, page(locale, 'support', t.support)], sections: [facts('next', t.sent)] };
+  if (state === 'sent') return { title: t.sentTitle, lead: t.sentLead, acts: [{ text: t.another, href: to(locale, 'D02-REPORT-ABUSE/form'), kind: 'quiet' }, page(locale, 'support', t.support)], more: [{ kind: 'text', text: t.sentNote, sim: true }], sections: [facts('next', t.sent)] };
   return {
     title: t.title,
     lead: t.lead,

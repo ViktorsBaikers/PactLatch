@@ -1,15 +1,14 @@
 ---
 // The home page: the promise and the seal of the reference scene, then what the site adds below it.
-import { copy } from '../../system/shared/copy';
-import { REPOSITORY, type Locale } from '../../system/shared/fixture';
-import Reader from '../../system/scenes/Reader.tsx';
+import { copy, say } from '../../system/shared/copy';
+import { REPOSITORY, SITES, SITE_IDS, agent, type Locale } from '../../system/shared/fixture';
 import Seal from '../../system/scenes/Seal.astro';
 import { bands } from '../../system/scenes/seal';
-import { words } from '../../system/scenes/words';
 import Blocks from '../Blocks.astro';
 import { integrations } from '../copy/catalog';
 import { home } from '../copy/home';
 import Receipt from '../islands/Receipt.tsx';
+import Sees from '../islands/Sees.tsx';
 import { to } from '../routes';
 import Shell from '../Shell.astro';
 
@@ -27,6 +26,10 @@ const changed = state === 'receipt-changed' || !live;
 const signin = to(locale, 'D16-AGENT-LOGIN/choose');
 const playground = to(locale, 'D02-PLAYGROUND/flight-fee-changed');
 const start = to(locale, 'D02-PLAYGROUND/flight');
+// Without script the switch cannot switch: the owner's view and the three sites' views are written one under another.
+const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const seen = (name: string, held: string, note: string) => `<div><dt>${esc(name)}</dt><dd><span class="code">${esc(held)}</span><span class="note"> ${esc(note)}</span></dd></div>`;
+const views = `<h2 class="views__head">${esc(c.view.site)}</h2><dl class="facts views">${seen(c.view.owner, agent.id, c.explain.owner)}${SITE_IDS.map((id) => seen(SITES[id].name, SITES[id].link, say(c.explain.site, { site: SITES[id].name, link: SITES[id].link }))).join('')}</dl>`;
 const catalogue = integrations('all', locale).sections[0].blocks.flatMap((block) => (block.kind === 'table' ? [{ ...block, rows: block.rows.slice(0, 4) }] : block.kind === 'text' ? [block] : []));
 ---
 
@@ -47,8 +50,11 @@ const catalogue = integrations('all', locale).sections[0].blocks.flatMap((block)
       </div>
     </div>
     <div class="container">
-      {live ? <Reader client:load locale={locale} first={view} /> : <Reader locale={locale} />}
-      <p class="sim">{words[locale].seal}</p>
+      {live && <Sees client:load locale={locale} first={view} />}
+      <Fragment set:html={live ? `<noscript>${views}</noscript>` : views} />
+      <p class="sim">
+        {c.sim}. {c.simNote}
+      </p>
       {view && (
         <a class="btn--text" href={to(locale, 'D10-PASSPORT/recipient-forum')}>
           {h.seen}
@@ -57,6 +63,7 @@ const catalogue = integrations('all', locale).sections[0].blocks.flatMap((block)
     </div>
   </section>
 
+  {state === 'two-paths' && (
   <section class="container sec ways" aria-labelledby="ways">
     <h2 id="ways">{c.ways.head}</h2>
     <div class="ways__pair">
@@ -74,6 +81,7 @@ const catalogue = integrations('all', locale).sections[0].blocks.flatMap((block)
       </div>
     </div>
   </section>
+  )}
 
   <section class="container sec ledger" aria-labelledby="receipt">
     <div class="sec__say">

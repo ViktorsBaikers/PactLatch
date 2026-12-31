@@ -4,14 +4,14 @@
 import { AGREED, LIMITS, SITES, agent, airline, money, type Locale } from '../../system/shared/fixture';
 import { say3, type Block, type Cell, type Field } from '../../site/spec';
 import type { AppBuild, AppSpec, Entry, Frame } from '../spec';
-import { at } from '../wire';
-import { LANGUAGES, ORG, PEOPLE, TRACE, standard as shared, when } from './common';
+import { LANGUAGES, ORG, PEOPLE, standard as shared, trace, when } from './common';
 
 const MAIL = 'alex@fernhill.example';
 const IDP = { name: ORG.name, domain: `id.${ORG.domain}` };
 const OTHER = { name: 'Tern ID', domain: 'ternid.example' };
 const SPENT = { hotel: 14200, shop: 1850 };
 const HOTEL_LIMIT = LIMITS.reserve!;
+const SHOP_LIMIT = LIMITS.order!;
 // Gate pages a signed-in person sees before a cabinet is chosen.
 const signed: Frame = { signed: true };
 
@@ -47,6 +47,11 @@ const words = (locale: Locale) => {
     delivery: x('Delivery', 'Доставка', 'Piegāde'),
     verification: x('Verification', 'Проверка', 'Pārbaude'),
     match: x('Facts match', 'Факты совпадают', 'Fakti sakrīt'),
+    refuse: x('Refuse', 'Отказаться', 'Atteikties'),
+    // The installation of Atlas that acted: a thing of the agent, not a device of the person.
+    installation: x('Laptop', 'Ноутбук', 'Klēpjdators'),
+    notSent: x('No answer in 10 seconds', 'Нет ответа за 10 секунд', 'Nav atbildes 10 sekunžu laikā'),
+    unsent: x('The request does not reach the server', 'Запрос не доходит до сервера', 'Pieprasījums nesasniedz serveri'),
   };
 };
 
@@ -67,23 +72,25 @@ const sift = (locale: Locale, label: string, fields: [name: string, label: strin
 
 type Site = { name: string; domain: string; link: string };
 
-// The records of the personal cabinet: one decision that waits, three operations, three grants in force and three that ended.
+// The records of the personal cabinet: one decision that waits, three operations, the grants at the three services of Atlas and three that ended.
+// The flight is a one-time request and never one of the three grants.
 const records = (locale: Locale) => {
   const x = say3(locale);
   const t = words(locale);
   const d = when(locale);
   const eur = (minor: number) => money(minor, locale);
   const of = (minor: number) => x(`of ${eur(minor)}`, `из ${eur(minor)}`, `no ${eur(minor)}`);
-  const over = (text: string): Cell => ({ text, tone: 'over' });
   const inForce: Cell = { text: x('In force', 'Действует', 'Spēkā'), tone: 'lit' };
   const done = x('Done', 'Выполнена', 'Izpildīta');
   const finished: Cell = { text: done, tone: 'held' };
   const match: Cell = { text: t.match, tone: 'held' };
-  const acked = x('Acknowledged', 'Подтверждена', 'Apstiprināta');
-  const unacked = x('Not acknowledged', 'Не подтверждена', 'Nav apstiprināta');
+  // An acknowledgement says the recipient received the result. It confirms nothing about the result itself.
+  const acked = x('Acknowledged', 'Получена', 'Saņemta');
+  const unacked = x('Not acknowledged', 'Не получена', 'Nav saņemta');
   const deadline = x('29 Dec 2026, 14:40 EET', '29 декабря 2026, 14:40 EET', '2026. gada 29. decembrī, 14:40 EET');
   const cols = {
     service: x('Service', 'Сервис', 'Pakalpojums'),
+    local: x('Known there as', 'Имя в сервисе', 'Vārds pakalpojumā'),
     allowed: x('Allowed', 'Разрешено', 'Atļauts'),
     left: x('Budget left', 'Остаток бюджета', 'Budžeta atlikums'),
     term: x('Term', 'Срок действия', 'Derīguma termiņš'),
@@ -93,19 +100,39 @@ const records = (locale: Locale) => {
     amount: x('Amount', 'Сумма', 'Summa'),
     deadline: x('Deadline', 'Срок', 'Termiņš'),
   };
-  const who = (site: Site, href?: string): Cell[] => [{ text: site.name, href, note: site.domain }, { text: agent.name, note: x(`as ${site.link}`, `как ${site.link}`, `kā ${site.link}`) }];
-  // Each grant: the service, what is allowed, the budget left (or how it ended), the term (or the day it ended), the action a filter matches.
+  // The local name is an identifier, so it has a cell of its own and is never broken.
+  const who = (site: Site, href?: string): Cell[] => [{ text: site.name, href, note: site.domain }, agent.name, { text: site.link, code: true }];
+  // Each grant: the service, what is allowed, the budget left, the term, the action a filter matches.
   const active: [Site, string, Cell, string, string][] = [
-    [airline, x('Book a flight', 'Бронировать рейс', 'Rezervēt lidojumu'), { text: eur(airline.limit), note: of(airline.limit) }, x('Until 5 Jan 2027', 'До 5 января 2027', 'Līdz 2027. gada 5. janvārim'), 'book'],
-    [SITES.hotel, x('Search, reserve', 'Искать, бронировать', 'Meklēt, rezervēt'), { text: eur(HOTEL_LIMIT - SPENT.hotel), note: of(HOTEL_LIMIT) }, x('Until 31 Jan 2027', 'До 31 января 2027', 'Līdz 2027. gada 31. janvārim'), 'reserve'],
     [SITES.forum, x('Read, draft', 'Читать, черновики', 'Lasīt, melnraksti'), x('No payments', 'Без платежей', 'Bez maksājumiem'), x('Until revoked', 'До отзыва', 'Līdz atsaukšanai'), 'draft'],
+    [
+      SITES.hotel,
+      x('Search, reserve', 'Искать, бронировать', 'Meklēt, rezervēt'),
+      { text: eur(HOTEL_LIMIT - SPENT.hotel), note: of(HOTEL_LIMIT) },
+      x('Until 31 Jan 2027, 23:59 EET', 'До 31 января 2027, 23:59 EET', 'Līdz 2027. gada 31. janvārim, 23:59 EET'),
+      'reserve',
+    ],
+    [
+      SITES.shop,
+      x('Browse, order', 'Смотреть, заказывать', 'Pārlūkot, pasūtīt'),
+      { text: eur(SHOP_LIMIT - SPENT.shop), note: of(SHOP_LIMIT) },
+      x('Until 5 Jan 2027, 14:10 EET', 'До 5 января 2027, 14:10 EET', 'Līdz 2027. gada 5. janvārim, 14:10 EET'),
+      'order',
+    ],
   ];
+  // Each ended grant: how it ended and, for a revocation, whether the service confirmed it; then the moment it ended.
   const ended: [Site, string, Cell, string, string][] = [
-    [SITES.shop, x('Browse, order', 'Смотреть, заказывать', 'Pārlūkot, pasūtīt'), over(x('Revoked', 'Отозвано', 'Atsaukts')), x('28 Dec 2026', '28 декабря 2026', '2026. gada 28. decembrī'), 'order'],
-    [SITES.forum, x('Read', 'Читать', 'Lasīt'), over(x('Expired', 'Истекло', 'Beidzies')), x('20 Dec 2026', '20 декабря 2026', '2026. gada 20. decembrī'), 'read'],
-    [SITES.hotel, x('Reserve once', 'Одна бронь', 'Rezervēt vienreiz'), over(x('Used up', 'Исчерпано', 'Izlietots')), x('12 Dec 2026', '12 декабря 2026', '2026. gada 12. decembrī'), 'reserve'],
+    [
+      SITES.shop,
+      x('Order once', 'Один заказ', 'Pasūtīt vienreiz'),
+      { text: x('Revoked, confirmed by the service', 'Отозвано, сервис подтвердил', 'Atsaukts, pakalpojums apstiprināja'), tone: 'over', note: x('confirmed 09:41 EET', 'подтверждено в 09:41 EET', 'apstiprināts 09:41 EET') },
+      d.yesterday,
+      'order',
+    ],
+    [SITES.forum, x('Read', 'Читать', 'Lasīt'), { text: x('Expired', 'Истекло', 'Beidzies'), tone: 'over' }, x('20 Dec 2026, 23:59 EET', '20 декабря 2026, 23:59 EET', '2026. gada 20. decembrī, 23:59 EET'), 'read'],
+    [SITES.hotel, x('Reserve once', 'Одна бронь', 'Rezervēt vienreiz'), { text: x('Used up', 'Исчерпано', 'Izlietots'), tone: 'over' }, x('12 Dec 2026, 16:05 EET', '12 декабря 2026, 16:05 EET', '2026. gada 12. decembrī, 16:05 EET'), 'reserve'],
   ];
-  const ops: [what: string, note: string, time: string, delivery: Cell, keys: Record<string, string>][] = [
+  const ops: [what: string, note: string, time: string, delivery: { text: string; tone: 'open' | 'held' }, keys: Record<string, string>][] = [
     [x('Reply drafted', 'Черновик ответа', 'Atbildes melnraksts'), `${SITES.forum.name}, ${x('no payment', 'без оплаты', 'bez maksājuma')}`, d.earlier, { text: unacked, tone: 'open' }, { service: 'forum', state: 'done', delivery: 'waiting' }],
     [x('Room reserved', 'Номер забронирован', 'Istaba rezervēta'), `${SITES.hotel.name}, ${eur(SPENT.hotel)}`, d.yesterday, { text: acked, tone: 'held' }, { service: 'hotel', state: 'done', delivery: 'acknowledged' }],
     [x('Order placed', 'Заказ оформлен', 'Pasūtījums veikts'), `${SITES.shop.name}, ${eur(SPENT.shop)}`, x('27 Dec 2026, 16:05 EET', '27 декабря 2026, 16:05 EET', '2026. gada 27. decembrī, 16:05 EET'), { text: acked, tone: 'held' }, { service: 'shop', state: 'done', delivery: 'acknowledged' }],
@@ -125,28 +152,34 @@ const records = (locale: Locale) => {
     unacked,
     done,
     waiting,
-    opsTable: (caption: string, count: number, href?: string): Block => ({
+    // part: the delivery of each result is the part of the page that may fail to load. whole: the table itself is that part.
+    opsTable: (caption: string, count: number, href?: string, part?: 'delivery' | 'whole'): Block => ({
       kind: 'table',
       caption,
-      head: [x('Operation', 'Операция', 'Operācija'), x('When', 'Когда', 'Kad'), cols.state, t.verification, t.delivery],
-      rows: ops.slice(0, count).map(([what, note, time, delivery, keys]) => ({ keys, cells: [{ text: what, href, note }, time, finished, match, delivery] })),
+      part: part === 'whole',
+      head: [x('Operation', 'Операция', 'Operācija'), t.agent, x('When', 'Когда', 'Kad'), cols.state, t.verification, t.delivery],
+      rows: ops.slice(0, count).map(([what, note, time, delivery, keys]) => ({
+        keys,
+        cells: [{ text: what, href, note }, { text: agent.name, note: t.installation }, time, finished, match, { ...delivery, part: part === 'delivery' }],
+      })),
     }),
-    activeTable: (caption: string, href?: string): Block => ({
+    // part: the budget left is the part of the page that may fail to load.
+    activeTable: (caption: string, href?: string, part = false): Block => ({
       kind: 'table',
       caption,
-      head: [cols.service, t.agent, cols.allowed, cols.left, cols.term],
-      rows: active.map(([site, allowed, left, term]) => ({ cells: [...who(site, href), allowed, left, term] })),
+      head: [cols.service, t.agent, cols.local, cols.allowed, cols.left, cols.term],
+      rows: active.map(([site, allowed, left, term]) => ({ cells: [...who(site, href), allowed, typeof left === 'string' ? left : { ...left, part }, term] })),
     }),
     endedTable: (caption: string, href?: string): Block => ({
       kind: 'table',
       caption,
-      head: [cols.service, t.agent, cols.allowed, cols.state, cols.ended],
+      head: [cols.service, t.agent, cols.local, cols.allowed, cols.state, cols.ended],
       rows: ended.map(([site, allowed, state, day]) => ({ cells: [...who(site, href), allowed, state, day] })),
     }),
     allTable: (caption: string): Block => ({
       kind: 'table',
       caption,
-      head: [cols.service, t.agent, cols.allowed, cols.state, x('Term, or ended', 'Срок или завершение', 'Termiņš vai beigas')],
+      head: [cols.service, t.agent, cols.local, cols.allowed, cols.state, x('Term, or ended', 'Срок или завершение', 'Termiņš vai beigas')],
       rows: [
         ...active.map(([site, allowed, , term, action]) => ({ keys: { agent: 'atlas', action, state: 'active' }, cells: [...who(site), allowed, inForce, term] })),
         ...ended.map(([site, allowed, state, day, action]) => ({ keys: { agent: 'atlas', action, state: 'ended' }, cells: [...who(site), allowed, state, day] })),
@@ -161,7 +194,8 @@ const signin: AppBuild = (state, locale, w) => {
   const d = when(locale);
   const s = shared(locale);
   const title = x('Sign in', 'Вход', 'Pierakstīšanās');
-  const idp: [string, Cell[]] = [t.provider, [IDP.name, { text: IDP.domain, code: true }]];
+  // Before the person is signed in a page names the provider by its address only: no organization and no person.
+  const idp: [string, Cell] = [t.provider, { text: IDP.domain, code: true }];
   const unchanged: [string, Cell] = [s.error.changed, s.error.nothing];
   const states: Record<string, () => AppSpec> = {
     default: () => ({
@@ -183,13 +217,15 @@ const signin: AppBuild = (state, locale, w) => {
           ),
           fields: [
             {
-              name: 'provider',
-              label: t.provider,
-              value: 'org',
-              choices: [
-                ['org', IDP.name, x(`${IDP.domain}. For members of the organization.`, `${IDP.domain}. Для участников организации.`, `${IDP.domain}. Organizācijas dalībniekiem.`)],
-                ['own', OTHER.name, x(`${OTHER.domain}. For a personal cabinet.`, `${OTHER.domain}. Для личного кабинета.`, `${OTHER.domain}. Personīgajam kabinetam.`)],
-              ],
+              name: 'email',
+              label: x('Email address', 'Адрес почты', 'E-pasta adrese'),
+              type: 'email',
+              required: true,
+              hint: x(
+                'PactLatch sends you to the provider that signs this address in. No organization and no provider is listed here.',
+                'PactLatch направит вас к поставщику, через которого входит этот адрес. Ни организации, ни поставщики здесь не перечислены.',
+                'PactLatch nosūtīs jūs pie nodrošinātāja, caur kuru pierakstās šī adrese. Ne organizācijas, ne nodrošinātāji šeit nav uzskaitīti.',
+              ),
             },
           ],
         },
@@ -232,22 +268,23 @@ const signin: AppBuild = (state, locale, w) => {
       title: x('You are signed in', 'Вы вошли', 'Jūs esat pierakstījies'),
       frame: signed,
       lead: x(
-        'The provider confirmed who you are. You continue to the page you asked for.',
-        'Поставщик подтвердил, кто вы. Дальше откроется страница, которую вы запрашивали.',
-        'Nodrošinātājs apstiprināja, kas jūs esat. Tālāk atvērsies lapa, kuru pieprasījāt.',
+        'The provider confirmed who you are. The page you asked for opens by itself.',
+        'Поставщик подтвердил, кто вы. Запрошенная страница откроется сама.',
+        'Nodrošinātājs apstiprināja, kas jūs esat. Pieprasītā lapa atvērsies pati.',
       ),
       blocks: [
         {
           kind: 'facts',
           rows: [
             [t.signedAs, [PEOPLE.owner, MAIL]],
-            idp,
-            [x('You asked for', 'Вы запрашивали', 'Jūs pieprasījāt'), { text: '/orgs', code: true }],
+            [t.provider, [IDP.name, { text: IDP.domain, code: true }]],
+            [x('You asked for', 'Вы запрашивали', 'Jūs pieprasījāt'), x('The choice of a cabinet', 'Выбор кабинета', 'Kabineta izvēle')],
             [x('Sent while you signed in', 'Отправлено за время входа', 'Nosūtīts pierakstīšanās laikā'), s.error.nothing],
           ],
         },
+        { kind: 'busy', text: x('Opening the choice of a cabinet.', 'Открываем выбор кабинета.', 'Atver kabineta izvēli.'), rows: 1 },
       ],
-      acts: { continue: s.acts.continue },
+      events: { opened: x('The page you asked for opens', 'Открывается запрошенная страница', 'Atveras pieprasītā lapa') },
     }),
     'idp-denied': () => ({
       title: x('The provider refused the sign-in', 'Поставщик отказал во входе', 'Nodrošinātājs atteica pierakstīšanos'),
@@ -330,10 +367,10 @@ const signin: AppBuild = (state, locale, w) => {
           kind: 'notice',
           alert: true,
           title: x('The provider did not answer', 'Поставщик не ответил', 'Nodrošinātājs neatbildēja'),
-          text: x('It returned an error or could not be reached. You are not signed in.', 'Он вернул ошибку либо недоступен. Вы не вошли.', 'Tas atgrieza kļūdu vai nav sasniedzams. Jūs neesat pierakstījies.'),
+          text: x('No answer came in 10 seconds. You are not signed in.', 'Ответа не было 10 секунд. Вы не вошли.', '10 sekundēs atbildes nebija. Jūs neesat pierakstījies.'),
         },
       ],
-      blocks: [{ kind: 'facts', rows: [idp, [s.error.reason, s.error.timeout], [s.error.trace, { text: TRACE, code: true }], unchanged] }],
+      blocks: [{ kind: 'facts', rows: [idp, [s.error.reason, s.error.timeout], [s.error.trace, { text: trace(w.pair), code: true }], unchanged] }],
       acts: { 'try-again': s.acts['try-again'], status: s.acts.status },
     }),
   };
@@ -344,29 +381,72 @@ const recovery: AppBuild = (state, locale, w) => {
   const x = say3(locale);
   const t = words(locale);
   const d = when(locale);
+  const s = shared(locale);
+  const title = x('Recover access', 'Восстановление доступа', 'Piekļuves atjaunošana');
+  const lead = x(
+    'For a personal cabinet whose provider sign-in is lost. The steps come as text: there is no voice call and no audio code.',
+    'Для личного кабинета, вход в который через поставщика утрачен. Шаги придут текстом: без звонка и без звукового кода.',
+    'Personīgajam kabinetam, kura pierakstīšanās caur nodrošinātāju ir zudusi. Soļi pienāks kā teksts: bez balss zvana un bez audio koda.',
+  );
+  const toSignIn = { text: t.toSignIn, kind: 'quiet' as const };
+  // A function: the action is named only on the states that have it.
+  const form = (): Block => ({
+    kind: 'form',
+    action: w.to('send'),
+    submit: x('Send the steps', 'Отправить шаги', 'Nosūtīt soļus'),
+    fields: [{ name: 'email', label: x('Email address', 'Адрес почты', 'E-pasta adrese'), type: 'email', value: MAIL, required: true }],
+  });
+  // What recovery is for, said before anything is sent.
+  const scope: Block = {
+    kind: 'facts',
+    rows: [
+      [
+        x('What it restores', 'Что восстанавливается', 'Kas tiek atjaunots'),
+        x(
+          'A personal cabinet. You connect a provider sign-in to it again.',
+          'Личный кабинет. Вы заново подключаете к нему вход через поставщика.',
+          'Personīgais kabinets. Jūs tam no jauna pievienojat pierakstīšanos caur nodrošinātāju.',
+        ),
+      ],
+      [
+        x('What it does not do', 'Чего оно не делает', 'Ko tā nedara'),
+        x(
+          'It resets no password, because PactLatch holds none, and the mailed link signs nobody in.',
+          'Пароль не сбрасывается, потому что в PactLatch его нет, а ссылка из письма никого не впускает.',
+          'Parole netiek atiestatīta, jo PactLatch tādas nav, un saite no vēstules nevienu nepieraksta.',
+        ),
+      ],
+      [
+        x('An address an organization manages', 'Адрес, которым управляет организация', 'Adrese, ko pārvalda organizācija'),
+        x('Restored by the provider of that organization, not here', 'Восстанавливается у поставщика этой организации, не здесь', 'Tiek atjaunota pie šīs organizācijas nodrošinātāja, nevis šeit'),
+      ],
+    ],
+  };
   const states: Record<string, () => AppSpec> = {
-    request: () => ({
-      title: x('Recover access', 'Восстановление доступа', 'Piekļuves atjaunošana'),
-      lead: x(
-        'Enter the address you sign in with. The steps come as text: there is no voice call and no audio code.',
-        'Введите адрес, с которым вы входите. Шаги придут текстом: без звонка и без звукового кода.',
-        'Ievadiet adresi, ar kuru pierakstāties. Soļi pienāks kā teksts: bez balss zvana un bez audio koda.',
-      ),
-      blocks: [
+    request: () => ({ title, lead, blocks: [form(), scope], acts: { signin: toSignIn }, events: { 'not-sent': t.unsent } }),
+    'not-sent': () => ({
+      title,
+      top: [
         {
-          kind: 'form',
-          action: w.to('send'),
-          submit: x('Send the steps', 'Отправить шаги', 'Nosūtīt soļus'),
-          fields: [{ name: 'email', label: x('Email address', 'Адрес почты', 'E-pasta adrese'), type: 'email', value: MAIL, required: true }],
+          kind: 'notice',
+          alert: true,
+          title: x('The request was not sent', 'Запрос не отправлен', 'Pieprasījums nav nosūtīts'),
+          text: x(
+            `${t.notSent}. The address is still in the field, and no mail was sent. Send it again.`,
+            `${t.notSent}. Адрес остался в поле, письмо не отправлено. Отправьте ещё раз.`,
+            `${t.notSent}. Adrese joprojām ir laukā, un vēstule nav nosūtīta. Sūtiet vēlreiz.`,
+          ),
         },
       ],
+      blocks: [form(), { kind: 'facts', rows: [[s.error.trace, { text: trace(w.pair), code: true }]] }],
+      acts: { signin: toSignIn },
     }),
     sent: () => ({
       title: x('Check your mail', 'Проверьте почту', 'Pārbaudiet e-pastu'),
       lead: x(
-        'If a cabinet belongs to this address, a recovery link is on its way. This page reads the same for every address.',
-        'Если с этим адресом связан кабинет, ссылка для восстановления уже в пути. Эта страница одинакова для любого адреса.',
-        'Ja ar šo adresi ir saistīts kabinets, atjaunošanas saite jau ir ceļā. Šī lapa ir vienāda jebkurai adresei.',
+        'If a personal cabinet belongs to this address, a recovery link is on its way. This page reads the same for every address.',
+        'Если с этим адресом связан личный кабинет, ссылка для восстановления уже в пути. Эта страница одинакова для любого адреса.',
+        'Ja ar šo adresi ir saistīts personīgais kabinets, atjaunošanas saite jau ir ceļā. Šī lapa ir vienāda jebkurai adresei.',
       ),
       blocks: [
         {
@@ -374,18 +454,80 @@ const recovery: AppBuild = (state, locale, w) => {
           rows: [
             [t.address, MAIL],
             [x('The link works', 'Ссылка действует', 'Saite darbojas'), x('Once, for 30 minutes', 'Один раз, 30 минут', 'Vienreiz, 30 minūtes')],
+            [
+              x('What the link does', 'Что делает ссылка', 'Ko saite dara'),
+              x(
+                'It proves that you read mail at this address. It signs nobody in.',
+                'Подтверждает, что вы читаете почту по этому адресу. Никого не впускает.',
+                'Tā apliecina, ka lasāt pastu šajā adresē. Tā nevienu nepieraksta.',
+              ),
+            ],
             [x('By voice', 'Голосом', 'Ar balsi'), x('Nothing is sent', 'Ничего не передаётся', 'Nekas netiek sūtīts')],
           ],
         },
       ],
-      acts: { signin: t.toSignIn },
+      acts: { signin: toSignIn },
+      events: {
+        opened: x('You open the link from the mail', 'Вы открываете ссылку из письма', 'Jūs atverat saiti no vēstules'),
+        managed: x('You open the link, and an organization manages this address', 'Вы открываете ссылку, а адресом управляет организация', 'Jūs atverat saiti, un šo adresi pārvalda organizācija'),
+        expired: x('You open the link after 30 minutes', 'Вы открываете ссылку через 30 минут', 'Jūs atverat saiti pēc 30 minūtēm'),
+      },
     }),
+    // Shown only to somebody who opened the mailed link: the mailbox is proved, so the cabinet may be named.
+    'link-opened': () => ({
+      title: x('The mailbox is confirmed', 'Почта подтверждена', 'Pastkaste ir apstiprināta'),
+      lead: x(
+        'The link proved that you read mail at this address. You are not signed in: PactLatch signs nobody in by mail.',
+        'Ссылка подтвердила, что вы читаете почту по этому адресу. Вы ещё не вошли: PactLatch никого не впускает по письму.',
+        'Saite apliecināja, ka lasāt pastu šajā adresē. Jūs neesat pierakstījies: PactLatch nevienu nepieraksta pēc vēstules.',
+      ),
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [x('What is restored', 'Что восстанавливается', 'Kas tiek atjaunots'), x('Your personal cabinet: its agents, grants and history', 'Ваш личный кабинет: его агенты, поручения и история', 'Jūsu personīgais kabinets: tā aģenti, pilnvarojumi un vēsture')],
+            [
+              x('What changes', 'Что меняется', 'Kas mainās'),
+              x(
+                'The cabinet accepts the sign-in of the provider you name below. The provider it used before is disconnected.',
+                'Кабинет принимает вход через поставщика, которого вы укажете ниже. Прежний поставщик отключается.',
+                'Kabinets pieņem pierakstīšanos caur nodrošinātāju, kuru norādīsiet zemāk. Iepriekšējais nodrošinātājs tiek atvienots.',
+              ),
+            ],
+            [x('Sessions on other devices', 'Сеансы на других устройствах', 'Sesijas citās ierīcēs'), x('Listed after you sign in, so you can end them', 'Показаны после входа, чтобы вы могли их завершить', 'Parādītas pēc pierakstīšanās, lai varat tās beigt')],
+            [t.kept, t.unchanged],
+          ],
+        },
+        {
+          kind: 'form',
+          action: w.to('continue'),
+          submit: x('Continue to the provider', 'Перейти к поставщику', 'Pāriet pie nodrošinātāja'),
+          cancel: w.link('cancel', x('Leave the cabinet as it is', 'Оставить кабинет как есть', 'Atstāt kabinetu, kā ir')),
+          note: x(
+            'You sign in on the page of the provider. Nothing changes if you stop there.',
+            'Вы входите на странице поставщика. Если вы остановитесь там, ничего не изменится.',
+            'Jūs pierakstāties nodrošinātāja lapā. Ja tur apstāsieties, nekas nemainīsies.',
+          ),
+          fields: [
+            {
+              name: 'provider',
+              label: x('Identity provider to connect', 'Подключаемый поставщик идентификации', 'Pievienojamais identitātes nodrošinātājs'),
+              value: OTHER.domain,
+              code: true,
+              required: true,
+              hint: x('The address of a provider where you can sign in now.', 'Адрес поставщика, через которого вы можете войти сейчас.', 'Nodrošinātāja adrese, caur kuru varat pierakstīties tagad.'),
+            },
+          ],
+        },
+      ],
+    }),
+    // Shown only after the mailed link was opened. It names the provider's address and nobody else: no organization and no person.
     'idp-managed': () => ({
       title: x('Your provider restores this', 'Доступ восстанавливает поставщик', 'Piekļuvi atjauno nodrošinātājs'),
       lead: x(
-        `Addresses at ${ORG.domain} sign in through the identity provider of ${ORG.name}. PactLatch holds no password to reset.`,
-        `Адреса ${ORG.domain} входят через поставщика идентификации ${ORG.name}. В PactLatch нет пароля, который можно сбросить.`,
-        `Adreses ${ORG.domain} pierakstās caur ${ORG.name} identitātes nodrošinātāju. PactLatch nav paroles, ko atiestatīt.`,
+        'The link proved that you read mail at this address. An organization manages its sign-in at its own identity provider, and PactLatch holds no password to reset.',
+        'Ссылка подтвердила, что вы читаете почту по этому адресу. Его входом управляет организация у своего поставщика идентификации, а в PactLatch нет пароля, который можно сбросить.',
+        'Saite apliecināja, ka lasāt pastu šajā adresē. Tās pierakstīšanos pārvalda organizācija pie sava identitātes nodrošinātāja, un PactLatch nav paroles, ko atiestatīt.',
       ),
       blocks: [
         {
@@ -394,7 +536,11 @@ const recovery: AppBuild = (state, locale, w) => {
             [x('Restore it at', 'Где восстановить', 'Kur atjaunot'), { text: IDP.domain, code: true }],
             [
               x('If that does not work', 'Если не получается', 'Ja tas neizdodas'),
-              x(`Write to an administrator of the organization: ${PEOPLE.admin}.`, `Напишите администратору организации: ${PEOPLE.admin}.`, `Rakstiet organizācijas administratoram: ${PEOPLE.admin}.`),
+              x(
+                'Write to whoever manages your account at that provider. PactLatch names nobody here.',
+                'Напишите тому, кто ведёт вашу учётную запись у этого поставщика. PactLatch здесь никого не называет.',
+                'Rakstiet tam, kurš pārvalda jūsu kontu pie šī nodrošinātāja. PactLatch šeit nevienu nenosauc.',
+              ),
             ],
             [x('Kept meanwhile', 'Тем временем сохраняется', 'Pa to laiku saglabājas'), x('Your agents, grants and history', 'Ваши агенты, поручения и история', 'Jūsu aģenti, pilnvarojumi un vēsture')],
           ],
@@ -412,11 +558,19 @@ const recovery: AppBuild = (state, locale, w) => {
       title: x('Access is restored', 'Доступ восстановлен', 'Piekļuve ir atjaunota'),
       frame: signed,
       lead: x(
-        'You are signed in on this device. One other session is still open: end it if you do not recognise it.',
-        'Вы вошли на этом устройстве. Открыт ещё один сеанс: завершите его, если он вам незнаком.',
-        'Jūs esat pierakstījies šajā ierīcē. Ir atvērta vēl viena sesija: beidziet to, ja tā jums nav pazīstama.',
+        `You signed in through ${OTHER.domain}, and your personal cabinet accepts that sign-in from now on. One other session is still open: end it if you do not recognize it.`,
+        `Вы вошли через ${OTHER.domain}, и ваш личный кабинет теперь принимает этот вход. Открыт ещё один сеанс: завершите его, если он вам незнаком.`,
+        `Jūs pierakstījāties caur ${OTHER.domain}, un jūsu personīgais kabinets turpmāk pieņem šo pierakstīšanos. Ir atvērta vēl viena sesija: beidziet to, ja tā jums nav pazīstama.`,
       ),
       blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [x('Connected provider', 'Подключённый поставщик', 'Pievienotais nodrošinātājs'), { text: OTHER.domain, code: true }],
+            [x('The provider used before', 'Прежний поставщик', 'Iepriekšējais nodrošinātājs'), x('Disconnected', 'Отключён', 'Atvienots')],
+            [t.kept, t.unchanged],
+          ],
+        },
         {
           kind: 'table',
           caption: x('2 sessions', '2 сеанса', '2 sesijas'),
@@ -430,49 +584,69 @@ const recovery: AppBuild = (state, locale, w) => {
   return states[state]?.();
 };
 
-const invite: AppBuild = (state, locale) => {
+const invite: AppBuild = (state, locale, w) => {
   const x = say3(locale);
   const t = words(locale);
   const d = when(locale);
+  const s = shared(locale);
+  const title = x(`Invitation to ${ORG.name}`, `Приглашение в ${ORG.name}`, `Uzaicinājums uz ${ORG.name}`);
+  const facts: Block = {
+    kind: 'facts',
+    rows: [
+      [t.org, ORG.name],
+      [x('Role', 'Роль', 'Loma'), t.developer],
+      [t.env, t.test],
+      [x('Invited by', 'Пригласил', 'Uzaicināja'), x(`${PEOPLE.admin}, administrator`, `${PEOPLE.admin}, администратор`, `${PEOPLE.admin}, administrators`)],
+      [x('Sent to', 'Кому', 'Kam'), MAIL],
+      [x('Valid until', 'Действует до', 'Derīgs līdz'), d.until],
+    ],
+  };
+  const choice = {
+    accept: {
+      text: x('Accept and sign in', 'Принять и войти', 'Pieņemt un pierakstīties'),
+      says: x(
+        `You sign in as ${MAIL} and join as a developer, in the test environment only.`,
+        `Вы входите как ${MAIL} и присоединяетесь как разработчик, только в тестовой среде.`,
+        `Jūs pierakstāties kā ${MAIL} un pievienojaties kā izstrādātājs, tikai testa vidē.`,
+      ),
+    },
+    decline: {
+      text: t.refuse,
+      says: x(
+        `Nothing is joined. ${PEOPLE.admin} learns only that you refused.`,
+        `Вы ни к чему не присоединяетесь. ${PEOPLE.admin} узнает только, что вы отказались.`,
+        `Jūs nekam nepievienojaties. ${PEOPLE.admin} uzzina tikai to, ka atteicāties.`,
+      ),
+    },
+  };
   const states: Record<string, () => AppSpec> = {
     valid: () => ({
-      title: x(`Invitation to ${ORG.name}`, `Приглашение в ${ORG.name}`, `Uzaicinājums uz ${ORG.name}`),
+      title,
       lead: x(
         'Nothing is joined until you accept, and accepting needs your sign-in.',
         'Вы ни к чему не присоединяетесь, пока не примете приглашение, а для этого нужно войти.',
         'Jūs nekam nepievienojaties, kamēr nepieņemat uzaicinājumu, un tam ir jāpierakstās.',
       ),
-      blocks: [
+      blocks: [facts],
+      acts: choice,
+      events: { 'not-sent': t.unsent },
+    }),
+    'not-sent': () => ({
+      title,
+      top: [
         {
-          kind: 'facts',
-          rows: [
-            [t.org, ORG.name],
-            [x('Role', 'Роль', 'Loma'), t.developer],
-            [t.env, t.test],
-            [x('Invited by', 'Пригласил', 'Uzaicināja'), x(`${PEOPLE.admin}, administrator`, `${PEOPLE.admin}, администратор`, `${PEOPLE.admin}, administrators`)],
-            [x('Sent to', 'Кому', 'Kam'), MAIL],
-            [x('Valid until', 'Действует до', 'Derīgs līdz'), d.until],
-          ],
+          kind: 'notice',
+          alert: true,
+          title: x('Your answer was not sent', 'Ваш ответ не отправлен', 'Jūsu atbilde nav nosūtīta'),
+          text: x(
+            `${t.notSent}. Nothing is joined and nothing is refused. The invitation still works: answer again.`,
+            `${t.notSent}. Вы ни к чему не присоединились и ни от чего не отказались. Приглашение действует: ответьте ещё раз.`,
+            `${t.notSent}. Jūs nekam nepievienojāties un ne no kā neatteicāties. Uzaicinājums joprojām darbojas: atbildiet vēlreiz.`,
+          ),
         },
       ],
-      acts: {
-        accept: {
-          text: x('Accept and sign in', 'Принять и войти', 'Pieņemt un pierakstīties'),
-          says: x(
-            `You sign in as ${MAIL} and join as a developer, in the test environment only.`,
-            `Вы входите как ${MAIL} и присоединяетесь как разработчик, только в тестовой среде.`,
-            `Jūs pierakstāties kā ${MAIL} un pievienojaties kā izstrādātājs, tikai testa vidē.`,
-          ),
-        },
-        decline: {
-          text: x('Decline', 'Отклонить', 'Noraidīt'),
-          says: x(
-            `Nothing is joined. ${PEOPLE.admin} learns only that you declined.`,
-            `Вы ни к чему не присоединяетесь. ${PEOPLE.admin} узнает только, что вы отказались.`,
-            `Jūs nekam nepievienojaties. ${PEOPLE.admin} uzzina tikai to, ka atteicāties.`,
-          ),
-        },
-      },
+      blocks: [facts, { kind: 'facts', rows: [[s.error.trace, { text: trace(w.pair), code: true }]] }],
+      acts: choice,
     }),
     expired: () => ({
       title: x('The invitation expired', 'Срок приглашения истёк', 'Uzaicinājuma termiņš beidzās'),
@@ -501,14 +675,14 @@ const invite: AppBuild = (state, locale) => {
       acts: { signin: t.toSignIn },
     }),
     declined: () => ({
-      title: x('You declined the invitation', 'Вы отклонили приглашение', 'Jūs noraidījāt uzaicinājumu'),
+      title: x('You refused the invitation', 'Вы отказались от приглашения', 'Jūs atteicāties no uzaicinājuma'),
       lead: x(
-        `Nothing was joined. ${PEOPLE.admin} was told only that you declined.`,
-        `Вы ни к чему не присоединились. ${PEOPLE.admin} узнал только, что вы отказались.`,
-        `Jūs nekam nepievienojāties. ${PEOPLE.admin} uzzināja tikai to, ka atteicāties.`,
+        `Nothing was joined. ${PEOPLE.admin} was told only that you refused. To join later, ask for a new invitation.`,
+        `Вы ни к чему не присоединились. ${PEOPLE.admin} узнал только, что вы отказались. Чтобы присоединиться позже, попросите новое приглашение.`,
+        `Jūs nekam nepievienojāties. ${PEOPLE.admin} uzzināja tikai to, ka atteicāties. Lai pievienotos vēlāk, palūdziet jaunu uzaicinājumu.`,
       ),
       blocks: [],
-      extra: [{ text: t.toSignIn, href: at(locale, 'D04-SIGNIN/default'), kind: 'quiet' }],
+      acts: { signin: { text: t.toSignIn, kind: 'quiet' } },
     }),
     accepted: () => ({
       title: x(`You joined ${ORG.name}`, `Вы в ${ORG.name}`, `Jūs pievienojāties ${ORG.name}`),
@@ -535,7 +709,7 @@ const invite: AppBuild = (state, locale) => {
         `Jūs esat pierakstījies kā ${PEOPLE.owner}, bet uzaicinājums izdots citai identitātei. Par to nekas netiek rādīts.`,
       ),
       blocks: [],
-      acts: { switch: x('Use another identity', 'Сменить идентичность', 'Izmantot citu identitāti') },
+      acts: { switch: x('Sign in with another account', 'Войти под другой учётной записью', 'Pierakstīties ar citu kontu') },
     }),
   };
   return states[state]?.();
@@ -562,7 +736,7 @@ const orgs: AppBuild = (state, locale, w) => {
           head: [x('Cabinet', 'Кабинет', 'Kabinets'), t.yourRole, x('Environments', 'Среды', 'Vides')],
           rows: [
             { cells: [{ text: x('Personal cabinet', 'Личный кабинет', 'Personīgais kabinets'), href: w.to('open') }, t.owner, x('Set per agent', 'У каждого агента своя', 'Katram aģentam sava')] },
-            { cells: [{ text: ORG.name, href: w.to('env') }, t.developer, x('Test, live', 'Тестовая, рабочая', 'Testa, darba')] },
+            { cells: [{ text: ORG.name, href: w.to('env') }, t.developer, { text: x('Test, live', 'Тестовая, рабочая', 'Testa, darba'), part: true }] },
           ],
         },
       ],
@@ -631,8 +805,7 @@ const orgs: AppBuild = (state, locale, w) => {
           ),
         },
       ],
-      acts: { create },
-      extra: [{ text: x('Continue without one', 'Продолжить без неё', 'Turpināt bez tās'), href: at(locale, 'D04-HOME/no-agents'), kind: 'quiet' }],
+      acts: { create, personal: { text: x('Open my personal cabinet', 'Открыть личный кабинет', 'Atvērt personīgo kabinetu'), kind: 'quiet' } },
     }),
   };
   return states[state]?.();
@@ -678,8 +851,30 @@ const orgCreate: AppBuild = (state, locale, w) => {
       hint: x('Set by PactLatch. The live environment is enabled later and separately.', 'Задано PactLatch. Рабочая среда включается позже и отдельно.', 'Iestatījis PactLatch. Darba vide tiek ieslēgta vēlāk un atsevišķi.'),
     },
   ];
+  const s = shared(locale);
+  const cancel = () => w.link('cancel', x('Back to the cabinets', 'К выбору кабинета', 'Atpakaļ pie kabinetiem'));
   const states: Record<string, () => AppSpec> = {
-    form: () => ({ title, frame: signed, lead, blocks: [{ kind: 'form', action: w.to('create'), submit, fields: fields(false) }] }),
+    form: () => ({ title, frame: signed, lead, blocks: [{ kind: 'form', action: w.to('create'), submit, cancel: cancel(), fields: fields(false) }], events: { 'not-sent': t.unsent } }),
+    'not-sent': () => ({
+      title,
+      frame: signed,
+      top: [
+        {
+          kind: 'notice',
+          alert: true,
+          title: x('The form was not sent', 'Форма не отправлена', 'Veidlapa nav nosūtīta'),
+          text: x(
+            `${t.notSent}. What you entered is still in the fields, and no organization was created. Send it again.`,
+            `${t.notSent}. Введённое осталось в полях, организация не создана. Отправьте ещё раз.`,
+            `${t.notSent}. Ievadītais joprojām ir laukos, un organizācija nav izveidota. Sūtiet vēlreiz.`,
+          ),
+        },
+      ],
+      blocks: [
+        { kind: 'form', action: w.to('create'), submit, cancel: cancel(), fields: fields(false) },
+        { kind: 'facts', rows: [[s.error.trace, { text: trace(w.pair), code: true }]] },
+      ],
+    }),
     invalid: () => ({
       title,
       frame: signed,
@@ -713,7 +908,7 @@ const orgCreate: AppBuild = (state, locale, w) => {
   return states[state]?.();
 };
 
-const onboard: AppBuild = (state, locale) => {
+const onboard: AppBuild = (state, locale, w) => {
   const x = say3(locale);
   const t = words(locale);
   const d = when(locale);
@@ -745,8 +940,8 @@ const onboard: AppBuild = (state, locale) => {
         'Шаг 1 из 5. Подключите один свой сервис в тестовой среде: с ним работает проба на шаге 3.',
         '1. solis no 5. Pievienojiet vienu savu pakalpojumu testa vidē: ar to strādā 3. soļa izmēģinājums.',
       ),
-      top: [steps(0)],
       blocks: [
+        steps(0),
         {
           kind: 'facts',
           rows: [
@@ -766,8 +961,8 @@ const onboard: AppBuild = (state, locale) => {
         'Шаг 2 из 5. Подключите агента, который будет действовать в тестовом сервисе.',
         '2. solis no 5. Pievienojiet aģentu, kas darbosies testa pakalpojumā.',
       ),
-      top: [steps(1)],
       blocks: [
+        steps(1),
         {
           kind: 'facts',
           rows: [
@@ -790,8 +985,8 @@ const onboard: AppBuild = (state, locale) => {
         'Шаг 3 из 5. Atlas выполняет одно пробное действие, а PactLatch сверяет результат с самим сервисом.',
         '3. solis no 5. Atlas veic vienu izmēģinājuma darbību, un PactLatch salīdzina rezultātu ar pašu pakalpojumu.',
       ),
-      top: [steps(2)],
       blocks: [
+        steps(2),
         {
           kind: 'facts',
           rows: [
@@ -819,11 +1014,10 @@ const onboard: AppBuild = (state, locale) => {
         'Izmēģinājums notiek testa vidē. Katra no trim tā daļām ziņo atsevišķi.',
       ),
       marks: parts({ text: x('Running', 'Идёт', 'Notiek'), tone: 'lit' }, { text: x('Not started', 'Не начата', 'Nav sākta'), tone: 'open' }),
-      top: [steps(2)],
-      blocks: [{ kind: 'busy', text: x('Reading the draft back from Quay Forum.', 'Читаем черновик из Quay Forum.', 'Nolasa melnrakstu no Quay Forum.'), rows: 1 }],
+      blocks: [steps(2), { kind: 'busy', text: x('Reading the draft back from Quay Forum.', 'Читаем черновик из Quay Forum.', 'Nolasa melnrakstu no Quay Forum.'), rows: 1 }],
       events: {
-        ok: x('Verified and acknowledged', 'Проверено и подтверждено', 'Pārbaudīts un apstiprināts'),
-        pending: x('Verified, but no acknowledgement yet', 'Проверено, подтверждения получения пока нет', 'Pārbaudīts, saņemšanas apstiprinājuma vēl nav'),
+        ok: x('Verified and acknowledged', 'Проверено, получение подтверждено получателем', 'Pārbaudīts, saņēmējs paziņoja par saņemšanu'),
+        pending: x('Verified, but no acknowledgment yet', 'Проверено, получатель о получении пока не сообщил', 'Pārbaudīts, saņēmējs par saņemšanu vēl nav paziņojis'),
         failed: x('The trial failed', 'Проба не прошла', 'Izmēģinājums neizdevās'),
       },
     }),
@@ -832,30 +1026,29 @@ const onboard: AppBuild = (state, locale) => {
       frame,
       lead: x(
         'The trial passed. The result was read back from the service, and your recipient acknowledged the delivery.',
-        'Проба пройдена. Результат прочитан из сервиса, а ваш получатель подтвердил получение.',
-        'Izmēģinājums izdevās. Rezultāts nolasīts no pakalpojuma, un jūsu saņēmējs apstiprināja saņemšanu.',
+        'Проба пройдена. Результат прочитан из сервиса, а ваш получатель сообщил о получении.',
+        'Izmēģinājums izdevās. Rezultāts nolasīts no pakalpojuma, un jūsu saņēmējs paziņoja par saņemšanu.',
       ),
-      marks: parts(matched, { text: x('Acknowledged', 'Подтверждена', 'Apstiprināta'), tone: 'held' }),
-      top: [steps(2)],
-      blocks: [{ kind: 'facts', rows: [[x('Receipt', 'Квитанция', 'Kvīts'), { text: 'rcp_2h7m4c', code: true }], [x('Acknowledged', 'Подтверждено', 'Apstiprināts'), d.now]] }],
-      acts: { next: { text: x('Go to step 4', 'К шагу 4', 'Uz 4. soli'), kind: 'primary' }, receipt: x('Open the receipt', 'Открыть квитанцию', 'Atvērt kvīti') },
+      marks: parts(matched, { text: x('Acknowledged', 'Получена', 'Saņemta'), tone: 'held' }),
+      blocks: [steps(2), { kind: 'facts', rows: [[x('Receipt', 'Квитанция', 'Kvīts'), { text: 'rcp_2h7m4c', code: true }], [x('Acknowledged', 'Получена', 'Saņemta'), d.now]] }],
+      acts: { next: { text: x('Go to step 4: export', 'К шагу 4: экспорт', 'Uz 4. soli: eksports'), kind: 'primary' }, receipt: x('Open the receipt', 'Открыть квитанцию', 'Atvērt kvīti') },
     }),
     'trial-ack-pending': () => ({
       title,
       frame,
       lead: x(
         'The result is verified. The delivery was sent, and your recipient has not acknowledged it yet.',
-        'Результат проверен. Сообщение отправлено, но ваш получатель ещё не подтвердил получение.',
-        'Rezultāts ir pārbaudīts. Ziņa ir nosūtīta, bet jūsu saņēmējs saņemšanu vēl nav apstiprinājis.',
+        'Результат проверен. Сообщение отправлено, но ваш получатель ещё не сообщил о получении.',
+        'Rezultāts ir pārbaudīts. Ziņa ir nosūtīta, bet jūsu saņēmējs par saņemšanu vēl nav paziņojis.',
       ),
-      marks: parts(matched, { text: x('Not acknowledged', 'Не подтверждена', 'Nav apstiprināta'), tone: 'open' }),
-      top: [steps(2)],
+      marks: parts(matched, { text: x('Not acknowledged', 'Не получена', 'Nav saņemta'), tone: 'open' }),
       blocks: [
+        steps(2),
         {
           kind: 'facts',
           rows: [
             [x('Sent', 'Отправлено', 'Nosūtīts'), d.now],
-            [x('Step 3', 'Шаг 3', '3. solis'), x('Stays open until the acknowledgement arrives', 'Открыт, пока не придёт подтверждение', 'Paliek atvērts, līdz pienāk apstiprinājums')],
+            [x('Step 3', 'Шаг 3', '3. solis'), x('Stays open until the acknowledgment arrives', 'Открыт, пока получатель не сообщит о получении', 'Paliek atvērts, līdz saņēmējs paziņo par saņemšanu')],
           ],
         },
       ],
@@ -865,7 +1058,6 @@ const onboard: AppBuild = (state, locale) => {
       title,
       frame,
       top: [
-        steps(2),
         {
           kind: 'notice',
           alert: true,
@@ -878,13 +1070,14 @@ const onboard: AppBuild = (state, locale) => {
         },
       ],
       blocks: [
+        steps(2),
         {
           kind: 'facts',
           rows: [
             [x('Failed part', 'Часть с ошибкой', 'Neizdevusies daļa'), x('Reading the result back', 'Повторное чтение результата', 'Rezultāta nolasīšana')],
             [x('Expected', 'Ожидалось', 'Gaidīts'), x('The draft that Atlas created', 'Черновик, созданный Atlas', 'Atlas izveidotais melnraksts')],
             [x('Observed', 'Получено', 'Novērots'), x('The service returned no such draft', 'Сервис не вернул такого черновика', 'Pakalpojums šādu melnrakstu neatgrieza')],
-            [s.error.trace, { text: TRACE, code: true }],
+            [s.error.trace, { text: trace(w.pair), code: true }],
           ],
         },
       ],
@@ -898,8 +1091,8 @@ const onboard: AppBuild = (state, locale) => {
         'Шаг 4 из 5. Сохраните конфигурацию в файл. Секретов в нём нет.',
         '4. solis no 5. Saglabājiet konfigurāciju failā. Noslēpumu tajā nav.',
       ),
-      top: [steps(3)],
       blocks: [
+        steps(3),
         {
           kind: 'facts',
           rows: [
@@ -919,8 +1112,8 @@ const onboard: AppBuild = (state, locale) => {
         'Шаг 5 из 5. Этот список не включает рабочую среду: её отдельным шагом включает владелец.',
         '5. solis no 5. Šis saraksts neieslēdz darba vidi: to atsevišķā solī ieslēdz īpašnieks.',
       ),
-      top: [steps(4)],
       blocks: [
+        steps(4),
         {
           kind: 'facts',
           rows: [
@@ -941,15 +1134,16 @@ const onboard: AppBuild = (state, locale) => {
         `Все пять шагов выполнены. ${ORG.name} работает в тестовой среде, а рабочая выключена, пока её не включит владелец.`,
         `Visi pieci soļi ir izpildīti. ${ORG.name} strādā testa vidē, un darba vide ir izslēgta, līdz to ieslēdz īpašnieks.`,
       ),
-      top: [steps(5)],
-      blocks: [],
-      acts: { home: x('Open the cabinet', 'Открыть кабинет', 'Atvērt kabinetu') },
+      blocks: [steps(5)],
+      acts: {
+        services: { text: x('Open the services', 'Открыть сервисы', 'Atvērt pakalpojumus'), kind: 'primary' },
+        home: { text: x('Open my personal cabinet', 'Открыть личный кабинет', 'Atvērt personīgo kabinetu'), kind: 'quiet' },
+      },
     }),
     reopen: () => ({
       title,
       frame,
       top: [
-        steps(2),
         {
           kind: 'notice',
           title: s.reopen.title,
@@ -960,7 +1154,7 @@ const onboard: AppBuild = (state, locale) => {
           ),
         },
       ],
-      blocks: [{ kind: 'facts', rows: [service, atlas, [x('Next', 'Дальше', 'Tālāk'), x('Step 3: run the trial', 'Шаг 3: запустить пробу', '3. solis: palaist izmēģinājumu')]] }],
+      blocks: [steps(2), { kind: 'facts', rows: [service, atlas, [x('Next', 'Дальше', 'Tālāk'), x('Step 3: run the trial', 'Шаг 3: запустить пробу', '3. solis: palaist izmēģinājumu')]] }],
       acts: { continue: s.acts.continue },
     }),
   };
@@ -987,7 +1181,7 @@ const shell: AppBuild = (state, locale, w) => {
     `Jūs strādājat ${ORG.name} testa vidē. No šejienes nekas nenonāk darba pakalpojumā.`,
   );
   const swap = { text: x('Switch environment', 'Сменить среду', 'Mainīt vidi'), kind: 'quiet' as const };
-  const org = { text: x('Change the organization', 'Сменить организацию', 'Mainīt organizāciju'), kind: 'quiet' as const };
+  const org = { text: x('Choose a cabinet', 'Выбрать кабинет', 'Izvēlēties kabinetu'), kind: 'quiet' as const };
   const continues: Cell = { text: x('Continues', 'Продолжается', 'Turpinās'), tone: 'lit' };
   const states: Record<string, () => AppSpec> = {
     test: () => ({ title: t.test, frame: frame(), lead, blocks: [page('test')], acts: { 'switch-env': swap, org } }),
@@ -1038,7 +1232,7 @@ const shell: AppBuild = (state, locale, w) => {
       },
     }),
     'org-menu': () => ({
-      title: x('Change the cabinet', 'Смена кабинета', 'Kabineta maiņa'),
+      title: x('Choose a cabinet', 'Выбор кабинета', 'Kabineta izvēle'),
       frame: frame({ open: 'org' }),
       lead: x(
         'Choose where to work: your personal cabinet or an organization you belong to.',
@@ -1057,7 +1251,7 @@ const shell: AppBuild = (state, locale, w) => {
           ],
         },
       ],
-      acts: { choose: x('Choose a cabinet', 'Выбрать кабинет', 'Izvēlēties kabinetu') },
+      acts: { choose: x('Open all cabinets', 'Открыть все кабинеты', 'Atvērt visus kabinetus') },
     }),
     'nav-mobile': () => ({
       title: x('Sections', 'Разделы', 'Sadaļas'),
@@ -1079,36 +1273,32 @@ const shell: AppBuild = (state, locale, w) => {
       ],
       acts: { open: x('Open a section', 'Открыть раздел', 'Atvērt sadaļu') },
     }),
+    // The message of the frame over a page a person works on: the grants of the personal cabinet. The page under it is not changed.
     'session-expiring': () => ({
-      title: x('Session about to end', 'Сеанс скоро завершится', 'Sesija drīz beigsies'),
-      frame: frame({
+      nav: 'access',
+      title: x('Access', 'Доступ', 'Piekļuve'),
+      frame: {
         banner: {
           kind: 'notice',
           alert: true,
-          text: x('Your session ends in 1 minute 50 seconds, at 14:12 EET.', 'Ваш сеанс завершится через 1 минуту 50 секунд, в 14:12 EET.', 'Jūsu sesija beigsies pēc 1 minūtes 50 sekundēm, 14:12 EET.'),
-        },
-      }),
-      blocks: [
-        {
-          kind: 'facts',
-          rows: [
-            [x('When it ends', 'Когда он завершится', 'Kad tā beigsies'), x('You sign in again and return to this page', 'Вы войдёте снова и вернётесь на эту страницу', 'Jūs pierakstīsieties vēlreiz un atgriezīsieties šajā lapā')],
-            [x('Open decisions', 'Открытые решения', 'Atvērtie lēmumi'), x('Stay unanswered. None is submitted for you.', 'Остаются без ответа. Ни одно не отправляется за вас.', 'Paliek bez atbildes. Neviens netiek nosūtīts jūsu vietā.')],
-          ],
-        },
-      ],
-      acts: {
-        extend: {
-          text: x('Extend the session', 'Продлить сеанс', 'Pagarināt sesiju'),
-          says: x('The session continues on this device. Nothing you entered is lost.', 'Сеанс на этом устройстве продолжается. Введённое не теряется.', 'Sesija šajā ierīcē turpinās. Ievadītais nepazūd.'),
-        },
-        'sign-out': {
-          text: x('Sign out', 'Выйти', 'Izrakstīties'),
-          says: x('This device is signed out now. Your agents keep their grants.', 'Это устройство выходит сейчас. Поручения ваших агентов действуют.', 'Šī ierīce tiek izrakstīta tagad. Jūsu aģentu pilnvarojumi paliek spēkā.'),
+          text: x(
+            'Your session ends in 1 minute 50 seconds, at 14:12 EET. You then sign in again and return to this page. No decision is submitted for you, and your agents keep their grants.',
+            'Ваш сеанс завершится через 1 минуту 50 секунд, в 14:12 EET. После этого вы войдёте снова и вернётесь на эту страницу. Ни одно решение не отправляется за вас, а поручения ваших агентов действуют.',
+            'Jūsu sesija beigsies pēc 1 minūtes 50 sekundēm, 14:12 EET. Pēc tam jūs pierakstīsieties vēlreiz un atgriezīsieties šajā lapā. Neviens lēmums netiek nosūtīts jūsu vietā, un jūsu aģentu pilnvarojumi paliek spēkā.',
+          ),
+          action: w.link('extend', x('Extend the session', 'Продлить сеанс', 'Pagarināt sesiju')),
         },
       },
+      lead: x(
+        'Atlas holds 3 grants: at Quay Forum, Hotel Linden and Paper Lantern.',
+        'У Atlas 3 поручения: в Quay Forum, Hotel Linden и Paper Lantern.',
+        'Atlas ir 3 pilnvarojumi: Quay Forum, Hotel Linden un Paper Lantern.',
+      ),
+      blocks: [records(locale).activeTable(x('3 grants in force', '3 действующих поручения', '3 spēkā esoši pilnvarojumi'))],
+      acts: { 'sign-out': { text: x('Sign out now', 'Выйти сейчас', 'Izrakstīties tagad'), kind: 'quiet' } },
     }),
     'writes-paused': () => ({
+      nav: 'controls',
       title: x('Writes are paused', 'Запись приостановлена', 'Rakstīšana ir apturēta'),
       frame: frame({
         banner: {
@@ -1139,6 +1329,7 @@ const shell: AppBuild = (state, locale, w) => {
       ],
     }),
     'support-present': () => ({
+      nav: 'supportAccess',
       title: x('Support access is active', 'Доступ поддержки активен', 'Atbalsta piekļuve ir aktīva'),
       frame: frame({
         banner: {
@@ -1178,10 +1369,8 @@ const home: AppBuild = (state, locale, w) => {
       acts: { decide: x('Review the request', 'Рассмотреть запрос', 'Izskatīt pieprasījumu') },
       blocks: [
         r.waiting,
-        { kind: 'head', text: x('Recent operations', 'Последние операции', 'Pēdējās operācijas') },
-        r.opsTable(recent, 2, w.to('operation')),
+        r.opsTable(recent, 2, w.to('operation'), 'whole'),
         { kind: 'acts', links: [w.link('history', x('Open the history', 'Открыть историю', 'Atvērt vēsturi'), 'quiet')] },
-        { kind: 'head', text: x('Grants in force', 'Действующие поручения', 'Spēkā esošie pilnvarojumi') },
         r.activeTable(x('3 grants in force', '3 действующих поручения', '3 spēkā esoši pilnvarojumi')),
         { kind: 'acts', links: [w.link('grants', x('Open the grants', 'Открыть поручения', 'Atvērt pilnvarojumus'), 'quiet')] },
       ],
@@ -1200,7 +1389,7 @@ const home: AppBuild = (state, locale, w) => {
             [r.cols.recipient, [airline.name, { text: airline.domain, code: true }]],
             [t.agent, agent.name],
             [r.cols.amount, x(`${r.eur(AGREED.total)}, all fees included`, `${r.eur(AGREED.total)}, все сборы включены`, `${r.eur(AGREED.total)}, visas maksas iekļautas`)],
-            [x('Limit of the grant', 'Лимит поручения', 'Pilnvarojuma limits'), r.eur(airline.limit)],
+            [x('Kind of permission', 'Вид разрешения', 'Atļaujas veids'), x('One-time. No grant is created.', 'Разовое. Поручение не создаётся.', 'Vienreizēja. Pilnvarojums netiek izveidots.')],
             [r.cols.deadline, x(`${r.deadline}, in 30 minutes`, `${r.deadline}, через 30 минут`, `${r.deadline}, pēc 30 minūtēm`)],
             [
               x('Without your answer', 'Без вашего ответа', 'Bez jūsu atbildes'),
@@ -1222,9 +1411,13 @@ const home: AppBuild = (state, locale, w) => {
             'Кабинет начинается со списка ваших агентов, и он пуст. Зарегистрировать агента можно без организации.',
             'Kabinets sākas ar jūsu aģentu sarakstu, un tas ir tukšs. Aģentu var reģistrēt bez organizācijas.',
           ),
+          links: [
+            w.link('create', x('Create an agent', 'Создать агента', 'Izveidot aģentu')),
+            w.link('connect-existing', x('Connect an existing one', 'Подключить существующего', 'Pievienot esošu'), 'quiet'),
+          ],
         },
       ],
-      acts: { open: x('Open the agent list', 'Открыть список агентов', 'Atvērt aģentu sarakstu') },
+      acts: { open: { text: x('Open the agent list', 'Открыть список агентов', 'Atvērt aģentu sarakstu'), kind: 'plain' } },
     }),
     empty: () => ({
       title: t.home,
@@ -1258,7 +1451,7 @@ const home: AppBuild = (state, locale, w) => {
           ],
         },
       ],
-      acts: { agents: x('Open the grants', 'Открыть поручения', 'Atvērt pilnvarojumus') },
+      acts: { agents: x('Open your agents', 'Открыть ваших агентов', 'Atvērt jūsu aģentus') },
     }),
     reopen: () => ({
       title: t.home,
@@ -1273,7 +1466,7 @@ const home: AppBuild = (state, locale, w) => {
           ),
         },
       ],
-      blocks: [r.waiting, { kind: 'head', text: x('Recent operations', 'Последние операции', 'Pēdējās operācijas') }, r.opsTable(recent, 2)],
+      blocks: [r.waiting, r.opsTable(recent, 2)],
       acts: { decide: x('Review the request', 'Рассмотреть запрос', 'Izskatīt pieprasījumu') },
     }),
   };
@@ -1287,11 +1480,15 @@ const grants: AppBuild = (state, locale, w) => {
   const title = x('Access', 'Доступ', 'Piekļuve');
   // Under a filter the caption only names the list: the filter says how many rows are shown.
   const all = x('Grants', 'Поручения', 'Pilnvarojumi');
-  const kept = x(
-    'The filters stay when you open this page again or share it.',
-    'Фильтры сохраняются, когда вы открываете страницу снова или делитесь ею.',
-    'Filtri saglabājas, kad atverat lapu vēlreiz vai dalāties ar to.',
+  const s = shared(locale);
+  const lead = x(
+    'Atlas holds 3 grants: at Quay Forum, Hotel Linden and Paper Lantern.',
+    'У Atlas 3 поручения: в Quay Forum, Hotel Linden и Paper Lantern.',
+    'Atlas ir 3 pilnvarojumi: Quay Forum, Hotel Linden un Paper Lantern.',
   );
+  const inForce = x('3 grants in force', '3 действующих поручения', '3 spēkā esoši pilnvarojumi');
+  const revokeAll = { text: x('Revoke all access', 'Отозвать весь доступ', 'Atsaukt visu piekļuvi'), kind: 'ink' as const };
+  const ended = { text: x('Ended grants', 'Завершённые поручения', 'Beigušies pilnvarojumi'), kind: 'quiet' as const };
   const filter = (chosen: Record<string, string>, clear: string): Block =>
     sift(
       locale,
@@ -1302,7 +1499,6 @@ const grants: AppBuild = (state, locale, w) => {
           'action',
           x('Action', 'Действие', 'Darbība'),
           [
-            ['book', x('Book a flight', 'Бронировать рейс', 'Rezervēt lidojumu')],
             ['reserve', x('Reserve a room', 'Бронировать номер', 'Rezervēt istabu')],
             ['draft', x('Draft a reply', 'Готовить черновик', 'Gatavot melnrakstu')],
             ['read', x('Read', 'Читать', 'Lasīt')],
@@ -1319,25 +1515,48 @@ const grants: AppBuild = (state, locale, w) => {
       },
     );
   const states: Record<string, () => AppSpec> = {
-    active: () => ({
+    active: () => ({ title, lead, blocks: [{ kind: 'acts', links: [w.link('filter', t.filter, 'quiet')] }, r.activeTable(inForce, w.to('open'), true)], acts: { 'revoke-all': revokeAll, ended } }),
+    // Without a connection the list stays readable. A revocation cannot be sent, and the page says so on the button.
+    offline: () => ({
       title,
-      lead: x(
-        'One row is one grant: what an agent may do for you at one service, up to what amount and until when.',
-        'Одна строка — одно поручение: что агент может делать за вас в одном сервисе, до какой суммы и до какого срока.',
-        'Viena rinda ir viens pilnvarojums: ko aģents drīkst darīt jūsu vietā vienā pakalpojumā, līdz kādai summai un līdz kuram laikam.',
-      ),
-      blocks: [{ kind: 'acts', links: [w.link('filter', t.filter, 'quiet')] }, r.activeTable(x('3 grants in force', '3 действующих поручения', '3 spēkā esoši pilnvarojumi'), w.to('open'))],
-      acts: { 'revoke-all': { text: x('Revoke all access', 'Отозвать весь доступ', 'Atsaukt visu piekļuvi'), kind: 'ink' } },
-      extra: [{ text: x('Ended grants', 'Завершённые поручения', 'Beigušies pilnvarojumi'), href: w.state('finished') }],
+      lead,
+      top: [
+        {
+          kind: 'notice',
+          title: s.offline.title,
+          text: x(
+            'This list was loaded at 14:10 EET, before the connection was lost. A budget or a term may have changed since. Nothing is sent until the connection returns.',
+            'Этот список загружен в 14:10 EET, до потери соединения. Бюджет или срок могли измениться. Ничего не отправляется, пока соединение не вернётся.',
+            'Šis saraksts ielādēts 14:10 EET, pirms savienojuma zuduma. Budžets vai termiņš kopš tā laika var būt mainījies. Nekas netiek sūtīts, līdz savienojums atgriežas.',
+          ),
+          action: w.link('retry', s.acts.retry, 'quiet'),
+        },
+      ],
+      blocks: [r.activeTable(inForce)],
+      acts: {
+        'revoke-all': {
+          ...revokeAll,
+          off: x(
+            'No connection: a revocation cannot be sent, and nothing is revoked. Try again when the connection returns.',
+            'Нет соединения: отзыв нельзя отправить, и ничего не отозвано. Повторите, когда соединение вернётся.',
+            'Nav savienojuma: atsaukumu nevar nosūtīt, un nekas nav atsaukts. Mēģiniet vēlreiz, kad savienojums atgriežas.',
+          ),
+        },
+        ended: { ...ended, off: s.offline.off },
+      },
     }),
     finished: () => ({
       title: x('Ended grants', 'Завершённые поручения', 'Beigušies pilnvarojumi'),
-      lead: x('These give no access any more. They stay here as a record.', 'Они больше не дают доступа. Здесь они остаются как запись.', 'Tie vairs nedod piekļuvi. Šeit tie paliek kā ieraksts.'),
+      lead: x(
+        '3 grants ended: one revoked, one expired, one used up. None gives access any more.',
+        '3 поручения завершены: одно отозвано, одно истекло, одно исчерпано. Доступа больше не даёт ни одно.',
+        '3 pilnvarojumi ir beigušies: viens atsaukts, viens beidzies, viens izlietots. Neviens vairs nedod piekļuvi.',
+      ),
       blocks: [r.endedTable(x('3 ended grants', '3 завершённых поручения', '3 beigušies pilnvarojumi'), w.to('open'))],
-      extra: [{ text: x('Grants in force', 'Действующие поручения', 'Aktīvie pilnvarojumi'), href: w.state('active') }],
+      acts: { active: { text: x('Grants in force', 'Действующие поручения', 'Spēkā esošie pilnvarojumi'), kind: 'quiet' } },
     }),
-    filtered: () => ({ title, lead: kept, blocks: [filter({ action: 'reserve' }, w.to('clear')), r.allTable(all)] }),
-    'filtered-empty': () => ({ title, lead: kept, blocks: [filter({ agent: 'courier' }, w.to('clear')), r.allTable(all)] }),
+    filtered: () => ({ title, blocks: [filter({ action: 'reserve' }, w.to('clear')), r.allTable(all)] }),
+    'filtered-empty': () => ({ title, blocks: [filter({ agent: 'courier' }, w.to('clear')), r.allTable(all)] }),
     empty: () => ({
       title,
       blocks: [
@@ -1349,6 +1568,7 @@ const grants: AppBuild = (state, locale, w) => {
             'Агент получает поручение, когда просит действовать за вас в сервисе, а вы соглашаетесь. До этого ни один агент ничего не может делать от вашего имени.',
             'Aģents saņem pilnvarojumu, kad lūdz rīkoties jūsu vietā pakalpojumā un jūs piekrītat. Līdz tam neviens aģents neko nevar darīt jūsu vārdā.',
           ),
+          links: [w.link('agents', x('Open your agents', 'Открыть ваших агентов', 'Atvērt jūsu aģentus'))],
         },
       ],
     }),
@@ -1363,32 +1583,34 @@ const devices: AppBuild = (state, locale, w) => {
   const title = x('Devices', 'Устройства', 'Ierīces');
   const lead = x('You are signed in on 2 devices. This one is the laptop.', 'Вы вошли на 2 устройствах. Это устройство — ноутбук.', 'Jūs esat pierakstījies 2 ierīcēs. Šī ierīce ir klēpjdators.');
   const end = x('End the session', 'Завершить сеанс', 'Beigt sesiju');
-  // href: where ending the other session leads. Without it the row only says the session is open.
-  const body = (href?: string): Block[] => [
+  // phone: what the row of the other session says: a way to end it, or that it is ended. The result of ending stays in its row.
+  const body = (caption: string, phone: Cell): Block[] => [
     {
       kind: 'table',
-      caption: x('2 sessions', '2 сеанса', '2 sesijas'),
+      caption,
       head: [t.device, t.signedIn, x('Last active', 'Последняя активность', 'Pēdējā aktivitāte'), t.session],
       rows: [
-        { cells: [t.laptop, d.earlier, d.now, { text: t.thisSession, tone: 'lit' }] },
-        { cells: [t.phone, d.yesterday, x('28 Dec 2026, 21:15 EET', '28 декабря 2026, 21:15 EET', '2026. gada 28. decembrī, 21:15 EET'), href ? { text: end, href } : { text: t.open, tone: 'lit' }] },
+        { cells: [t.laptop, d.earlier, { text: d.now, part: true }, { text: t.thisSession, tone: 'lit' }] },
+        { cells: [t.phone, d.yesterday, { text: x('28 Dec 2026, 21:15 EET', '28 декабря 2026, 21:15 EET', '2026. gada 28. decembrī, 21:15 EET'), part: true }, phone] },
       ],
     },
     {
       kind: 'text',
       text: x(
-        'These are your own sign-ins. An agent is not a device: its instances are listed under Agents.',
-        'Это ваши собственные входы. Агент — не устройство: его экземпляры перечислены в разделе «Агенты».',
-        'Šīs ir jūsu pašu pierakstīšanās. Aģents nav ierīce: tā eksemplāri ir uzskaitīti sadaļā Aģenti.',
+        'These are your own sign-ins. An agent is not a device: its installations are listed under Agents.',
+        'Это ваши собственные входы. Агент — не устройство: его установки перечислены в разделе «Агенты».',
+        'Šīs ir jūsu pašu pierakstīšanās. Aģents nav ierīce: tā instalācijas ir uzskaitītas sadaļā Aģenti.',
       ),
     },
   ];
+  const two = x('2 sessions', '2 сеанса', '2 sesijas');
   const states: Record<string, () => AppSpec> = {
-    list: () => ({ title, lead, blocks: body(w.to('end')) }),
+    list: () => ({ title, lead, blocks: body(two, { text: end, href: w.to('end') }) }),
     'end-confirm': () => ({
       title,
       lead,
-      blocks: body(),
+      // Behind the question the row reads as it did in the list.
+      blocks: body(two, { text: end, href: w.state('end-confirm') }),
       dialog: {
         title: x('End the session on the phone?', 'Завершить сеанс на телефоне?', 'Beigt sesiju tālrunī?'),
         ends: [
@@ -1397,18 +1619,24 @@ const devices: AppBuild = (state, locale, w) => {
           [t.kept, t.unchanged],
         ],
       },
-      acts: { confirm: { text: end, kind: 'ink' } },
-      extra: [{ text: x('Keep the session', 'Оставить сеанс', 'Paturēt sesiju'), href: w.state('list'), kind: 'quiet', focus: true }],
+      acts: { confirm: { text: end, kind: 'ink' }, cancel: { text: x('Keep the session', 'Оставить сеанс', 'Paturēt sesiju'), kind: 'quiet', focus: true } },
     }),
     ended: () => ({
-      title: x('The session is ended', 'Сеанс завершён', 'Sesija ir beigta'),
-      lead: x(
-        'The phone is signed out. To come back it signs in through the identity provider again.',
-        'Телефон вышел из системы. Чтобы вернуться, на нём нужно снова войти через поставщика идентификации.',
-        'Tālrunis ir izrakstīts. Lai atgrieztos, tajā vēlreiz jāpierakstās caur identitātes nodrošinātāju.',
-      ),
-      blocks: [{ kind: 'facts', rows: [[t.device, t.phone], [x('Ended', 'Завершён', 'Beigta'), d.now], [t.kept, t.unchanged]] }],
-      acts: { back: x('Back to devices', 'К устройствам', 'Atpakaļ pie ierīcēm') },
+      title,
+      lead: x('You are signed in on 1 device: this laptop.', 'Вы вошли на 1 устройстве: на этом ноутбуке.', 'Jūs esat pierakstījies 1 ierīcē: šajā klēpjdatorā.'),
+      top: [
+        {
+          kind: 'notice',
+          title: x('The session on the phone is ended', 'Сеанс на телефоне завершён', 'Sesija tālrunī ir beigta'),
+          text: x(
+            'The phone is signed out. To come back it signs in through the identity provider again. Your agents and grants are not changed.',
+            'Телефон вышел из системы. Чтобы вернуться, на нём нужно снова войти через поставщика идентификации. Ваши агенты и поручения не изменились.',
+            'Tālrunis ir izrakstīts. Lai atgrieztos, tajā vēlreiz jāpierakstās caur identitātes nodrošinātāju. Jūsu aģenti un pilnvarojumi nav mainīti.',
+          ),
+          action: w.link('back', x('Hide this message', 'Скрыть сообщение', 'Paslēpt ziņojumu'), 'quiet'),
+        },
+      ],
+      blocks: body(x('1 session open, 1 ended', '1 сеанс открыт, 1 завершён', '1 sesija atvērta, 1 beigta'), { text: x('Ended 14:10 EET', 'Завершён в 14:10 EET', 'Beigta 14:10 EET'), tone: 'over' }),
     }),
   };
   return states[state]?.();
@@ -1446,19 +1674,14 @@ const history: AppBuild = (state, locale, w) => {
     list: () => ({
       title,
       lead: x(
-        'Whether an operation was done, whether its facts were checked and whether the result was delivered are three separate columns.',
-        'Выполнена ли операция, проверены ли её факты и доставлен ли результат — три отдельных столбца.',
-        'Vai operācija ir izpildīta, vai tās fakti ir pārbaudīti un vai rezultāts ir piegādāts, ir trīs atsevišķas kolonnas.',
+        '3 operations of Atlas. Each is done, and its facts match what the service holds.',
+        '3 операции Atlas. Каждая выполнена, и её факты совпадают с данными сервиса.',
+        '3 Atlas operācijas. Katra ir izpildīta, un tās fakti sakrīt ar pakalpojuma datiem.',
       ),
-      blocks: [{ kind: 'acts', links: [w.link('filter', t.filter, 'quiet')] }, r.opsTable(all, 3, w.to('open'))],
+      blocks: [{ kind: 'acts', links: [w.link('filter', t.filter, 'quiet')] }, r.opsTable(all, 3, w.to('open'), 'delivery')],
     }),
     filtered: () => ({
       title,
-      lead: x(
-        'The filters stay when you open this page again or share it. Coming back from an operation, you return to the row you opened.',
-        'Фильтры сохраняются, когда вы открываете страницу снова или делитесь ею. Вернувшись из операции, вы попадаете на открытую строку.',
-        'Filtri saglabājas, kad atverat lapu vēlreiz vai dalāties ar to. Atgriežoties no operācijas, jūs nonākat pie atvērtās rindas.',
-      ),
       blocks: [filter({ delivery: 'acknowledged' }, w.to('clear')), r.opsTable(named, 3, w.to('open'))],
     }),
     'filtered-empty': () => ({ title, blocks: [filter({ state: 'failed' }, w.to('clear')), r.opsTable(named, 3)] }),
@@ -1473,6 +1696,7 @@ const history: AppBuild = (state, locale, w) => {
             'Операция появляется здесь после того, как агент действует по вашему поручению. Того, чего не было, в списке нет.',
             'Operācija parādās šeit pēc tam, kad aģents rīkojas saskaņā ar jūsu pilnvarojumu. Sarakstā nav nekā, kas nav noticis.',
           ),
+          links: [w.link('grants', x('Open the grants', 'Открыть поручения', 'Atvērt pilnvarojumus'))],
         },
       ],
     }),
@@ -1528,7 +1752,30 @@ const settings: AppBuild = (state, locale, w) => {
         notifications: x('Notification settings', 'Настройки уведомлений', 'Paziņojumu iestatījumi'),
         devices: x('Devices and sessions', 'Устройства и сеансы', 'Ierīces un sesijas'),
       },
+      events: { 'not-sent': x('The request does not reach the server', 'Запрос не доходит до сервера', 'Pieprasījums nesasniedz serveri') },
     }),
+    // The same form with what the person chose, under the reason it was not saved.
+    'not-sent': () => {
+      const base = states.default!();
+      return {
+        ...base,
+        lead: undefined,
+        events: undefined,
+        top: [
+          {
+            kind: 'notice',
+            alert: true,
+            title: x('The settings were not saved', 'Настройки не сохранены', 'Iestatījumi nav saglabāti'),
+            text: x(
+              'No answer in 10 seconds. What you chose is still in the form, and the earlier settings apply. Save again.',
+              'Нет ответа за 10 секунд. Выбранное осталось в форме, действуют прежние настройки. Сохраните ещё раз.',
+              'Nav atbildes 10 sekunžu laikā. Izvēlētais joprojām ir veidlapā, un spēkā ir iepriekšējie iestatījumi. Saglabājiet vēlreiz.',
+            ),
+          },
+        ],
+        blocks: [...base.blocks, { kind: 'facts', rows: [[shared(locale).error.trace, { text: trace(w.pair), code: true }]] }],
+      };
+    },
     saved: () => ({
       title: x('Settings saved', 'Настройки сохранены', 'Iestatījumi saglabāti'),
       lead: x(
@@ -1537,23 +1784,267 @@ const settings: AppBuild = (state, locale, w) => {
         'Saglabāts 14:10 EET. Tie darbojas katrā ierīcē, kurā esat pierakstījies.',
       ),
       blocks: [{ kind: 'facts', rows: [[names.language, LANGUAGES[locale]], [names.zone, riga], [names.dates, day], [names.amounts, money(123450, locale)]] }],
-      acts: { back: x('Back to settings', 'К настройкам', 'Uz iestatījumiem') },
+      acts: { back: { text: x('Back to settings', 'К настройкам', 'Uz iestatījumiem'), kind: 'quiet' } },
     }),
   };
   return states[state]?.();
 };
 
 export const d04: Record<string, Entry> = {
-  'D04-SIGNIN': { build: signin, frame: 'gate', base: 'default', noun: ['the sign-in page', 'страница входа', 'pierakstīšanās lapa'], part: ['The time of your last sign-in', 'время вашего последнего входа', 'jūsu pēdējās pierakstīšanās laiks'] },
-  'D04-RECOVERY': { build: recovery, frame: 'gate', base: 'request', noun: ['the recovery form', 'форма восстановления', 'atjaunošanas veidlapa'], part: ['The list of sessions', 'список сеансов', 'sesiju saraksts'] },
-  'D04-INVITE': { build: invite, frame: 'gate', base: 'valid', noun: ['the invitation', 'приглашение', 'uzaicinājums'], part: ['The description of the role', 'описание роли', 'lomas apraksts'] },
-  'D04-ORG-SELECT': { build: orgs, frame: 'gate', base: 'list', noun: ['your cabinets', 'ваши кабинеты', 'jūsu kabineti'], part: ['The last opening of each cabinet', 'последнее открытие каждого кабинета', 'katra kabineta pēdējā atvēršana'] },
-  'D04-ORG-CREATE': { build: orgCreate, frame: 'gate', base: 'form', noun: ['the form', 'форма', 'veidlapa'], part: ['The check of the name', 'проверка названия', 'nosaukuma pārbaude'] },
-  'D04-ONBOARD': { build: onboard, frame: 'console', nav: 'home', base: 'service', noun: ['the first run', 'первый запуск', 'pirmā palaišana'], part: ['The list of connected services', 'список подключённых сервисов', 'pievienoto pakalpojumu saraksts'] },
-  'D04-SHELL': { build: shell, frame: 'console', nav: 'home', base: 'test', noun: ['the cabinet', 'кабинет', 'kabinets'], part: ['The number of unread notifications', 'число непрочитанных уведомлений', 'nelasīto paziņojumu skaits'] },
-  'D04-HOME': { build: home, frame: 'console', nav: 'home', base: 'default', noun: ['your cabinet', 'ваш кабинет', 'jūsu kabinets'], part: ['The number of signed-in devices', 'число устройств, на которых вы вошли', 'ierīču skaits, kurās esat pierakstījies'] },
-  'D04-AGENTS': { build: grants, frame: 'console', nav: 'access', base: 'active', noun: ['your grants', 'ваши поручения', 'jūsu pilnvarojumi'], part: ['The last use of each grant', 'последнее использование каждого поручения', 'katra pilnvarojuma pēdējā izmantošana'] },
-  'D04-DEVICES': { build: devices, frame: 'console', nav: 'devices', base: 'list', noun: ['your devices', 'ваши устройства', 'jūsu ierīces'], part: ['The browser of each device', 'браузер каждого устройства', 'katras ierīces pārlūks'] },
-  'D04-HISTORY': { build: history, frame: 'console', nav: 'history', base: 'list', noun: ['your operations', 'ваши операции', 'jūsu operācijas'], part: ['The receipts of the operations', 'квитанции операций', 'operāciju kvītis'] },
-  'D04-SETTINGS': { build: settings, frame: 'console', nav: 'settings', base: 'default', noun: ['your settings', 'ваши настройки', 'jūsu iestatījumi'], part: ['The time of the last change', 'время последнего изменения', 'pēdējās izmaiņas laiks'] },
+  'D04-SIGNIN': {
+    build: signin,
+    frame: 'gate',
+    base: 'default',
+    noun: ['the sign-in page', 'страница входа', 'pierakstīšanās lapa'],
+    part: ['The time of your last sign-in', 'время вашего последнего входа', 'jūsu pēdējās pierakstīšanās laiks'],
+    says: {
+      offline: [
+        'The provider cannot be reached without a connection. You are not signed in, and nothing is sent until the connection returns.',
+        'Без соединения до поставщика не дойти. Вы не вошли, и ничего не отправляется, пока соединение не вернётся.',
+        'Bez savienojuma nodrošinātājs nav sasniedzams. Jūs neesat pierakstījies, un nekas netiek sūtīts, līdz savienojums atgriežas.',
+      ],
+      reopen: [
+        'This is the sign-in page as it was. Nobody is signed in on this device, and nothing was sent.',
+        'Это страница входа в прежнем виде. На этом устройстве никто не вошёл, и ничего не отправлено.',
+        'Šī ir pierakstīšanās lapa, kāda tā bija. Šajā ierīcē neviens nav pierakstījies, un nekas nav nosūtīts.',
+      ],
+    },
+  },
+  'D04-RECOVERY': {
+    build: recovery,
+    frame: 'gate',
+    base: 'request',
+    noun: ['the recovery form', 'форма восстановления', 'atjaunošanas veidlapa'],
+    part: ['The list of sessions', 'список сеансов', 'sesiju saraksts'],
+    says: {
+      offline: [
+        'What you typed stays in the field. No mail is sent until the connection returns.',
+        'Введённое остаётся в поле. Письмо не отправляется, пока соединение не вернётся.',
+        'Ievadītais paliek laukā. Vēstule netiek sūtīta, līdz savienojums atgriežas.',
+      ],
+      reopen: [
+        'The form is as you left it. No request was sent, and no mail is on its way.',
+        'Форма в том виде, в каком вы её оставили. Запрос не отправлен, и письма в пути нет.',
+        'Veidlapa ir tāda, kādu to atstājāt. Pieprasījums nav nosūtīts, un vēstule nav ceļā.',
+      ],
+    },
+  },
+  'D04-INVITE': {
+    build: invite,
+    frame: 'gate',
+    base: 'valid',
+    noun: ['the invitation', 'приглашение', 'uzaicinājums'],
+    part: ['The description of the role', 'описание роли', 'lomas apraksts'],
+    says: {
+      stale: [
+        'The limit is 15 minutes: the invitation may have been withdrawn or may have expired. Refresh before you answer.',
+        'Предел — 15 минут: приглашение могли отозвать, или оно могло истечь. Обновите страницу, прежде чем отвечать.',
+        'Robeža ir 15 minūtes: uzaicinājums var būt atsaukts vai beidzies. Atsvaidziniet, pirms atbildat.',
+      ],
+      offline: [
+        'An answer cannot be sent without a connection. The invitation keeps its own deadline meanwhile.',
+        'Без соединения ответ отправить нельзя. Срок приглашения тем временем идёт.',
+        'Bez savienojuma atbildi nevar nosūtīt. Uzaicinājuma termiņš pa to laiku turpinās.',
+      ],
+      reopen: [
+        'The invitation is as it was: not accepted and not refused.',
+        'Приглашение в прежнем состоянии: оно не принято, и от него не отказались.',
+        'Uzaicinājums ir tāds pats: nav pieņemts, un no tā neviens nav atteicies.',
+      ],
+    },
+  },
+  'D04-ORG-SELECT': {
+    build: orgs,
+    frame: 'gate',
+    base: 'list',
+    noun: ['your cabinets', 'ваши кабинеты', 'jūsu kabineti'],
+    part: ['The environments of Fernhill Labs', 'среды Fernhill Labs', 'Fernhill Labs vides'],
+    says: {
+      reopen: [
+        'Your cabinets are the same as before. None was opened for you.',
+        'Ваши кабинеты те же, что и раньше. Ни один не открыт за вас.',
+        'Jūsu kabineti ir tie paši, kas iepriekš. Neviens nav atvērts jūsu vietā.',
+      ],
+    },
+  },
+  'D04-ORG-CREATE': {
+    build: orgCreate,
+    frame: 'gate',
+    base: 'form',
+    noun: ['the form', 'форма', 'veidlapa'],
+    part: ['The check of the name', 'проверка названия', 'nosaukuma pārbaude'],
+    says: {
+      stale: [
+        'The limit is 15 minutes: the list of storage regions may have changed. What you entered is kept; refresh before you create.',
+        'Предел — 15 минут: список регионов хранения мог измениться. Введённое сохранено; обновите страницу, прежде чем создавать.',
+        'Robeža ir 15 minūtes: glabāšanas reģionu saraksts var būt mainījies. Ievadītais ir saglabāts; atsvaidziniet, pirms veidojat.',
+      ],
+      offline: [
+        'What you entered stays in the fields. Nothing is created until the connection returns.',
+        'Введённое остаётся в полях. Ничего не создаётся, пока соединение не вернётся.',
+        'Ievadītais paliek laukos. Nekas netiek izveidots, līdz savienojums atgriežas.',
+      ],
+      reopen: [
+        'The form is as you left it. No organization was created.',
+        'Форма в том виде, в каком вы её оставили. Организация не создана.',
+        'Veidlapa ir tāda, kādu to atstājāt. Organizācija nav izveidota.',
+      ],
+    },
+  },
+  // The first run and the frame belong to the organization, so both stand in its console, like the pages they lead to.
+  'D04-ONBOARD': {
+    build: onboard,
+    frame: 'console',
+    nav: 'services',
+    base: 'service',
+    noun: ['the first run', 'первый запуск', 'pirmā palaišana'],
+    part: ['The list of connected services', 'список подключённых сервисов', 'pievienoto pakalpojumu saraksts'],
+    says: {
+      stale: [
+        'The limit is 15 minutes: a step may have been completed on another device. Refresh before you go on.',
+        'Предел — 15 минут: шаг могли выполнить на другом устройстве. Обновите страницу, прежде чем продолжать.',
+        'Robeža ir 15 minūtes: solis var būt izpildīts citā ierīcē. Atsvaidziniet, pirms turpināt.',
+      ],
+      offline: [
+        'The completed steps are saved. A step cannot be started until the connection returns.',
+        'Выполненные шаги сохранены. Начать шаг нельзя, пока соединение не вернётся.',
+        'Izpildītie soļi ir saglabāti. Soli nevar sākt, līdz savienojums atgriežas.',
+      ],
+    },
+  },
+  'D04-SHELL': {
+    build: shell,
+    frame: 'console',
+    nav: 'services',
+    base: 'test',
+    noun: ['the cabinet', 'кабинет', 'kabinets'],
+    part: ['The number of unread notifications', 'число непрочитанных уведомлений', 'nelasīto paziņojumu skaits'],
+    says: {
+      stale: [
+        'The limit is 15 minutes: the environment or your role may have changed. Refresh before you switch.',
+        'Предел — 15 минут: среда или ваша роль могли измениться. Обновите страницу, прежде чем переключаться.',
+        'Robeža ir 15 minūtes: vide vai jūsu loma var būt mainījusies. Atsvaidziniet, pirms pārslēdzat.',
+      ],
+      offline: [
+        'The frame names the organization and the environment loaded before the connection was lost. Nothing is switched until the connection returns.',
+        'Рамка называет организацию и среду, загруженные до потери соединения. Ничего не переключается, пока соединение не вернётся.',
+        'Ietvars nosauc organizāciju un vidi, kas ielādētas pirms savienojuma zuduma. Nekas netiek pārslēgts, līdz savienojums atgriežas.',
+      ],
+      reopen: [
+        'You are in the same organization and the same environment as before: the test environment of Fernhill Labs.',
+        'Вы в той же организации и в той же среде, что и раньше: в тестовой среде Fernhill Labs.',
+        'Jūs esat tajā pašā organizācijā un tajā pašā vidē kā iepriekš: Fernhill Labs testa vidē.',
+      ],
+    },
+  },
+  'D04-HOME': {
+    build: home,
+    frame: 'console',
+    nav: 'home',
+    base: 'default',
+    noun: ['your cabinet', 'ваш кабинет', 'jūsu kabinets'],
+    part: ['The recent operations', 'последние операции', 'pēdējās operācijas'],
+    says: {
+      stale: [
+        'The limit is 15 minutes: the request that waits may have expired or been answered. Refresh before you decide.',
+        'Предел — 15 минут: ожидающий запрос мог истечь, или на него могли ответить. Обновите страницу, прежде чем решать.',
+        'Robeža ir 15 minūtes: gaidošais pieprasījums var būt beidzies vai atbildēts. Atsvaidziniet, pirms lemjat.',
+      ],
+      offline: [
+        'This is the cabinet as loaded before the connection was lost. A decision cannot be sent until the connection returns, and the deadline of the request keeps running.',
+        'Это кабинет в том виде, в каком он загружен до потери соединения. Решение нельзя отправить, пока соединение не вернётся, а срок запроса идёт.',
+        'Šis ir kabinets, kāds tas ielādēts pirms savienojuma zuduma. Lēmumu nevar nosūtīt, līdz savienojums atgriežas, un pieprasījuma termiņš turpinās.',
+      ],
+    },
+  },
+  'D04-AGENTS': {
+    build: grants,
+    frame: 'console',
+    nav: 'access',
+    base: 'active',
+    noun: ['your grants', 'ваши поручения', 'jūsu pilnvarojumi'],
+    part: ['The budget left of each grant', 'остаток бюджета каждого поручения', 'katra pilnvarojuma budžeta atlikums'],
+    says: {
+      stale: [
+        'The limit is 15 minutes: a budget or a term may have changed. Refresh before you open a grant. Revoking all access needs no fresh list: it ends every grant, whatever the list shows.',
+        'Предел — 15 минут: бюджет или срок могли измениться. Обновите страницу, прежде чем открывать поручение. Для отзыва всего доступа свежий список не нужен: он прекращает каждое поручение, что бы ни показывал список.',
+        'Robeža ir 15 minūtes: budžets vai termiņš var būt mainījies. Atsvaidziniet, pirms atverat pilnvarojumu. Visas piekļuves atsaukšanai svaigs saraksts nav vajadzīgs: tā izbeidz katru pilnvarojumu, lai ko saraksts rādītu.',
+      ],
+      reopen: [
+        'The same three grants are in force. Nothing was revoked while you were away.',
+        'Действуют те же три поручения. Пока вас не было, ничего не отозвано.',
+        'Spēkā ir tie paši trīs pilnvarojumi. Kamēr bijāt prom, nekas nav atsaukts.',
+      ],
+    },
+  },
+  'D04-DEVICES': {
+    build: devices,
+    frame: 'console',
+    nav: 'devices',
+    base: 'list',
+    noun: ['your devices', 'ваши устройства', 'jūsu ierīces'],
+    part: ['The last activity of each device', 'последняя активность каждого устройства', 'katras ierīces pēdējā aktivitāte'],
+    says: {
+      stale: [
+        'The limit is 15 minutes: a session may have been opened or ended since. Refresh before you end one.',
+        'Предел — 15 минут: сеанс могли открыть или завершить. Обновите страницу, прежде чем завершать сеанс.',
+        'Robeža ir 15 minūtes: sesija kopš tā laika var būt atvērta vai beigta. Atsvaidziniet, pirms beidzat sesiju.',
+      ],
+      offline: [
+        'A session cannot be ended without a connection. This is the list loaded before the connection was lost.',
+        'Без соединения сеанс завершить нельзя. Это список, загруженный до потери соединения.',
+        'Bez savienojuma sesiju nevar beigt. Šis ir saraksts, kas ielādēts pirms savienojuma zuduma.',
+      ],
+      reopen: [
+        'The same two sessions are open. None was ended while you were away.',
+        'Открыты те же два сеанса. Пока вас не было, ни один не завершён.',
+        'Atvērtas ir tās pašas divas sesijas. Kamēr bijāt prom, neviena nav beigta.',
+      ],
+    },
+  },
+  'D04-HISTORY': {
+    build: history,
+    frame: 'console',
+    nav: 'history',
+    base: 'list',
+    noun: ['your operations', 'ваши операции', 'jūsu operācijas'],
+    part: ['The delivery of each result', 'доставка каждого результата', 'katra rezultāta piegāde'],
+    says: {
+      stale: [
+        'The limit is 15 minutes: a result may have been acknowledged since. Refresh to see how it stands now.',
+        'Предел — 15 минут: получатель мог сообщить о получении. Обновите страницу, чтобы увидеть, как обстоит дело сейчас.',
+        'Robeža ir 15 minūtes: saņēmējs kopš tā laika var būt paziņojis par saņemšanu. Atsvaidziniet, lai redzētu, kā ir tagad.',
+      ],
+      reopen: [
+        'The same three operations, in the same states. Nothing was added while you were away.',
+        'Те же три операции в тех же состояниях. Пока вас не было, ничего не добавилось.',
+        'Tās pašas trīs operācijas tajos pašos stāvokļos. Kamēr bijāt prom, nekas nav pievienots.',
+      ],
+    },
+  },
+  'D04-SETTINGS': {
+    build: settings,
+    frame: 'console',
+    nav: 'settings',
+    base: 'default',
+    noun: ['your settings', 'ваши настройки', 'jūsu iestatījumi'],
+    part: ['The time of the last change', 'время последнего изменения', 'pēdējās izmaiņas laiks'],
+    says: {
+      stale: [
+        'The limit is 15 minutes: the settings may have been changed on another device. Refresh before you save.',
+        'Предел — 15 минут: настройки могли изменить на другом устройстве. Обновите страницу, прежде чем сохранять.',
+        'Robeža ir 15 minūtes: iestatījumi var būt mainīti citā ierīcē. Atsvaidziniet, pirms saglabājat.',
+      ],
+      offline: [
+        'What you chose stays in the form. Nothing is saved until the connection returns.',
+        'Выбранное остаётся в форме. Ничего не сохраняется, пока соединение не вернётся.',
+        'Izvēlētais paliek veidlapā. Nekas netiek saglabāts, līdz savienojums atgriežas.',
+      ],
+      reopen: [
+        'The settings are as they were saved last. Nothing was changed while you were away.',
+        'Настройки в том виде, в каком они сохранены последний раз. Пока вас не было, ничего не изменилось.',
+        'Iestatījumi ir tādi, kādi tie saglabāti pēdējoreiz. Kamēr bijāt prom, nekas nav mainīts.',
+      ],
+    },
+  },
 };

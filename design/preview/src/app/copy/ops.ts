@@ -1,7 +1,7 @@
 // The synthetic organization of the developer and operator screens (D05 and D06): its people, services, objects, moments and measures.
 // Every name, identifier, date and number here is fictional. A number stands for a measure in a demonstration and is never a result of PactLatch.
-import { say3, type Block, type Cell } from '../../site/spec';
-import type { Locale } from '../../system/shared/fixture';
+import { say3, type Block, type Cell, type Tone } from '../../site/spec';
+import { money, type Locale } from '../../system/shared/fixture';
 import type { Frame } from '../spec';
 import { IDS } from '../ids';
 import { ORG, PEOPLE } from './common';
@@ -9,7 +9,8 @@ import { ORG, PEOPLE } from './common';
 export { IDS, ORG };
 // Who does what at Fernhill Labs, and who works for the managed cloud.
 export const STAFF = {
-  owner: PEOPLE.owner,
+  // The owner of the organization. PEOPLE.owner owns the agent and is not a member of the organization.
+  owner: PEOPLE.admin,
   admin: PEOPLE.curator,
   developer: 'Tomas Reiniks',
   operator: 'Elin Sato',
@@ -51,7 +52,7 @@ export const OPS_IDS = {
   regionStandby: 'eu-north',
 };
 // The policy of the story: version 6 is published, version 7 is the draft that adds extra consent above 150.00 EUR.
-export const POLICY = { name: 'Travel and stores', published: 6, draft: 7, threshold: '150.00 EUR' };
+export const POLICY = { name: 'Travel and stores', published: 6, draft: 7, threshold: (locale: Locale) => money(15000, locale) };
 // K02: one hundred synthetic requests replayed against the draft. They add up to 100; coverage is 90 of 100.
 export const REPLAY = { total: 100, stayAllowed: 60, stayDenied: 15, toConsent: 10, toReview: 5, noFacts: 10, covered: 90 };
 // K01: the revocation of Atlas at 10:00 UTC and its three sites.
@@ -69,6 +70,8 @@ export const CLOUD_ORGS = [
 export const ops = (locale: Locale) => {
   const x = say3(locale);
   const at = (en: string, ru: string, lv: string) => x(en, ru, lv);
+  // A word with its ring: an object, so a page can also take the word alone.
+  const said = (text: string, tone: Tone) => ({ text, tone });
   return {
     // Moments of the story, in order. The zone is always written.
     at: {
@@ -95,6 +98,14 @@ export const ops = (locale: Locale) => {
       fact: { text: x('Measured', 'Измерено', 'Izmērīts'), tone: 'held' } as Cell,
       estimate: { text: x('Estimate', 'Оценка', 'Aplēse'), tone: 'open' } as Cell,
       none: { text: x('No data', 'Нет данных', 'Nav datu'), tone: 'over' } as Cell,
+    },
+    // How the delivery of a receipt stands: one fact, one name, one ring on every page. An acknowledgment (ACK) is "Acknowledged", never "Confirmed".
+    delivery: {
+      ack: said(x('Acknowledged', 'Получена', 'Saņemta'), 'held'),
+      sent: said(x('Sent, not acknowledged', 'Отправлена, о получении не сообщено', 'Nosūtīta, par saņemšanu nav ziņots'), 'open'),
+      some: (got: number, of: number) => said(x(`Acknowledged by ${got} of ${of}`, `Получена: ${got} из ${of} получателей`, `Saņēmuši ${got} no ${of} saņēmējiem`), 'open'),
+      // A recipient taken out of service until its owner returns it.
+      isolated: said(x('Isolated', 'Изолирован', 'Izolēts'), 'alert'),
     },
     meterHead: [x('Measure', 'Показатель', 'Rādītājs'), x('Now', 'Сейчас', 'Tagad'), x('Limit', 'Предел', 'Robeža'), x('How it is known', 'Откуда известно', 'Kā zināms')] as [string, string, string, string],
     // The severities of an incident, as words. Targets are the cloud profile's own and are not a public promise.

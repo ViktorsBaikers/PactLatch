@@ -27,8 +27,9 @@ export interface Outcome {
   state: 'committed' | 'review' | 'sold_out' | 'hold';
   verification: 'match' | 'mismatch' | 'unknown';
   delivery: 'acknowledged' | 'pending';
-  effects: number;
-  charged: number;
+  // null: not known, because a required fact is missing.
+  effects: number | null;
+  charged: number | null;
   // How many copies of the request got this same result.
   copies: number;
   reason: 'none' | 'terms_changed' | 'sold_out' | 'fact_missing';
@@ -54,7 +55,7 @@ export function simulate(scenario: Scenario, k: Knobs): Outcome {
   const { lines: all, total } = lines(scenario, k);
   const none = { effects: 0, charged: 0, copies: 1, delivery: 'acknowledged' as const, lines: all };
   // A missing required fact wins over a known difference; the difference is still listed.
-  if (all.some((l) => l.observed === null)) return { ...none, state: 'hold', verification: 'unknown', reason: 'fact_missing', next: ['refresh_facts', 'cancel'] };
+  if (all.some((l) => l.observed === null)) return { ...none, effects: null, charged: null, state: 'hold', verification: 'unknown', reason: 'fact_missing', next: ['refresh_facts', 'cancel'] };
   if (scenario === 'order' && k.soldOut) return { ...none, state: 'sold_out', verification: 'mismatch', reason: 'sold_out', next: ['dismiss'] };
   if (all.some((l) => l.changed)) return { ...none, state: 'review', verification: 'mismatch', reason: 'terms_changed', next: ['request_new_offer', 'dismiss'] };
   const waiting = k.ackLost && !k.recovered;
@@ -71,7 +72,7 @@ export const decision = (scenario: Scenario, o: Outcome) =>
       state: o.state,
       verification: o.verification,
       delivery: o.delivery,
-      effect: o.effects ? 'committed' : 'none',
+      effect: o.effects === null ? 'unknown' : o.effects ? 'committed' : 'none',
       effect_count: o.effects,
       reason_code: o.reason,
       diff: o.lines.filter((l) => l.changed).map((l) => ({ path: `/${l.id}`, expected: raw(l.agreed), observed: raw(l.observed) })),

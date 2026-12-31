@@ -57,8 +57,9 @@ const walk = Object.entries(PRESETS).map(([id, each]) => {
                 <dd>
                   <Status tone={TONES[each.outcome.state]}>{c.states[each.outcome.state]}</Status>
                   <span class="note">
-                    {c.axes.verification}: {c.states[each.outcome.verification]}. {c.axes.effects}: {each.outcome.effects}. {c.charged}:{' '}
-                    {each.outcome.charged ? money(each.outcome.charged, locale) : c.nothing}.
+                    {c.axes.verification}: {c.states[each.outcome.verification]}. {c.axes.effects}: {each.outcome.effects ?? c.states.unknown}. {c.charged}:{' '}
+                    {each.outcome.charged === null ? c.states.unknown : each.outcome.charged ? money(each.outcome.charged, locale) : c.nothing}.
+                    {c.delivered}: {each.outcome.delivery === 'pending' ? c.nothingYet : c.receipts[each.outcome.state]}.
                   </span>
                 </dd>
               </div>

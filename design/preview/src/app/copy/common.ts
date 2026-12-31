@@ -7,7 +7,17 @@ export const LANGUAGES: Record<Locale, string> = { en: 'English', ru: 'Русс�
 // The synthetic people, services and moments of the work screens. The agent, its instances and its three services come from system/shared/fixture.ts.
 export const PEOPLE = { owner: 'Alex Morgan', curator: 'Mara Lind', receiver: 'Noor Haddad', admin: 'Idris Vale' };
 export const ORG = { name: 'Fernhill Labs', slug: 'fernhill', domain: 'fernhill.example' };
-export const TRACE = 'trc_7f3a91c2';
+// A trace names one request, so every page has its own: eight hex digits computed from the pair it stands on.
+export function trace(pair: string): string {
+  let h = 2166136261;
+  for (let i = 0; i < pair.length; i += 1) h = Math.imul(h ^ pair.charCodeAt(i), 16777619);
+  return `trc_${(h >>> 0).toString(16).padStart(8, '0')}`;
+}
+// The house file button: the browser's own control speaks the browser's language, not the page's.
+export const file = (locale: Locale) => {
+  const x = say3(locale);
+  return { choose: x('Choose a file', 'Выбрать файл', 'Izvēlēties failu'), none: x('No file chosen', 'Файл не выбран', 'Fails nav izvēlēts') };
+};
 export const when = (locale: Locale) => {
   const x = say3(locale);
   return {
@@ -35,6 +45,12 @@ export const frame = (locale: Locale) => {
       publishers: x('Publishers', 'Издатели', 'Izdevēji'),
       devices: x('Devices', 'Устройства', 'Ierīces'),
       settings: x('Settings', 'Настройки', 'Iestatījumi'),
+      trust: x('Trust', 'Доверие', 'Uzticamība'),
+      admission: x('Admission rules', 'Правила допуска', 'Uzņemšanas noteikumi'),
+      orgAgents: x('Service agents', 'Служебные агенты', 'Dienesta aģenti'),
+      issuers: x('Issuers', 'Эмитенты', 'Emitenti'),
+      directory: x('Company directory', 'Каталог компании', 'Uzņēmuma katalogs'),
+      moderation: x('Moderation', 'Модерация', 'Moderācija'),
       services: x('Services', 'Сервисы', 'Pakalpojumi'),
       actions: x('Actions', 'Действия', 'Darbības'),
       apps: x('Agent applications', 'Приложения агентов', 'Aģentu lietotnes'),
@@ -73,20 +89,22 @@ export const frame = (locale: Locale) => {
     path: x('You are here', 'Вы здесь', 'Jūs esat šeit'),
     personal: x('Personal', 'Личный кабинет', 'Personīgais'),
     org: x('Organization', 'Организация', 'Organizācija'),
-    orgs: x('All organizations', 'Все организации', 'Visas organizācijas'),
+    orgs: x('All cabinets', 'Все кабинеты', 'Visi kabineti'),
     env: { test: x('Test', 'Тест', 'Tests'), live: x('Live', 'Рабочая', 'Darba') },
     envLabel: x('Environment', 'Среда', 'Vide'),
     signedIn: x('Signed in as', 'Вы вошли как', 'Pierakstījies kā'),
     signOut: x('Sign out', 'Выйти', 'Izrakstīties'),
     language: x('Language', 'Язык', 'Valoda'),
-    theme: x('Dark', 'Тёмная', 'Tumšs'),
-    themeLabel: x('Dark theme', 'Тёмная тема', 'Tumšs motīvs'),
+    theme: x('Theme', 'Тема', 'Motīvs'),
+    themes: { light: x('Light', 'Светлая', 'Gaišs'), dark: x('Dark', 'Тёмная', 'Tumšs') },
+    perAgent: x('per agent', 'у каждого агента своя', 'katram aģentam sava'),
+    hostMenu: x("The site's own menu, shown for place only", 'Меню самого сайта, показано только для ориентира', 'Pašas vietnes izvēlne, rādīta tikai vietas dēļ'),
     legal: x('Design prototype with fictional names.', 'Дизайн-прототип с вымышленными именами.', 'Dizaina prototips ar izdomātiem vārdiem.'),
     foot: { privacy: x('Privacy', 'Конфиденциальность', 'Privātums'), terms: x('Terms', 'Условия', 'Noteikumi'), support: x('Support', 'Поддержка', 'Atbalsts'), status: x('Status', 'Состояние', 'Statuss') },
     returns: x('You came from', 'Вы пришли из сервиса', 'Jūs atnācāt no'),
     goes: x('Next step at', 'Следующий шаг в сервисе', 'Nākamais solis pakalpojumā'),
     next: x('Simulation. What the system does next:', 'Симуляция. Что система делает дальше:', 'Simulācija. Ko sistēma dara tālāk:'),
-    hostAdmin: x("This page belongs to the site's own admin, whose menus are not drawn. Only the marked part is PactLatch.", 'Эта страница — часть админки самого сайта, её меню не нарисованы. PactLatch — только отмеченная часть.', 'Šī lapa ir pašas vietnes administrācijas daļa, tās izvēlnes nav zīmētas. PactLatch ir tikai atzīmētā daļa.'),
+    hostAdmin: x("This page belongs to the site's own admin. Only the marked part is PactLatch.", 'Эта страница — часть админки самого сайта. PactLatch — только отмеченная часть.', 'Šī lapa ir pašas vietnes administrācijas daļa. PactLatch ir tikai atzīmētā daļa.'),
     host: x('This page belongs to the service. Only the marked part is PactLatch.', 'Эта страница принадлежит сервису. PactLatch — только отмеченная часть.', 'Šī lapa pieder pakalpojumam. PactLatch ir tikai atzīmētā daļa.'),
   };
 };
@@ -104,15 +122,15 @@ export const channel = (locale: Locale) => {
     notes: {
       email: x('A message as a mail program shows it. Both renderings carry the same words in the same order.', 'Письмо так, как его показывает почтовая программа. В обоих вариантах те же слова в том же порядке.', 'Vēstule tā, kā to rāda pasta programma. Abos veidos ir tie paši vārdi tajā pašā secībā.'),
       print: x('A page as it leaves the printer, in the day inks.', 'Страница так, как она выходит из принтера, в дневных красках.', 'Lapa tā, kā tā iznāk no printera, dienas krāsās.'),
-      cli: x('The output of one command. State is carried by words; colour only repeats them.', 'Вывод одной команды. Состояние передают слова, цвет их только повторяет.', 'Vienas komandas izvade. Stāvokli pasaka vārdi, krāsa tos tikai atkārto.'),
-      agent: x('Plain text an agent shows to a person. There is no ring and no colour: the words carry the state.', 'Простой текст, который агент показывает человеку. Нет ни кольца, ни цвета: состояние передают слова.', 'Vienkāršs teksts, ko aģents rāda cilvēkam. Nav ne gredzena, ne krāsas: stāvokli pasaka vārdi.'),
+      cli: x('The output of one command. State is carried by words; color only repeats them.', 'Вывод одной команды. Состояние передают слова, цвет их только повторяет.', 'Vienas komandas izvade. Stāvokli pasaka vārdi, krāsa tos tikai atkārto.'),
+      agent: x('Plain text an agent shows to a person. There is no ring and no color: the words carry the state.', 'Простой текст, который агент показывает человеку. Нет ни кольца, ни цвета: состояние передают слова.', 'Vienkāršs teksts, ko aģents rāda cilvēkam. Nav ne gredzena, ne krāsas: stāvokli pasaka vārdi.'),
     },
     views: x('Show as', 'Показать как', 'Rādīt kā'),
     html: 'HTML',
     text: x('Plain text', 'Простой текст', 'Vienkāršs teksts'),
     columns: x('columns', 'колонок', 'kolonnas'),
-    color: x('colour', 'цвет', 'krāsa'),
-    noColor: x('no colour', 'без цвета', 'bez krāsas'),
+    color: x('color', 'цвет', 'krāsa'),
+    noColor: x('no color', 'без цвета', 'bez krāsas'),
     from: x('From', 'От', 'No'),
     to: x('To', 'Кому', 'Kam'),
     subject: x('Subject', 'Тема', 'Temats'),
@@ -132,23 +150,34 @@ export const standard = (locale: Locale) => {
     partial: {
       title: x('Part of this page did not load', 'Часть страницы не загрузилась', 'Daļa lapas netika ielādēta'),
       missing: x('Did not load', 'Не загружено', 'Nav ielādēts'),
-      text: x('{part} did not load. Everything else on this page is current.', 'Не загрузилось: {part}. Всё остальное на странице актуально.', 'Netika ielādēts: {part}. Viss pārējais šajā lapā ir aktuāls.'),
+      text: x('{part} did not load and is marked where it belongs. The rest of this page is current.', 'Не загрузилось: {part}. Это отмечено на своём месте; остальное на странице актуально.', 'Netika ielādēts: {part}. Tas atzīmēts savā vietā; pārējais šajā lapā ir aktuāls.'),
     },
     stale: {
       title: x('This is 47 minutes old', 'Этим данным 47 минут', 'Šie dati ir 47 minūtes veci'),
       text: x('The limit is 15 minutes. Refresh before you change anything.', 'Предел — 15 минут. Обновите страницу, прежде чем что-то менять.', 'Robeža ir 15 minūtes. Atsvaidziniet, pirms kaut ko maināt.'),
+      // A page with nothing to change on it.
+      read: x('The limit is 15 minutes. Refresh to see how it stands now.', 'Предел — 15 минут. Обновите страницу, чтобы увидеть, как обстоит дело сейчас.', 'Robeža ir 15 minūtes. Atsvaidziniet, lai redzētu, kā ir tagad.'),
       off: x('Refresh first', 'Сначала обновите', 'Vispirms atsvaidziniet'),
     },
     forbidden: {
       title: x('Not available', 'Недоступно', 'Nav pieejams'),
       lead: x('This page does not exist, or you have no access to it. Nothing more is shown.', 'Такой страницы нет, либо у вас нет к ней доступа. Больше ничего не показано.', 'Šādas lapas nav, vai jums nav tai piekļuves. Vairāk nekas netiek rādīts.'),
+      // Whom to ask, by the frame the page stands in. No name is given: the page does not say whether the object exists.
+      ask: x('Whom to ask', 'К кому обратиться', 'Kam jautāt'),
+      who: {
+        personal: x('The person who gave you this address', 'К тому, кто дал вам этот адрес', 'Tam, kurš jums iedeva šo adresi'),
+        org: x('An owner or an administrator of your organization', 'К владельцу или администратору вашей организации', 'Savas organizācijas īpašniekam vai administratoram'),
+        platform: x('The duty lead of this installation', 'К дежурному руководителю этой установки', 'Šīs instalācijas dežūras vadītājam'),
+        host: x('An administrator of this site', 'К администратору этого сайта', 'Šīs vietnes administratoram'),
+      },
       address: x('Address', 'Адрес', 'Adrese'),
       asked: x('Asked', 'Запрошено', 'Pieprasīts'),
     },
     error: {
       title: x('The request failed', 'Запрос не выполнен', 'Pieprasījums neizdevās'),
       text: x('Nothing was accepted and nothing changed.', 'Ничего не принято, и ничего не изменилось.', 'Nekas netika pieņemts, un nekas nemainījās.'),
-      asked: x('Request', 'Запрос', 'Pieprasījums'),
+      asked: x('Asked for', 'Запрошено', 'Pieprasīts'),
+      load: x('To load {noun}', 'Загрузить: {noun}', 'Ielādēt: {noun}'),
       reason: x('Reason', 'Причина', 'Iemesls'),
       timeout: x('No answer in 10 seconds', 'Нет ответа за 10 секунд', 'Nav atbildes 10 sekunžu laikā'),
       trace: x('Trace ID', 'Идентификатор запроса', 'Pieprasījuma ID'),
@@ -157,12 +186,12 @@ export const standard = (locale: Locale) => {
     },
     offline: {
       title: x('No connection', 'Нет соединения', 'Nav savienojuma'),
-      text: x('This was loaded at 14:10 EET and is not current. Nothing is sent until the connection returns.', 'Это загружено в 14:10 EET и уже не актуально. Ничего не отправляется, пока соединение не вернётся.', 'Tas ielādēts 14:10 EET un vairs nav aktuāls. Nekas netiek sūtīts, līdz savienojums atgriežas.'),
+      text: x('This is the copy loaded before the connection was lost. It is not current, and nothing is sent until the connection returns.', 'Это копия, загруженная до потери соединения. Она уже не актуальна, и ничего не отправляется, пока соединение не вернётся.', 'Šī ir kopija, kas ielādēta pirms savienojuma zuduma. Tā vairs nav aktuāla, un nekas netiek sūtīts, līdz savienojums atgriežas.'),
       off: x('No connection', 'Нет соединения', 'Nav savienojuma'),
     },
     reopen: {
       title: x('Opened again', 'Открыто снова', 'Atvērts atkārtoti'),
-      text: x('You signed in again on another device. This is the saved state: nothing was lost and nothing was sent twice.', 'Вы снова вошли на другом устройстве. Это сохранённое состояние: ничего не потеряно и ничего не отправлено дважды.', 'Jūs atkal pierakstījāties citā ierīcē. Šis ir saglabātais stāvoklis: nekas nav zaudēts un nekas nav nosūtīts divreiz.'),
+      text: x('This is the saved state of this page. Nothing was lost and nothing was sent twice.', 'Это сохранённое состояние страницы. Ничего не потеряно, и ничего не отправлено дважды.', 'Šis ir lapas saglabātais stāvoklis. Nekas nav zaudēts, un nekas nav nosūtīts divreiz.'),
     },
     // Default labels for the actions the inventory gives a standard state.
     acts: {

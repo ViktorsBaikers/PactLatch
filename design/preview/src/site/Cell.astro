@@ -16,7 +16,7 @@ const values = [Astro.props.value].flat().map((value) => (typeof value === 'stri
       ) : v.href ? (
         <a href={v.href}>{v.text}</a>
       ) : v.code ? (
-        <span class="code">{v.text}</span>
+        <span class:list={['code', v.text.length <= 20 && 'code--whole']}>{v.text}</span>
       ) : (
         v.text
       )}

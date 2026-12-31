@@ -1,4 +1,4 @@
-// Every work screen of D01, D04 to D11 and D16: which builder draws it and inside which frame.
+// Every work screen of D01 and D04 to D16: which builder draws it and inside which frame.
 import { LOCALES, type Locale } from '../system/shared/fixture';
 import { d01a } from './copy/d01a';
 import { d01b } from './copy/d01b';
@@ -19,6 +19,10 @@ import { d08b } from './copy/d08b';
 import { d09 } from './copy/d09';
 import { d10 } from './copy/d10';
 import { d11 } from './copy/d11';
+import { d12 } from './copy/d12';
+import { d13 } from './copy/d13';
+import { d14 } from './copy/d14';
+import { d15 } from './copy/d15';
 import { d16 } from './copy/d16';
 import { SHOP_PATH, shopPath } from './copy/hosts';
 import { deal } from './copy/deal';
@@ -26,7 +30,7 @@ import { STANDARD, type AppSpec, type Entry, type Standard } from './spec';
 import { standard } from './standard';
 import { resolve, wire, type Resolved } from './wire';
 
-export const APP: Record<string, Entry> = { ...d01a, ...d01b, ...d04, ...d05a, ...d05b, ...d05c, ...d06a, ...d06b, ...d06c, ...d07setup, ...d07agents, ...d07op, ...d07log, ...d07life, ...d07embed, ...d07ext, ...d08a, ...d08b, ...d09, ...d10, ...d11, ...d16 };
+export const APP: Record<string, Entry> = { ...d01a, ...d01b, ...d04, ...d05a, ...d05b, ...d05c, ...d06a, ...d06b, ...d06c, ...d07setup, ...d07agents, ...d07op, ...d07log, ...d07life, ...d07embed, ...d07ext, ...d08a, ...d08b, ...d09, ...d10, ...d11, ...d12, ...d13, ...d14, ...d15, ...d16 };
 
 // States in which the outcome is not known. None of them may carry the word or the ring of a done one, in any channel.
 const UNKNOWN = /\/(indeterminate|unknown|pending-verification|investigating|sent-unknown|revoked-after-send)$/;
@@ -54,7 +58,7 @@ export function draw(screen: string, state: string, locale: Locale): { entry: En
   const from = wire(locale, screen, entry.base, HOME[entry.frame]);
   const base = entry.build(entry.base, locale, from);
   if (!base) throw new Error(`${screen}: the builder does not draw its base state "${entry.base}"`);
-  const spec = standard(state as Standard, base, resolve(base, from), entry, locale, w);
+  const spec = standard(state as Standard, base, resolve(base, from), entry, locale, w, from);
   return { entry, spec, links: resolve(spec, w) };
 }
 

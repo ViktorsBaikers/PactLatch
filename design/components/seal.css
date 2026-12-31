@@ -22,7 +22,8 @@
 .sum { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; text-align: center; font-variant-numeric: tabular-nums; }
 .sum__was { font-size: max(var(--text-sm), 5cqi); color: var(--color-muted); }
 .sum__now { font-size: max(var(--text-xl), 11.5cqi); line-height: 1.1; font-weight: var(--weight-medium); color: var(--color-accent); }
+.sum__label { display: block; font-size: max(var(--text-xs), 3.4cqi); line-height: 1.3; font-weight: var(--weight-body); color: var(--color-muted); }
 .sum__diff { font-size: max(var(--text-xs), 3.4cqi); color: var(--color-muted); }
 .terms[data-step="approved"] .sum__was, .terms[data-step="approved"] .sum__delta, .terms[data-step="declined"] .sum__delta { display: none; }
 .terms[data-step="approved"] .sum__now { color: var(--color-ink); }
-.terms[data-step="declined"] .sum__now { color: var(--color-muted); text-decoration-line: line-through; }
+.terms[data-step="declined"] .sum__now { color: var(--color-muted); }

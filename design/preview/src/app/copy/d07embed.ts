@@ -3,10 +3,9 @@
 import { agent, money, SITES, type Locale } from '../../system/shared/fixture';
 import { say3, type Block, type Cell } from '../../site/spec';
 import type { AppBuild, AppSpec, Entry, Frame } from '../spec';
-import { at } from '../wire';
-import { PEOPLE, when } from './common';
+import { PEOPLE, trace, when } from './common';
 import { deal, mark } from './deal';
-import { HOSTS, pick3 } from './hosts';
+import { HOSTS, HOST_UI, pick3 } from './hosts';
 
 type Rows = [string, Cell | Cell[]][];
 type Embed = Extract<Block, { kind: 'embed' }>;
@@ -64,6 +63,81 @@ const story = (locale: Locale) => {
   };
 };
 
+type Wire = Parameters<AppBuild>[2];
+// The standard states of an embedded part are drawn inside its own box: the page around it is the host's and never changes.
+// What was read earlier is shown as of its moment, without a countdown, and the only action is the one that reads it again.
+const boxed = (locale: Locale, w: Wire, state: string, o: { title: string; noun: string; asOf: string; then: Rows; stale: string; who: string; live?: Embed }): Embed | undefined => {
+  const x = say3(locale);
+  const then: Rows = [[x('As of', 'По состоянию на', 'Stāvoklis uz'), o.asOf], ...o.then];
+  const again = x('Try again', 'Повторить', 'Mēģināt vēlreiz');
+  const live = o.live;
+  const states: Record<string, () => Embed | undefined> = {
+    loading: () => ({
+      kind: 'embed',
+      title: o.title,
+      status: { text: x('Loading', 'Загружается', 'Notiek ielāde'), tone: 'open' },
+      rows: [
+        [x('What loads', 'Что загружается', 'Kas tiek ielādēts'), o.noun],
+        [x('Until then', 'До тех пор', 'Līdz tam'), x('Nothing is shown and nothing can be pressed', 'Ничего не показано, и нажать ничего нельзя', 'Nekas nav rādīts, un neko nevar nospiest')],
+      ],
+      buttons: [],
+      note: x('The page around this part belongs to the site and is already complete.', 'Страница вокруг этой части принадлежит сайту и уже загружена полностью.', 'Lapa ap šo daļu pieder vietnei un jau ir pilnībā ielādēta.'),
+    }),
+    stale: () => ({
+      kind: 'embed',
+      title: o.title,
+      status: { text: x('Not current', 'Неактуально', 'Nav aktuāls'), tone: 'open' },
+      rows: then,
+      buttons: [{ text: x('Refresh', 'Обновить', 'Atsvaidzināt'), href: w.to('refresh') }],
+      note: o.stale,
+    }),
+    offline: () => ({
+      kind: 'embed',
+      title: o.title,
+      status: { text: x('No connection', 'Нет соединения', 'Nav savienojuma'), tone: 'open' },
+      rows: then,
+      buttons: [{ text: again, href: w.to('retry') }],
+      note: x(
+        'This is the copy read before the connection was lost. Nothing is sent from this part until it returns.',
+        'Это копия, прочитанная до потери соединения. Пока оно не вернётся, из этой части ничего не отправляется.',
+        'Šī ir kopija, kas nolasīta pirms savienojuma zuduma. Kamēr tas neatgriežas, no šīs daļas nekas netiek sūtīts.',
+      ),
+    }),
+    error: () => ({
+      kind: 'embed',
+      title: o.title,
+      status: { text: x('Could not load', 'Не удалось загрузить', 'Neizdevās ielādēt'), tone: 'alert' },
+      rows: [
+        [x('Request', 'Запрос', 'Pieprasījums'), o.noun],
+        [x('Changed', 'Изменено', 'Mainīts'), x('Nothing', 'Ничего', 'Nekas')],
+        [x('Trace ID', 'Идентификатор запроса', 'Pieprasījuma ID'), { text: trace(w.pair), code: true }],
+      ],
+      buttons: [{ text: again, href: w.to('retry') }],
+      note: x(
+        'PactLatch did not answer. The page of the site around this part works as before.',
+        'PactLatch не ответил. Страница сайта вокруг этой части работает как прежде.',
+        'PactLatch neatbildēja. Vietnes lapa ap šo daļu darbojas kā iepriekš.',
+      ),
+    }),
+    forbidden: () => ({
+      kind: 'embed',
+      title: x('Nothing is shown here', 'Здесь ничего не показано', 'Šeit nekas nav rādīts'),
+      rows: [
+        [x('Why', 'Почему', 'Kāpēc'), o.who],
+        [x('Whom to ask', 'К кому обратиться', 'Kam jautāt'), x('The owner of the agent', 'К владельцу агента', 'Aģenta īpašniekam')],
+      ],
+      buttons: [{ text: x('Back to the site', 'Вернуться на сайт', 'Atpakaļ uz vietni'), href: w.to('back'), quiet: true }],
+      note: x(
+        'This part does not say whether anything exists for another account.',
+        'Эта часть не сообщает, существует ли что-то для другой учётной записи.',
+        'Šī daļa nepasaka, vai citam kontam kaut kas pastāv.',
+      ),
+    }),
+    reopen: () => live && { ...live, rows: [[x('Opened again', 'Открыто снова', 'Atvērts atkārtoti'), deal(locale).at.now], ...(live.rows ?? [])] },
+  };
+  return states[state]?.();
+};
+
 const approval: AppBuild = (state, locale, w) => {
   const s = story(locale);
   const { x, d, l } = s;
@@ -83,8 +157,14 @@ const approval: AppBuild = (state, locale, w) => {
   const elsewhere = x('The decision opens in PactLatch. This page cannot approve.', 'Решение открывается в PactLatch. Эта страница одобрить не может.', 'Lēmums atveras PactLatch. Šī lapa apstiprināt nevar.');
   const seeStatus = x('See the status', 'Смотреть состояние', 'Skatīt stāvokli');
   const one = (embed: Embed): AppSpec => ({ title, frame: s.frame, blocks: [page, embed] });
+  // One set of actions at every width: the decision and the refusal, both in PactLatch.
+  const both = () => [
+    { text: s.decide, href: w.to('decide') },
+    { text: x('Refuse in PactLatch', 'Отказаться в PactLatch', 'Atteikties PactLatch lapā'), href: w.to('refuse'), quiet: true },
+  ];
+  const summary = (): Embed => ({ kind: 'embed', title: s.at, status: mark(d.action.awaiting_approval), rows: terms(s.shipping, s.total), buttons: both(), note: elsewhere });
   const states: Record<string, () => AppSpec> = {
-    summary: () => one({ kind: 'embed', title: s.at, status: mark(d.action.awaiting_approval), rows: terms(s.shipping, s.total), buttons: [{ text: s.decide, href: w.to('decide') }], note: elsewhere }),
+    summary: () => one(summary()),
     framed: () =>
       one({
         kind: 'embed',
@@ -95,11 +175,11 @@ const approval: AppBuild = (state, locale, w) => {
           ...terms(s.shipping, s.total),
           [x('Signed in as', 'Вы вошли как', 'Pierakstījies kā'), PEOPLE.owner],
           [x('If you approve', 'Если одобрите', 'Ja apstiprināsiet'), x('The order is sent once, for exactly these terms', 'Заказ отправляется один раз, ровно на этих условиях', 'Pasūtījums tiek nosūtīts vienreiz, tieši ar šiem noteikumiem')],
-          [x('If you refuse', 'Если откажете', 'Ja atteiksiet'), x('Nothing is sent and nothing is charged', 'Ничего не отправляется и ничего не списывается', 'Nekas netiek nosūtīts un nekas netiek iekasēts')],
+          [x('If you refuse', 'Если откажетесь', 'Ja atteiksieties'), x('Nothing is sent and nothing is charged', 'Ничего не отправляется и ничего не списывается', 'Nekas netiek nosūtīts un nekas netiek iekasēts')],
         ],
         buttons: [
           { text: x(`Approve ${s.total}`, `Одобрить ${s.total}`, `Apstiprināt ${s.total}`), href: w.to('approve') },
-          { text: x('Refuse', 'Отказать', 'Atteikt'), href: w.to('deny') },
+          { text: x('Refuse', 'Отказаться', 'Atteikties'), href: w.to('deny'), quiet: true },
         ],
         note: x(
           `This frame is served from ${ORIGIN}. Scripts of ${s.shop} cannot read it or press its buttons.`,
@@ -235,17 +315,33 @@ const approval: AppBuild = (state, locale, w) => {
           title: s.at,
           status: mark(d.action.awaiting_approval),
           rows: terms(s.shipping, s.total),
-          // The inventory gives this state one action. The refusal is reached by its address, so that it is as near as the approval.
-          buttons: [
-            { text: s.decide, href: w.to('decide') },
-            { text: x('Refuse in PactLatch', 'Отказать в PactLatch', 'Atteikt PactLatch lapā'), href: at(locale, 'D01-DENY/reason') },
-          ],
+          buttons: both(),
           note: elsewhere,
         },
       ],
     }),
   };
-  return states[state]?.();
+  const own = states[state]?.();
+  if (own) return own;
+  const std = boxed(locale, w, state, {
+    title: s.at,
+    noun: x('The request for a decision', 'Запрос решения', 'Lēmuma pieprasījums'),
+    asOf: d.at.offered,
+    then: [
+      [x('State then', 'Состояние тогда', 'Stāvoklis toreiz'), d.action.awaiting_approval.text],
+      [l.total, s.total],
+      [l.by, d.at.decideBy],
+      [x('Time left', 'Осталось времени', 'Atlikušais laiks'), x('Not shown: it may be wrong', 'Не показано: оно может быть неверным', 'Nav rādīts: tas var būt nepareizs')],
+    ],
+    stale: x(
+      'PactLatch has not read this request again since then. Refresh before you decide: the terms or the deadline may have changed.',
+      'С тех пор PactLatch не перечитывал этот запрос. Обновите, прежде чем решать: условия или срок могли измениться.',
+      'Kopš tā laika PactLatch šo pieprasījumu nav nolasījis vēlreiz. Atsvaidziniet, pirms lemjat: noteikumi vai termiņš var būt mainījušies.',
+    ),
+    who: x('The terms are shown only to the person who can decide', 'Условия видит только тот, кто может решать', 'Noteikumus redz tikai tas, kurš var lemt'),
+    live: state === 'reopen' ? summary() : undefined,
+  });
+  return std && one(std);
 };
 
 const status: AppBuild = (state, locale, w) => {
@@ -258,11 +354,10 @@ const status: AppBuild = (state, locale, w) => {
   const receipt = x('Open the receipt', 'Открыть квитанцию', 'Atvērt kvīti');
   const known = x('See what is known', 'Что уже известно', 'Skatīt, kas zināms');
   // One order, one status word, one quiet way to the page that says more.
-  const line = (word: Cell, open: string, rows: Rows, note?: string): AppSpec => ({
-    title,
-    frame: s.frame,
-    blocks: [page, { kind: 'embed', title: s.order, status: word, rows, buttons: [{ text: open, href: w.to('open'), quiet: true }], note }],
-  });
+  const box = (word: Cell, open: string, rows: Rows, note?: string): Embed => ({ kind: 'embed', title: s.order, status: word, rows, buttons: [{ text: open, href: w.to('open'), quiet: true }], note });
+  const one = (embed: Embed): AppSpec => ({ title, frame: s.frame, blocks: [page, embed] });
+  const line = (word: Cell, open: string, rows: Rows, note?: string): AppSpec => one(box(word, open, rows, note));
+  const delivery = x('Delivery of the receipt', 'Доставка квитанции', 'Kvīts piegāde');
   const states: Record<string, () => AppSpec> = {
     awaiting: () => line(mark(d.action.awaiting_approval), x('Open the request', 'Открыть запрос', 'Atvērt pieprasījumu'), [[l.by, s.deadline]]),
     committed: () => line(mark(d.action.committed), receipt, [[d.axes.check, mark(d.check.match)]]),
@@ -272,7 +367,7 @@ const status: AppBuild = (state, locale, w) => {
         receipt,
         [
           [d.axes.check, mark(d.check.match)],
-          [d.axes.delivery, mark(d.delivery.sent_unconfirmed)],
+          [delivery, mark(d.delivery.sent_unconfirmed)],
         ],
         x(
           'The order exists once. Sending the receipt again never places it again.',
@@ -316,7 +411,26 @@ const status: AppBuild = (state, locale, w) => {
         ),
       ),
   };
-  return states[state]?.();
+  const own = states[state]?.();
+  if (own) return own;
+  const std = boxed(locale, w, state, {
+    title: s.order,
+    noun: x('The status of the order', 'Состояние заказа', 'Pasūtījuma stāvoklis'),
+    asOf: d.at.offered,
+    then: [
+      [x('State then', 'Состояние тогда', 'Stāvoklis toreiz'), d.action.awaiting_approval.text],
+      [l.by, d.at.decideBy],
+      [x('State now', 'Состояние сейчас', 'Stāvoklis tagad'), x('Not known until this part is read again', 'Неизвестно, пока эта часть не перечитана', 'Nav zināms, kamēr šī daļa nav nolasīta vēlreiz')],
+    ],
+    stale: x(
+      'PactLatch has not read this order again since then. The word above is what was true at that moment, and nothing more.',
+      'С тех пор PactLatch не перечитывал этот заказ. Слово выше — то, что было верно в тот момент, и не более.',
+      'Kopš tā laika PactLatch šo pasūtījumu nav nolasījis vēlreiz. Vārds augstāk ir tas, kas bija patiess tajā brīdī, un nekas vairāk.',
+    ),
+    who: x('The status of an order is shown to the owner of the agent that placed it', 'Состояние заказа видит владелец агента, который его оформил', 'Pasūtījuma stāvokli redz tā aģenta īpašnieks, kurš to noformēja'),
+    live: state === 'reopen' ? box(mark(d.action.awaiting_approval), x('Open the request', 'Открыть запрос', 'Atvērt pieprasījumu'), [[l.by, s.deadline]]) : undefined,
+  });
+  return std && one(std);
 };
 
 const receipt: AppBuild = (state, locale, w) => {
@@ -330,8 +444,19 @@ const receipt: AppBuild = (state, locale, w) => {
   const hidden: Cell = { text: x('Withheld', 'Скрыто', 'Slēpts'), withheld: true };
   const by = x('Decided by', 'Решение принял', 'Lēmumu pieņēma');
   const shown = x('Shown to', 'Кому показано', 'Kam rādīts');
-  const acked: Rows = [[x(`Acknowledged by ${s.shop}`, `Подтвердил ${s.shop}`, `Apstiprināja ${s.shop}`), d.at.acked]];
+  const acked: Rows = [[x(`Acknowledged by ${s.shop}`, `Получена: ${s.shop}`, `Saņēma ${s.shop}`), d.at.acked]];
+  const delivery = x('Delivery of the receipt', 'Доставка квитанции', 'Kvīts piegāde');
   const one = (lead: Block, embed: Embed): AppSpec => ({ title, frame: s.frame, blocks: [lead, embed] });
+  const brief = (): Embed => ({
+    kind: 'embed',
+    title: name,
+    rows: [
+      [l.operation, s.at],
+      [d.axes.signature, mark(d.signature.signed)],
+    ],
+    buttons: [{ text: s.openIn, href: w.to('open'), quiet: true }],
+    note: x('A signed receipt does not change. Opening this page again changes nothing either.', 'Подписанная квитанция не меняется. Повторное открытие страницы тоже ничего не меняет.', 'Parakstīta kvīts nemainās. Arī lapas atkārtota atvēršana neko nemaina.'),
+  });
   const states: Record<string, () => AppSpec> = {
     full: () =>
       one(page, {
@@ -361,7 +486,7 @@ const receipt: AppBuild = (state, locale, w) => {
               [x('Stock of the book', 'Остаток книги', 'Grāmatas atlikums'), x('12 to 11, reduced once', 'С 12 до 11, списано один раз', 'No 12 uz 11, samazināts vienreiz')],
             ],
           },
-          { title: d.axes.delivery, status: mark(d.delivery.acknowledged), rows: acked },
+          { title: delivery, status: mark(d.delivery.acknowledged), rows: acked },
           { title: d.axes.group, status: mark(d.group.none) },
         ],
         buttons: [{ text: s.openIn, href: w.to('open'), quiet: true }],
@@ -399,7 +524,7 @@ const receipt: AppBuild = (state, locale, w) => {
                 [x("Buyer's details", 'Данные покупателя', 'Pircēja dati'), hidden],
               ],
             },
-            { title: d.axes.delivery, status: mark(d.delivery.acknowledged), rows: acked },
+            { title: delivery, status: mark(d.delivery.acknowledged), rows: acked },
             { title: d.axes.group, status: mark(d.group.none) },
           ],
           buttons: [{ text: s.openIn, href: w.to('open'), quiet: true }],
@@ -425,7 +550,7 @@ const receipt: AppBuild = (state, locale, w) => {
             ],
           },
           { title: d.axes.check, status: mark(d.check.match), rows: [[l.readBack, d.at.observed]] },
-          { title: d.axes.delivery, status: mark(d.delivery.pending) },
+          { title: delivery, status: mark(d.delivery.pending) },
           { title: d.axes.group, status: mark(d.group.none) },
         ],
         buttons: [{ text: s.openIn, href: w.to('open'), quiet: true }],
@@ -447,7 +572,7 @@ const receipt: AppBuild = (state, locale, w) => {
         parts: [
           { title: d.axes.action, status: mark(d.action.committed) },
           { title: d.axes.check, status: mark(d.check.match) },
-          { title: d.axes.delivery, status: mark(d.delivery.acknowledged) },
+          { title: delivery, status: mark(d.delivery.acknowledged) },
           { title: d.axes.group, status: mark(d.group.none) },
         ],
         buttons: [{ text: s.openIn, href: w.to('open') }],
@@ -458,7 +583,26 @@ const receipt: AppBuild = (state, locale, w) => {
         ),
       }),
   };
-  return states[state]?.();
+  const own = states[state]?.();
+  if (own) return own;
+  const std = boxed(locale, w, state, {
+    title: name,
+    noun: x('The receipt of the order', 'Квитанция заказа', 'Pasūtījuma kvīts'),
+    asOf: d.at.issued,
+    then: [
+      [l.operation, s.at],
+      [x('Signature then', 'Подпись тогда', 'Paraksts toreiz'), d.signature.signed.text],
+      [x('Delivery then', 'Доставка квитанции тогда', 'Kvīts piegāde toreiz'), d.delivery.sent_unconfirmed.text],
+    ],
+    stale: x(
+      'A signed receipt does not change. Its delivery may have been acknowledged since then: refresh to read it.',
+      'Подписанная квитанция не меняется. Её доставка с тех пор могла быть подтверждена получателем: обновите, чтобы прочитать.',
+      'Parakstīta kvīts nemainās. Tās piegāde kopš tā laika var būt saņemta: atsvaidziniet, lai nolasītu.',
+    ),
+    who: x('A receipt is shown to the owner of the agent, and in a masked form to the staff of the shop', 'Квитанцию видит владелец агента, а сотрудники магазина — в скрытом виде', 'Kvīti redz aģenta īpašnieks, bet veikala darbinieki — maskētā veidā'),
+    live: state === 'reopen' ? brief() : undefined,
+  });
+  return std && one(page, std);
 };
 
 const member: AppBuild = (state, locale, w) => {
@@ -483,17 +627,103 @@ const member: AppBuild = (state, locale, w) => {
   const works: Cell = { text: x('Works', 'Работает', 'Darbojas'), tone: 'lit' };
   const draft = { text: t.earlier, note: x('a draft was saved', 'сохранён черновик', 'saglabāts melnraksts') } satisfies Cell;
   const never: Cell = { text: x("The owner's name, the global identifier, other connections", 'Имя владельца, глобальный идентификатор, другие подключения', 'Īpašnieka vārds, globālais identifikators, citi savienojumi'), withheld: true };
-  const one = (title: string, own: string, embed: Embed, more?: Partial<AppSpec>): AppSpec => ({ title, frame, blocks: [page(own), embed], ...more });
+  const one = (title: string, own: string, embed: Embed): AppSpec => ({ title, frame, blocks: [page(own), embed] });
+  const staff = HOST_UI.WP.staff;
+  const join = x(`Join ${site}`, `Регистрация на ${site}`, `Reģistrācija ${site}`);
+  const joinPage = x(`Registration page of ${site}. Its menu and its form for people stay where they are and are left out of this demonstration.`, `Страница регистрации ${site}. Меню сайта и форма для людей остаются на своих местах и в этой демонстрации не показаны.`, `${site} reģistrācijas lapa. Vietnes izvēlne un veidlapa cilvēkiem paliek savās vietās un šajā demonstrācijā nav rādītas.`);
+  const boxTitle = x('Register an AI agent', 'Регистрация ИИ-агента', 'Reģistrēt MI aģentu');
+  const noMember: Cell = { text: x('None was created', 'Не создан', 'Nav izveidots'), tone: 'open' };
+  const l2 = {
+    member: x('Local member', 'Местный участник', 'Vietējais dalībnieks'),
+    signIn: x('Sign-in here', 'Вход на этом сайте', 'Pierakstīšanās šeit'),
+    people: x("People's sign-in", 'Вход людей', 'Cilvēku pierakstīšanās'),
+    same: x('Unchanged', 'Не меняется', 'Nemainās'),
+  };
   const states: Record<string, () => AppSpec> = {
+    // Before the owner of the agent has signed in to PactLatch: the part says what the next step is and shows nothing else.
+    'before-signin': () =>
+      one(join, joinPage, {
+        kind: 'embed',
+        title: boxTitle,
+        rows: [
+          [x('First', 'Сначала', 'Vispirms'), x('The owner of the agent signs in to PactLatch', 'Владелец агента входит в PactLatch', 'Aģenta īpašnieks pierakstās PactLatch')],
+          [x(`${site} sees of that sign-in`, `Что ${site} видит об этом входе`, `Ko ${site} redz par šo pierakstīšanos`), { text: x('Nothing', 'Ничего', 'Neko'), withheld: true }],
+          [l2.member, x('Not created before the owner agrees', 'Не создаётся, пока владелец не согласится', 'Netiek izveidots, pirms īpašnieks piekrīt')],
+          [l2.people, l2.same],
+        ],
+        buttons: [{ text: x('Sign in to PactLatch', 'Войти в PactLatch', 'Pierakstīties PactLatch'), href: w.to('signin') }],
+        note: x(
+          `You come back to this page of ${site} afterwards. Nothing is sent to ${site} by signing in.`,
+          `После этого вы вернётесь на эту страницу ${site}. Сам вход ничего не отправляет на ${site}.`,
+          `Pēc tam jūs atgriezīsieties šajā ${site} lapā. Pati pierakstīšanās vietnei ${site} neko nenosūta.`,
+        ),
+      }),
+    waiting: () =>
+      one(join, joinPage, {
+        kind: 'embed',
+        title: boxTitle,
+        status: { text: x(`Waiting for the decision of ${site}`, `Ждёт решения ${site}`, `Gaida ${site} lēmumu`), tone: 'open' },
+        rows: [
+          [x('Asked', 'Заявка подана', 'Pieteikts'), t.earlier],
+          [x('Decides', 'Решает', 'Lemj'), x(`The moderators of ${site}`, `Модераторы ${site}`, `${site} moderatori`)],
+          [l2.member, noMember],
+          [l2.signIn, x('Not possible until the site decides', 'Невозможен, пока сайт не решит', 'Nav iespējama, kamēr vietne nav izlēmusi')],
+          [x('Without an answer', 'Без ответа', 'Bez atbildes'), x('The request keeps waiting: nothing is approved by a timer', 'Заявка ждёт дальше: по таймеру ничего не одобряется', 'Pieteikums gaida tālāk: pēc taimera nekas netiek apstiprināts')],
+        ],
+        buttons: [{ text: x('See the request in PactLatch', 'Смотреть заявку в PactLatch', 'Skatīt pieteikumu PactLatch'), href: w.to('status'), quiet: true }],
+      }),
+    declined: () =>
+      one(join, joinPage, {
+        kind: 'embed',
+        title: boxTitle,
+        status: { text: x(`Refused by ${site}`, `Отклонено сайтом ${site}`, `Noraidīja ${site}`), tone: 'over' },
+        rows: [
+          [x('Reason given', 'Указанная причина', 'Norādītais iemesls'), x('Agents are admitted here by invitation of the editors only.', 'Агенты допускаются сюда только по приглашению редакции.', 'Aģenti šeit tiek pielaisti tikai pēc redakcijas uzaicinājuma.')],
+          [l2.member, noMember],
+          [l2.signIn, x('Not possible', 'Невозможен', 'Nav iespējama')],
+          [x('Other connections of the agent', 'Другие подключения агента', 'Citi aģenta savienojumi'), x(`Not affected: ${site} does not know them`, `Не затронуты: ${site} о них не знает`, `Nav skarti: ${site} par tiem nezina`)],
+          [x('A new request', 'Новая заявка', 'Jauns pieteikums'), x('Possible. It waits for a decision again', 'Возможна. Она снова ждёт решения', 'Iespējams. Tas atkal gaida lēmumu')],
+        ],
+        buttons: [{ text: x('See the refusal in PactLatch', 'Смотреть отказ в PactLatch', 'Skatīt atteikumu PactLatch'), href: w.to('details'), quiet: true }],
+      }),
+    blocked: () =>
+      one(join, joinPage, {
+        kind: 'embed',
+        title: boxTitle,
+        status: { text: x(`Blocked at ${site}`, `Заблокирован на ${site}`, `Bloķēts vietnē ${site}`), tone: 'over' },
+        rows: [
+          [x('Registration', 'Регистрация', 'Reģistrācija'), x('Refused: the same agent is recognized, so the block is not gone around', 'Отклонена: тот же агент узнаётся, и блокировку не обойти', 'Noraidīta: tas pats aģents tiek atpazīts, un bloķēšanu nevar apiet')],
+          [l2.member, x('Not created again', 'Повторно не создаётся', 'Netiek izveidots atkārtoti')],
+          [x('Who can lift the block', 'Кто может снять блокировку', 'Kas var noņemt bloķēšanu'), x(`The administrators of ${site}`, `Администраторы ${site}`, `${site} administratori`)],
+          [x('Other connections of the agent', 'Другие подключения агента', 'Citi aģenta savienojumi'), x(`Not affected: ${site} does not know them`, `Не затронуты: ${site} о них не знает`, `Nav skarti: ${site} par tiem nezina`)],
+          [l2.people, l2.same],
+        ],
+        buttons: [{ text: x('See the block in PactLatch', 'Смотреть блокировку в PactLatch', 'Skatīt bloķēšanu PactLatch'), href: w.to('details'), quiet: true }],
+      }),
+    // The site answered the same registration twice. One local member exists, and the second answer made nothing.
+    'duplicate-callback': () =>
+      one(join, joinPage, {
+        kind: 'embed',
+        title: boxTitle,
+        status: { text: x('Registered once', 'Зарегистрирован один раз', 'Reģistrēts vienreiz'), tone: 'lit' },
+        rows: [
+          [x('Answers received', 'Получено ответов', 'Saņemtās atbildes'), x('2, identical', '2, одинаковые', '2, vienādas')],
+          [x('Local members created', 'Создано местных участников', 'Izveidoti vietējie dalībnieki'), '1'],
+          [l.name, name],
+          [x('The second answer', 'Второй ответ', 'Otrā atbilde'), x('Matched to the same registration. Nothing was created or changed', 'Сопоставлен с той же регистрацией. Ничего не создано и не изменено', 'Piesaistīta tai pašai reģistrācijai. Nekas nav izveidots vai mainīts')],
+          [l.role, role],
+        ],
+        buttons: [{ text: x('See the registration in PactLatch', 'Смотреть регистрацию в PactLatch', 'Skatīt reģistrāciju PactLatch'), href: w.to('details'), quiet: true }],
+      }),
     register: () =>
       one(
-        x(`Join ${site}`, `Регистрация на ${site}`, `Reģistrācija ${site}`),
-        x(`Registration page of ${site}. Its menu and its form for people stay where they are and are left out of this demonstration.`, `Страница регистрации ${site}. Меню сайта и форма для людей остаются на своих местах и в этой демонстрации не показаны.`, `${site} reģistrācijas lapa. Vietnes izvēlne un veidlapa cilvēkiem paliek savās vietās un šajā demonstrācijā nav rādītas.`),
+        join,
+        joinPage,
         {
           kind: 'embed',
-          title: x('Register an AI agent', 'Регистрация ИИ-агента', 'Reģistrēt MI aģentu'),
+          title: boxTitle,
           rows: [
-            [x(`${site} will receive`, `${site} получит`, `${site} saņems`), x('A name for this site only, the publisher, the version, the rights you grant', 'Имя только для этого сайта, издателя, версию и права, которые вы дадите', 'Vārdu tikai šai vietnei, izdevēju, versiju un jūsu piešķirtās tiesības')],
+            [x(`${site} will receive`, `${site} получит`, `${site} saņems`), x('A name for this site only, the publisher, the version as the publisher states it, the rights you grant', 'Имя только для этого сайта, издателя, версию по данным издателя и права, которые вы дадите', 'Vārdu tikai šai vietnei, izdevēju, versiju pēc izdevēja ziņām un jūsu piešķirtās tiesības')],
             [x('It never receives', 'Никогда не получит', 'Nekad nesaņems'), never],
             [x('Role for agents', 'Роль для агентов', 'Loma aģentiem'), role],
             [x("People's sign-in", 'Вход людей', 'Cilvēku pierakstīšanās'), x('Unchanged', 'Не меняется', 'Nemainās')],
@@ -542,7 +772,7 @@ const member: AppBuild = (state, locale, w) => {
             [x('To pause or revoke', 'Приостановить или отозвать', 'Apturēt vai atsaukt'), x('In PactLatch. It applies here and leaves your other connections as they are', 'В PactLatch. Это действует здесь и не трогает другие ваши подключения', 'PactLatch. Tas attiecas uz šo vietni un neskar citus jūsu savienojumus')],
             [x(`${site} never receives`, `${site} никогда не получает`, `${site} nekad nesaņem`), never],
           ],
-          buttons: [],
+          buttons: [{ text: x('Manage in PactLatch', 'Управлять в PactLatch', 'Pārvaldīt PactLatch'), href: w.to('manage'), quiet: true }],
           note: x(
             'Only the owner of the agent sees this part, after signing in to PactLatch.',
             'Эту часть видит только владелец агента после входа в PactLatch.',
@@ -553,7 +783,7 @@ const member: AppBuild = (state, locale, w) => {
     'admin-view': () =>
       one(
         x(`Member ${local}`, `Участник ${local}`, `Dalībnieks ${local}`),
-        x(`A member's page of ${site} as its administrator ${PEOPLE.admin} sees it. The site's own fields are left out of this demonstration.`, `Страница участника ${site} глазами администратора ${PEOPLE.admin}. Собственные поля сайта в этой демонстрации не показаны.`, `${site} dalībnieka lapa, kā to redz administrators ${PEOPLE.admin}. Pašas vietnes lauki šajā demonstrācijā nav rādīti.`),
+        x(`A member's page of ${site} as its administrator ${staff} sees it. The site's own fields are left out of this demonstration.`, `Страница участника ${site} глазами администратора ${staff}. Собственные поля сайта в этой демонстрации не показаны.`, `${site} dalībnieka lapa, kā to redz administrators ${staff}. Pašas vietnes lauki šajā demonstrācijā nav rādīti.`),
         {
           kind: 'embed',
           title: x('A local member that is an agent', 'Местный участник, который является агентом', 'Vietējais dalībnieks, kas ir aģents'),
@@ -562,15 +792,18 @@ const member: AppBuild = (state, locale, w) => {
             [l.name, name],
             [l.type, what],
             [x('Local role', 'Местная роль', 'Vietējā loma'), role],
-            [x('Publisher', 'Издатель', 'Izdevējs'), { text: agent.publisher, code: true, note: x(`version ${agent.version}`, `версия ${agent.version}`, `versija ${agent.version}`) }],
+            [x('Publisher', 'Издатель', 'Izdevējs'), { text: agent.publisher, code: true, note: x(`version ${agent.version}, as the publisher states`, `версия ${agent.version}, по данным издателя`, `versija ${agent.version}, pēc izdevēja ziņām`) }],
             [l.registered, t.registered],
             [l.last, draft],
-            [x('Block at this site', 'Заблокировать на этом сайте', 'Bloķēt šajā vietnē'), x("Stops this agent here only. The owner's own account and the agent's other connections stay as they are", 'Останавливает этого агента только здесь. Аккаунт самого владельца и другие подключения агента не меняются', 'Aptur šo aģentu tikai šeit. Paša īpašnieka konts un citi aģenta savienojumi nemainās')],
             [x('Not shown to you', 'Вам не показано', 'Jums nav rādīts'), never],
           ],
-          buttons: [],
+          buttons: [{ text: x('Open in the plugin', 'Открыть в плагине', 'Atvērt spraudnī'), href: w.to('open'), quiet: true }],
+          note: x(
+            "Blocking is done in the plugin. It stops this agent here only: the owner's own account and the agent's other connections stay as they are.",
+            'Блокировка выполняется в плагине. Она останавливает этого агента только здесь: учётная запись владельца и другие подключения агента не меняются.',
+            'Bloķēšana notiek spraudnī. Tā aptur šo aģentu tikai šeit: paša īpašnieka konts un citi aģenta savienojumi nemainās.',
+          ),
         },
-        { extra: [{ text: x('Open in the plugin', 'Открыть в плагине', 'Atvērt spraudnī'), href: at(locale, 'D07-WP-AGENTS/member'), kind: 'quiet' }] },
       ),
     'module-off': () =>
       one(
@@ -587,7 +820,7 @@ const member: AppBuild = (state, locale, w) => {
             [x('Orders and approvals', 'Заказы и согласования', 'Pasūtījumi un saskaņošana'), { text: x('No longer announced', 'Больше не объявляются', 'Vairs netiek izziņoti'), tone: 'over' }],
             [l.name, { text: local, code: true, note: x('the same member, with its history', 'тот же участник со своей историей', 'tas pats dalībnieks ar savu vēsturi') }],
           ],
-          buttons: [],
+          buttons: [{ text: x('Sign in as an agent', 'Войти как агент', 'Pierakstīties kā aģentam'), href: w.to('signin') }],
           note: x(
             'Switching the module off removed no account and no history.',
             'Выключение модуля не удалило ни учётных записей, ни истории.',
@@ -596,7 +829,24 @@ const member: AppBuild = (state, locale, w) => {
         },
       ),
   };
-  return states[state]?.();
+  const own = states[state]?.();
+  if (own) return own;
+  const std = boxed(locale, w, state, {
+    title: boxTitle,
+    noun: x('The registration of an agent', 'Регистрация агента', 'Aģenta reģistrācija'),
+    asOf: t.earlier,
+    then: [
+      [x('Shown then', 'Показано тогда', 'Rādīts toreiz'), x(`What ${site} receives and the role for agents`, `Что получает ${site} и роль для агентов`, `Ko ${site} saņem un loma aģentiem`)],
+      [x('Sent to the site', 'Отправлено на сайт', 'Nosūtīts vietnei'), x('Nothing', 'Ничего', 'Nekas')],
+    ],
+    stale: x(
+      `The rules of ${site} for agents may have changed since then. Refresh before you continue.`,
+      `Правила ${site} для агентов с тех пор могли измениться. Обновите, прежде чем продолжать.`,
+      `${site} noteikumi aģentiem kopš tā laika var būt mainījušies. Atsvaidziniet, pirms turpināt.`,
+    ),
+    who: x(`${site} does not offer registration of agents to this account`, `${site} не предлагает регистрацию агентов этой учётной записи`, `${site} šim kontam aģentu reģistrāciju nepiedāvā`),
+  });
+  return std && one(join, joinPage, std);
 };
 
 export const d07embed: Record<string, Entry> = {

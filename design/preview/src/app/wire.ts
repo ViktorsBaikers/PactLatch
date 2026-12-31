@@ -23,6 +23,7 @@ export const NAV = {
   agents: 'D09-AGENTS/list',
   connections: 'D13-CONNECTIONS/by-agent',
   access: 'D04-AGENTS/active',
+  trust: 'D14-TRUST/facts',
   history: 'D04-HISTORY/list',
   publishers: 'D10-PUBLISHERS/list',
   devices: 'D04-DEVICES/list',
@@ -31,12 +32,12 @@ export const NAV = {
 // The sections of an organization's console, in groups, and the state each opens in. Only the group of the present page is drawn open.
 export const ORG_NAV = {
   build: { services: 'D05-SERVICES/list', actions: 'D05-ACTIONS/list', apps: 'D05-AGENT-APPS/list', recipients: 'D05-SUBSCRIPTIONS/list', credentials: 'D05-CREDENTIALS/list' },
-  rules: { policies: 'D05-POLICIES/list', quotas: 'D05-QUOTAS/usage', notify: 'D05-NOTIFY/rules' },
+  rules: { policies: 'D05-POLICIES/list', admission: 'D14-POLICY/rules', quotas: 'D05-QUOTAS/usage', notify: 'D05-NOTIFY/rules' },
   operate: { queue: 'D06-QUEUE/all', revocations: 'D06-REVOCATIONS/queue', disputes: 'D06-DISPUTE/list', monitor: 'D06-MONITOR/healthy', controls: 'D06-CONTROLS/running', recovery: 'D06-RECOVERY/window', exports: 'D06-EXPORT/list' },
-  org: { members: 'D05-MEMBERS/list', roles: 'D05-ROLES/matrix', keys: 'D05-SIGNING-KEYS/active', audit: 'D05-AUDIT/list', retention: 'D06-RETENTION/policies', supportAccess: 'D06-SUPPORT-ACCESS/none', transfer: 'D05-CONFIG-TRANSFER/export', production: 'D05-PRODUCTION/checklist' },
+  org: { members: 'D05-MEMBERS/list', roles: 'D05-ROLES/matrix', orgAgents: 'D15-ORG-AGENTS/list', issuers: 'D15-ISSUERS/list', directory: 'D15-DIRECTORY-SYNC/setup', keys: 'D05-SIGNING-KEYS/active', audit: 'D05-AUDIT/list', retention: 'D06-RETENTION/policies', supportAccess: 'D06-SUPPORT-ACCESS/none', transfer: 'D05-CONFIG-TRANSFER/export', production: 'D05-PRODUCTION/checklist' },
 } as const;
 // The sections of the installation itself: its environment, its cost, and in a managed cloud the organizations it serves.
-export const PLATFORM_NAV = { environment: 'D06-ENVIRONMENT/status', cost: 'D06-COST/overview', orgs: 'D06-CLOUD-ORGS/list', abuse: 'D06-CLOUD-ORGS/abuse-queue', support: 'D06-SUPPORT-SESSION/active' } as const;
+export const PLATFORM_NAV = { environment: 'D06-ENVIRONMENT/status', cost: 'D06-COST/overview', orgs: 'D06-CLOUD-ORGS/list', abuse: 'D06-CLOUD-ORGS/abuse-queue', moderation: 'D14-MODERATION/queue', support: 'D06-SUPPORT-SESSION/active' } as const;
 type Org = typeof ORG_NAV;
 export type OrgNavId = { [G in keyof Org]: keyof Org[G] }[keyof Org];
 export type NavId = keyof typeof NAV | OrgNavId | keyof typeof PLATFORM_NAV;
@@ -46,6 +47,8 @@ export interface Wire {
   pair: string;
   // The route of the screen as a person would see it in the address bar.
   path: string;
+  // The same route as the inventory writes it, with the names of its identifiers in braces.
+  route: string;
   // The first page of the frame: where a person goes when this page has nothing for them.
   home: string;
   steps: Step[];
@@ -74,6 +77,7 @@ export function wire(locale: Locale, screen: string, state: string, home: string
     pair: `${screen}/${state}`,
     // The frame and the embedded buttons have no route of their own: they are shown at the organization's first page.
     path: (route.startsWith('/') ? route.split(',')[0] : '/org/{org}/{env}').replace('{id}', agent.id).replace('{offer_id}', IDS.offer).replace('{operation_id}', IDS.operation).replace('{receipt_id}', IDS.receipt).replace('{group_id}', IDS.group).replace('/l/{token}', '/l/lnk_8q2v5n').replace('{code}', 'K7QF-2M9X').replace('{token}', 'inv_4t8w').replace('{org}', 'fernhill').replace('{env}', 'test').replace('{service}', 'stores-desk').replace('{policy}', 'pol_orders').replace('{delivery_id}', 'dlv_5t2k8m').replace('{dispute_id}', IDS.dispute),
+    route: route.startsWith('/') ? route.split(',')[0].trim() : '/org/{org}/{env}',
     home: at(locale, home),
     steps,
     to,

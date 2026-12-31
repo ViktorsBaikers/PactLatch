@@ -46,10 +46,7 @@
 /* A table never makes the page wider than its window, where the rest would be cut off: a status and a head wrap. A link stays on one line. */
 :is(.console__main, .gate) .table :is(.status, thead th) { white-space: normal; }
 @media (min-width: 40.01rem) { :is(.console__main, .gate) .table a { white-space: nowrap; } }
-:is(.console__main, .gate) .codeblock { white-space: pre-wrap; overflow-wrap: anywhere; }
 :is(.console__main, .gate, .host) .status { align-items: baseline; white-space: normal; }
-.form input[type="file"] { height: auto; padding-block: var(--space-xs); font-size: var(--text-sm); }
-.form input[type="file"]::file-selector-button { min-height: var(--control-compact); margin-inline-end: var(--space-sm); padding: 0 var(--space-md); border: var(--rule-hair) solid var(--color-ink); border-radius: var(--radius-pill); background: none; color: inherit; font: inherit; font-weight: var(--weight-medium); cursor: pointer; }
 .off { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs) var(--space-sm); }
 /* What the system does next, offered as links so that every transition of the prototype can be walked. */
 .next { display: grid; gap: var(--space-2xs); padding-block-start: var(--space-md); border-top: var(--rule-hair) dashed var(--color-rule); }
@@ -84,16 +81,16 @@ dialog.modal::backdrop { background: color-mix(in oklch, var(--color-paper) 82%,
 
 /* The theme is changed from the bar where there is room for it, and from the foot where there is not. */
 @media (max-width: 60rem) {
-  .appbar .mast__tools .mast__theme { display: none; }
+  .appbar .mast__tools .themes { display: none; }
 }
 @media (min-width: 60.01rem) {
-  .appfoot .mast__theme { display: none; }
+  .appfoot .themes { display: none; }
 }
 @media (max-width: 40rem) {
   .appbar { gap: 0 var(--space-sm); }
   .appbar .mast__tools { margin-inline-start: auto; gap: 0 var(--space-sm); }
   .appbar__where { order: 3; flex-basis: 100%; }
-  .console__nav > :is(ul, h2) { display: none; }
+  .console .console__nav > :is(ul, h2) { display: none; }
   .console__menu { display: block; }
   .console__menu > ul { display: grid; }
   .gate { padding-block-start: var(--space-xl); }
@@ -109,8 +106,6 @@ dialog.modal::backdrop { background: color-mix(in oklch, var(--color-paper) 82%,
 .receipt--stages { margin: 0; padding: 0; list-style: none; }
 .cmp__why { display: block; }
 /* Only the agreed value is struck, never the label that names it on a phone. */
-table.cmp.cmp--pair [data-changed] td:nth-child(2) { text-decoration-line: none; }
-.cmp--pair [data-changed] td:nth-child(2) .cmp__v { text-decoration-line: line-through; }
 .cmp--pair td .status { white-space: normal; }
 /* On a phone each term carries its own pair: the name, then what was agreed and what holds now under their labels. */
 @media (max-width: 40rem) {
@@ -156,10 +151,12 @@ table.cmp.cmp--pair, :is(.console__main, .gate) .history time { font-variant-num
 [data-rendering="html"] .mail__part[data-part="text"], [data-rendering="text"] .mail__part[data-part="html"] { display: none; }
 .msg { display: grid; gap: var(--space-xs); max-width: 44rem; margin: 0; }
 .msg figcaption { font-size: var(--text-sm); font-weight: var(--weight-medium); }
-/* A terminal is as wide as its columns. A long identifier wraps and is never cut. Colour only repeats what the words say. */
+/* A terminal is as wide as its columns, and a window narrower than that scrolls it sideways. A line longer than the columns wraps as a terminal wraps it, so a long identifier is never cut. Colour only repeats what the words say. */
 .term { display: grid; gap: var(--space-sm); justify-items: start; }
 .term > .facts { justify-self: stretch; }
-.term__out { box-sizing: content-box; width: 80ch; max-width: calc(100% - 2 * var(--space-md)); }
+.term__screen { max-width: 100%; overflow-x: auto; }
+.term__screen:focus-visible { outline: var(--rule-strong) solid var(--color-focus); outline-offset: 2px; }
+.term__out { box-sizing: content-box; width: 80ch; }
 [data-columns="120"] .term__out { width: 120ch; }
 .term__cmd, .term [data-mark="strong"] { font-weight: var(--weight-strong); }
 .term [data-mark="alert"] { color: var(--color-accent); font-weight: var(--weight-strong); }
@@ -258,3 +255,37 @@ table.cmp.cmp--pair, :is(.console__main, .gate) .history time { font-variant-num
 .meter__fill { position: absolute; inset: 0 auto 0 0; inline-size: calc(var(--share) * 100%); background: var(--color-ink); }
 .meter__bar[data-full] .meter__fill { background: var(--color-accent); }
 .meter__tick { position: absolute; inset-block: calc(var(--space-2xs) * -1); inset-inline-start: calc(var(--at) * 100%); border-inline-start: var(--rule-hair) solid var(--color-ink); }
+
+/* What each site confirmed, as the agent's own seal: a lit ring is verified at the site, an open ring holds the notice and is not verified, a faint ring has not answered. */
+.sites .band { opacity: 0.28; }
+.sites .band[data-site] { opacity: 0.9; }
+.sites[data-off~="forum"] .band[data-site="forum"], .sites[data-off~="hotel"] .band[data-site="hotel"], .sites[data-off~="shop"] .band[data-site="shop"] { opacity: 0.7; }
+.sites[data-gone~="forum"] .band[data-site="forum"], .sites[data-gone~="hotel"] .band[data-site="hotel"], .sites[data-gone~="shop"] .band[data-site="shop"] { stroke: var(--color-ink); stroke-dasharray: 1 11; opacity: 0.35; }
+.sites figcaption { display: grid; gap: var(--space-sm); min-width: 0; }
+.sites__said { font-size: var(--text-title); line-height: 1.2; }
+.sites li > span { grid-column: auto; font-size: inherit; color: inherit; }
+.sites li > .sites__rows { grid-column: 1 / -1; min-width: 0; }
+.sites li .facts { border: 0; font-size: var(--text-sm); }
+/* Loading keeps the room of what will come: a ring for a figure, rules for records, rows and fields. */
+.loading { display: grid; gap: var(--space-md); }
+.loading__part { display: grid; gap: var(--space-sm); padding-block-end: var(--space-md); }
+.loading__rows { display: grid; gap: var(--space-xs); min-width: 0; }
+.loading__part--figure { grid-template-columns: minmax(0, 12rem) minmax(0, 1fr); gap: var(--space-xl); align-items: center; }
+.loading__ring { aspect-ratio: 1; border: var(--rule-hair) dashed var(--color-muted); border-radius: 50%; opacity: 0.5; }
+.loading__part--form .skeleton { height: var(--control); border: var(--rule-hair) dashed var(--color-muted); }
+.loading__part--table .skeleton { height: var(--target); }
+@media (max-width: 40rem) {
+  .loading__part--figure { grid-template-columns: minmax(0, 1fr); }
+  .loading__ring { width: min(100%, 10rem); justify-self: center; }
+}
+/* The host's own menu, drawn only to show where the package's page lives: plain words, no link, the present item under the accent. */
+.host__menu { display: flex; flex-wrap: wrap; gap: 0 var(--space-lg); margin: 0; padding: 0 0 var(--space-xs); list-style: none; border-bottom: var(--rule-hair) solid var(--color-rule); font-size: var(--text-sm); color: var(--color-muted); }
+.host__menu li { display: inline-flex; align-items: center; min-height: var(--control-compact); }
+.host__menu li[aria-current] { color: var(--color-ink); font-weight: var(--weight-medium); text-decoration: underline 2px var(--color-accent); text-underline-offset: 0.4em; }
+@media (min-width: 60.01rem) {
+  .host--admin:has(.host__menu[data-place="side"]) { display: grid; grid-template-columns: minmax(0, 13rem) minmax(0, 1fr); column-gap: var(--space-2xl); align-items: start; }
+  .host--admin:has(.host__menu[data-place="side"]) > * { grid-column: 2; }
+  .host--admin:has(.host__menu[data-place="side"]) > :is(.sim, .host__where) { grid-column: 1 / -1; }
+  .host--admin > .host__menu[data-place="side"] { grid-column: 1; grid-row: 3 / span 6; flex-direction: column; flex-wrap: nowrap; gap: 0; padding: 0; border-bottom: 0; border-top: var(--rule-hair) solid var(--color-rule); }
+  .host__menu[data-place="side"] li { min-height: var(--target); border-bottom: var(--rule-hair) solid var(--color-rule); }
+}

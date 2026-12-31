@@ -206,6 +206,15 @@ Rules of behaviour:
 - Fields validate when left and again on submit, never while typing. The message replaces the hint, in the same place.
 - Nothing depends on hover. Whatever hover reveals is also there on focus and on touch.
 - A pointer target is 44 px at least; the compact button (36 px) is for a fine pointer inside a table row and grows on a coarse one.
+- The confirmation of a final action is a modal dialog while scripting runs. Without scripting the same question stands open on its page with the same actions in the same order; the page behind it can then be reached, and the action still needs its own press.
+- The theme is a choice of two, Light and Dark. The one in force is marked as selected; the other names what a press gives.
+- A page that loaded in part writes "Did not load" in the place of every value it does not have and leaves that value out of any total. The missing part is never added at the foot of the page, and a value the page does not have is never drawn as current.
+- A page that is loading keeps the room of what will come: a ring for a figure, open lines for records, rows and fields.
+- A request that failed names what was asked for, the reason and its own trace identifier, and its one button tries again. A form that was not sent keeps what the person wrote.
+- A page a person has no access to says whom to ask and gives its address without the identifier in it.
+- A file is chosen with the house button, which names the chosen file in the language of the page.
+- An identifier of 20 characters or fewer is never split across lines; its column takes its width. A code block never wraps: it scrolls sideways inside its own focusable region.
+- A value that changed, was withheld or was not granted is named beside the one that holds ("Agreed", "Now"), the one that holds being heavier. Nothing is struck through.
 
 ## 11. Accessibility
 
@@ -268,4 +277,4 @@ The interface says what happened, to what, and what the person can do. It does n
 - Approval of this version of the whole set by the owner (`design/handoff.json`).
 - The owner's review of the RU and LV wording (ND-02).
 - Outlined, font-free exports of the lockup, and PNG exports of the favicon and the social image for hosts that do not take SVG.
-- Of the 2,691 inventory states those of D12 to D15 are not drawn yet; this system is what they will be drawn with.
+- The checks by keyboard, at 200% zoom and with a screen reader on the journeys J01 to J10 are not done; `design/evidence/index.md` lists them.

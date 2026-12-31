@@ -2,8 +2,8 @@
 // Every site, role, secret name, address and version is an example. A platform's name says which host a package is written for; no partnership is claimed.
 import { say3, type Block, type Cell, type Field, type Link } from '../../site/spec';
 import type { AppBuild, AppSpec, Entry, Three } from '../spec';
-import { ORG, TRACE, when } from './common';
-import { PKG_VERSION, hostEntries, hostFrame, pick3, type Host, type HostId } from './hosts';
+import { ORG, trace, when } from './common';
+import { HOST_UI, PKG_VERSION, hostEntries, hostFrame, pick3, type Host, type HostId } from './hosts';
 import { proof } from './proof';
 
 // What the descriptor of a host does not hold. All of it is invented for the preview.
@@ -25,12 +25,12 @@ const ORDERS_STAFF: Three = ['Staff with the Orders permission', 'Сотрудн
 const PUBLISHER: Three = ['Publisher', 'Публикатор', 'Publicētājs'];
 const LOCAL: Record<HostId, Local> = {
   WP: { secret: 'PACTLATCH_CLIENT_SECRET', place: WP_CONFIG, approver: EDITOR, reader: EDITOR },
-  WOO: { secret: 'PACTLATCH_CLIENT_SECRET', place: WP_CONFIG, reader: ADMINISTRATOR },
-  DRUPAL: { secret: 'pactlatch_client_secret', place: ['An entry of $settings in settings.php', 'Запись $settings в settings.php', 'Ieraksts $settings failā settings.php'], approver: CONTENT_EDITOR, reader: CONTENT_EDITOR },
-  JOOMLA: { secret: 'PACTLATCH_CLIENT_SECRET', place: ['An environment variable of the web server', 'Переменная окружения веб-сервера', 'Tīmekļa servera vides mainīgais'], approver: ['Manager', 'Менеджер', 'Pārvaldnieks'], reader: ADMINISTRATOR },
-  WHMCS: { secret: 'pactlatch_client_secret', place: ['A variable in configuration.php', 'Переменная в configuration.php', 'Mainīgais failā configuration.php'], approver: ['Sales Operator', 'Оператор продаж', 'Pārdošanas operators'], reader: ['Support Operator', 'Оператор поддержки', 'Atbalsta operators'] },
-  MAGENTO: { secret: 'pactlatch/client_secret', place: ['A key in app/etc/env.php', 'Ключ в app/etc/env.php', 'Atslēga failā app/etc/env.php'], approver: ['Order desk', 'Отдел заказов', 'Pasūtījumu daļa'], reader: ['Support', 'Поддержка', 'Atbalsts'] },
-  PRESTA: { secret: 'pactlatch_client_secret', place: ['A parameter in app/config/parameters.php', 'Параметр в app/config/parameters.php', 'Parametrs failā app/config/parameters.php'], approver: ['Salesman', 'Продавец', 'Pārdevējs'], reader: ['Logistician', 'Логист', 'Loģistiķis'] },
+  WOO: { secret: 'PACTLATCH_CLIENT_SECRET', place: WP_CONFIG, reader: ADMINISTRATOR, old: '8.2' },
+  DRUPAL: { secret: 'pactlatch_client_secret', place: ['An entry of $settings in settings.php', 'Запись $settings в settings.php', 'Ieraksts $settings failā settings.php'], approver: CONTENT_EDITOR, reader: CONTENT_EDITOR, old: '10.2' },
+  JOOMLA: { secret: 'PACTLATCH_CLIENT_SECRET', place: ['An environment variable of the web server', 'Переменная окружения веб-сервера', 'Tīmekļa servera vides mainīgais'], approver: ['Manager', 'Менеджер', 'Pārvaldnieks'], reader: ADMINISTRATOR, old: '4.4' },
+  WHMCS: { secret: 'pactlatch_client_secret', place: ['A variable in configuration.php', 'Переменная в configuration.php', 'Mainīgais failā configuration.php'], approver: ['Sales Operator', 'Оператор продаж', 'Pārdošanas operators'], reader: ['Support Operator', 'Оператор поддержки', 'Atbalsta operators'], old: '8.6' },
+  MAGENTO: { secret: 'pactlatch/client_secret', place: ['A key in app/etc/env.php', 'Ключ в app/etc/env.php', 'Atslēga failā app/etc/env.php'], approver: ['Order desk', 'Отдел заказов', 'Pasūtījumu daļa'], reader: ['Support', 'Поддержка', 'Atbalsts'], old: '2.4.4' },
+  PRESTA: { secret: 'pactlatch_client_secret', place: ['A parameter in app/config/parameters.php', 'Параметр в app/config/parameters.php', 'Parametrs failā app/config/parameters.php'], approver: ['Salesman', 'Продавец', 'Pārdevējs'], reader: ['Logistician', 'Логист', 'Loģistiķis'], old: '1.7.8' },
   SHOPIFY: { secret: '', place: ['', '', ''], approver: ORDERS_STAFF, reader: ORDERS_STAFF, old: 'Admin API 2025-10' },
   CMS: { secret: 'pactlatch-client-secret', place: ['A named secret in the site settings', 'Именованный секрет в настройках сайта', 'Nosaukts noslēpums vietnes iestatījumos'], approver: PUBLISHER, reader: PUBLISHER, old: '3.9' },
   PRIVATE: { secret: 'PACTLATCH_CLIENT_SECRET', place: ['An environment variable of the runtime', 'Переменная окружения runtime', 'Izpildvides vides mainīgais'], approver: ['stores-leads', 'stores-leads', 'stores-leads'], reader: ['stores-audit', 'stores-audit', 'stores-audit'], old: '3.1' },
@@ -46,6 +46,9 @@ const SCOPES: { name: Three; why: Three }[] = [
 // The second site of the WordPress network.
 const NOTES = { name: 'Quay Notes', path: '/notes' };
 
+// A site that lives under a path of its domain and not at its root, and a neighbour under the same domain that is another site.
+const UNDER: Partial<Record<HostId, { base: string; other: string }>> = { CMS: { base: '/news', other: '/archive' }, PRIVATE: { base: '/internal', other: '/payroll' } };
+
 // The files of an air-gapped install.
 const OFFLINE: { file: string; holds: Three; digest: string }[] = [
   { file: `pactlatch-runtime-${PKG_VERSION}-linux-x86_64.tar.zst`, holds: ['The local runtime', 'Локальный runtime', 'Lokālā izpildvide'], digest: 'sha256:3e7a0c5d91b2f4a68c0e2d4f6a8b1c3e5d7f9a0b2c4e6d8f1a3b5c7d9e0f2a4b' },
@@ -59,6 +62,7 @@ const build =
     const x = say3(locale);
     const p = proof(locale);
     const L = LOCAL[host.id];
+    const ui = HOST_UI[host.id];
     const pkg = pick3(locale, host.pkg);
     const cap = pick3(locale, host.pkgCap);
     const admin = pick3(locale, host.adminRole);
@@ -87,7 +91,31 @@ const build =
       back: x('Back to setup', 'К настройке', 'Atpakaļ uz iestatīšanu'),
       offline: x('Offline packages', 'Офлайн-пакеты', 'Bezsaistes pakotnes'),
       network: x('Network settings', 'Сетевые настройки', 'Tīkla iestatījumi'),
+      root: x('Limited access to the site root', 'Ограниченный доступ к корню сайта', 'Ierobežota piekļuve vietnes saknei'),
+      never: x('Never required', 'Никогда не требуется', 'Nekad nav vajadzīgs'),
+      saved: x('Saved', 'Сохранено', 'Saglabāts'),
+      sent: x('Sent', 'Отправлено', 'Nosūtīts'),
+      kept: x('Your input', 'Ваш ввод', 'Jūsu ievade'),
+      keptAll: x('Kept in the form below, as you typed it', 'Сохранён в форме ниже, как вы его ввели', 'Saglabāta zemāk esošajā veidlapā, kā to ievadījāt'),
+      why: x('Why', 'Почему', 'Kāpēc'),
+      noAnswer: x(`The server of ${host.site} did not answer in 10 seconds`, `Сервер ${host.site} не ответил за 10 секунд`, `${host.site} serveris neatbildēja 10 sekunžu laikā`),
+      again: x('Send again', 'Отправить снова', 'Sūtīt vēlreiz'),
+      toSetup: { text: x('Back to setup', 'К настройке', 'Atpakaļ uz iestatīšanu'), kind: 'quiet' as const },
+      setUp: x('Set up the connection', 'Настроить подключение', 'Izveidot savienojumu'),
     };
+    const staff: Cell[] = [{ text: ui.staff, code: true }, admin];
+    const under = UNDER[host.id];
+    // A form that was not sent: what was typed stays, and the page says why and what to do.
+    const unsent = (): Block => ({
+      kind: 'notice',
+      alert: true,
+      title: x('Not sent', 'Не отправлено', 'Nav nosūtīts'),
+      text: x(
+        `The server of ${host.site} did not answer in 10 seconds, so nothing was saved. What you typed is kept below. Check that the site is reachable, then send again.`,
+        `Сервер ${host.site} не ответил за 10 секунд, поэтому ничего не сохранено. Введённое вами осталось ниже. Убедитесь, что сайт доступен, и отправьте снова.`,
+        `${host.site} serveris neatbildēja 10 sekunžu laikā, tāpēc nekas nav saglabāts. Jūsu ievadītais ir saglabāts zemāk. Pārliecinieties, ka vietne ir sasniedzama, un sūtiet vēlreiz.`,
+      ),
+    });
     const waiting: Cell = { text: x('Waiting', 'Ожидается', 'Gaida'), tone: 'open' };
     const unchecked: Cell = { text: x('Not checked yet', 'Ещё не проверялось', 'Vēl nav pārbaudīts'), tone: 'open' };
     const quiet = (to: string, text: string): Link => ({ text, href: w.state(to), kind: 'quiet' });
@@ -103,8 +131,8 @@ const build =
       WOO: [quiet('storage', x('Order storage', 'Хранение заказов', 'Pasūtījumu glabāšana'))],
       WHMCS: [quiet('contract-only', p.labels.level)],
       SHOPIFY: [quiet('oauth', x('Requested access', 'Запрошенный доступ', 'Pieprasītā piekļuve'))],
-      CMS: [quiet('generator', x('Connector generator', 'Генератор коннектора', 'Savienotāja ģenerators'))],
-      PRIVATE: [quiet('no-ingress', t.network), quiet('offline-packages', t.offline)],
+      CMS: [quiet('generator', x('Connector generator', 'Генератор коннектора', 'Savienotāja ģenerators')), quiet('root-limited', t.root)],
+      PRIVATE: [quiet('no-ingress', t.network), quiet('offline-packages', t.offline), quiet('root-limited', t.root)],
     };
     const connectTitle = x(`Connect ${host.platform}`, `Подключение ${host.platform}`, `${host.platform} pievienošana`);
     // The connection: the address, the issuer, the environment, and the secret by its name only.
@@ -129,11 +157,13 @@ const build =
       {
         name: 'env',
         label: t.env,
-        value: 'test',
-        choices: [
-          ['test', t.test, x('Test data only: nothing real is created.', 'Только тестовые данные: ничего настоящего не создаётся.', 'Tikai testa dati: nekas īsts netiek izveidots.')],
-          ['live', t.live, x('Real operations. Choose it after a test operation went through.', 'Настоящие операции. Выбирайте после того, как прошла тестовая операция.', 'Īstas darbības. Izvēlieties pēc tam, kad izdevusies testa darbība.')],
-        ],
+        value: t.test,
+        readonly: true,
+        hint: x(
+          'A new connection always starts in Test: nothing real is created. Live is switched on later, on its own page, after a test operation was verified.',
+          'Новое подключение всегда начинается в тестовой среде: ничего настоящего не создаётся. Рабочая среда включается позже, на отдельной странице, после проверенной тестовой операции.',
+          'Jauns savienojums vienmēr sākas testa vidē: nekas īsts netiek izveidots. Darba vidi ieslēdz vēlāk, atsevišķā lapā, pēc pārbaudītas testa darbības.',
+        ),
       },
       oauth
         ? {
@@ -185,8 +215,38 @@ const build =
             ],
           },
         ],
-        acts: { connect: x('Set up the connection', 'Настроить подключение', 'Izveidot savienojumu') },
+        acts: { connect: t.setUp, place: x(`See where it sits in ${host.platform}`, `Где это находится в ${host.platform}`, `Skatīt, kur tas atrodas ${host.platform} vidē`) },
         extra: also[host.id] ?? [],
+      }),
+      // The host's own container, drawn once: its menu stands in the frame of every page, and this page says the rest in words.
+      'in-admin': () => ({
+        title: x(`Where PactLatch sits in ${host.platform}`, `Где PactLatch находится в ${host.platform}`, `Kur PactLatch atrodas ${host.platform} vidē`),
+        lead: x(
+          `The ${pkg} adds one page to the admin of ${host.site} and follows what that admin already does.`,
+          `${cap} добавляет одну страницу в админку ${host.site} и следует тому, как эта админка уже устроена.`,
+          `${cap} pievieno vienu lapu ${host.site} administrācijai un ievēro to, kā šī administrācija jau ir veidota.`,
+        ),
+        blocks: [
+          {
+            kind: 'facts',
+            rows: [
+              [
+                x('In the menu', 'В меню', 'Izvēlnē'),
+                [pick3(locale, host.where), ui.menu.place === 'side' ? x('The menu stands at the side of every page', 'Меню стоит сбоку на каждой странице', 'Izvēlne ir katras lapas sānā') : x('The menu runs along the top of every page', 'Меню идёт вдоль верха каждой страницы', 'Izvēlne ir katras lapas augšā')],
+              ],
+              [x('Address of the page', 'Адрес страницы', 'Lapas adrese'), { text: host.address, code: true }],
+              [x('Called here', 'Здесь называется', 'Šeit saucas'), x(`${cap}; its tabs are ${pick3(locale, ui.settings)} and ${pick3(locale, ui.log)}`, `${cap}; его вкладки — «${pick3(locale, ui.settings)}» и «${pick3(locale, ui.log)}»`, `${cap}; tā cilnes ir «${pick3(locale, ui.settings)}» un «${pick3(locale, ui.log)}»`)],
+              [x('Head of a page', 'Шапка страницы', 'Lapas galva'), pick3(locale, ui.heading)],
+              [x('Notices', 'Уведомления', 'Paziņojumi'), pick3(locale, ui.notices)],
+              [x('Tables', 'Таблицы', 'Tabulas'), pick3(locale, ui.tables)],
+              [x('Settings are kept in', 'Настройки хранятся в', 'Iestatījumi glabājas'), pick3(locale, ui.keeps)],
+              [pick3(locale, ui.fact[0]), pick3(locale, ui.fact[2])],
+              [x('Signed in here as', 'Вы вошли как', 'Šeit pierakstījies'), staff],
+              [x('Other pages of this admin', 'Другие страницы этой админки', 'Citas šīs administrācijas lapas'), t.unchanged],
+            ],
+          },
+        ],
+        acts: { connect: t.setUp, back: t.toSetup },
       }),
       'requirements-failed': () => ({
         title: x(`${host.platform}: requirement not met`, `${host.platform}: требование не выполнено`, `${host.platform}: prasība nav izpildīta`),
@@ -205,10 +265,11 @@ const build =
               [x('Activated', 'Включено', 'Aktivizēts'), t.nothing],
               [t.changed, t.nothing],
               [t.signin, t.unchanged],
-              [t.fix, x(`Move ${host.site} to ${need} or newer, then open this page again`, `Переведите ${host.site} на ${need} или новее и откройте эту страницу снова`, `Pārejiet vietnē ${host.site} uz ${need} vai jaunāku versiju un atveriet šo lapu vēlreiz`)],
+              [t.fix, x(`Move ${host.site} to ${need} or newer, then check again`, `Переведите ${host.site} на ${need} или новее и проверьте снова`, `Pārejiet vietnē ${host.site} uz ${need} vai jaunāku versiju un pārbaudiet vēlreiz`)],
             ],
           },
         ],
+        acts: { recheck: x('Check again', 'Проверить снова', 'Pārbaudīt vēlreiz') },
       }),
       connect: () => ({
         title: connectTitle,
@@ -231,12 +292,22 @@ const build =
             ),
           },
         ],
+        events: {
+          rejected: x('The address is refused: it does not start with https://', 'Адрес не принят: он начинается не с https://', 'Adrese nav pieņemta: tā nesākas ar https://'),
+          'not-sent': x('The form could not be sent', 'Форму не удалось отправить', 'Veidlapu neizdevās nosūtīt'),
+        },
       }),
       invalid: () => ({
         title: connectTitle,
         lead: x('One field needs a correction. Nothing was saved.', 'Одно поле нужно исправить. Ничего не сохранено.', 'Viens lauks jāizlabo. Nekas nav saglabāts.'),
         top: [steps(1)],
         blocks: [{ kind: 'form', action: w.to('fix'), submit: x('Correct the address', 'Исправить адрес', 'Labot adresi'), fields: fields(true) }],
+      }),
+      'not-sent': () => ({
+        title: connectTitle,
+        lead: x('The connection was not sent, and nothing was saved. Everything you typed is still here.', 'Подключение не отправлено, ничего не сохранено. Всё, что вы ввели, осталось здесь.', 'Savienojums nav nosūtīts, un nekas nav saglabāts. Viss jūsu ievadītais joprojām ir šeit.'),
+        top: [steps(1), unsent()],
+        blocks: [{ kind: 'form', action: w.to('save'), submit: t.again, fields: fields(false) }],
       }),
       'test-mode': () => ({
         title: x(`Test mode: ${host.site}`, `Тестовый режим: ${host.site}`, `Testa režīms: ${host.site}`),
@@ -250,14 +321,69 @@ const build =
             kind: 'facts',
             rows: [
               [t.env, { text: t.test, tone: 'lit' }],
-              [x('Named on', 'Где названа', 'Kur nosaukta'), x(`Every screen: Setup, Agents, Operations, Journal, ${cap}`, `Каждый экран: Настройка, Агенты, Операции, Журнал, ${cap}`, `Katrs ekrāns: Iestatīšana, Aģenti, Darbības, Žurnāls, ${cap}`)],
+              [x('Named on', 'Где названа', 'Kur nosaukta'), x('Every page of PactLatch here, beside the name of the site', 'На каждой странице PactLatch здесь, рядом с названием сайта', 'Katrā PactLatch lapā šeit, blakus vietnes nosaukumam')],
               [x('Real objects', 'Настоящие объекты', 'Īsti objekti'), x('None is created, charged or published', 'Не создаются, не оплачиваются и не публикуются', 'Netiek ne veidoti, ne apmaksāti, ne publicēti')],
               [x('Receipts', 'Квитанции', 'Kvītis'), x('Marked as test: no proof of a real operation', 'С пометкой «тест»: не доказывают настоящую операцию', 'Ar atzīmi «tests»: nepierāda īstu darbību')],
-              [x('Switch to Live', 'Переход в рабочую среду', 'Pāreja uz darba vidi'), x(`A separate decision of the role ${admin}`, `Отдельное решение роли «${admin}»`, `Atsevišķs lomas «${admin}» lēmums`)],
+              [x('Switch to Live', 'Переход в рабочую среду', 'Pāreja uz darba vidi'), x(`Only from this page, by the role ${admin}, and asked once more before it happens`, `Только с этой страницы, ролью «${admin}», с повторным вопросом перед переходом`, `Tikai no šīs lapas, ar lomu «${admin}», un pirms tam tiek pārjautāts`)],
             ],
           },
         ],
+        acts: { 'go-live': { text: x('Switch to Live', 'Перейти в рабочую среду', 'Pāriet uz darba vidi'), kind: 'quiet' } },
         extra: [quiet('connect', x('Open the connection', 'Открыть подключение', 'Atvērt savienojumu'))],
+      }),
+      'live-confirm': () => ({
+        title: x(`Switch ${host.site} to Live`, `Перевод ${host.site} в рабочую среду`, `${host.site} pāreja uz darba vidi`),
+        lead: x(
+          `${host.site} is connected in Test, and its test operation was verified. From Live on, what agents do here is real.`,
+          `${host.site} подключён в тестовой среде, его тестовая операция проверена. В рабочей среде действия агентов здесь настоящие.`,
+          `${host.site} ir savienots testa vidē, un tā testa darbība ir pārbaudīta. Darba vidē aģentu darbības šeit ir īstas.`,
+        ),
+        blocks: [
+          {
+            kind: 'facts',
+            rows: [
+              [t.env, { text: t.test, tone: 'lit' }],
+              [x('Test operation', 'Тестовая операция', 'Testa darbība'), [pick3(locale, host.object.label), { text: x('Verified', 'Проверено', 'Pārbaudīts'), tone: 'held' }]],
+              [x('Asked by', 'Запросил', 'Pieprasīja'), staff],
+            ],
+          },
+        ],
+        dialog: {
+          title: x(`Switch ${host.site} to Live?`, `Перевести ${host.site} в рабочую среду?`, `Pārslēgt ${host.site} uz darba vidi?`),
+          text: x('From this moment operations here are real.', 'С этого момента операции здесь настоящие.', 'No šī brīža darbības šeit ir īstas.'),
+          ends: [
+            [x('What agents do here', 'Действия агентов здесь', 'Aģentu darbības šeit'), x('Real, once a person approved them', 'Настоящие, после одобрения человеком', 'Īstas, kad cilvēks tās apstiprinājis')],
+            [x('Test receipts', 'Тестовые квитанции', 'Testa kvītis'), x('Stay marked as test', 'Остаются с пометкой «тест»', 'Paliek ar atzīmi «tests»')],
+            [x('Local members and their rights', 'Локальные участники и их права', 'Lokālie dalībnieki un to tiesības'), t.unchanged],
+            [x('The way back to Test', 'Возврат в тестовую среду', 'Atgriešanās testa vidē'), x('Open to the same role at any time', 'Доступен той же роли в любой момент', 'Pieejama tai pašai lomai jebkurā brīdī')],
+          ],
+        },
+        acts: {
+          'enable-live': { text: x('Switch to Live', 'Перейти в рабочую среду', 'Pāriet uz darba vidi'), kind: 'primary' },
+          stay: { text: x('Stay in Test', 'Остаться в тестовой среде', 'Palikt testa vidē'), kind: 'quiet', focus: true },
+        },
+      }),
+      live: () => ({
+        title: x(`Live: ${host.site}`, `Рабочая среда: ${host.site}`, `Darba vide: ${host.site}`),
+        lead: x(
+          `${host.site} now works in the Live environment. An operation an agent prepares here is real once a person approves it.`,
+          `${host.site} теперь работает в рабочей среде. Операция, которую агент готовит здесь, становится настоящей после одобрения человеком.`,
+          `${host.site} tagad darbojas darba vidē. Darbība, ko aģents šeit sagatavo, ir īsta, kad cilvēks to apstiprina.`,
+        ),
+        blocks: [
+          {
+            kind: 'facts',
+            rows: [
+              [t.env, { text: t.live, tone: 'held' }],
+              [x('Switched', 'Переключено', 'Pārslēgts'), when(locale).now],
+              [x('Switched by', 'Переключил', 'Pārslēdza'), staff],
+              [x('Test receipts', 'Тестовые квитанции', 'Testa kvītis'), x('Kept, and still marked as test', 'Сохранены и по-прежнему с пометкой «тест»', 'Saglabātas un joprojām ar atzīmi «tests»')],
+              [x('Local members and their rights', 'Локальные участники и их права', 'Lokālie dalībnieki un to tiesības'), t.unchanged],
+              [x('Recorded in', 'Записано в', 'Ierakstīts'), pick3(locale, ui.log)],
+            ],
+          },
+        ],
+        acts: { agents: x('Open the agents', 'Открыть агентов', 'Atvērt aģentus'), test: { text: x('Return to Test', 'Вернуться в тестовую среду', 'Atgriezties testa vidē'), kind: 'quiet' } },
       }),
       permissions: () => ({
         title: x(`${host.platform}: roles and rights`, `${host.platform}: роли и права`, `${host.platform}: lomas un tiesības`),
@@ -313,6 +439,24 @@ const build =
             ),
           },
         ],
+        events: { 'not-saved': x('The roles could not be sent', 'Роли не удалось отправить', 'Lomas neizdevās nosūtīt') },
+      }),
+      'permissions-not-saved': () => ({
+        title: x(`${host.platform}: roles and rights`, `${host.platform}: роли и права`, `${host.platform}: lomas un tiesības`),
+        lead: x('The roles were not sent, and the earlier ones still hold. Your choice is kept below.', 'Роли не отправлены, действуют прежние. Ваш выбор сохранён ниже.', 'Lomas nav nosūtītas, un spēkā ir iepriekšējās. Jūsu izvēle ir saglabāta zemāk.'),
+        top: [steps(2), unsent()],
+        blocks: [
+          {
+            kind: 'form',
+            action: w.to('save'),
+            submit: t.again,
+            fields: [
+              { name: 'approve', label: x('May approve', 'Может одобрять', 'Drīkst apstiprināt'), value: approver, options: roles },
+              { name: 'configure', label: x('May configure', 'Может настраивать', 'Drīkst iestatīt'), value: admin, options: roles },
+              { name: 'journal', label: x('May read the journal', 'Может читать журнал', 'Drīkst lasīt žurnālu'), value: reader, options: roles },
+            ],
+          },
+        ],
       }),
       forbidden: () => ({
         title: x(`No setup access: ${host.platform}`, `Нет доступа к настройке: ${host.platform}`, `Nav piekļuves iestatīšanai: ${host.platform}`),
@@ -328,9 +472,11 @@ const build =
               [x('Role that can configure', 'Роль с правом настройки', 'Loma ar iestatīšanas tiesībām'), admin],
               [x('Settings of the connection', 'Настройки подключения', 'Savienojuma iestatījumi'), { text: x('Not shown', 'Не показаны', 'Netiek rādīti'), withheld: true }],
               [x('Your own account', 'Ваша учётная запись', 'Jūsu konts'), t.unchanged],
+              [t.fix, x(`Ask somebody with the role ${admin} at ${host.site}`, `Обратитесь к тому, у кого на ${host.site} есть роль «${admin}»`, `Vērsieties pie kāda, kam vietnē ${host.site} ir loma «${admin}»`)],
             ],
           },
         ],
+        acts: { back: x('Back to the site', 'Вернуться на сайт', 'Atpakaļ uz vietni') },
       }),
       checking: () => ({
         title: x(`Checking the ${host.platform} connection`, `Проверка подключения ${host.platform}`, `${host.platform} savienojuma pārbaude`),
@@ -410,7 +556,7 @@ const build =
                       `Pārliecinieties, ka ${host.site} serveris drīkst sūtīt izejošus pieprasījumus uz šo adresi, un pārbaudiet vēlreiz`,
                     ),
                   ],
-                  [x('Trace ID', 'Идентификатор запроса', 'Pieprasījuma ID'), { text: TRACE, code: true }],
+                  [x('Trace ID', 'Идентификатор запроса', 'Pieprasījuma ID'), { text: trace(w.pair), code: true }],
                 ],
               },
               {
@@ -455,6 +601,60 @@ const build =
       }),
     };
 
+    // Two cases of a site that does not own the root of its domain, drawn for the two hosts that meet them: a connector and a local runtime.
+    const site = `https://${host.domain}${under?.base ?? ''}`;
+    const edge: Record<string, () => AppSpec> = !under
+      ? {}
+      : {
+          'root-limited': () => ({
+            title: t.root,
+            lead: x(
+              `The ${pkg} cannot write to the root of ${host.domain}, and it does not need to. Owning the root of a domain is never required.`,
+              `${cap} не может писать в корень ${host.domain}, и ему это не нужно. Владеть корнем домена никогда не требуется.`,
+              `${cap} nevar rakstīt ${host.domain} saknē, un tam tas nav vajadzīgs. Domēna saknes īpašumtiesības nekad nav vajadzīgas.`,
+            ),
+            blocks: [
+              {
+                kind: 'facts',
+                rows: [
+                  [x('Access of the package', 'Доступ пакета', 'Pakotnes piekļuve'), x('Its own folder only: the root of the site is closed to it', 'Только своя папка: корень сайта для него закрыт', 'Tikai sava mape: vietnes sakne tai ir slēgta')],
+                  [x('Placed at the root of the domain', 'Размещается в корне домена', 'Tiek novietots domēna saknē'), t.nothing],
+                  [x('Metadata of this site', 'Метаданные этого сайта', 'Šīs vietnes metadati'), { text: `${site}/pactlatch/metadata.json`, code: true }],
+                  [x('How control is shown', 'Чем подтверждается контроль', 'Kā tiek pierādīta kontrole'), x('Your PactLatch instance reads a signed answer from that address', 'Ваш сервер PactLatch читает подписанный ответ с этого адреса', 'Jūsu PactLatch serveris nolasa parakstītu atbildi no šīs adreses')],
+                  [x('Ownership of the root domain', 'Владение корневым доменом', 'Saknes domēna īpašumtiesības'), t.never],
+                  [x('What an agent is given', 'Что получает агент', 'Ko saņem aģents'), x('The full address of the site, never the bare domain', 'Полный адрес сайта, а не один домен', 'Pilna vietnes adrese, nevis tikai domēns')],
+                ],
+              },
+            ],
+            acts: { connect: t.setUp, 'base-path': { text: x('See an address under a path', 'Адрес с путём', 'Skatīt adresi ar ceļu'), kind: 'quiet' }, back: t.toSetup },
+          }),
+          'base-path': () => ({
+            title: x('Trusted address under a path', 'Доверенный адрес с путём', 'Uzticama adrese ar ceļu'),
+            lead: x(
+              `${host.site} lives under a path of ${host.domain} and not at its root. The trusted address is the whole of it, with the path.`,
+              `${host.site} находится по пути внутри ${host.domain}, а не в его корне. Доверенный адрес — весь адрес целиком, вместе с путём.`,
+              `${host.site} atrodas ${host.domain} ceļā, nevis tā saknē. Uzticamā adrese ir visa adrese kopā ar ceļu.`,
+            ),
+            blocks: [
+              {
+                kind: 'facts',
+                rows: [
+                  [x('Trusted address', 'Доверенный адрес', 'Uzticamā adrese'), { text: `${site}/`, code: true }],
+                  [x('Compared', 'Сравнивается', 'Tiek salīdzināts'), x('Scheme, host and path, exactly', 'Схема, хост и путь, точно', 'Shēma, resursdators un ceļš, precīzi')],
+                  [x('Return address', 'Адрес возврата', 'Atgriešanās adrese'), { text: `${site}/pactlatch/return`, code: true }],
+                  [
+                    x('Another path of the same domain', 'Другой путь того же домена', 'Cits tā paša domēna ceļš'),
+                    [{ text: `https://${host.domain}${under.other}/`, code: true }, x('Another site: not trusted by this connection, it needs its own', 'Другой сайт: этому подключению не доверен, ему нужно своё', 'Cita vietne: šim savienojumam nav uzticama, tai vajag savu')],
+                  ],
+                  [x('Root of the domain', 'Корень домена', 'Domēna sakne'), x('Not used, and owning it is never required', 'Не используется, и владеть им никогда не требуется', 'Netiek izmantota, un tās īpašumtiesības nekad nav vajadzīgas')],
+                  [x('If the path changes', 'Если путь изменится', 'Ja ceļš mainās'), x(`It is a move of the site, made on the tab ${cap}`, `Это переезд сайта, он делается на вкладке «${cap}»`, `Tā ir vietnes pārcelšana, ko veic cilnē «${cap}»`)],
+                ],
+              },
+            ],
+            acts: { connect: t.setUp, back: t.toSetup },
+          }),
+        };
+
     const extra: Partial<Record<HostId, Record<string, () => AppSpec>>> = {
       WP: {
         network: () => ({
@@ -470,7 +670,7 @@ const build =
               caption: x('2 sites', '2 сайта', '2 vietnes'),
               head: [x('Site', 'Сайт', 'Vietne'), x('Address', 'Адрес', 'Adrese'), x('Connection', 'Подключение', 'Savienojums'), x('Agents', 'Агенты', 'Aģenti')],
               rows: [
-                { cells: [host.site, { text: host.domain, code: true }, { text: x('Connected', 'Подключён', 'Savienota'), tone: 'lit' }, x('1 local member', '1 местный участник', '1 vietējais dalībnieks')] },
+                { cells: [host.site, { text: host.domain, code: true }, { text: x('Connected', 'Подключён', 'Savienota'), tone: 'lit' }, x('3 local members', '3 местных участника', '3 vietējie dalībnieki')] },
                 { cells: [NOTES.name, { text: `${host.domain}${NOTES.path}`, code: true }, { text: x('Not connected', 'Не подключён', 'Nav savienota'), tone: 'open' }, t.none] },
               ],
             },
@@ -503,7 +703,7 @@ const build =
               ],
             },
           ],
-          extra: [quiet('network', x('Back to the network', 'К сети', 'Atpakaļ uz tīklu'))],
+          acts: { network: { text: x('Back to the network', 'К сети', 'Atpakaļ uz tīklu'), kind: 'quiet' } },
         }),
       },
       WOO: {
@@ -519,15 +719,39 @@ const build =
               kind: 'facts',
               rows: [
                 [x('Detected storage', 'Обнаруженное хранилище', 'Atrastā glabātuve'), { text: 'HPOS', tone: 'held', note: 'High-Performance Order Storage' }],
-                [x('Also supported', 'Также поддерживается', 'Tiek atbalstīta arī'), x('The earlier storage in posts, through the same order functions (Woo CRUD)', 'Прежнее хранение в записях, через те же функции заказов (Woo CRUD)', 'Agrākā glabāšana ierakstos, ar tām pašām pasūtījumu funkcijām (Woo CRUD)')],
                 [x('Order tables', 'Таблицы заказов', 'Pasūtījumu tabulas'), x('Never read or written directly', 'Напрямую не читаются и не изменяются', 'Tieši netiek ne lasītas, ne mainītas')],
                 [x('Stock', 'Остатки', 'Krājumi'), x(`Reduced by ${host.platform} itself, once for an order`, `Списывает сам ${host.platform}, один раз на заказ`, `Samazina pats ${host.platform}, vienreiz par pasūtījumu`)],
                 [x('Detected', 'Определяется', 'Tiek noteikta'), x('Again at every connection check', 'Заново при каждой проверке связи', 'No jauna katrā savienojuma pārbaudē')],
                 [x('Covered by the compatibility card', 'Покрыто карточкой совместимости', 'Ietver saderības kartīte'), pick3(locale, host.limit)],
+                [x('A shop that keeps orders in posts', 'Магазин, хранящий заказы в записях', 'Veikals, kas glabā pasūtījumus ierakstos'), x('Not covered by the card: it gets its own page and stays in Test', 'Карточкой не покрыт: для него своя страница, и он остаётся в тестовой среде', 'Kartīte to neietver: tam ir sava lapa, un tas paliek testa vidē')],
               ],
             },
             p.demo,
           ],
+          acts: { back: t.toSetup },
+          extra: [quiet('storage-legacy', x('See the page for storage in posts', 'Страница для хранения в записях', 'Skatīt lapu glabāšanai ierakstos'))],
+        }),
+        'storage-legacy': () => ({
+          title: x(`${host.platform}: orders kept in posts`, `${host.platform}: заказы хранятся в записях`, `${host.platform}: pasūtījumi glabājas ierakstos`),
+          lead: x(
+            'This shop keeps its orders in the earlier storage. The compatibility card covers HPOS only, so nothing here was proven for this shop.',
+            'Этот магазин хранит заказы в прежнем хранилище. Карточка совместимости покрывает только HPOS, поэтому для этого магазина здесь ничего не доказано.',
+            'Šis veikals glabā pasūtījumus agrākajā glabātuvē. Saderības kartīte ietver tikai HPOS, tāpēc šim veikalam šeit nekas nav pierādīts.',
+          ),
+          blocks: [
+            {
+              kind: 'facts',
+              rows: [
+                [x('Detected storage', 'Обнаруженное хранилище', 'Atrastā glabātuve'), { text: x('Posts (the earlier storage)', 'Записи (прежнее хранилище)', 'Ieraksti (agrākā glabātuve)'), tone: 'open' }],
+                [x('Covered by the compatibility card', 'Покрыто карточкой совместимости', 'Ietver saderības kartīte'), pick3(locale, host.limit)],
+                [x('This shop', 'Этот магазин', 'Šis veikals'), { text: x('Not verified', 'Не проверено', 'Nav pārbaudīts'), tone: 'open' }],
+                [t.env, x('Test only, until the storage is HPOS and the check passes', 'Только тестовая, пока хранилище не HPOS и проверка не пройдена', 'Tikai testa, līdz glabātuve ir HPOS un pārbaude izturēta')],
+                [x('Orders already stored', 'Уже сохранённые заказы', 'Jau saglabātie pasūtījumi'), t.unchanged],
+                [t.fix, x(`Switch order storage to HPOS in the settings of ${host.platform}, then check again`, `Переключите хранение заказов на HPOS в настройках ${host.platform} и проверьте снова`, `Pārslēdziet pasūtījumu glabāšanu uz HPOS ${host.platform} iestatījumos un pārbaudiet vēlreiz`)],
+              ],
+            },
+          ],
+          acts: { recheck: x('Check the storage again', 'Проверить хранилище снова', 'Pārbaudīt glabātuvi vēlreiz'), back: t.toSetup },
         }),
       },
       WHMCS: {
@@ -552,6 +776,7 @@ const build =
               },
             ],
             blocks: [...p.card(host), { kind: 'text', text: p.labels.never }],
+            acts: { back: t.toSetup },
           };
         },
       },
@@ -560,8 +785,8 @@ const build =
           title: x(`Install through ${host.platform}`, `Установка через ${host.platform}`, `Instalēšana caur ${host.platform}`),
           lead: x(
             `PactLatch asks ${host.platform} for three kinds of access and nothing more. You approve or refuse on the screen of ${host.platform} itself, which is not drawn here.`,
-            `PactLatch просит у ${host.platform} три вида доступа и ничего сверх этого. Одобрить или отказать вы сможете на экране самого ${host.platform}: здесь он не нарисован.`,
-            `PactLatch lūdz ${host.platform} trīs piekļuves veidus un neko vairāk. Apstiprināt vai atteikt varēsiet paša ${host.platform} ekrānā, kas šeit nav zīmēts.`,
+            `PactLatch просит у ${host.platform} три вида доступа и ничего сверх этого. Одобрить или отказаться вы сможете на экране самого ${host.platform}: здесь он не нарисован.`,
+            `PactLatch lūdz ${host.platform} trīs piekļuves veidus un neko vairāk. Apstiprināt vai atteikties varēsiet paša ${host.platform} ekrānā, kas šeit nav zīmēts.`,
           ),
           top: [steps(0)],
           blocks: [
@@ -581,7 +806,34 @@ const build =
               ],
             },
           ],
-          extra: [quiet('installed', t.back)],
+          acts: { continue: x(`Continue to ${host.platform}`, `Перейти в ${host.platform}`, `Turpināt uz ${host.platform}`), back: t.toSetup },
+          events: {
+            denied: x(`The install is refused at ${host.platform}`, `От установки отказались в ${host.platform}`, `No instalēšanas atteicās ${host.platform} pusē`),
+            interrupted: x(`You come back from ${host.platform} before the end`, `Вы возвращаетесь из ${host.platform} до завершения`, `Jūs atgriežaties no ${host.platform} pirms beigām`),
+          },
+        }),
+        'oauth-granted': () => ({
+          title: x(`${host.platform}: access granted`, `${host.platform}: доступ выдан`, `${host.platform}: piekļuve piešķirta`),
+          lead: x(
+            `${host.platform} confirmed that the store owner approved the three kinds of access. The store is not connected to a PactLatch instance yet.`,
+            `${host.platform} подтвердил, что владелец магазина одобрил три вида доступа. К серверу PactLatch магазин ещё не подключён.`,
+            `${host.platform} apstiprināja, ka veikala īpašnieks ir apstiprinājis trīs piekļuves veidus. PactLatch serverim veikals vēl nav pievienots.`,
+          ),
+          top: [steps(1)],
+          blocks: [
+            {
+              kind: 'facts',
+              rows: [
+                [t.access, { text: x('3 scopes, as listed before', '3 области, как было показано', '3 tvērumi, kā tika rādīts'), tone: 'held' }],
+                [x('Granted by', 'Выдал', 'Piešķīra'), [{ text: ui.staff, code: true }, admin]],
+                [x('Granted', 'Выдан', 'Piešķirts'), when(locale).now],
+                [x('Read from the store so far', 'Прочитано из магазина', 'Līdz šim nolasīts no veikala'), t.nothing],
+                [t.connected, { text: x('Not yet', 'Ещё нет', 'Vēl nav'), tone: 'open' }],
+                [x('To take the access back', 'Чтобы забрать доступ', 'Lai atņemtu piekļuvi'), x(`Revoke it in the admin of ${host.platform}, at any time`, `Отзовите его в админке ${host.platform} в любой момент`, `Atsauciet to ${host.platform} administrācijā jebkurā brīdī`)],
+              ],
+            },
+          ],
+          acts: { connect: t.setUp },
         }),
         'oauth-denied': () => ({
           title: x(`${host.platform}: install refused`, `${host.platform}: установка отклонена`, `${host.platform}: instalēšana noraidīta`),
@@ -670,10 +922,12 @@ const build =
             },
             p.demo,
           ],
-          extra: [quiet('installed', t.back)],
+          acts: { back: t.toSetup },
         }),
+        ...edge,
       },
       PRIVATE: {
+        ...edge,
         'no-ingress': () => ({
           title: x(`${host.platform}: no public ingress`, `${host.platform}: без входа извне`, `${host.platform}: bez ieejas no ārpuses`),
           lead: x(
@@ -696,6 +950,7 @@ const build =
               ],
             },
           ],
+          acts: { back: t.toSetup },
           extra: [quiet('offline-packages', t.offline)],
         }),
         'offline-packages': () => ({
@@ -729,13 +984,18 @@ const build =
               ],
             },
           ],
+          acts: { back: t.toSetup },
           extra: [quiet('no-ingress', t.network)],
         }),
       },
     };
 
     const spec = (extra[host.id]?.[state] ?? common[state])?.();
-    return spec && { ...spec, frame: hostFrame(locale, host.id, 'SETUP') };
+    if (!spec) return undefined;
+    const frame = hostFrame(locale, host.id, 'SETUP', state === 'live' ? 'live' : 'test');
+    // The page about the whole network names the network where every other page names one site.
+    if (state === 'network' && frame.admin?.facts) frame.admin.facts = [[pick3(locale, ui.fact[0]), x(`${host.domain}, 2 sites`, `${host.domain}, 2 сайта`, `${host.domain}, 2 vietnes`)], frame.admin.facts[1]];
+    return { ...spec, frame };
   };
 
 const noun = (host: Host): Three => [`the PactLatch setup of ${host.site}`, `настройка PactLatch на ${host.site}`, `PactLatch iestatīšana vietnē ${host.site}`];

@@ -9,7 +9,7 @@ import { bands, levelBands } from '../system/scenes/seal';
 import type { Locale } from '../system/shared/fixture';
 import Act from './Act.astro';
 import Cell from './Cell.astro';
-import { channel } from '../app/copy/common';
+import { channel, file } from '../app/copy/common';
 import type { Block } from './spec';
 
 interface Props {
@@ -20,6 +20,7 @@ interface Props {
 }
 const { blocks, id, locale = 'en' } = Astro.props;
 const w = channel(locale);
+const f = file(locale);
 const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 ---
 
@@ -245,6 +246,16 @@ const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
                     </option>
                   ))}
                 </select>
+              ) : field.type === 'file' ? (
+                <span class="filepick">
+                  <input class="visually-hidden" id={`${id}-${field.name}`} name={field.name} type="file" required={field.required} aria-describedby={field.hint || field.error ? `${id}-${field.name}-hint` : undefined} data-file />
+                  <label class="btn" for={`${id}-${field.name}`}>
+                    {f.choose}
+                  </label>
+                  <span class="filepick__name" data-file-name>
+                    {field.value ?? f.none}
+                  </span>
+                </span>
               ) : field.area ? (
                 <textarea class="input" id={`${id}-${field.name}`} name={field.name} required={field.required} aria-invalid={field.error ? 'true' : undefined} aria-describedby={field.hint || field.error ? `${id}-${field.name}-hint` : undefined}>{field.value}</textarea>
               ) : (
@@ -644,7 +655,9 @@ const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
       const out = [`<span class="term__cmd">$ ${esc(b.command)}</span>`, ...b.lines.map((line) => (typeof line === 'string' ? esc(line) : `<span data-mark="${line.mark}">${esc(line.text)}</span>`))].join('\n');
       return (
         <div class="term">
-          <pre class="term__out" set:html={out} />
+          <div class="term__screen" role="group" tabindex="0" aria-label={b.command}>
+            <pre class="term__out" set:html={out} />
+          </div>
           <Astro.self blocks={[{ kind: 'facts', rows: [[w.exit, [{ text: String(b.exit), code: true }, b.means]]] }]} id={`${id}-exit-${n}`} />
         </div>
       );
@@ -687,12 +700,46 @@ const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
           <pre class="msg__text">{b.lines.join('\n')}</pre>
         </figure>
       );
+    if (b.kind === 'sites')
+      return (
+        <figure class="levels sites" data-off={b.items.filter((item) => item.ring === 'asked').map((item) => item.site).join(' ')} data-gone={b.items.filter((item) => item.ring === 'off').map((item) => item.site).join(' ')}>
+          <Seal id={`${id}-sites-${n}`} bands={bands} />
+          <figcaption>
+            <p class="sites__said">{b.said}</p>
+            <ul aria-label={b.label}>
+              {b.items.map((item, i) => (
+                <li>
+                  <b>{item.name}</b>
+                  <Cell value={item.status} />
+                  {item.rows && (
+                    <div class="sites__rows">
+                      <Astro.self blocks={[{ kind: 'facts', rows: item.rows }]} id={`${id}-site-${n}-${i}`} />
+                    </div>
+                  )}
+                  {item.link && (
+                    <div class="sites__rows">
+                      <Act link={item.link} />
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </figcaption>
+        </figure>
+      );
+    // Loading: the shape of what will come, so nothing jumps when it arrives. The lines carry no words; the sentence says what loads.
+    const lines = (count: number, widths: number[]) => Array.from({ length: count }, (_, i) => <span class="skeleton" style={`--w:${widths[i % widths.length]}%`} />);
     return (
-      <div aria-busy="true">
+      <div class="loading" aria-busy="true">
         <p class="note">{b.text}</p>
-        {Array.from({ length: b.rows }, (_, i) => (
-          <span class="skeleton" style={`--w:${[72, 48, 64, 40, 56][i % 5]}%`} />
-        ))}
+        {b.shape
+          ? b.shape.map(([kind, rows]) => (
+              <div class={`loading__part loading__part--${kind}`} aria-hidden="true">
+                {kind === 'figure' && <span class="loading__ring" />}
+                <div class="loading__rows">{lines(rows, kind === 'table' ? [100] : kind === 'form' ? [58] : kind === 'facts' ? [86, 70, 78] : [72, 48, 64, 40, 56])}</div>
+              </div>
+            ))
+          : lines(b.rows, [72, 48, 64, 40, 56])}
       </div>
     );
   })

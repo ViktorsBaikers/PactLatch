@@ -67,6 +67,9 @@
         "status": {"enum": ["pending", "ready", "verified", "not_applicable"]},
         "reason": {"type": "string", "minLength": 1},
         "lifecycle": {"type": "string", "minLength": 1},
+        "end": {"const": true},
+        "focus": {"enum": ["refusal", "first-field", "heading", "unchanged"]},
+        "right": {"type": "string", "minLength": 1},
         "feature": {"type": "string", "pattern": "^K0[1-5]$"},
         "feature_state": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"}
        }

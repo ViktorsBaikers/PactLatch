@@ -13,10 +13,10 @@ export const home = (locale: Locale) => {
     },
     receipt: {
       title: x('Watch a deal change', 'Измените сделку', 'Mainiet darījumu'),
-      lead: x('Raise the fee after approval.', 'Повысьте сбор после согласия.', 'Paaugstiniet nodevu pēc apstiprināšanas.'),
+      lead: x('Raise the fee after approval.', 'Повысьте сбор после одобрения.', 'Paaugstiniet nodevu pēc apstiprināšanas.'),
       more: x('Open the playground', 'Открыть симулятор', 'Atvērt simulatoru'),
       text: x('Read it as text', 'Прочитать текстом', 'Lasīt kā tekstu'),
-      fixed: x('The fee was raised after approval.', 'Сбор повышен после согласия.', 'Nodeva paaugstināta pēc apstiprināšanas.'),
+      fixed: x('The fee was raised after approval.', 'Сбор повышен после одобрения.', 'Nodeva paaugstināta pēc apstiprināšanas.'),
     },
     how: {
       title: x('How it works', 'Как это работает', 'Kā tas darbojas'),
@@ -46,7 +46,7 @@ export const home = (locale: Locale) => {
       label: x('Install commands', 'Команды установки', 'Instalēšanas komandas'),
       rows: [
         [x('Telemetry', 'Телеметрия', 'Telemetrija'), x('Off by default', 'По умолчанию выключена', 'Pēc noklusējuma izslēgta')],
-        [x('License', 'Лицензия', 'Licence'), x('Apache-2.0 for the core', 'Apache-2.0 для ядра', 'Apache-2.0 kodolam')],
+        [x('License', 'Лицензия', 'License'), x('Apache-2.0 for the core', 'Apache-2.0 для ядра', 'Apache-2.0 kodolam')],
       ] as [string, string][],
       example: x('Example commands. No release is published yet.', 'Примеры команд. Выпусков пока нет.', 'Komandu piemēri. Laidienu vēl nav.'),
       guide: x('Self-hosting guide', 'Руководство по своей установке', 'Pašmitināšanas ceļvedis'),

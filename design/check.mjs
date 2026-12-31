@@ -478,6 +478,9 @@ export function evaluate({ root, files, resultsDir }) {
       if (!(st.status in RANK)) bad('STATE_FIELD', id, `status ${st.status} is not known`);
       if (typeof st.title !== 'string' || !st.title) bad('STATE_FIELD', id, 'title is missing');
       if (!Array.isArray(st.actions)) bad('STATE_FIELD', id, 'actions is missing');
+      // A page a person can be on must lead somewhere, unless the inventory says it is where a path ends.
+      if (['normal', 'busy', 'empty'].includes(st.kind) && !st.actions?.length && st.end !== true) gap('STATE_NO_EXIT', id, 'no action, no event and no "end": true: the state is a dead end');
+      if (st.right !== undefined && !inv.permissions?.[st.right]) bad('PERMISSION_UNKNOWN', id, `right ${st.right} is not in permissions`);
       if (st.preview !== `s/${id}/`) bad('STATE_FIELD', id, 'preview must be s/{screen_id}/{state_id}/');
       if (st.check !== `evidence/results/${id}.json`) bad('STATE_FIELD', id, 'check must be evidence/results/{screen_id}/{state_id}.json');
       if (st.feature !== undefined && !(reg.features?.[st.feature] && (st.feature_state === undefined || reg.features[st.feature].states.includes(st.feature_state)))) {

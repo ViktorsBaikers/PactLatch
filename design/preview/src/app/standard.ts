@@ -1,57 +1,110 @@
 // The seven standard states of a work screen, derived from the state the screen is normally in, so that each says the same thing everywhere.
 import type { Locale } from '../system/shared/fixture';
 import type { Block, Link } from '../site/spec';
-import { TRACE, standard as words } from './copy/common';
-import type { AppSpec, Entry, Standard } from './spec';
-import type { Resolved, Wire } from './wire';
+import { standard as words, trace } from './copy/common';
+import type { AppSpec, Entry, Say, Standard } from './spec';
+import { ORG_NAV, PLATFORM_NAV, type Resolved, type Wire } from './wire';
 
 const fill = (text: string, tokens: Record<string, string>) => text.replace(/\{(\w+)\}/g, (_, key) => tokens[key]);
 
-// base: the screen in its base state. links: the actions of that base state, already resolved.
-export function standard(kind: Standard, base: AppSpec, links: Resolved, entry: Entry, locale: Locale, w: Wire): AppSpec {
+type Shape = NonNullable<Extract<Block, { kind: 'busy' }>['shape']>;
+// The room a block takes while it loads: a figure, records, rows of a table, fields of a form, or a couple of lines.
+function shape(blocks: Block[]): Shape {
+  const cap = (n: number) => Math.max(1, Math.min(n, 6));
+  return blocks.slice(0, 5).map((block): Shape[number] => {
+    if (block.kind === 'facts') return ['facts', cap(block.rows.length)];
+    if (block.kind === 'table') return ['table', cap(block.rows.length + 1)];
+    if (block.kind === 'form') return ['form', cap(block.fields.length)];
+    if (block.kind === 'history' || block.kind === 'notes' || block.kind === 'rights' || block.kind === 'parts') return ['facts', cap(block.items.length)];
+    if (block.kind === 'levels' || block.kind === 'sites' || block.kind === 'passport' || block.kind === 'terms' || block.kind === 'device') return ['figure', 3];
+    return ['lines', 2];
+  });
+}
+
+// from: the wire of the base state, which knows the actions its blocks drew themselves.
+export function standard(kind: Standard, base: AppSpec, links: Resolved, entry: Entry, locale: Locale, w: Wire, from: Wire): AppSpec {
   const t = words(locale);
   const at = { en: 0, ru: 1, lv: 2 }[locale];
   if (!entry.noun || !entry.part) throw new Error(`${w.pair}: the screen names neither what loads nor its part`);
   const tokens = { noun: entry.noun[at], part: entry.part[at] };
-  // The inventory may give a standard state actions of its own (retry, refresh, back): they get their usual words.
-  const acts = Object.fromEntries(
-    w.steps.filter((step) => step.action).map((step) => {
-      if (!t.acts[step.action!]) throw new Error(`${w.pair}: no standard words for the action "${step.action}"`);
-      return [step.action!, t.acts[step.action!]];
-    }),
-  );
+  const says = entry.says?.[kind as keyof NonNullable<Entry['says']>]?.[at];
+  // A state that keeps the body of the base state keeps the actions that body drew.
+  const keeps = kind === 'partial' || kind === 'stale' || kind === 'offline' || kind === 'reopen';
+  // The inventory may give a standard state actions of its own. retry, refresh and back get their usual words; any other is an action of the base state and keeps its words there.
+  const acts: Record<string, Say> = {};
+  for (const step of w.steps) {
+    const id = step.action;
+    if (!id) continue;
+    const own = base.acts?.[id];
+    if (t.acts[id]) acts[id] = t.acts[id];
+    else if (own) acts[id] = typeof own === 'string' ? own : { text: own.text, kind: own.kind, off: own.off };
+    else if (keeps && from.used.has(id)) w.to(id);
+    else throw new Error(`${w.pair}: no words for the action "${id}": it is neither a standard one nor an action of the base state "${entry.base}"`);
+  }
   const own = Object.keys(acts).length > 0;
   const head = { title: base.title, crumb: base.crumb, frame: base.frame };
   // The way out of a message stands in the message: the first action the inventory gives the state, or the retry of the base state.
-  const first = w.steps.find((step) => step.action)?.action;
-  const out = (text: string): Link => (first ? w.link(first, t.acts[first], 'quiet') : { text, href: w.state(entry.base), kind: 'quiet' });
+  const first = Object.keys(acts)[0];
+  const label = (id: string) => (typeof acts[id] === 'string' ? acts[id] : acts[id].text);
+  const out = (text: string): Link => (first ? w.link(first, label(first), 'quiet') : { text, href: w.state(entry.base), kind: 'quiet' });
   const rest = Object.fromEntries(Object.entries(acts).filter(([id]) => id !== first));
   const said = (title: string, text: string, alert: boolean, action: string): Block => ({ kind: 'notice', alert, title, text, action: out(action) });
   // What cannot be acted on stays readable: a form keeps its fields and loses its submit, a decision is left out.
   const held = (off: string): Block[] => base.blocks.filter((block) => block.kind !== 'choices').map((block) => (block.kind === 'form' ? { ...block, off } : block));
   const part = tokens.part[0].toUpperCase() + tokens.part.slice(1);
-  if (kind === 'loading') return { ...head, blocks: [{ kind: 'busy', text: fill(t.loading, tokens), rows: 5 }], acts };
-  if (kind === 'partial')
-    return {
+  if (kind === 'loading') return { ...head, blocks: [{ kind: 'busy', text: fill(t.loading, tokens), rows: 5, shape: shape(base.blocks) }], acts };
+  if (kind === 'partial') {
+    // The part that did not load is marked where it stands: its cells say so, its block gives way to the message. Nothing of it is drawn as current.
+    let marked = 0;
+    const mark = (value: unknown): unknown => {
+      if (Array.isArray(value)) return value.map(mark);
+      if (!value || typeof value !== 'object') return value;
+      const each = value as Record<string, unknown>;
+      if (each.part === true) {
+        marked += 1;
+        return 'kind' in each ? { kind: 'notice', alert: true, title: part, text: t.partial.missing } : { text: t.partial.missing, tone: 'alert' };
+      }
+      return Object.fromEntries(Object.entries(each).map(([key, inner]) => [key, mark(inner)]));
+    };
+    const spec: AppSpec = {
       ...head,
       lead: base.lead,
-      marks: base.marks,
+      marks: mark(base.marks) as AppSpec['marks'],
       bare: base.bare,
       top: [said(t.partial.title, fill(t.partial.text, tokens), true, t.acts['retry-part'])],
-      blocks: [...base.blocks, { kind: 'facts', rows: [[part, { text: t.partial.missing, tone: 'alert' }]] }],
+      blocks: mark(base.blocks) as Block[],
       acts: rest,
     };
-  if (kind === 'stale') return { ...head, lead: base.lead, marks: base.marks, bare: base.bare, top: [said(t.stale.title, t.stale.text, true, t.acts.refresh)], blocks: held(t.stale.off), acts: rest };
-  if (kind === 'forbidden')
-    return { title: t.forbidden.title, lead: t.forbidden.lead, frame: base.frame, blocks: [{ kind: 'facts', rows: [[t.forbidden.address, { text: entry.path ?? w.path, code: true }]] }], acts, extra: own ? [] : [{ text: t.acts.back, href: w.home, kind: 'quiet' }] };
+    if (!marked) throw new Error(`${w.pair}: the base state "${entry.base}" marks no cell and no block with part: true, so the page cannot show what did not load`);
+    return spec;
+  }
+  if (kind === 'stale') {
+    const acted = base.blocks.some((block) => block.kind === 'form' || block.kind === 'choices') || links.acts.length + links.choices.length > 0;
+    return { ...head, lead: base.lead, marks: base.marks, bare: base.bare, top: [said(t.stale.title, says ?? (acted ? t.stale.text : t.stale.read), true, t.acts.refresh)], blocks: held(t.stale.off), acts: rest };
+  }
+  if (kind === 'forbidden') {
+    const where = entry.frame === 'host' ? 'host' : base.frame?.platform || (entry.nav && entry.nav in PLATFORM_NAV) ? 'platform' : base.frame?.org || Object.values(ORG_NAV).some((group) => entry.nav && entry.nav in group) ? 'org' : 'personal';
+    // The address is given without the identifier in it: the page does not say whether the object exists.
+    const address = entry.path ? entry.path.replace(/\/[^/?]*\d[^/?]*/g, '/…') : w.route.replace(/\{[^}]+\}/g, '…');
+    return {
+      title: t.forbidden.title,
+      lead: says ?? t.forbidden.lead,
+      frame: base.frame,
+      blocks: [{ kind: 'facts', rows: [[t.forbidden.ask, t.forbidden.who[where]], [t.forbidden.address, { text: address, code: true }]] }],
+      acts,
+      extra: own ? [] : [{ text: t.acts.back, href: w.home, kind: 'quiet' }],
+    };
+  }
   if (kind === 'error')
     return {
       ...head,
-      top: [said(t.error.title, t.error.text, true, t.acts.retry)],
-      blocks: [{ kind: 'facts', rows: [[t.error.asked, fill(t.loading, tokens)], [t.error.reason, t.error.timeout], [t.error.trace, { text: TRACE, code: true }], [t.error.changed, t.error.nothing]] }],
-      acts: rest,
+      top: [{ kind: 'notice', alert: true, title: t.error.title, text: t.error.text }],
+      blocks: [{ kind: 'facts', rows: [[t.error.asked, fill(t.error.load, tokens)], [t.error.reason, t.error.timeout], [t.error.trace, { text: trace(w.pair), code: true }], [t.error.changed, t.error.nothing]] }],
+      // The way out is the one button of the page.
+      acts,
+      extra: own ? [] : [{ text: t.acts.retry, href: w.state(entry.base), kind: 'primary' }],
     };
-  if (kind === 'offline') return { ...head, lead: base.lead, marks: base.marks, bare: base.bare, top: [said(t.offline.title, t.offline.text, false, t.acts.retry)], blocks: held(t.offline.off), acts: rest };
+  if (kind === 'offline') return { ...head, lead: base.lead, marks: base.marks, bare: base.bare, top: [said(t.offline.title, says ?? t.offline.text, false, t.acts.retry)], blocks: held(t.offline.off), acts: rest };
   // Reopened: the same state with the same ways forward, which belong to the base state.
-  return { ...head, lead: base.lead, marks: base.marks, bare: base.bare, top: [{ kind: 'notice', title: t.reopen.title, text: t.reopen.text }], blocks: base.blocks, acts, extra: own ? [] : [...links.acts, ...links.choices.map((choice) => choice.link)] };
+  return { ...head, lead: base.lead, marks: base.marks, bare: base.bare, top: [{ kind: 'notice', title: t.reopen.title, text: says ?? t.reopen.text }], blocks: base.blocks, acts, extra: own ? [] : [...links.acts, ...links.choices.map((choice) => choice.link)] };
 }

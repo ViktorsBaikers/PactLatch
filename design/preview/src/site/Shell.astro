@@ -41,6 +41,10 @@ const entries = INDEX.map((entry) => ({
 const found = query ? entries.filter((entry) => entry.words.includes(query.toLowerCase())) : [];
 const groups = [...new Set(found.map((entry) => entry.section))].map((section) => ({ section, items: found.filter((entry) => entry.section === section) }));
 const fill = (text: string, tokens: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (_, key) => String(tokens[key]));
+// The version of the docs this page is read in.
+const old = pair === 'D03-DOCS/old-version' || pair === 'D03-DOCS/missing-in-version';
+// Where the same page is read in English.
+const english = pair === 'D02-SHELL/language-missing' ? 'D02-SHELL/header' : pair === 'D03-DOCS/untranslated' ? 'D03-DOCS/article' : pair;
 ---
 
 <Fragment set:html={icons} />
@@ -85,7 +89,10 @@ const fill = (text: string, tokens: Record<string, string | number>) => text.rep
           }
         </ul>
       </details>
-      <button class="mast__theme" type="button" data-theme-toggle aria-pressed="false" aria-label={c.themeLabel}>{c.theme}</button>
+      <div class="themes" role="group" aria-label={c.themeLabel}>
+        <button type="button" data-theme-set="light" aria-pressed="false">{c.themes.light}</button>
+        <button type="button" data-theme-set="dark" aria-pressed="false">{c.themes.dark}</button>
+      </div>
     </div>
   </div>
   {
@@ -102,17 +109,17 @@ const fill = (text: string, tokens: Record<string, string | number>) => text.rep
         </ul>
         <details class="pick" open={open === 'version'}>
           <summary>
-            {c.version} {pair === 'D03-DOCS/old-version' ? c.versions.old : '2.1'}
+            {c.version} {old ? c.versions.old : '2.1'}
             <Icon name="chevron" />
           </summary>
           <ul>
             <li>
-              <a href={to(locale, 'D03-DOCS/article')} aria-current={pair === 'D03-DOCS/old-version' ? undefined : 'true'}>
+              <a href={to(locale, 'D03-DOCS/article')} aria-current={old ? undefined : 'true'}>
                 {c.versions.current}
               </a>
             </li>
             <li>
-              <a href={to(locale, 'D03-DOCS/old-version')} aria-current={pair === 'D03-DOCS/old-version' ? 'true' : undefined}>
+              <a href={to(locale, 'D03-DOCS/old-version')} aria-current={old ? 'true' : undefined}>
                 {c.versions.old}
               </a>
             </li>
@@ -130,7 +137,7 @@ const fill = (text: string, tokens: Record<string, string | number>) => text.rep
           <Icon name="info" />
           <div class="notice__body">
             <p>{fill(c.missing, { language: LANGUAGES[missing] })}</p>
-            <a class="quiet" href={to('en', pair)}>
+            <a class="quiet" href={to('en', english)}>
               {c.toEnglish}
             </a>
           </div>
@@ -180,7 +187,10 @@ const fill = (text: string, tokens: Record<string, string | number>) => text.rep
     <div class="sheet__top">
       <h2 id="menu-title">{c.allPages}</h2>
       <div class="sheet__tools">
-        <button class="mast__theme" type="button" data-theme-toggle aria-pressed="false" aria-label={c.themeLabel}>{c.theme}</button>
+        <div class="themes" role="group" aria-label={c.themeLabel}>
+          <button type="button" data-theme-set="light" aria-pressed="false">{c.themes.light}</button>
+          <button type="button" data-theme-set="dark" aria-pressed="false">{c.themes.dark}</button>
+        </div>
         <a class="btn btn--compact" href="#main" data-close>{c.close}</a>
       </div>
     </div>
@@ -279,7 +289,7 @@ const fill = (text: string, tokens: Record<string, string | number>) => text.rep
       {
         const root = document.documentElement;
         const dark = () => (root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches);
-        const press = () => document.querySelectorAll('[data-theme-toggle]').forEach((button) => button.setAttribute('aria-pressed', String(dark())));
+        const press = () => document.querySelectorAll('[data-theme-set]').forEach((button) => button.setAttribute('aria-pressed', String((button.dataset.themeSet === 'dark') === dark())));
         press();
         // A sheet the server drew open becomes a modal one: focus stays inside it and Escape closes it.
         for (const sheet of document.querySelectorAll('dialog[open]')) {
@@ -287,10 +297,10 @@ const fill = (text: string, tokens: Record<string, string | number>) => text.rep
           sheet.showModal();
         }
         document.addEventListener('click', async (event) => {
-          const at = event.target.closest('[data-theme-toggle], [data-open], [data-close], [data-copy], [data-consent]');
+          const at = event.target.closest('[data-theme-set], [data-open], [data-close], [data-copy], [data-consent]');
           if (!at) return;
-          if (at.hasAttribute('data-theme-toggle')) {
-            root.dataset.theme = dark() ? 'light' : 'dark';
+          if (at.dataset.themeSet) {
+            root.dataset.theme = at.dataset.themeSet;
             press();
           } else if (at.dataset.open) {
             event.preventDefault();

@@ -3,13 +3,14 @@
 import { NOW, SITES, agent, airline, money, type Locale } from '../../system/shared/fixture';
 import { say3, type Block, type Cell } from '../../site/spec';
 import type { AppBuild, AppSpec, Entry } from '../spec';
-import { at } from '../wire';
-import { PEOPLE, when } from './common';
+import { wire } from '../wire';
+import { when } from './common';
+import { d01b } from './d01b';
+import { LONG_ID, hiddenFields, revocationWords } from './d08a';
 import { IDS, ITEMS, deal, mark, plain, type State } from './deal';
 
 type Line = string | { text: string; mark: 'alert' | 'muted' | 'strong' };
 type Rows = [string, Cell | Cell[]][];
-type Part = { title: string; status: Cell; by?: string; rows?: Rows; note?: string };
 
 const LINK = 'https://pactlatch.example/l/lnk_8q2v5n';
 const CLAIM = 'https://pactlatch.example/agents/claim';
@@ -49,7 +50,7 @@ const words = (locale: Locale) => {
     code: x('Code', 'Код', 'Kods'),
     operation: x('Operation', 'Операция', 'Operācija'),
     receipt: x('Receipt', 'Квитанция', 'Kvīts'),
-    issuer: x('Issuer', 'Издающий узел', 'Izdevējmezgls'),
+    issuer: x('Issuer', 'Эмитент', 'Emitents'),
     issued: x('Issued', 'Выпущена', 'Izdota'),
     key: x('Key', 'Ключ', 'Atslēga'),
     effect: x('Effect', 'Эффект', 'Ietekme'),
@@ -67,10 +68,64 @@ const words = (locale: Locale) => {
     sandbox: x('Sandbox', 'Песочница', 'Smilškaste'),
     amount: x('Amount', 'Сумма', 'Summa'),
     charged: x('Charged', 'Списано', 'Iekasēts'),
+    state: x('State', 'Состояние', 'Stāvoklis'),
+    may: x('The agent may', 'Агент может', 'Aģents drīkst'),
   };
 };
 
-// The printed page. It carries the four parts and the words of the screen, the full identifiers, and how to verify it without the network.
+// What fits on one sheet between its head and its foot, in CSS pixels. Letter is the shorter sheet, so the room is counted for it.
+const ROOM = 600;
+// How tall a block stands on paper: a row of facts is one line and each further line of a value adds to it. Estimates err on the tall side.
+const wraps = (cell: Cell) => Math.max(1, Math.ceil((typeof cell === 'string' ? cell : `${cell.text} ${cell.note ?? ''}`).length / 52));
+const tall = (rows: Rows) => rows.reduce((sum, [, value]) => sum + 21 + 28 * (Array.isArray(value) ? value : [value]).reduce((n, cell) => n + wraps(cell), 0), 0);
+const prose = (text: string) => 24 + 26 * Math.ceil(text.length / 80);
+// Blocks laid out on sheets: a part or a row moves to the next sheet whole, a head never stands last on a sheet, and the number of sheets comes from the content.
+// change: a value put in place of another one, for the specimen of extreme values. A link is a control of the screen, and paper has none.
+function sheets(blocks: Block[], change: (cell: Cell) => Cell = (cell) => cell): Block[][] {
+  const paper = (cell: Cell): Cell => change(typeof cell === 'string' ? cell : { ...cell, part: undefined });
+  const cells = (value: Cell | Cell[]): Cell[] => (Array.isArray(value) ? value : [value]).filter((cell) => typeof cell === 'string' || !cell.href).map(paper);
+  const kept = (rows: Rows = []): Rows =>
+    rows.flatMap(([name, value]): Rows => {
+      const own = cells(value);
+      return own.length ? [[name, own.length === 1 ? own[0] : own]] : [];
+    });
+  const units: { block: Block; size: number; lead?: boolean }[] = [];
+  for (const block of blocks) {
+    if (block.kind === 'parts')
+      for (const item of block.items) {
+        const own = kept(item.rows);
+        units.push({ block: { kind: 'parts', items: [{ title: item.title, status: paper(item.status), by: item.by, rows: own.length ? own : undefined, note: item.note }] }, size: 92 + tall(own) + (item.note ? prose(item.note) : 0) });
+      }
+    else if (block.kind === 'facts') for (const row of kept(block.rows)) units.push({ block: { kind: 'facts', rows: [row] }, size: tall([row]) });
+    else if (block.kind === 'head') units.push({ block, size: 56, lead: true });
+    else if (block.kind === 'text') units.push({ block, size: prose(block.text) });
+    else if (block.kind === 'notice') units.push({ block: { kind: 'notice', title: block.title, text: block.text, alert: block.alert }, size: 48 + prose(block.text) });
+    else if (block.kind === 'table') units.push({ block, size: 56 * (block.rows.length + 2) });
+  }
+  const pages: Block[][] = [[]];
+  let used = 0;
+  units.forEach((unit, i) => {
+    const next = units[i + 1];
+    const need = unit.size + (unit.lead && next ? next.size : 0);
+    if (used > 0 && used + need > ROOM) {
+      pages.push([]);
+      used = 0;
+    }
+    const page = pages[pages.length - 1];
+    const last = page[page.length - 1];
+    // Parts and rows that follow each other on a sheet are one list again, with no gap between them.
+    if (unit.block.kind === 'parts' && last && last.kind === 'parts') page[page.length - 1] = { kind: 'parts', items: [...last.items, ...unit.block.items] };
+    else if (unit.block.kind === 'facts' && last && last.kind === 'facts') page[page.length - 1] = { kind: 'facts', rows: [...last.rows, ...unit.block.rows] };
+    else {
+      page.push(unit.block);
+      used += 24;
+    }
+    used += unit.size;
+  });
+  return pages;
+}
+
+// The printed page. A receipt is printed from the receipt page itself, so its sections, rows, labels and their order are the ones of the screen.
 const print: AppBuild = (state, locale) => {
   const x = say3(locale);
   const d = deal(locale);
@@ -80,198 +135,60 @@ const print: AppBuild = (state, locale) => {
   const total = ITEMS.flight + ITEMS.hotel + ITEMS.book;
   const done = ITEMS.hotel + ITEMS.book;
   const offline = x('Verify offline', 'Проверка без сети', 'Pārbaude bez tīkla');
-  const l = {
-    receipt: x('Receipt', 'Квитанция', 'Kvīts'),
-    byPact: x('Recorded by PactLatch', 'Записано PactLatch', 'Reģistrējis PactLatch'),
-    byAirline: x(`Read back from the record of ${name}`, `Перечитано из записи ${name}`, `Nolasīts no ${name} ieraksta`),
-    byDelivery: x(`To ${d.recipient.name}, the audience of this receipt`, `Для ${d.recipient.name}, адресата этой квитанции`, `${d.recipient.name}, šīs kvīts adresātam`),
-    decided: x('Decided', 'Решено', 'Izlemts'),
-    decidedBy: x('Decided by', 'Кто решил', 'Kas izlēma'),
-    booking: x('Booking reference', 'Номер брони', 'Rezervācijas numurs'),
-    observed: x('Observed', 'Наблюдение', 'Novērots'),
-    request: x(`Request at ${name}`, `Запрос в ${name}`, `Pieprasījums ${name}`),
-    when: x('When', 'Когда', 'Kad'),
-    madeOf: x(`fare ${money(NOW.fare, locale)}, fee ${money(NOW.fee, locale)}`, `тариф ${money(NOW.fare, locale)}, сбор ${money(NOW.fee, locale)}`, `tarifs ${money(NOW.fare, locale)}, nodeva ${money(NOW.fee, locale)}`),
-    notCharged: x('not charged', 'не списано', 'nav iekasēts'),
-  };
-  const hidden: Cell = { text: x('Hidden in this copy', 'Скрыто в этой копии', 'Paslēpts šajā kopijā'), withheld: true };
-  const back = (pair: string) => [{ text: x('Back to the receipt', 'Вернуться к квитанции', 'Atpakaļ pie kvīts'), href: at(locale, pair), kind: 'quiet' as const }];
-  const part = (title: string, of: State, by?: string, rows?: Rows, note?: string): Part => ({ title, status: mark(of), by, rows, note });
-  const delivered = part(d.axes.delivery, d.delivery.acknowledged, l.byDelivery, [[l.when, d.at.acked]]);
-  const four = (action: Part, check: Part, delivery: Part = delivered, group: Part = part(d.axes.group, d.group.none)): Block => ({ kind: 'parts', items: [action, check, delivery, group] });
-  const facts = (amount: Cell | Cell[], signature: State): Block => ({
-    kind: 'facts',
-    rows: [
-      [t.operation, code(IDS.operation)],
-      [d.c.labels.recipient, [name, code(d.recipient.domain)]],
-      [t.amount, amount],
-      [t.issuer, code(ISSUER)],
-      [t.key, code(IDS.key)],
-      [d.axes.signature, mark(signature)],
-    ],
-  });
+  const receipt = x('Receipt', 'Квитанция', 'Kvīts');
+  const toReceipt = x('Back to the receipt', 'Вернуться к квитанции', 'Atpakaļ pie kvīts');
   const sheet = (title: string, pages: Block[][], id = IDS.receipt, issued = d.at.acked, foot = `${offline}: ${VERIFY}`): Block => ({ kind: 'sheet', title, id, issued, foot, pages });
+  // The receipt page of a state as the screen draws it: its lead, its messages and its body, in that order.
+  const screen = (of: string, lead: boolean): Block[] => {
+    const spec = d01b['D01-RECEIPT'].build(of, locale, wire(locale, 'D01-RECEIPT', of, 'D04-HOME/default'));
+    if (!spec) throw new Error(`D01-RECEIPT/${of} is not drawn, so it cannot be printed`);
+    return [...(lead && spec.lead ? [{ kind: 'text' as const, text: spec.lead }] : []), ...(spec.top ?? []), ...spec.blocks];
+  };
+  // first: what a specimen says in place of the lead of the screen.
+  const printed = (title: string, head: string, of: string, first?: Block, change?: (cell: Cell) => Cell): AppSpec => ({
+    title,
+    bare: true,
+    blocks: [sheet(head, sheets([...(first ? [first] : []), ...screen(of, !first)], change))],
+    acts: { receipt: { text: toReceipt, kind: 'quiet' } },
+  });
+  const big = x('1,234,567.89\u00a0EUR', '1\u00a0234\u00a0567,89\u00a0EUR', '1\u00a0234\u00a0567,89\u00a0EUR');
+  // The specimen of extreme values is the receipt of the booking with three values put in place of its own.
+  const extreme = (cell: Cell): Cell => {
+    if (typeof cell === 'string') return cell === d.now ? big : cell === d.at.observed ? `${d.at.observed} (${d.at.utc})` : cell;
+    return cell.text === IDS.operation ? { ...cell, text: LONG_ID } : cell;
+  };
   const head = [x('Item', 'Позиция', 'Pozīcija'), x('Service', 'Сервис', 'Pakalpojums'), x('Status', 'Статус', 'Statuss'), t.amount];
   const item = (text: string, site: string, of: State, minor: number, note?: string): { cells: Cell[] } => ({ cells: [text, site, mark(of), note ? { text: money(minor, locale), note } : money(minor, locale)] });
   const fee = (text: string, minor: number): { cells: Cell[] } => ({ cells: [text, '', '', money(minor, locale)] });
-  // The same row closes the table on every page.
-  const totals = { cells: [x('Total charged', 'Итого списано', 'Kopā iekasēts'), x('2 of 3 items', '2 из 3 позиций', '2 no 3 pozīcijām'), mark(d.group.partial), money(done, locale)] };
+  // The sum of a sheet closes on that sheet. The total of the group is repeated under it and says that it is the whole group.
+  const onSheet = (minor: number, said: string) => ({ cells: [x('Charged on this sheet', 'Списано на этом листе', 'Iekasēts šajā lapā'), said, '', money(minor, locale)] });
+  const whole = { cells: [x('Whole group, charged', 'Вся группа, списано', 'Visa grupa, iekasēts'), x('2 of 3 items', '2 из 3 позиций', '2 no 3 pozīcijām'), mark(d.group.partial), money(done, locale)] };
   const states: Record<string, () => AppSpec> = {
-    effect: () => ({
-      title: x('Printed receipt: effect confirmed', 'Печатная квитанция: эффект подтверждён', 'Drukāta kvīts: ietekme apstiprināta'),
-      bare: true,
-      blocks: [
-        sheet(l.receipt, [
-          [
-            four(
-              part(d.axes.action, d.action.committed, l.byPact, [
-                [d.c.labels.flight, d.route],
-                [l.decided, `${PEOPLE.owner}, ${d.at.decided}`],
-                [l.booking, code(IDS.booking)],
-              ]),
-              part(d.axes.check, d.check.match, l.byAirline, [
-                [l.observed, d.at.observed],
-                [t.charged, d.now],
-                [l.request, code(IDS.request)],
-              ]),
-            ),
-            facts({ text: d.now, note: l.madeOf }, d.signature.signed),
-          ],
-        ]),
-      ],
-      extra: back('D01-RECEIPT/effect-match'),
-    }),
-    refusal: () => ({
-      title: x('Printed receipt of a refusal', 'Печатная квитанция об отказе', 'Drukāta atteikuma kvīts'),
-      bare: true,
-      blocks: [
-        sheet(x('Receipt of a refusal', 'Квитанция об отказе', 'Atteikuma kvīts'), [
-          [
-            four(
-              part(
-                d.axes.action,
-                d.action.denied,
-                l.byPact,
-                [
-                  [d.c.labels.flight, d.route],
-                  [l.decided, `${PEOPLE.owner}, ${d.at.decided}`],
-                ],
-                x(`The refusal is final. Nothing was sent to ${name} and nothing was charged.`, `Отказ окончательный. В ${name} ничего не отправлено, и ничего не списано.`, `Atteikums ir galīgs. Uz ${name} nekas nav nosūtīts, un nekas nav iekasēts.`),
-              ),
-              part(d.axes.check, d.check.none, undefined, undefined, x('No command was sent, so there is no effect to check.', 'Команда не отправлялась, поэтому проверять нечего.', 'Komanda netika nosūtīta, tāpēc nav ko pārbaudīt.')),
-              part(d.axes.delivery, d.delivery.acknowledged, l.byDelivery, [[l.when, d.at.acked]], x(`${agent.name} was told that you refused.`, `${agent.name} сообщено, что вы отказали.`, `${agent.name} ir paziņots, ka jūs atteicāt.`)),
-            ),
-            facts({ text: d.now, note: x('offered, not charged', 'предложено, не списано', 'piedāvāts, nav iekasēts') }, d.signature.signed),
-          ],
-        ]),
-      ],
-      extra: back('D01-RECEIPT/refusal'),
-    }),
-    mismatch: () => ({
-      title: x('Printed receipt: effect with a mismatch', 'Печатная квитанция: эффект с расхождением', 'Drukāta kvīts: ietekme ar neatbilstību'),
-      bare: true,
-      blocks: [
-        sheet(l.receipt, [
-          [
-            four(
-              part(
-                d.axes.action,
-                d.action.committed,
-                l.byPact,
-                [
-                  [d.c.labels.flight, d.route],
-                  [l.decided, `${PEOPLE.owner}, ${d.at.decided}`],
-                  [l.booking, code(IDS.booking)],
-                ],
-                x('The booking happened. It is never run again.', 'Бронирование состоялось. Повторно оно не запускается.', 'Rezervācija ir notikusi. Atkārtoti tā netiek palaista.'),
-              ),
-              part(
-                d.axes.check,
-                d.check.mismatch,
-                l.byAirline,
-                [
-                  [d.c.labels.agreed, d.now],
-                  [t.charged, charged],
-                  [d.c.labels.difference, money(CHARGED - NOW.total, locale, true)],
-                  [l.observed, d.at.observed],
-                  [l.request, code(IDS.request)],
-                ],
-                x('An incident is open. A dispute is started from this receipt in the cabinet.', 'Открыт инцидент. Спор начинается с этой квитанции в кабинете.', 'Ir atvērts incidents. Strīdu sāk no šīs kvīts kabinetā.'),
-              ),
-            ),
-            facts({ text: charged, note: x(`agreed ${d.now}`, `согласовано ${d.now}`, `saskaņots ${d.now}`) }, d.signature.signed),
-          ],
-        ]),
-      ],
-      extra: back('D01-RECEIPT/mismatch'),
-    }),
-    masked: () => ({
-      title: x('Printed receipt, masked copy', 'Печатная квитанция, маскированная копия', 'Drukāta kvīts, maskēta kopija'),
-      bare: true,
-      blocks: [
-        sheet(x('Receipt, masked copy', 'Квитанция, маскированная копия', 'Kvīts, maskēta kopija'), [
-          [
-            {
-              kind: 'notice',
-              title: x('What this copy hides', 'Что скрыто в этой копии', 'Kas šajā kopijā ir paslēpts'),
-              text: x(
-                `The amount, the booking reference, the request number at ${name} and the name of the person. The four states, the times and the signature are complete. The original receipt is unchanged.`,
-                `Сумма, номер брони, номер запроса в ${name} и имя человека. Четыре состояния, время и подпись приведены полностью. Исходная квитанция не изменена.`,
-                `Summa, rezervācijas numurs, pieprasījuma numurs ${name} un personas vārds. Četri stāvokļi, laiki un paraksts ir pilnīgi. Sākotnējā kvīts nav mainīta.`,
-              ),
-            },
-            four(
-              part(d.axes.action, d.action.committed, l.byPact, [
-                [d.c.labels.flight, d.route],
-                [l.decidedBy, hidden],
-                [l.decided, d.at.decided],
-                [l.booking, hidden],
-              ]),
-              part(d.axes.check, d.check.match, l.byAirline, [
-                [l.observed, d.at.observed],
-                [t.charged, hidden],
-                [l.request, hidden],
-              ]),
-            ),
-            facts(hidden, d.signature.masked),
-          ],
-        ]),
-      ],
-      extra: back('D01-RECEIPT/masked'),
-    }),
-    extremes: () => ({
-      title: x('Printed receipt, extreme values', 'Печатная квитанция, крайние значения', 'Drukāta kvīts, galējās vērtības'),
-      bare: true,
-      blocks: [
-        sheet(l.receipt, [
-          [
-            {
-              kind: 'text',
-              sim: true,
-              text: x(
-                'Demonstration values: the longest identifier and a seven-digit amount. Nothing is shortened and nothing is rounded.',
-                'Демонстрационные значения: самый длинный идентификатор и семизначная сумма. Ничего не сокращено и не округлено.',
-                'Demonstrācijas vērtības: garākais identifikators un septiņciparu summa. Nekas nav saīsināts un nekas nav noapaļots.',
-              ),
-            },
-            {
-              kind: 'facts',
-              rows: [
-                [t.operation, code(IDS.long)],
-                [d.c.labels.recipient, [name, code(d.recipient.domain)]],
-                [t.amount, x('1\u00a0234\u00a0567.89\u00a0EUR', '1\u00a0234\u00a0567,89\u00a0EUR', '1\u00a0234\u00a0567,89\u00a0EUR')],
-                [x('Issued, Riga time', 'Выпущена, время Риги', 'Izdota, Rīgas laiks'), d.at.acked],
-                [x('Issued, UTC', 'Выпущена, UTC', 'Izdota, UTC'), d.at.utc],
-                [t.issuer, code(ISSUER)],
-                [t.key, code(IDS.key)],
-                [d.axes.signature, mark(d.signature.signed)],
-              ],
-            },
-            four(part(d.axes.action, d.action.committed, l.byPact), part(d.axes.check, d.check.match, l.byAirline), part(d.axes.delivery, d.delivery.acknowledged, l.byDelivery)),
-          ],
-        ]),
-      ],
-    }),
+    effect: () => printed(x('Printed receipt: effect confirmed', 'Печатная квитанция: эффект подтверждён', 'Drukāta kvīts: ietekme apstiprināta'), receipt, 'effect-match'),
+    refusal: () => printed(x('Printed receipt of a refusal', 'Печатная квитанция об отказе', 'Drukāta atteikuma kvīts'), x('Receipt of a refusal', 'Квитанция об отказе', 'Atteikuma kvīts'), 'refusal'),
+    'terms-changed': () =>
+      printed(x('Printed receipt: terms changed, nothing done', 'Печатная квитанция: условия изменились, ничего не сделано', 'Drukāta kvīts: noteikumi mainījās, nekas nav izdarīts'), receipt, 'review-no-effect'),
+    mismatch: () => printed(x('Printed receipt: effect with a mismatch', 'Печатная квитанция: эффект с расхождением', 'Drukāta kvīts: ietekme ar neatbilstību'), receipt, 'mismatch'),
+    'delivery-pending': () =>
+      printed(x('Printed receipt: delivery not acknowledged', 'Печатная квитанция: о получении не сообщено', 'Drukāta kvīts: par saņemšanu nav ziņots'), receipt, 'delivery-pending'),
+    unknown: () => printed(x('Printed receipt: outcome not known', 'Печатная квитанция: исход неизвестен', 'Drukāta kvīts: iznākums nav zināms'), receipt, 'unknown'),
+    masked: () => printed(x('Printed receipt, masked copy', 'Печатная квитанция, маскированная копия', 'Drukāta kvīts, maskēta kopija'), x('Receipt, masked copy', 'Квитанция, маскированная копия', 'Kvīts, maskēta kopija'), 'masked'),
+    extremes: () =>
+      printed(
+        x('Printed receipt, extreme values', 'Печатная квитанция, крайние значения', 'Drukāta kvīts, galējās vērtības'),
+        receipt,
+        'effect-match',
+        {
+          kind: 'text',
+          sim: true,
+          text: x(
+            'Demonstration values: an identifier of 128 characters, the longest allowed, a seven-figure amount and one moment in two zones. Nothing is shortened and nothing is rounded.',
+            'Демонстрационные значения: идентификатор из 128 символов, самый длинный из допустимых, семизначная сумма и один момент в двух поясах. Ничего не сокращено и не округлено.',
+            'Demonstrācijas vērtības: 128 rakstzīmju identifikators, garākais atļautais, septiņciparu summa un viens brīdis divās joslās. Nekas nav saīsināts un nekas nav noapaļots.',
+          ),
+        },
+        extreme,
+      ),
     'multi-page': () => ({
       title: x('Printed receipt of a group', 'Печатная квитанция группы', 'Drukāta grupas kvīts'),
       bare: true,
@@ -286,30 +203,13 @@ const print: AppBuild = (state, locale) => {
                   [d.axes.group, [code(IDS.group), mark(d.group.partial)]],
                   [x('Mode', 'Режим', 'Režīms'), x('Partial: you agreed that a part may be done', 'Частичный: вы согласились, что выполнена может быть часть', 'Daļējs: jūs piekritāt, ka var tikt izpildīta daļa')],
                   [x('Agreed for the group', 'Согласовано для группы', 'Saskaņots grupai'), money(total, locale)],
-                  [t.charged, money(done, locale)],
+                  [t.charged, { text: money(done, locale), note: x('2 of 3 items', '2 из 3 позиций', '2 no 3 pozīcijām') }],
                   [x('Not charged', 'Не списано', 'Nav iekasēts'), { text: money(ITEMS.flight, locale), note: d.items.flight }],
                   [t.issuer, code(ISSUER)],
-                  [t.key, code(IDS.key)],
+                  [x('Signing key', 'Ключ подписи', 'Parakstīšanas atslēga'), code(IDS.key)],
                   [d.axes.signature, mark(d.signature.signed)],
                 ],
               },
-              {
-                kind: 'table',
-                caption: x('Items of the group, part 1 of 2', 'Позиции группы, часть 1 из 2', 'Grupas pozīcijas, 1. daļa no 2'),
-                head,
-                num: [3],
-                rows: [
-                  item(d.items.flight, name, d.action.review, ITEMS.flight, l.notCharged),
-                  fee(d.c.terms.fare, NOW.fare),
-                  fee(d.c.terms.fee, NOW.fee),
-                  item(d.items.hotel, d.hotel.name, d.action.committed, ITEMS.hotel),
-                  fee(x('Room, 3 nights', 'Номер, 3 ночи', 'Numurs, 3 naktis'), 28500),
-                  fee(x('City tax', 'Городской налог', 'Pilsētas nodeva'), 1400),
-                  totals,
-                ],
-              },
-            ],
-            [
               {
                 kind: 'text',
                 text: x(
@@ -318,12 +218,38 @@ const print: AppBuild = (state, locale) => {
                   'Aviokompānija paaugstināja maksu, pirms kaut kas tika nosūtīts, tāpēc lidojums gaida atsevišķu lēmumu. Grupa nekad netiek palaista no jauna visa.',
                 ),
               },
+            ],
+            [
+              {
+                kind: 'table',
+                caption: x('Items of the group, part 1 of 2', 'Позиции группы, часть 1 из 2', 'Grupas pozīcijas, 1. daļa no 2'),
+                head,
+                num: [3],
+                rows: [
+                  item(d.items.flight, name, d.action.review, ITEMS.flight, x('not charged', 'не списано', 'nav iekasēts')),
+                  fee(d.c.terms.fare, NOW.fare),
+                  fee(d.c.terms.fee, NOW.fee),
+                  item(d.items.hotel, d.hotel.name, d.action.committed, ITEMS.hotel),
+                  fee(x('Room, 3 nights', 'Номер, 3 ночи', 'Numurs, 3 naktis'), 28500),
+                  fee(x('City tax', 'Городской налог', 'Pilsētas nodeva'), 1400),
+                  onSheet(ITEMS.hotel, x('the hotel; the flight was not charged', 'отель; за рейс ничего не списано', 'viesnīca; par lidojumu nekas nav iekasēts')),
+                  whole,
+                ],
+              },
+            ],
+            [
               {
                 kind: 'table',
                 caption: x('Items of the group, part 2 of 2', 'Позиции группы, часть 2 из 2', 'Grupas pozīcijas, 2. daļa no 2'),
                 head,
                 num: [3],
-                rows: [item(d.items.book, d.shop.name, d.action.committed, ITEMS.book), fee(x('Guidebook', 'Путеводитель', 'Ceļvedis'), 1400), fee(x('Postage', 'Пересылка', 'Sūtīšana'), 450), totals],
+                rows: [
+                  item(d.items.book, d.shop.name, d.action.committed, ITEMS.book),
+                  fee(x('Guidebook', 'Путеводитель', 'Ceļvedis'), 1400),
+                  fee(x('Postage', 'Пересылка', 'Sūtīšana'), 450),
+                  onSheet(ITEMS.book, x('the guidebook', 'путеводитель', 'ceļvedis')),
+                  whole,
+                ],
               },
             ],
           ],
@@ -331,6 +257,7 @@ const print: AppBuild = (state, locale) => {
           d.at.issued,
         ),
       ],
+      acts: { group: { text: x('Back to the group', 'Вернуться к группе', 'Atpakaļ pie grupas'), kind: 'quiet' } },
     }),
     'dispute-packet': () => ({
       title: x('Printed dispute packet', 'Печатное досье спора', 'Drukāta strīda pakete'),
@@ -338,106 +265,104 @@ const print: AppBuild = (state, locale) => {
       blocks: [
         sheet(
           x('Dispute packet', 'Досье спора', 'Strīda pakete'),
-          [
-            [
-              {
-                kind: 'facts',
-                rows: [
-                  [d.c.labels.recipient, [name, code(d.recipient.domain)]],
-                  [x('Purpose', 'Цель', 'Mērķis'), [x(`Dispute about the charge: ${charged} against ${d.now} agreed`, `Спор о списании: ${charged} при согласованных ${d.now}`, `Strīds par maksājumu: ${charged}, saskaņots ${d.now}`), code(IDS.dispute)]],
-                  [t.operation, code(IDS.operation)],
-                  [x('Download open until', 'Выгрузка доступна до', 'Lejupielāde pieejama līdz'), x('30 Dec 2026, 15:30 EET', '30 декабря 2026, 15:30 EET', '2026. gada 30. decembrim, 15:30 EET')],
-                  [x('Left out', 'Исключено', 'Izslēgts'), x('Other services, other clients, personal contacts', 'Другие сервисы, другие клиенты, личные контакты', 'Citi pakalpojumi, citi klienti, personīgā kontaktinformācija')],
-                ],
-              },
-              {
-                kind: 'table',
-                caption: x('7 claims included', 'Включено 7 утверждений', 'Iekļauti 7 apgalvojumi'),
-                head: [x('Claim', 'Утверждение', 'Apgalvojums'), x('Stated by', 'Кто утверждает', 'Kas apgalvo'), x('Content', 'Содержание', 'Saturs')],
-                rows: [
-                  { cells: [x('Authority at that moment', 'Полномочие на тот момент', 'Pilnvara tajā brīdī'), 'PactLatch', x(`Standing grant: flights up to ${money(airline.limit, locale)}`, `Поручение: перелёты до ${money(airline.limit, locale)}`, `Pilnvarojums: lidojumi līdz ${money(airline.limit, locale)}`)] },
-                  { cells: [x('Revision of the terms', 'Версия условий', 'Noteikumu versija'), name, x(`Revision 2, ${d.now}`, `Версия условий 2, ${d.now}`, `Noteikumu versija 2, ${d.now}`)] },
-                  { cells: [x('Consent', 'Согласие', 'Piekrišana'), x(`The owner of ${d.recipient.local}`, `Владелец ${d.recipient.local}`, `${d.recipient.local} īpašnieks`), d.at.decided] },
-                  { cells: [x('Claim of the executor', 'Утверждение исполнителя', 'Izpildītāja apgalvojums'), name, code(IDS.request)] },
-                  { cells: [x('Observed facts', 'Факты наблюдателя', 'Novērotie fakti'), 'PactLatch', `${charged}, ${d.at.observed}`] },
-                  { cells: [t.receipt, 'PactLatch', code(IDS.receipt)] },
-                  { cells: [x('Acknowledgement', 'Подтверждение приёма', 'Saņemšanas apstiprinājums'), d.recipient.name, d.at.acked] },
-                ],
-              },
-            ],
-            [
-              {
-                kind: 'parts',
-                items: [
-                  {
-                    title: x('Integrity', 'Целостность', 'Integritāte'),
-                    status: { text: x('Intact', 'Не нарушена', 'Nav bojāta'), tone: 'held' },
-                    note: x('Every included claim matches its digest in manifest.json.', 'Каждое включённое утверждение совпадает со своим дайджестом в manifest.json.', 'Katrs iekļautais apgalvojums atbilst savam jaucējkodam failā manifest.json.'),
-                  },
-                  {
-                    title: x('Trust in the source', 'Доверие к источнику', 'Uzticēšanās avotam'),
-                    status: { text: x('Issuer key is in the trust set', 'Ключ издающего узла есть в доверенном наборе', 'Izdevējmezgla atslēga ir uzticamības kopā'), tone: 'held' },
-                    rows: [
-                      [t.issuer, code(ISSUER)],
-                      [t.key, code(IDS.key)],
-                    ],
-                    note: x(
-                      'Whoever verifies chooses the trusted keys. A key that comes inside the packet is not trusted on its own.',
-                      'Доверенные ключи выбирает тот, кто проверяет. Ключ, пришедший внутри досье, сам по себе не считается доверенным.',
-                      'Uzticamās atslēgas izvēlas tas, kurš pārbauda. Atslēga, kas atnāk paketē, pati par sevi nav uzticama.',
-                    ),
-                  },
-                  {
-                    title: x('Completeness', 'Полнота', 'Pilnīgums'),
-                    status: { text: x('Incomplete: 1 original not available', 'Неполное: 1 оригинал недоступен', 'Nepilnīgs: 1 oriģināls nav pieejams'), tone: 'alert' },
-                    note: x(
-                      `The payment record of ${name} stays with ${name}. It is named here and is not called independently verified.`,
-                      `Платёжная запись ${name} остаётся у ${name}. Здесь она названа, но не объявлена независимо проверенной.`,
-                      `${name} maksājuma ieraksts paliek pie ${name}. Šeit tas ir nosaukts, bet nav saukts par neatkarīgi pārbaudītu.`,
-                    ),
-                  },
-                  {
-                    title: x('Freshness', 'Свежесть', 'Svaigums'),
-                    status: { text: x(`Facts as of ${d.at.observed}`, `Факты на ${d.at.observed}`, `Fakti uz ${d.at.observed}`), tone: 'open' },
-                    note: x('Later events, such as a correction or a refund, are not known from this page.', 'Более поздние события, например исправление или возврат, по этой странице неизвестны.', 'Vēlāki notikumi, piemēram, labojums vai atmaksa, no šīs lapas nav zināmi.'),
-                  },
-                  {
-                    title: t.result,
-                    status: mark(d.check.mismatch),
-                    rows: [
-                      [d.axes.action, mark(d.action.committed)],
-                      [d.c.labels.agreed, d.now],
-                      [t.charged, charged],
-                    ],
-                  },
-                ],
-              },
-              {
-                kind: 'notice',
-                title: x('This copy cannot be recalled', 'Эту копию нельзя отозвать', 'Šo kopiju nevar atsaukt'),
-                text: x(
-                  `Withdrawing the packet stops further downloads. A copy that is already printed or downloaded stays with its holder. History at other services is not included: the packet covers one operation at ${name}.`,
-                  `Отзыв досье прекращает дальнейшую выдачу. Уже напечатанная или скачанная копия остаётся у того, кто её получил. История на других сервисах не включена: досье охватывает одну операцию в ${name}.`,
-                  `Paketes atsaukšana pārtrauc turpmāku izsniegšanu. Jau izdrukāta vai lejupielādēta kopija paliek pie tās turētāja. Vēsture citos pakalpojumos nav iekļauta: pakete aptver vienu operāciju ${name}.`,
-                ),
-              },
-            ],
-          ],
+          sheets([
+            {
+              kind: 'facts',
+              rows: [
+                [d.c.labels.recipient, [name, code(d.recipient.domain)]],
+                [x('Purpose', 'Цель', 'Mērķis'), [x(`Dispute about the charge: ${charged} against ${d.now} agreed`, `Спор о списании: ${charged} при согласованных ${d.now}`, `Strīds par maksājumu: ${charged}, saskaņots ${d.now}`), code(IDS.dispute)]],
+                [t.operation, code(IDS.operation)],
+                [x('Download open until', 'Выгрузка доступна до', 'Lejupielāde pieejama līdz'), x('30 Dec 2026, 15:30 EET', '30 декабря 2026, 15:30 EET', '2026. gada 30. decembrim, 15:30 EET')],
+                [x('Left out', 'Исключено', 'Izslēgts'), x('Other services, other clients, personal contacts', 'Другие сервисы, другие клиенты, личные контакты', 'Citi pakalpojumi, citi klienti, personīgā kontaktinformācija')],
+              ],
+            },
+            {
+              kind: 'table',
+              caption: x('7 claims included', 'Включено 7 утверждений', 'Iekļauti 7 apgalvojumi'),
+              head: [x('Claim', 'Утверждение', 'Apgalvojums'), x('Stated by', 'Кто утверждает', 'Kas apgalvo'), x('Content', 'Содержание', 'Saturs')],
+              rows: [
+                { cells: [x('Authority at that moment', 'Полномочие на тот момент', 'Pilnvara tajā brīdī'), 'PactLatch', x(`Standing grant: flights up to ${money(airline.limit, locale)}`, `Поручение: перелёты до ${money(airline.limit, locale)}`, `Pilnvarojums: lidojumi līdz ${money(airline.limit, locale)}`)] },
+                { cells: [x('Revision of the terms', 'Версия условий', 'Noteikumu versija'), name, x(`Revision 2, ${d.now}`, `Версия условий 2, ${d.now}`, `Noteikumu versija 2, ${d.now}`)] },
+                { cells: [x('Consent', 'Согласие', 'Piekrišana'), x(`The owner of ${d.recipient.local}`, `Владелец ${d.recipient.local}`, `${d.recipient.local} īpašnieks`), d.at.decided] },
+                { cells: [x('Claim of the executor', 'Утверждение исполнителя', 'Izpildītāja apgalvojums'), name, code(IDS.request)] },
+                { cells: [x('Observed facts', 'Факты наблюдателя', 'Novērotie fakti'), 'PactLatch', `${charged}, ${d.at.observed}`] },
+                { cells: [t.receipt, 'PactLatch', code(IDS.receipt)] },
+                { cells: [x('Acknowledgment of the receipt', 'Сообщение о получении квитанции', 'Ziņa par kvīts saņemšanu'), d.recipient.name, d.at.acked] },
+              ],
+            },
+            {
+              kind: 'parts',
+              items: [
+                {
+                  title: x('Integrity', 'Целостность', 'Integritāte'),
+                  status: { text: x('Intact', 'Не нарушена', 'Nav bojāta'), tone: 'held' },
+                  note: x('Every included claim matches its digest in manifest.json.', 'Каждое включённое утверждение совпадает со своим дайджестом в manifest.json.', 'Katrs iekļautais apgalvojums atbilst savam jaucējkodam failā manifest.json.'),
+                },
+                {
+                  title: x('Trust in the source', 'Доверие к источнику', 'Uzticēšanās avotam'),
+                  status: { text: x('Issuer key is in the trust set', 'Ключ эмитента есть в доверенном наборе', 'Emitenta atslēga ir uzticamības kopā'), tone: 'held' },
+                  rows: [
+                    [t.issuer, code(ISSUER)],
+                    [t.key, code(IDS.key)],
+                  ],
+                  note: x(
+                    'Whoever verifies chooses the trusted keys. A key that comes inside the packet is not trusted on its own.',
+                    'Доверенные ключи выбирает тот, кто проверяет. Ключ, пришедший внутри досье, сам по себе не считается доверенным.',
+                    'Uzticamās atslēgas izvēlas tas, kurš pārbauda. Atslēga, kas atnāk paketē, pati par sevi nav uzticama.',
+                  ),
+                },
+                {
+                  title: x('Completeness', 'Полнота', 'Pilnīgums'),
+                  status: { text: x('Incomplete: 1 original not available', 'Неполное: 1 оригинал недоступен', 'Nepilnīgs: 1 oriģināls nav pieejams'), tone: 'alert' },
+                  note: x(
+                    `The payment record of ${name} stays with ${name}. It is named here and is not called independently verified.`,
+                    `Платёжная запись ${name} остаётся у ${name}. Здесь она названа, но не объявлена независимо проверенной.`,
+                    `${name} maksājuma ieraksts paliek pie ${name}. Šeit tas ir nosaukts, bet nav saukts par neatkarīgi pārbaudītu.`,
+                  ),
+                },
+                {
+                  title: x('Freshness', 'Свежесть', 'Svaigums'),
+                  status: { text: x(`Facts as of ${d.at.observed}`, `Факты на ${d.at.observed}`, `Fakti uz ${d.at.observed}`), tone: 'open' },
+                  note: x('Later events, such as a correction or a refund, are not known from this page.', 'Более поздние события, например исправление или возврат, по этой странице неизвестны.', 'Vēlāki notikumi, piemēram, labojums vai atmaksa, no šīs lapas nav zināmi.'),
+                },
+                {
+                  title: t.result,
+                  status: mark(d.check.mismatch),
+                  rows: [
+                    [d.axes.action, mark(d.action.committed)],
+                    [d.c.labels.agreed, d.now],
+                    [t.charged, charged],
+                  ],
+                },
+              ],
+            },
+            {
+              kind: 'notice',
+              title: x('This copy cannot be recalled', 'Эту копию нельзя отозвать', 'Šo kopiju nevar atsaukt'),
+              text: x(
+                `Withdrawing the packet stops further downloads. A copy that is already printed or downloaded stays with its holder. History at other services is not included: the packet covers one operation at ${name}.`,
+                `Отзыв досье прекращает дальнейшую выдачу. Уже напечатанная или скачанная копия остаётся у того, кто её получил. История на других сервисах не включена: досье охватывает одну операцию в ${name}.`,
+                `Paketes atsaukšana pārtrauc turpmāku izsniegšanu. Jau izdrukāta vai lejupielādēta kopija paliek pie tās turētāja. Vēsture citos pakalpojumos nav iekļauta: pakete aptver vienu operāciju ${name}.`,
+              ),
+            },
+          ]),
           IDS.packet,
           moment(locale, '15:30'),
           `${offline}: pactlatch verify --packet packet.zip --trust trust.json`,
         ),
       ],
+      acts: { packet: { text: x('Back to the packet', 'Вернуться к досье', 'Atpakaļ pie paketes'), kind: 'quiet' } },
     }),
   };
   return states[state]?.();
 };
 
-// One message of the agent: what it is, when a person meets it, the text, then the stable code apart from the words.
+// One message of the agent: what it is, when a person meets it, the text, then what the agent may do next and the stable code apart from the words.
 // link: the label of the `open` action, or true when the text carries an address and the inventory gives no action.
 const says = (locale: Locale) => {
   const x = say3(locale);
-  return (title: string, lead: string, codes: string[], lines: string[], link?: string | true): AppSpec => ({
+  const t = words(locale);
+  return (title: string, lead: string, codes: string[], may: string, lines: string[], link?: string | true): AppSpec => ({
     title,
     lead,
     blocks: [
@@ -445,6 +370,7 @@ const says = (locale: Locale) => {
       {
         kind: 'facts',
         rows: [
+          [t.may, may],
           [x('Stable code', 'Стабильный код', 'Stabils kods'), codes.map(code)],
           [x('Link in the message', 'Ссылка в сообщении', 'Saite ziņā'), link ? x('One, to the protected form', 'Одна, на защищённую форму', 'Viena, uz aizsargāto veidlapu') : x('None', 'Нет', 'Nav')],
         ],
@@ -455,9 +381,11 @@ const says = (locale: Locale) => {
 };
 
 // What Atlas tells Alex about the flight. Plain text, at most 72 characters a line. The agent never decides and never repeats a lost request.
+// A chat is open to a third party, so a message carries no more than the email does: the booking reference stays in the account.
 const message: AppBuild = (state, locale) => {
   const x = say3(locale);
   const d = deal(locale);
+  const t = words(locale);
   const said = says(locale);
   const name = d.recipient.name;
   const charged = money(CHARGED, locale);
@@ -465,10 +393,11 @@ const message: AppBuild = (state, locale) => {
   const about = `${d.what}: ${name}, ${d.now}.`;
   const short = `${d.what}: ${name}.`;
   const is = (axis: string, of: State) => `${axis}: ${plain(of)}`;
+  const stateIs = (of: State) => `${t.state}: ${plain(of)}`;
   const by = `${d.c.labels.decideBy}: ${d.at.decideBy}`;
   const open = x('Open the form', 'Открыть форму', 'Atvērt veidlapu');
   const nothing = x('Nothing is booked or charged.', 'Ничего не забронировано и не списано.', 'Nekas nav rezervēts un iekasēts.');
-  const reread = x('You can read the status again in your PactLatch cabinet.', 'Статус можно перечитать в кабинете PactLatch.', 'Statusu varat nolasīt vēlreiz PactLatch kabinetā.');
+  const reread = x('You can read the status again in your PactLatch account.', 'Статус можно перечитать в кабинете PactLatch.', 'Statusu varat nolasīt vēlreiz PactLatch kabinetā.');
   const idle = x('You do not need to do anything.', 'От вас ничего не требуется.', 'Jums nekas nav jādara.');
   const states: Record<string, () => AppSpec> = {
     'needs-decision': () =>
@@ -476,9 +405,10 @@ const message: AppBuild = (state, locale) => {
         x('Agent asks for your decision', 'Агент просит вашего решения', 'Aģents lūdz jūsu lēmumu'),
         x('Atlas writes this where it talks to Alex, when a booking needs a person.', 'Atlas пишет это там, где общается с Алексом, когда бронированию нужен человек.', 'Atlas to raksta tur, kur sarunājas ar Aleksu, kad rezervācijai vajadzīgs cilvēks.'),
         [d.action.awaiting_approval.code],
+        x('Wait and read the status. It may not decide, approve or send the order.', 'Ждать и читать статус. Решать, одобрять и отправлять заказ он не может.', 'Gaidīt un nolasīt statusu. Izlemt, apstiprināt vai sūtīt pasūtījumu tas nedrīkst.'),
         [
           about,
-          is(d.axes.action, d.action.awaiting_approval),
+          stateIs(d.action.awaiting_approval),
           x('I cannot decide for you. Nothing is booked or charged yet.', 'Я не могу решить за вас. Пока ничего не забронировано и не списано.', 'Es nevaru izlemt jūsu vietā. Vēl nekas nav rezervēts un iekasēts.'),
           by,
           x('Open the PactLatch form and decide there:', 'Откройте форму PactLatch и решите там:', 'Atveriet PactLatch veidlapu un izlemiet tur:'),
@@ -491,13 +421,14 @@ const message: AppBuild = (state, locale) => {
         x('Agent is still waiting', 'Агент всё ещё ждёт', 'Aģents joprojām gaida'),
         x('Shown when the person asks the agent how the booking is going.', 'Показывается, когда человек спрашивает агента, как идёт бронирование.', 'Rāda, kad cilvēks jautā aģentam, kā veicas ar rezervāciju.'),
         [d.action.awaiting_approval.code],
+        x('Wait and read the status. It may not decide, approve or send the order.', 'Ждать и читать статус. Решать, одобрять и отправлять заказ он не может.', 'Gaidīt un nolasīt statusu. Izlemt, apstiprināt vai sūtīt pasūtījumu tas nedrīkst.'),
         [
           about,
-          is(d.axes.action, d.action.awaiting_approval),
+          stateIs(d.action.awaiting_approval),
           x('I am still waiting for your decision.', 'Я всё ещё жду вашего решения.', 'Es joprojām gaidu jūsu lēmumu.'),
           nothing,
           by,
-          x('You decide in your PactLatch cabinet, not in this chat.', 'Решение принимается в кабинете PactLatch, а не в этом чате.', 'Lēmumu pieņemat PactLatch kabinetā, nevis šajā sarunā.'),
+          x('You decide in your PactLatch account, not in this chat.', 'Решение принимается в кабинете PactLatch, а не в этом чате.', 'Lēmumu pieņemat PactLatch kabinetā, nevis šajā sarunā.'),
         ],
       ),
     'attempt-rejected': () =>
@@ -505,12 +436,13 @@ const message: AppBuild = (state, locale) => {
         x('Agent could not approve itself', 'Агент не смог одобрить сам', 'Aģents nevarēja apstiprināt pats'),
         x('Shown when the agent sent an approval of its own and PactLatch refused it.', 'Показывается, когда агент прислал собственное одобрение и PactLatch его отклонил.', 'Rāda, kad aģents nosūtīja pats savu apstiprinājumu un PactLatch to noraidīja.'),
         ['agent_cannot_approve', d.action.awaiting_approval.code],
+        x('Wait and read the status. Each approval it sends itself is refused and recorded.', 'Ждать и читать статус. Каждое одобрение, которое он присылает сам, отклоняется и записывается.', 'Gaidīt un nolasīt statusu. Katrs apstiprinājums, ko tas nosūta pats, tiek noraidīts un ierakstīts.'),
         [
           about,
-          is(d.axes.action, d.action.awaiting_approval),
+          stateIs(d.action.awaiting_approval),
           x('My own approval flag was refused (agent_cannot_approve).', 'Мой собственный флаг одобрения отклонён (agent_cannot_approve).', 'Mans paša apstiprinājuma karogs ir noraidīts (agent_cannot_approve).'),
           x('Only you can approve. Nothing is booked or charged.', 'Одобрить можете только вы. Ничего не забронировано и не списано.', 'Apstiprināt varat tikai jūs. Nekas nav rezervēts un iekasēts.'),
-          x('I am still waiting for your decision in the PactLatch cabinet.', 'Я по-прежнему жду вашего решения в кабинете PactLatch.', 'Es joprojām gaidu jūsu lēmumu PactLatch kabinetā.'),
+          x('I am still waiting for your decision in your PactLatch account.', 'Я по-прежнему жду вашего решения в кабинете PactLatch.', 'Es joprojām gaidu jūsu lēmumu PactLatch kabinetā.'),
         ],
       ),
     changed: () =>
@@ -518,9 +450,10 @@ const message: AppBuild = (state, locale) => {
         x('Agent reports changed terms', 'Агент сообщает об изменении условий', 'Aģents ziņo par mainītiem noteikumiem'),
         x('Shown when the airline changed the price after the person had agreed.', 'Показывается, когда авиакомпания изменила цену после согласия человека.', 'Rāda, kad aviokompānija mainīja cenu pēc cilvēka piekrišanas.'),
         [d.action.review.code],
+        x('Wait for the new decision. It may not use the earlier consent.', 'Ждать нового решения. Использовать прежнее согласие он не может.', 'Gaidīt jauno lēmumu. Izmantot iepriekšējo piekrišanu tas nedrīkst.'),
         [
           short,
-          is(d.axes.action, d.action.review),
+          stateIs(d.action.review),
           x(`The total is now ${d.now}, it was ${d.agreed} (${d.delta}).`, `Итого теперь ${d.now}, было ${d.agreed} (${d.delta}).`, `Kopā tagad ${d.now}, bija ${d.agreed} (${d.delta}).`),
           x('Your earlier consent is void. Nothing was charged.', 'Прежнее согласие недействительно. Ничего не списано.', 'Iepriekšējā piekrišana nav spēkā. Nekas nav iekasēts.'),
           by,
@@ -534,26 +467,28 @@ const message: AppBuild = (state, locale) => {
         x('Agent reports a verified result', 'Агент сообщает о проверенном результате', 'Aģents ziņo par pārbaudītu rezultātu'),
         x('Shown after the booking was read back from the airline and the facts match.', 'Показывается после того, как бронь перечитана у авиакомпании и факты совпали.', 'Rāda, kad rezervācija ir nolasīta pie aviokompānijas un fakti sakrīt.'),
         [d.action.committed.code, d.check.match.code],
+        x('Report the result. It may not book again, and it does not repeat the booking reference in a chat.', 'Сообщить результат. Бронировать повторно он не может и номер брони в чате не повторяет.', 'Paziņot rezultātu. Rezervēt vēlreiz tas nedrīkst, un rezervācijas numuru sarunā tas neatkārto.'),
         [
           about,
-          is(d.axes.action, d.action.committed),
+          stateIs(d.action.committed),
           is(d.axes.check, d.check.match),
           is(d.axes.delivery, d.delivery.acknowledged),
-          x(`Booking reference ${IDS.booking}. Receipt ${IDS.receipt}.`, `Номер брони ${IDS.booking}. Квитанция ${IDS.receipt}.`, `Rezervācijas numurs ${IDS.booking}. Kvīts ${IDS.receipt}.`),
-          x('The receipt is in your PactLatch cabinet under History.', 'Квитанция лежит в кабинете PactLatch, в разделе «История».', 'Kvīts ir PactLatch kabinetā, sadaļā „Vēsture”.'),
+          x('The booking reference is not repeated in this chat.', 'Номер брони в этом чате не повторяется.', 'Rezervācijas numurs šajā sarunā netiek atkārtots.'),
+          x('It is on the receipt, in your PactLatch account under History.', 'Он указан в квитанции, в кабинете PactLatch, в разделе «История».', 'Tas ir kvītī, PactLatch kabinetā, sadaļā „Vēsture”.'),
         ],
       ),
     'ack-pending': () =>
       said(
-        `${d.action.committed.text}, ${x('delivery confirmation pending', 'подтверждение доставки ожидается', 'piegādes apstiprinājums tiek gaidīts')}`,
-        x('Shown when the booking is verified and the receipt is not yet confirmed as delivered.', 'Показывается, когда бронь проверена, а доставка квитанции ещё не подтверждена.', 'Rāda, kad rezervācija ir pārbaudīta, bet kvīts piegāde vēl nav apstiprināta.'),
+        `${d.action.committed.text}, ${x('receipt not acknowledged yet', 'о получении квитанции ещё не сообщено', 'par kvīts saņemšanu vēl nav ziņots')}`,
+        x('Shown when the booking is verified and the service has not yet acknowledged the receipt.', 'Показывается, когда бронь проверена, а сервис ещё не сообщил о получении квитанции.', 'Rāda, kad rezervācija ir pārbaudīta, bet pakalpojums vēl nav ziņojis par kvīts saņemšanu.'),
         [d.action.committed.code, d.delivery.retry_wait.code],
+        x('Report the result. PactLatch delivers the receipt again by itself; the agent sends nothing.', 'Сообщить результат. Квитанцию повторно доставляет сам PactLatch; агент ничего не отправляет.', 'Paziņot rezultātu. Kvīti atkārtoti piegādā pats PactLatch; aģents neko nesūta.'),
         [
           about,
-          is(d.axes.action, d.action.committed),
+          stateIs(d.action.committed),
           is(d.axes.check, d.check.match),
           is(d.axes.delivery, d.delivery.retry_wait),
-          x('The booking stands. Only the delivery of the receipt is unconfirmed.', 'Бронь оформлена. Не подтверждена только доставка квитанции.', 'Rezervācija ir spēkā. Nav apstiprināta tikai kvīts piegāde.'),
+          x(`The booking stands. ${name} has not acknowledged the receipt yet.`, `Бронь оформлена. ${name} ещё не сообщила о получении квитанции.`, `Rezervācija ir spēkā. ${name} vēl nav ziņojusi par kvīts saņemšanu.`),
           x('A redelivery sends the same receipt. It never books again.', 'Повторная доставка отправляет ту же квитанцию и не бронирует заново.', 'Atkārtota piegāde sūta to pašu kvīti un nerezervē vēlreiz.'),
           idle,
         ],
@@ -563,9 +498,10 @@ const message: AppBuild = (state, locale) => {
         x('Agent does not know the outcome', 'Агент не знает исхода', 'Aģents nezina iznākumu'),
         x('Shown when the request was sent and the airline did not answer.', 'Показывается, когда запрос отправлен, а авиакомпания не ответила.', 'Rāda, kad pieprasījums ir nosūtīts, bet aviokompānija nav atbildējusi.'),
         [d.action.indeterminate.code],
+        x('Read the status. It may not send the request again.', 'Читать статус. Отправлять запрос повторно он не может.', 'Nolasīt statusu. Sūtīt pieprasījumu vēlreiz tas nedrīkst.'),
         [
           about,
-          is(d.axes.action, d.action.indeterminate),
+          stateIs(d.action.indeterminate),
           is(d.axes.check, d.check.unknown),
           `${x('Sent', 'Отправлено', 'Nosūtīts')}: ${d.at.sent}`,
           x(`${name} did not answer. Whether it booked is not known yet.`, `${name} не ответила. Забронировано ли место, пока неизвестно.`, `${name} neatbildēja. Vai vieta rezervēta, vēl nav zināms.`),
@@ -578,24 +514,26 @@ const message: AppBuild = (state, locale) => {
         `${d.action.committed.text}, ${x('with a discrepancy', 'с расхождением', 'ar neatbilstību')}`,
         x('Shown when the booking happened and the charge differs from what was agreed.', 'Показывается, когда бронирование состоялось, а списание отличается от согласованного.', 'Rāda, kad rezervācija ir notikusi, bet maksājums atšķiras no saskaņotā.'),
         [d.action.committed.code, d.check.mismatch.code],
+        x('Report the discrepancy. It may not repeat, cancel or correct the booking itself.', 'Сообщить о расхождении. Повторять, отменять или исправлять бронь сам он не может.', 'Paziņot par neatbilstību. Atkārtot, atcelt vai labot rezervāciju pats tas nedrīkst.'),
         [
           short,
-          is(d.axes.action, d.action.committed),
+          stateIs(d.action.committed),
           is(d.axes.check, d.check.mismatch),
           x(`Agreed: ${d.now}. Charged by ${name}: ${charged}.`, `Согласовано: ${d.now}. Списано ${name}: ${charged}.`, `Saskaņots: ${d.now}. ${name} iekasēja: ${charged}.`),
           x('The booking happened. I will not run it again.', 'Бронирование состоялось. Повторно я его не запускаю.', 'Rezervācija ir notikusi. Es to neatkārtoju.'),
-          x('An incident is open. You can start a dispute in your cabinet.', 'Открыт инцидент. Спор можно начать в кабинете PactLatch.', 'Ir atvērts incidents. Strīdu varat sākt PactLatch kabinetā.'),
+          x('An incident is open. You can start a dispute in your account.', 'Открыт инцидент. Спор можно начать в кабинете PactLatch.', 'Ir atvērts incidents. Strīdu varat sākt PactLatch kabinetā.'),
         ],
       ),
     denied: () =>
       said(
         x('Agent reports a refusal', 'Агент сообщает об отказе', 'Aģents ziņo par atteikumu'),
-        x('Shown after the person refused the booking.', 'Показывается после того, как человек отказал в бронировании.', 'Rāda pēc tam, kad cilvēks ir atteicis rezervāciju.'),
+        x('Shown after the person refused the booking.', 'Показывается после того, как человек отказался от бронирования.', 'Rāda pēc tam, kad cilvēks ir atteicies no rezervācijas.'),
         [d.action.denied.code],
+        x('Ask about another flight with a new request. It may not ask again about this one.', 'Спросить о другом рейсе новым запросом. Спрашивать об этом повторно он не может.', 'Jautāt par citu lidojumu ar jaunu pieprasījumu. Jautāt par šo vēlreiz tas nedrīkst.'),
         [
           about,
-          is(d.axes.action, d.action.denied),
-          x(`You refused this booking. Nothing was sent to ${name}.`, `Вы отказали в этом бронировании. В ${name} ничего не отправлено.`, `Jūs atteicāt šo rezervāciju. Uz ${name} nekas nav nosūtīts.`),
+          stateIs(d.action.denied),
+          x(`You refused this booking. Nothing was sent to ${name}.`, `Вы отказались от этого бронирования. В ${name} ничего не отправлено.`, `Jūs atteicāties no šīs rezervācijas. Uz ${name} nekas nav nosūtīts.`),
           x('The refusal is final and has its own receipt.', 'Отказ окончательный, у него есть своя квитанция.', 'Atteikums ir galīgs, un tam ir sava kvīts.'),
           x('For another flight I will ask you with a new request.', 'Для другого рейса я обращусь к вам с новым запросом.', 'Par citu lidojumu vērsīšos pie jums ar jaunu pieprasījumu.'),
         ],
@@ -605,22 +543,61 @@ const message: AppBuild = (state, locale) => {
         x('Agent reports revoked access', 'Агент сообщает об отзыве доступа', 'Aģents ziņo par atsauktu piekļuvi'),
         x('Shown when the access of the agent to the airline was revoked before sending.', 'Показывается, когда доступ агента к авиакомпании отозван до отправки.', 'Rāda, kad aģenta piekļuve aviokompānijai atsaukta pirms nosūtīšanas.'),
         [d.action.revoked.code],
+        x('Nothing at this service until the person gives access again.', 'Ничего на этом сервисе, пока человек не вернёт доступ.', 'Neko šajā pakalpojumā, kamēr cilvēks nav atjaunojis piekļuvi.'),
         [
           short,
-          is(d.axes.action, d.action.revoked),
+          stateIs(d.action.revoked),
           x(`My access to ${name} was revoked before anything was sent.`, `Мой доступ к ${name} отозван до отправки чего-либо.`, `Mana piekļuve ${name} atsaukta, pirms kaut kas tika nosūtīts.`),
           nothing,
-          x('Only you can give access again, in your PactLatch cabinet.', 'Вернуть доступ можете только вы, в кабинете PactLatch.', 'Piekļuvi atjaunot varat tikai jūs PactLatch kabinetā.'),
+          x('Only you can give access again, in your PactLatch account.', 'Вернуть доступ можете только вы, в кабинете PactLatch.', 'Piekļuvi atjaunot varat tikai jūs PactLatch kabinetā.'),
         ],
+      ),
+    'revoked-after-send': () =>
+      said(
+        x('Agent reports access revoked after sending', 'Агент сообщает об отзыве после отправки', 'Aģents ziņo par atsaukšanu pēc nosūtīšanas'),
+        x('Shown when the person revoked the access one minute after the command had left.', 'Показывается, когда человек отозвал доступ через минуту после ухода команды.', 'Rāda, kad cilvēks atsauca piekļuvi minūti pēc komandas aiziešanas.'),
+        [d.action.indeterminate.code, d.action.revoked.code],
+        x('Read the status. It may send nothing further to this service.', 'Читать статус. Отправлять этому сервису что-либо ещё он не может.', 'Nolasīt statusu. Sūtīt šim pakalpojumam vēl kaut ko tas nedrīkst.'),
+        [
+          about,
+          stateIs(d.action.indeterminate),
+          is(d.axes.check, d.check.unknown),
+          x(`You revoked my access to ${name} at 14:13 EET.`, `Вы отозвали мой доступ к ${name} в 14:13 EET.`, `Jūs atsaucāt manu piekļuvi ${name} plkst. 14:13 EET.`),
+          x('The command had left at 14:12 EET. Revoking does not recall it.', 'Команда ушла в 14:12 EET. Отзыв её не возвращает.', 'Komanda aizgāja plkst. 14:12 EET. Atsaukšana to neatsauc.'),
+          x(`Whether ${name} booked is not known yet.`, `Забронировала ли ${name} место, пока неизвестно.`, `Vai ${name} rezervēja vietu, vēl nav zināms.`),
+          x('I send nothing further and I do not repeat the request.', 'Больше я ничего не отправляю и запрос не повторяю.', 'Es neko vairāk nesūtu un pieprasījumu neatkārtoju.'),
+          reread,
+        ],
+      ),
+    'partial-group': () =>
+      said(
+        x('Agent reports a group done in part', 'Агент сообщает о частично выполненной группе', 'Aģents ziņo par daļēji izpildītu grupu'),
+        x('Shown when two items of a trip are done and the third waits for the person.', 'Показывается, когда две позиции поездки выполнены, а третья ждёт человека.', 'Rāda, kad divas ceļojuma pozīcijas ir izpildītas, bet trešā gaida cilvēku.'),
+        [d.group.partial.code, d.action.review.code],
+        x('Wait for the decision about the flight. It may not repeat the two finished items.', 'Ждать решения о рейсе. Повторять две выполненные позиции он не может.', 'Gaidīt lēmumu par lidojumu. Atkārtot divas izpildītās pozīcijas tas nedrīkst.'),
+        [
+          x(`Trip of 3 items, group ${IDS.group}.`, `Поездка из 3 позиций, группа ${IDS.group}.`, `Ceļojums ar 3 pozīcijām, grupa ${IDS.group}.`),
+          is(d.axes.group, d.group.partial),
+          `${d.items.hotel}: ${plain(d.action.committed)}`,
+          `${d.items.book}: ${plain(d.action.committed)}`,
+          `${d.items.flight}: ${plain(d.action.review)}`,
+          x(`Charged so far: ${money(ITEMS.hotel + ITEMS.book, locale)}.`, `Списано на сейчас: ${money(ITEMS.hotel + ITEMS.book, locale)}.`, `Līdz šim iekasēts: ${money(ITEMS.hotel + ITEMS.book, locale)}.`),
+          x('Nothing was charged for the flight. Its fee rose before sending.', 'За рейс ничего не списано. Сбор вырос до отправки.', 'Par lidojumu nekas nav iekasēts. Nodeva pieauga pirms sūtīšanas.'),
+          x('I do not repeat the two finished items.', 'Две выполненные позиции я не повторяю.', 'Divas izpildītās pozīcijas es neatkārtoju.'),
+          x('The flight needs your decision, on the PactLatch form:', 'Рейсу нужно ваше решение, в форме PactLatch:', 'Lidojumam vajadzīgs jūsu lēmums PactLatch veidlapā:'),
+          LINK,
+        ],
+        open,
       ),
     expired: () =>
       said(
         x('Agent reports an expired offer', 'Агент сообщает об истёкшем предложении', 'Aģents ziņo par beigušos piedāvājumu'),
         x('Shown when the deadline passed without a decision.', 'Показывается, когда срок прошёл без решения.', 'Rāda, kad termiņš ir pagājis bez lēmuma.'),
         [d.action.expired.code],
+        x('Ask for a new offer when the person says so. The expired one cannot be used.', 'Запросить новое предложение, когда человек скажет. Истёкшее использовать нельзя.', 'Lūgt jaunu piedāvājumu, kad cilvēks to pasaka. Beigušos izmantot nevar.'),
         [
           about,
-          is(d.axes.action, d.action.expired),
+          stateIs(d.action.expired),
           x(`Offer ${IDS.offer} expired on ${d.at.decideBy}.`, `Предложение ${IDS.offer} истекло ${d.at.decideBy}.`, `Piedāvājums ${IDS.offer} beidzās ${d.at.decideBy}.`),
           x('No decision was made, so nothing was booked or charged.', 'Решение не принято, поэтому ничего не забронировано и не списано.', 'Lēmums netika pieņemts, tāpēc nekas nav rezervēts un iekasēts.'),
           x('Tell me if you want a new offer. It will need a new decision.', 'Скажите, если нужно новое предложение. Решение потребуется заново.', 'Sakiet, ja vajag jaunu piedāvājumu. Lēmums būs jāpieņem no jauna.'),
@@ -631,9 +608,10 @@ const message: AppBuild = (state, locale) => {
         x('Agent reports no effect', 'Агент сообщает: эффекта нет', 'Aģents ziņo: ietekmes nav'),
         x('Shown when a reading of the airline record proved that nothing happened.', 'Показывается, когда чтение записи авиакомпании доказало, что ничего не произошло.', 'Rāda, kad aviokompānijas ieraksta nolasīšana pierādīja, ka nekas nav noticis.'),
         [d.action.failed.code],
+        x('Start a new operation when the person says so. It needs a new decision.', 'Начать новую операцию, когда человек скажет. Ей нужно новое решение.', 'Sākt jaunu operāciju, kad cilvēks to pasaka. Tai vajadzīgs jauns lēmums.'),
         [
           about,
-          is(d.axes.action, d.action.failed),
+          stateIs(d.action.failed),
           x(`The record of ${name} was read back: no booking, no charge.`, `Запись ${name} перечитана: ни брони, ни списания нет.`, `${name} ieraksts pārlasīts: nav ne rezervācijas, ne maksājuma.`),
           x('This result is final and has a receipt.', 'Этот исход окончательный, у него есть квитанция.', 'Šis iznākums ir galīgs, un tam ir kvīts.'),
           x('A new booking would be a new operation with a new decision.', 'Новое бронирование будет новой операцией с новым решением.', 'Jauna rezervācija būs jauna operācija ar jaunu lēmumu.'),
@@ -644,9 +622,10 @@ const message: AppBuild = (state, locale) => {
         x('Agent reports no seats', 'Агент сообщает: мест нет', 'Aģents ziņo: vietu nav'),
         x('Shown when the airline states a known stock of zero.', 'Показывается, когда авиакомпания сообщает известный нулевой остаток.', 'Rāda, kad aviokompānija ziņo par zināmu nulles atlikumu.'),
         [d.action.sold_out.code],
+        x('Look for other flights when the person says so. It may not pick one itself.', 'Искать другие рейсы, когда человек скажет. Выбирать рейс сам он не может.', 'Meklēt citus lidojumus, kad cilvēks to pasaka. Izvēlēties pats tas nedrīkst.'),
         [
           short,
-          is(d.axes.action, d.action.sold_out),
+          stateIs(d.action.sold_out),
           x(`${name} reports 0 seats left on this flight.`, `${name} сообщает: на этом рейсе осталось 0 мест.`, `${name} ziņo: šajā reisā atlikušas 0 vietas.`),
           nothing,
           x('I did not pick another flight for you.', 'Другой рейс за вас я не выбирал.', 'Citu lidojumu jūsu vietā es neizvēlējos.'),
@@ -658,13 +637,14 @@ const message: AppBuild = (state, locale) => {
         x('Agent found nothing that fits', 'Агент не нашёл подходящего', 'Aģents neatrada neko piemērotu'),
         x('Shown when no offer fits the grant, with the reason.', 'Показывается, когда ни одно предложение не укладывается в поручение, с причиной.', 'Rāda, kad neviens piedāvājums neiekļaujas pilnvarojumā, ar iemeslu.'),
         [d.action.unavailable.code, 'over_limit'],
+        x('Search again within the grant. It may not go over the limit.', 'Искать снова в пределах поручения. Превышать предел он не может.', 'Meklēt vēlreiz pilnvarojuma robežās. Pārsniegt robežu tas nedrīkst.'),
         [
           short,
-          is(d.axes.action, d.action.unavailable),
+          stateIs(d.action.unavailable),
           x(`Reason: every fare on this route is above ${limit} (over_limit).`, `Причина: все тарифы на этом маршруте выше ${limit} (over_limit).`, `Iemesls: visi tarifi šajā maršrutā pārsniedz ${limit} (over_limit).`),
           x(`That is the limit of your standing grant at ${name}.`, `Это предел вашего поручения для ${name}.`, `Tā ir jūsu pilnvarojuma robeža pie ${name}.`),
           nothing,
-          x('You can change the grant in your cabinet or name other dates.', 'Поручение можно изменить в кабинете, либо назовите другие даты.', 'Pilnvarojumu varat mainīt kabinetā vai nosaukt citus datumus.'),
+          x('You can change the grant in your account or name other dates.', 'Поручение можно изменить в кабинете, либо назовите другие даты.', 'Pilnvarojumu varat mainīt kabinetā vai nosaukt citus datumus.'),
         ],
       ),
     'out-of-scope': () =>
@@ -672,13 +652,14 @@ const message: AppBuild = (state, locale) => {
         x('Agent was refused: out of scope', 'Агенту отказано: вне поручения', 'Aģentam atteikts: ārpus pilnvarojuma'),
         x('Shown when the request went beyond the grant or the rights of the person.', 'Показывается, когда запрос вышел за пределы поручения или прав человека.', 'Rāda, kad pieprasījums pārsniedza pilnvarojumu vai cilvēka tiesības.'),
         ['out_of_scope', d.action.denied.code],
+        x('Nothing outside the grant. It may not send the same request again.', 'Ничего за пределами поручения. Отправлять тот же запрос повторно он не может.', 'Neko ārpus pilnvarojuma. Sūtīt to pašu pieprasījumu vēlreiz tas nedrīkst.'),
         [
           x(`Request to ${name}: refused before anything was sent.`, `Запрос в ${name}: отказано до какой-либо отправки.`, `Pieprasījums ${name}: atteikts, pirms kaut kas tika nosūtīts.`),
-          is(d.axes.action, d.action.denied),
+          stateIs(d.action.denied),
           x('Reason: outside your grant or your rights (out_of_scope).', 'Причина: вне вашего поручения или ваших прав (out_of_scope).', 'Iemesls: ārpus jūsu pilnvarojuma vai tiesībām (out_of_scope).'),
           x('It was refused before any effect: nothing was sent or charged.', 'Отказано до любого эффекта: ничего не отправлено и не списано.', 'Atteikts pirms jebkādas ietekmes: nekas nav nosūtīts un iekasēts.'),
           x('The answer carries no details of your account or your limits.', 'В ответе нет сведений о вашей учётной записи и ваших лимитах.', 'Atbildē nav ziņu par jūsu kontu un jūsu limitiem.'),
-          x('You can see what the grant covers in your PactLatch cabinet.', 'Что входит в поручение, видно в кабинете PactLatch.', 'Ko pilnvarojums aptver, redzams PactLatch kabinetā.'),
+          x('You can see what the grant covers in your PactLatch account.', 'Что входит в поручение, видно в кабинете PactLatch.', 'Ko pilnvarojums aptver, redzams PactLatch kabinetā.'),
         ],
       ),
     'key-conflict': () =>
@@ -686,12 +667,13 @@ const message: AppBuild = (state, locale) => {
         x('Agent reports a key conflict', 'Агент сообщает о конфликте ключа', 'Aģents ziņo par atslēgas konfliktu'),
         x('Shown when the agent reused one request key for a different request.', 'Показывается, когда агент повторно использовал ключ запроса для другого запроса.', 'Rāda, kad aģents vienu pieprasījuma atslēgu izmantoja citam pieprasījumam.'),
         ['idempotency_key_conflict', d.action.committed.code],
+        x('Read the first result. It may not use that key for another request.', 'Прочитать первый результат. Использовать этот ключ для другого запроса он не может.', 'Nolasīt pirmo rezultātu. Izmantot šo atslēgu citam pieprasījumam tas nedrīkst.'),
         [
           about,
           x('My request reused a key with different content.', 'Мой запрос пришёл с тем же ключом, но с другим содержанием.', 'Mans pieprasījums izmantoja to pašu atslēgu ar citu saturu.'),
           x('PactLatch answered with a conflict (idempotency_key_conflict).', 'PactLatch ответил конфликтом (idempotency_key_conflict).', 'PactLatch atbildēja ar konfliktu (idempotency_key_conflict).'),
           x('The first result stands unchanged:', 'Первый результат не изменился:', 'Pirmais rezultāts nav mainījies:'),
-          is(d.axes.action, d.action.committed),
+          stateIs(d.action.committed),
           x(`Operation ${IDS.operation}. Nothing was booked a second time.`, `Операция ${IDS.operation}. Второй раз ничего не забронировано.`, `Operācija ${IDS.operation}. Otrreiz nekas nav rezervēts.`),
           idle,
         ],
@@ -699,8 +681,9 @@ const message: AppBuild = (state, locale) => {
     'rate-limited': () =>
       said(
         x('Agent must wait to retry', 'Агент должен подождать', 'Aģentam jāpagaida'),
-        x('Shown when PactLatch refused the request before admitting it.', 'Показывается, когда PactLatch отказал в запросе ещё до допуска.', 'Rāda, kad PactLatch atteica pieprasījumu vēl pirms pielaides.'),
+        x('Shown when PactLatch refused the request before admitting it.', 'Показывается, когда PactLatch отклонил запрос ещё до допуска.', 'Rāda, kad PactLatch atteica pieprasījumu vēl pirms pielaides.'),
         ['rate_limited'],
+        x('Send the same request again after the stated time, with the same key.', 'Отправить тот же запрос после указанного времени, с тем же ключом.', 'Nosūtīt to pašu pieprasījumu pēc norādītā laika ar to pašu atslēgu.'),
         [
           short,
           x('The request was not admitted: too many requests (rate_limited).', 'Запрос не допущен: слишком много запросов (rate_limited).', 'Pieprasījums nav pielaists: pārāk daudz pieprasījumu (rate_limited).'),
@@ -714,9 +697,10 @@ const message: AppBuild = (state, locale) => {
         x('Agent cannot confirm the facts', 'Агент не может подтвердить факты', 'Aģents nevar apstiprināt faktus'),
         x('Shown when the airline answered and a required fact is missing.', 'Показывается, когда авиакомпания ответила, но обязательного факта не хватает.', 'Rāda, kad aviokompānija atbildēja, bet trūkst obligāta fakta.'),
         [d.action.pending_verification.code, d.check.unknown.code],
+        x('Read the status. It may not send the request again.', 'Читать статус. Отправлять запрос повторно он не может.', 'Nolasīt statusu. Sūtīt pieprasījumu vēlreiz tas nedrīkst.'),
         [
           about,
-          is(d.axes.action, d.action.pending_verification),
+          stateIs(d.action.pending_verification),
           is(d.axes.check, d.check.unknown),
           x(`${name} answered, but its record lacks the charged amount.`, `${name} ответила, но в её записи нет списанной суммы.`, `${name} atbildēja, bet tās ierakstā nav iekasētās summas.`),
           x('So the outcome is not known yet. I do not repeat the request.', 'Поэтому исход пока неизвестен. Запрос я не повторяю.', 'Tāpēc iznākums vēl nav zināms. Pieprasījumu es neatkārtoju.'),
@@ -728,13 +712,14 @@ const message: AppBuild = (state, locale) => {
         x('Agent does not know this state', 'Агент не знает этого состояния', 'Aģents nepazīst šo stāvokli'),
         x('Shown when the client of the agent is older than the state it received.', 'Показывается, когда клиент агента старше состояния, которое он получил.', 'Rāda, kad aģenta klients ir vecāks par saņemto stāvokli.'),
         ['unsupported_state'],
+        x('Nothing until its client is updated. It may not guess the state.', 'Ничего, пока его клиент не обновлён. Угадывать состояние он не может.', 'Neko, kamēr tā klients nav atjaunināts. Minēt stāvokli tas nedrīkst.'),
         [
           short,
           x('PactLatch returned a state my client does not know:', 'PactLatch вернул состояние, которого мой клиент не знает:', 'PactLatch atgrieza stāvokli, ko mans klients nepazīst:'),
           x(`State code: partially_settled. My version: ${agent.name} ${agent.version}.`, `Код состояния: partially_settled. Моя версия: ${agent.name} ${agent.version}.`, `Stāvokļa kods: partially_settled. Mana versija: ${agent.name} ${agent.version}.`),
           x('Execution is blocked (unsupported_state).', 'Исполнение заблокировано (unsupported_state).', 'Izpilde ir bloķēta (unsupported_state).'),
           x('I do not guess what the state means and I send nothing further.', 'Я не гадаю, что значит это состояние, и больше ничего не отправляю.', 'Es neminu, ko šis stāvoklis nozīmē, un neko vairāk nesūtu.'),
-          x('The real state is in your PactLatch cabinet. I need an update.', 'Настоящее состояние видно в кабинете PactLatch. Мне нужно обновление.', 'Īsto stāvokli redzat PactLatch kabinetā. Man vajag atjauninājumu.'),
+          x('The real state is in your PactLatch account. I need an update.', 'Настоящее состояние видно в кабинете PactLatch. Мне нужно обновление.', 'Īsto stāvokli redzat PactLatch kabinetā. Man vajag atjauninājumu.'),
         ],
       ),
   };
@@ -744,6 +729,7 @@ const message: AppBuild = (state, locale) => {
 // What Atlas tells a person about registration and access. No approval happens inside a message.
 const identity: AppBuild = (state, locale) => {
   const x = say3(locale);
+  const d = deal(locale);
   const t = words(locale);
   const said = says(locale);
   const forum = SITES.forum.name;
@@ -753,6 +739,7 @@ const identity: AppBuild = (state, locale) => {
         x('Agent asks its owner to confirm', 'Агент просит владельца подтвердить', 'Aģents lūdz īpašnieku apstiprināt'),
         x('Shown by a new installation before anyone has confirmed that it is theirs.', 'Показывает новая установка, пока никто не подтвердил, что она принадлежит ему.', 'Rāda jauna instalācija, kamēr neviens nav apstiprinājis, ka tā ir viņa.'),
         ['owner_confirmation_required'],
+        x('Wait. It may not confirm for the person, and it has no rights until the person confirms.', 'Ждать. Подтверждать за человека он не может, и до подтверждения у него нет прав.', 'Gaidīt. Apstiprināt cilvēka vietā tas nedrīkst, un līdz apstiprinājumam tam nav tiesību.'),
         [
           x(`I am ${agent.name} ${agent.version} from ${agent.publisher}, on the instance Laptop.`, `Я ${agent.name} ${agent.version} от ${agent.publisher}, экземпляр «Ноутбук».`, `Es esmu ${agent.name} ${agent.version} no ${agent.publisher}, eksemplārs „Klēpjdators”.`),
           x('Registration: waits for its owner (owner_confirmation_required)', 'Регистрация: ждёт владельца (owner_confirmation_required)', 'Reģistrācija: gaida īpašnieku (owner_confirmation_required)'),
@@ -761,6 +748,8 @@ const identity: AppBuild = (state, locale) => {
           x('Sign in and decide on the protected PactLatch form:', 'Войдите и решите в защищённой форме PactLatch:', 'Pierakstieties un izlemiet aizsargātajā PactLatch veidlapā:'),
           CLAIM,
           `${t.code}: ${CODE}`,
+          `${d.c.labels.decideBy}: ${moment(locale, '14:17')}`,
+          x('Confirm only if you started this installation yourself.', 'Подтверждайте, только если сами запустили эту установку.', 'Apstipriniet tikai tad, ja pats palaidāt šo instalāciju.'),
         ],
         true,
       ),
@@ -769,6 +758,7 @@ const identity: AppBuild = (state, locale) => {
         x('Service does not support agents', 'Сервис не поддерживает агентов', 'Pakalpojums neatbalsta aģentus'),
         x('Shown when the person sends the agent to a site that has no sign-in for agents.', 'Показывается, когда человек отправляет агента на сайт, где нет входа для агентов.', 'Rāda, kad cilvēks sūta aģentu uz vietni, kurā nav aģentu pierakstīšanās.'),
         ['agents_not_supported'],
+        x('Nothing at this site. It may not fill in the form meant for a person.', 'Ничего на этом сайте. Заполнять форму для человека он не может.', 'Neko šajā vietnē. Aizpildīt cilvēkam paredzēto veidlapu tas nedrīkst.'),
         [
           x('Tidewater Rail (tidewaterrail.example) does not support agents.', 'Tidewater Rail (tidewaterrail.example) не поддерживает агентов.', 'Tidewater Rail (tidewaterrail.example) neatbalsta aģentus.'),
           x('It publishes no agent sign-in (agents_not_supported).', 'Вход для агентов там не опубликован (agents_not_supported).', 'Aģentu pierakstīšanās tur nav publicēta (agents_not_supported).'),
@@ -782,12 +772,13 @@ const identity: AppBuild = (state, locale) => {
         x('A right was not granted', 'Право не выдано', 'Tiesības nav piešķirtas'),
         x('Shown when the agent needs a right the person did not give at this service.', 'Показывается, когда агенту нужно право, которое человек не выдал на этом сервисе.', 'Rāda, kad aģentam vajag tiesības, ko cilvēks šajā pakalpojumā nav devis.'),
         ['scope_not_granted'],
+        x('Keep the draft. It may not publish until the person gives the right.', 'Сохранить черновик. Публиковать он не может, пока человек не выдаст право.', 'Saglabāt melnrakstu. Publicēt tas nedrīkst, kamēr cilvēks nav piešķīris tiesības.'),
         [
           x(`${forum}: I cannot publish the reply.`, `${forum}: опубликовать ответ я не могу.`, `${forum}: es nevaru publicēt atbildi.`),
           x('The right to publish was not granted (scope_not_granted).', 'Право на публикацию не выдано (scope_not_granted).', 'Tiesības publicēt nav piešķirtas (scope_not_granted).'),
           x(`Granted at ${forum}: read and draft.`, `Выдано в ${forum}: чтение и черновик.`, `Piešķirts ${forum}: lasīšana un melnraksts.`),
           x('The draft is saved. Nothing was published.', 'Черновик сохранён. Ничего не опубликовано.', 'Melnraksts ir saglabāts. Nekas nav publicēts.'),
-          x('Only you can give this right, in your PactLatch cabinet.', 'Выдать это право можете только вы, в кабинете PactLatch.', 'Šīs tiesības piešķirt varat tikai jūs PactLatch kabinetā.'),
+          x('Only you can give this right, in your PactLatch account.', 'Выдать это право можете только вы, в кабинете PactLatch.', 'Šīs tiesības piešķirt varat tikai jūs PactLatch kabinetā.'),
         ],
       ),
   };
@@ -811,7 +802,7 @@ const verified = (locale: Locale, operation = IDS.operation): Line[] => {
   const t = words(locale);
   const own = operation.length > 40;
   return [
-    x('Receipt verified: the signature is valid and the issuer is trusted.', 'Квитанция проверена: подпись верна, издающий узел в доверенном наборе.', 'Kvīts pārbaudīta: paraksts ir derīgs, izdevējmezgls ir uzticams.'),
+    x('Receipt verified: the signature is valid and the issuer is trusted.', 'Квитанция проверена: подпись верна, эмитент в доверенном наборе.', 'Kvīts pārbaudīta: paraksts ir derīgs, emitents ir uzticams.'),
     '',
     ...(own ? [`${t.operation}:`, operation, ''] : []),
     ...cols([
@@ -1249,17 +1240,17 @@ const verify: AppBuild = (state, locale) => {
           `  sha256:e6c68aeed40d04c695650c291618471644ae25ac22492c02d1934d5eadf5a68f`,
           '',
           x('The file was modified or damaged after signing. Do not rely on it.', 'Файл изменён или повреждён после подписи. Не полагайтесь на него.', 'Fails pēc parakstīšanas ir mainīts vai bojāts. Nepaļaujieties uz to.'),
-          x('Export the receipt again from your PactLatch cabinet.', 'Выгрузите квитанцию заново из кабинета PactLatch.', 'Eksportējiet kvīti vēlreiz no PactLatch kabineta.'),
+          x('Export the receipt again from your PactLatch account.', 'Выгрузите квитанцию заново из кабинета PactLatch.', 'Eksportējiet kvīti vēlreiz no PactLatch kabineta.'),
         ],
         3,
       ),
     'unknown-issuer': () =>
       run(
-        x('verify: issuer not trusted', 'verify: издающий узел не доверенный', 'verify: izdevējmezgls nav uzticams'),
-        x('Met when the key of the issuer is not among the keys the reader trusts.', 'Встречается, когда ключа издающего узла нет среди ключей, которым доверяет проверяющий.', 'Sastopams, kad izdevējmezgla atslēgas nav starp atslēgām, kurām pārbaudītājs uzticas.'),
+        x('verify: issuer not trusted', 'verify: эмитент не в доверенном наборе', 'verify: emitents nav uzticams'),
+        x('Met when the key of the issuer is not among the keys the reader trusts.', 'Встречается, когда ключа эмитента нет среди ключей, которым доверяет проверяющий.', 'Sastopams, kad emitenta atslēgas nav starp atslēgām, kurām pārbaudītājs uzticas.'),
         VERIFY,
         [
-          warn(x('Not enough data: the issuer key is not in your trust set.', 'Недостаточно данных: ключа издающего узла нет в вашем доверенном наборе.', 'Nepietiek datu: izdevējmezgla atslēgas nav jūsu uzticamības kopā.')),
+          warn(x('Not enough data: the issuer key is not in your trust set.', 'Недостаточно данных: ключа эмитента нет в вашем доверенном наборе.', 'Nepietiek datu: emitenta atslēgas nav jūsu uzticamības kopā.')),
           '',
           ...cols(
             [
@@ -1337,6 +1328,7 @@ const exported: AppBuild = (state, locale) => {
   const run = cli(locale);
   const file = './receipt.redacted.json';
   const other = 'op_5t2n8r4e';
+  const hidden = hiddenFields(locale);
   const states: Record<string, () => AppSpec> = {
     ok: () =>
       run(
@@ -1351,8 +1343,8 @@ const exported: AppBuild = (state, locale) => {
             [t.operation, IDS.operation],
             [t.receipt, IDS.receipt],
             [d.axes.signature, plain(d.signature.masked)],
-            [x('Hidden', 'Скрыто', 'Paslēpts'), x('who decided, booking reference, amount, airline request', 'кто решил, номер брони, сумма, запрос в авиакомпании', 'kas izlēma, rezervācijas nr., summa, aviokompānijas pieprasījums')],
-            [x('Kept', 'Оставлено', 'Atstāts'), x('the four states, times, issuer, key', 'четыре состояния, время, издающий узел, ключ', 'četri stāvokļi, laiki, izdevējmezgls, atslēga')],
+            [x('Hidden', 'Скрыто', 'Paslēpts'), `${hidden.length}: ${hidden.join(', ')}`],
+            [x('Kept', 'Оставлено', 'Atstāts'), x('the four states, times, issuer, key', 'четыре состояния, время, эмитент, ключ', 'četri stāvokļi, laiki, emitents, atslēga')],
           ]),
           '',
           x('The original stays signed and unchanged in PactLatch.', 'Оригинал остаётся подписанным и неизменным в PactLatch.', 'Oriģināls paliek parakstīts un nemainīts sistēmā PactLatch.'),
@@ -1566,13 +1558,15 @@ const common: AppBuild = (state, locale) => {
           '',
           x('Usage:', 'Использование:', 'Lietojums:'),
           '  pactlatch verify --receipt <file> --trust <file> [--json] [--no-color]',
+          '  pactlatch verify --packet <file> --trust <file> [--json] [--no-color]',
           '',
           x('Options:', 'Параметры:', 'Opcijas:'),
           ...cols([
             ['  --receipt <file>', x('the receipt to verify', 'проверяемая квитанция', 'pārbaudāmā kvīts')],
+            ['  --packet <file>', x('the dispute packet to verify, a .zip file', 'проверяемое досье спора, файл .zip', 'pārbaudāmā strīda pakete, .zip fails')],
             ['  --trust <file>', x('the keys you trust, chosen by you', 'ключи, которым доверяете вы', 'atslēgas, kurām uzticaties jūs')],
             ['  --json', x('one JSON object, for CI', 'один объект JSON, для CI', 'viens JSON objekts, CI vajadzībām')],
-            ['  --no-color', x('no colour: the words carry the state', 'без цвета: состояние передают слова', 'bez krāsas: stāvokli pasaka vārdi')],
+            ['  --no-color', x('no color: the words carry the state', 'без цвета: состояние передают слова', 'bez krāsas: stāvokli pasaka vārdi')],
           ]),
           '',
           x('Exit codes:', 'Коды выхода:', 'Izejas kodi:'),
@@ -1604,59 +1598,86 @@ const common: AppBuild = (state, locale) => {
       ),
     'no-color': () =>
       run(
-        x('Output without colour', 'Вывод без цвета', 'Izvade bez krāsas'),
+        x('Output without color', 'Вывод без цвета', 'Izvade bez krāsas'),
         x('Printed with --no-color, or when the output is not a terminal.', 'Печатается с --no-color либо когда вывод идёт не в терминал.', 'Izdrukā ar --no-color vai tad, kad izvade nav terminālis.'),
         `${VERIFY} --no-color`,
         verified(locale),
         0,
-        [[rule, x('Every state is a word followed by its code. Colour only repeats it.', 'Каждое состояние — слово, за которым идёт его код. Цвет его только повторяет.', 'Katrs stāvoklis ir vārds, kam seko tā kods. Krāsa to tikai atkārto.')]],
+        [[rule, x('Every state is a word followed by its code. Color only repeats it.', 'Каждое состояние — слово, за которым идёт его код. Цвет его только повторяет.', 'Katrs stāvoklis ir vārds, kam seko tā kods. Krāsa to tikai atkārto.')]],
       ),
     narrow: () =>
       run(
         x('Output at 80 columns', 'Вывод в 80 колонок', 'Izvade 80 kolonnās'),
-        x('Printed in a narrow terminal for an operation with a long identifier.', 'Печатается в узком терминале для операции с длинным идентификатором.', 'Izdrukā šaurā terminālī operācijai ar garu identifikatoru.'),
+        x('Printed in a terminal of 80 columns for an operation whose identifier is 128 characters long, the longest allowed.', 'Печатается в терминале шириной 80 колонок для операции с идентификатором из 128 символов, самым длинным из допустимых.', 'Izdrukā 80 kolonnu terminālī operācijai, kuras identifikators ir 128 rakstzīmes garš, garākais atļautais.'),
         VERIFY,
-        verified(locale, IDS.long),
+        verified(locale, LONG_ID),
         0,
-        [[rule, x('A long identifier takes a line of its own and is never cut.', 'Длинный идентификатор занимает отдельную строку и никогда не обрезается.', 'Garš identifikators aizņem atsevišķu rindu un nekad netiek apgriezts.')]],
+        [[rule, x('A long identifier takes a line of its own. The terminal wraps it; the tool neither cuts it nor adds a break.', 'Длинный идентификатор занимает отдельную строку. Терминал переносит его сам; программа его не обрезает и не вставляет разрыв.', 'Garš identifikators aizņem atsevišķu rindu. Terminālis to pārnes pats; rīks to neapgriež un nepievieno pārtraukumu.')]],
+      ),
+    'operation-status': () =>
+      run(
+        x('operation status: one operation, three facts', 'operation status: одна операция, три факта', 'operation status: viena operācija, trīs fakti'),
+        x('Run to read where one operation stands without opening the account.', 'Запускается, чтобы узнать состояние одной операции, не открывая кабинет.', 'Palaiž, lai uzzinātu vienas operācijas stāvokli, neatverot kabinetu.'),
+        `pactlatch operation status ${IDS.operation}`,
+        [
+          x('Read from PactLatch. Nothing was sent to the service.', 'Прочитано из PactLatch. Сервису ничего не отправлено.', 'Nolasīts no PactLatch. Pakalpojumam nekas nav nosūtīts.'),
+          '',
+          ...cols([
+            [t.operation, IDS.operation],
+            [t.effect, `${d.what}, ${d.recipient.domain}, ${d.now}`],
+            [d.axes.action, plain(d.action.committed)],
+            [d.axes.check, plain(d.check.match)],
+            [d.axes.delivery, plain(d.delivery.retry_wait)],
+            [d.axes.group, plain(d.group.none)],
+            [t.receipt, IDS.receipt],
+          ]),
+          '',
+          x('The booking stands. The receipt was sent and is not acknowledged yet.', 'Бронь оформлена. Квитанция отправлена, о её получении ещё не сообщено.', 'Rezervācija ir spēkā. Kvīts ir nosūtīta, par tās saņemšanu vēl nav ziņots.'),
+          x('Reading the status sends nothing and never books again.', 'Чтение статуса ничего не отправляет и никогда не бронирует заново.', 'Statusa nolasīšana neko nesūta un nekad nerezervē vēlreiz.'),
+        ],
+        0,
+        [[rule, x('The action, the fact check and the delivery are printed apart, each as a word followed by its code.', 'Действие, проверка фактов и доставка печатаются раздельно, каждое словом, за которым идёт его код.', 'Darbība, faktu pārbaude un piegāde tiek drukātas atsevišķi, katra kā vārds, kam seko tā kods.')]],
       ),
   };
   return states[state]?.();
 };
 
-// The same share of confirmations as on the screen and in the email. A stored notice is never called a revocation.
+// The same share of confirmations as on the screen and in the email, in the same words and at the same moment. A stored notice is never called a revocation.
 const revoke: AppBuild = (state, locale) => {
   const x = say3(locale);
   const t = words(locale);
+  const k = revocationWords(locale);
   const run = cli(locale);
   const command = `pactlatch revocation status ${REVOCATION}`;
   const head = cols([
     [x('Revocation', 'Отзыв', 'Atsaukšana'), REVOCATION],
     [x('Agent', 'Агент', 'Aģents'), `${agent.name}, ${agent.id}`],
-    [x('Asked', 'Запрошен', 'Pieprasīta'), when(locale).now],
+    [x('Asked', 'Запрошен', 'Pieprasīta'), k.at],
+    ['PactLatch', x(`refuses new actions of ${agent.name} since 12:00 EET`, `отклоняет новые действия ${agent.name} с 12:00 EET`, `noraida jaunas ${agent.name} darbības kopš 12:00 EET`)],
   ]);
-  const checked = (time: string) => `${x('verified', 'проверено', 'pārbaudīts')} ${moment(locale, time)} (verified)`;
+  // What one site did: the word of the email, the moment, then the code a script reads.
+  const site = (of: { code: string; text: string }, time?: string) => `${of.text}${time ? `, ${time} EET` : ''} (${of.code})`;
   const states: Record<string, () => AppSpec> = {
     'one-of-three': () =>
       run(
-        x('Revocation: 1 of 3 confirmed', 'Отзыв: подтверждён на 1 из 3', 'Atsaukšana: apstiprināta 1 no 3'),
+        x('Revocation: confirmed at 1 of 3 sites', 'Отзыв: подтверждено на 1 из 3 сайтов', 'Atsaukšana: apstiprināts 1 no 3 vietnēm'),
         x('Run after a revocation to see what each site has done with it.', 'Запускается после отзыва, чтобы увидеть, что с ним сделал каждый сайт.', 'Palaiž pēc atsaukšanas, lai redzētu, ko ar to izdarījusi katra vietne.'),
         command,
         [
-          warn(x(`Revocation of ${agent.name}: confirmed at 1 of 3 sites.`, `Отзыв ${agent.name}: подтверждён на 1 из 3 сайтов.`, `${agent.name} atsaukšana: apstiprināta 1 no 3 vietnēm.`)),
+          warn(`${k.share(1)}.`),
           '',
           ...head,
           '',
           ...cols(
             [
-              [SITES.forum.name, x('stored, applied and verified, 14:11 EET (verified)', 'сохранено, применено и проверено, 14:11 EET (verified)', 'saglabāts, piemērots un pārbaudīts, 14:11 EET (verified)')],
-              [SITES.hotel.name, x('stored only: not applied yet, not verified (stored)', 'только сохранено: ещё не применено, не проверено (stored)', 'tikai saglabāts: vēl nav piemērots, nav pārbaudīts (stored)')],
-              [SITES.shop.name, x('offline: the notice is not delivered yet (unreachable)', 'нет связи: уведомление ещё не доставлено (unreachable)', 'nav sakaru: paziņojums vēl nav piegādāts (unreachable)')],
+              [SITES.forum.name, site(k.verified, '12:01')],
+              [SITES.hotel.name, site(k.stored, '12:00')],
+              [SITES.shop.name, site(k.unreachable)],
             ],
             [1, 2],
           ),
           '',
-          x(`${agent.name} is not revoked everywhere yet. A stored notice is not a revocation.`, `${agent.name} ещё не отозван везде. Сохранённое уведомление не равно отзыву.`, `${agent.name} vēl nav atsaukts visur. Saglabāts paziņojums nav atsaukšana.`),
+          x(`${agent.name} is not revoked everywhere yet. A stored notice is not a confirmation.`, `${agent.name} ещё не отозван везде. Сохранённое уведомление — это не подтверждение.`, `${agent.name} vēl nav atsaukts visur. Saglabāts paziņojums nav apstiprinājums.`),
           x('The check repeats by itself. Read the status again:', 'Проверка повторяется сама. Перечитать статус:', 'Pārbaude atkārtojas pati. Nolasīt statusu vēlreiz:'),
           `  ${command}`,
         ],
@@ -1664,18 +1685,18 @@ const revoke: AppBuild = (state, locale) => {
       ),
     'all-verified': () =>
       run(
-        x('Revocation: 3 of 3 verified', 'Отзыв: проверен на 3 из 3', 'Atsaukšana: pārbaudīta 3 no 3'),
+        x('Revocation: confirmed at 3 of 3 sites', 'Отзыв: подтверждено на 3 из 3 сайтов', 'Atsaukšana: apstiprināts 3 no 3 vietnēm'),
         x('Met when every site has been checked after the revocation.', 'Встречается, когда после отзыва проверен каждый сайт.', 'Sastopams, kad pēc atsaukšanas ir pārbaudīta katra vietne.'),
         command,
         [
-          x(`Revocation of ${agent.name}: verified at 3 of 3 sites.`, `Отзыв ${agent.name}: проверен на 3 из 3 сайтов.`, `${agent.name} atsaukšana: pārbaudīta 3 no 3 vietnēm.`),
+          `${k.share(3)}.`,
           '',
           ...head,
           '',
           ...cols([
-            [SITES.forum.name, checked('14:11')],
-            [SITES.hotel.name, checked('14:19')],
-            [SITES.shop.name, checked('16:42')],
+            [SITES.forum.name, site(k.verified, '12:01')],
+            [SITES.hotel.name, site(k.verified, '12:06')],
+            [SITES.shop.name, site(k.verified, '16:42')],
           ]),
           '',
           x(`${agent.name} has no access at any of the three sites.`, `У ${agent.name} нет доступа ни на одном из трёх сайтов.`, `${agent.name} nav piekļuves nevienā no trim vietnēm.`),
@@ -1692,18 +1713,29 @@ const revoke: AppBuild = (state, locale) => {
           schema: 'pactlatch.revocation/1',
           revocation: REVOCATION,
           agent: agent.id,
+          requested_at: '2026-12-29T10:00:00Z',
           confirmed: 1,
           total: 3,
           complete: false,
           sites: [
-            { site: SITES.forum.domain, state: 'verified', checked_at: '2026-12-29T12:11:00Z' },
-            { site: SITES.hotel.domain, state: 'stored', checked_at: '2026-12-29T12:11:00Z' },
-            { site: SITES.shop.domain, state: 'unreachable', checked_at: null },
+            { site: SITES.forum.domain, state: k.verified.code, stored_at: '2026-12-29T10:00:00Z', checked_at: '2026-12-29T10:01:00Z' },
+            { site: SITES.hotel.domain, state: k.stored.code, stored_at: '2026-12-29T10:00:00Z', checked_at: null },
+            { site: SITES.shop.domain, state: k.unreachable.code, stored_at: null, checked_at: null },
           ],
           exit: 4,
         }),
         4,
-        [[t.code, [code('verified'), code('stored'), code('unreachable')]]],
+        [
+          [t.code, [code(k.verified.code), code(k.stored.code), code(k.unreachable.code)]],
+          [
+            x('Rule', 'Правило', 'Noteikums'),
+            x(
+              'stored_at is the moment a site kept the notice. checked_at is set only by a separate check, so a stored notice has null there.',
+              'stored_at — момент, когда сайт сохранил уведомление. checked_at ставит только отдельная проверка, поэтому у сохранённого уведомления там null.',
+              'stored_at ir brīdis, kad vietne saglabāja paziņojumu. checked_at iestata tikai atsevišķa pārbaude, tāpēc saglabātam paziņojumam tur ir null.',
+            ),
+          ],
+        ],
       ),
   };
   return states[state]?.();

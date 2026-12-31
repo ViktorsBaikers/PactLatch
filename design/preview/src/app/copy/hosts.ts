@@ -243,7 +243,7 @@ export const HOSTS: Record<HostId, Host> = {
     pkgCap: ['Runtime', 'Среда выполнения', 'Izpildvide'],
     where: ['Administration, then PactLatch', 'Администрирование, затем PactLatch', 'Administrēšana, tad PactLatch'],
     address: '/internal/admin/pactlatch',
-    object: { one: ['inventory issue', 'выдача оборудования', 'inventāra izsniegums'], acc: ['inventory issue', 'выдачу оборудования', 'inventāra izsniegumu'], gen: ['inventory issue', 'выдачи оборудования', 'inventāra izsnieguma'], label: ['Issue of laptop L-0412 to Noor Haddad', 'Выдача ноутбука L-0412 для Noor Haddad', 'Klēpjdatora L-0412 izsniegums Noor Haddad'] },
+    object: { one: ['inventory issue', 'выдача оборудования', 'inventāra izsniegums'], acc: ['inventory issue', 'выдачу оборудования', 'inventāra izsniegumu'], gen: ['inventory issue', 'выдачи оборудования', 'inventāra izsnieguma'], label: ['Issue of laptop L-0412', 'Выдача ноутбука L-0412', 'Klēpjdatora L-0412 izsniegums'] },
     agentRole: ['Stores clerk (service agent)', 'Кладовщик (служебный агент)', 'Noliktavas darbinieks (dienesta aģents)'],
     adminRole: ['stores-admins', 'stores-admins', 'stores-admins'],
     db: 'PostgreSQL 16',
@@ -254,6 +254,187 @@ export const HOSTS: Record<HostId, Host> = {
   },
 };
 
+// What is the host's own around the package's page: its menu in plain words, what it calls settings and a log, how its pages are headed, where its notices sit, how its tables read, the account of its staff in this story, and the one fact only this host has.
+// Nothing here is a brand's colour, mark or layout: the words say where the page lives and whose conventions it follows.
+export interface HostUi {
+  menu: { place: 'side' | 'top'; items: Three[]; current: number };
+  settings: Three;
+  log: Three;
+  staff: string;
+  heading: Three;
+  notices: Three;
+  tables: Three;
+  keeps: Three;
+  fact: [name: Three, short: Three, full: Three];
+}
+
+export const HOST_UI: Record<HostId, HostUi> = {
+  WP: {
+    menu: {
+      place: 'side',
+      items: [['Dashboard', 'Консоль', 'Panelis'], ['Posts', 'Записи', 'Ieraksti'], ['Media', 'Медиафайлы', 'Multivide'], ['Pages', 'Страницы', 'Lapas'], ['Comments', 'Комментарии', 'Komentāri'], ['Appearance', 'Внешний вид', 'Izskats'], ['Plugins', 'Плагины', 'Spraudņi'], ['Users', 'Пользователи', 'Lietotāji'], ['Tools', 'Инструменты', 'Rīki'], ['Settings', 'Настройки', 'Iestatījumi']],
+      current: 9,
+    },
+    settings: ['Settings', 'Настройки', 'Iestatījumi'],
+    log: ['Log', 'Журнал', 'Žurnāls'],
+    staff: 'quay-admin',
+    heading: ['The page name as a heading, the tabs under it', 'Название страницы заголовком, вкладки под ним', 'Lapas nosaukums kā virsraksts, cilnes zem tā'],
+    notices: ['One line under the heading, as every notice of this admin', 'Одна строка под заголовком, как все уведомления этой админки', 'Viena rinda zem virsraksta, kā visi šīs administrācijas paziņojumi'],
+    tables: ['A list table: the actions of a row stand under its first cell', 'Таблица-список: действия строки стоят под её первой ячейкой', 'Saraksta tabula: rindas darbības ir zem tās pirmās šūnas'],
+    keeps: ['The options table of this site', 'Таблица настроек этого сайта', 'Šīs vietnes opciju tabula'],
+    fact: [['Network', 'Сеть', 'Tīkls'], ['2 sites', '2 сайта', '2 vietnes'], ['A multisite network of 2 sites. PactLatch is set up for each site on its own.', 'Сеть из 2 сайтов. PactLatch настраивается для каждого сайта отдельно.', '2 vietņu tīkls. PactLatch tiek iestatīts katrai vietnei atsevišķi.']],
+  },
+  WOO: {
+    menu: {
+      place: 'side',
+      items: [['Dashboard', 'Консоль', 'Panelis'], ['Pages', 'Страницы', 'Lapas'], ['WooCommerce', 'WooCommerce', 'WooCommerce'], ['Products', 'Товары', 'Produkti'], ['Payments', 'Платежи', 'Maksājumi'], ['Analytics', 'Аналитика', 'Analītika'], ['Marketing', 'Маркетинг', 'Mārketings'], ['Plugins', 'Плагины', 'Spraudņi']],
+      current: 2,
+    },
+    settings: ['Settings', 'Настройки', 'Iestatījumi'],
+    log: ['Logs', 'Журналы', 'Žurnāli'],
+    staff: 'shop-manager-2',
+    heading: ['One tab among the settings tabs of the shop', 'Одна вкладка среди вкладок настроек магазина', 'Viena cilne starp veikala iestatījumu cilnēm'],
+    notices: ['One line above the settings tabs', 'Одна строка над вкладками настроек', 'Viena rinda virs iestatījumu cilnēm'],
+    tables: ['As the order list of the shop: the status is a word in its own column', 'Как список заказов магазина: статус — слово в своей колонке', 'Kā veikala pasūtījumu saraksts: statuss ir vārds savā kolonnā'],
+    keeps: ['The settings of this shop', 'Настройки этого магазина', 'Šī veikala iestatījumi'],
+    fact: [['Order storage', 'Хранение заказов', 'Pasūtījumu glabāšana'], ['HPOS', 'HPOS', 'HPOS'], ['High-performance order storage (HPOS). An order is read from the order tables, not from posts.', 'Высокопроизводительное хранение заказов (HPOS). Заказ читается из таблиц заказов, а не из записей.', 'Augstas veiktspējas pasūtījumu glabāšana (HPOS). Pasūtījumu lasa no pasūtījumu tabulām, nevis no ierakstiem.']],
+  },
+  DRUPAL: {
+    menu: {
+      place: 'top',
+      items: [['Content', 'Содержимое', 'Saturs'], ['Structure', 'Структура', 'Struktūra'], ['Appearance', 'Оформление', 'Izskats'], ['Extend', 'Расширения', 'Paplašināt'], ['Configuration', 'Конфигурация', 'Konfigurācija'], ['People', 'Пользователи', 'Lietotāji'], ['Reports', 'Отчёты', 'Pārskati'], ['Help', 'Справка', 'Palīdzība']],
+      current: 4,
+    },
+    settings: ['Configuration', 'Конфигурация', 'Konfigurācija'],
+    log: ['Recent log messages', 'Последние записи журнала', 'Jaunākie žurnāla ziņojumi'],
+    staff: 'library-admin',
+    heading: ['The path of the page, its name, then its local tabs', 'Путь к странице, её название, затем её вкладки', 'Lapas ceļš, tās nosaukums, tad tās cilnes'],
+    notices: ['A status message above the content of the page', 'Сообщение о состоянии над содержимым страницы', 'Statusa ziņojums virs lapas satura'],
+    tables: ['A table with a column of operations at its end', 'Таблица с колонкой операций в конце', 'Tabula ar darbību kolonnu beigās'],
+    keeps: ['The configuration of the module', 'Конфигурация модуля', 'Moduļa konfigurācija'],
+    fact: [['Configuration sync', 'Синхронизация конфигурации', 'Konfigurācijas sinhronizācija'], ['Without the secret', 'Без секрета', 'Bez noslēpuma'], ['The settings are exported with the configuration of the site. The secret is not: each environment enters its own.', 'Настройки экспортируются вместе с конфигурацией сайта. Секрет — нет: каждая среда вводит свой.', 'Iestatījumi tiek eksportēti kopā ar vietnes konfigurāciju. Noslēpums netiek: katra vide ievada savu.']],
+  },
+  JOOMLA: {
+    menu: {
+      place: 'side',
+      items: [['Home Dashboard', 'Панель управления', 'Sākuma panelis'], ['Content', 'Материалы', 'Saturs'], ['Menus', 'Меню', 'Izvēlnes'], ['Components', 'Компоненты', 'Komponentes'], ['Users', 'Пользователи', 'Lietotāji'], ['System', 'Система', 'Sistēma'], ['Help', 'Справка', 'Palīdzība']],
+      current: 3,
+    },
+    settings: ['Options', 'Параметры', 'Opcijas'],
+    log: ['Action logs', 'Журнал действий', 'Darbību žurnāls'],
+    staff: 'club-admin',
+    heading: ['The page name, with the actions in a bar above the body', 'Название страницы, действия — на панели над содержимым', 'Lapas nosaukums, darbības joslā virs satura'],
+    notices: ['A message under the bar of actions', 'Сообщение под панелью действий', 'Ziņojums zem darbību joslas'],
+    tables: ['A list with a search and filters above it', 'Список с поиском и фильтрами над ним', 'Saraksts ar meklēšanu un filtriem virs tā'],
+    keeps: ['The options of the component', 'Параметры компонента', 'Komponentes opcijas'],
+    fact: [['Access', 'Доступ', 'Piekļuve'], ['By access levels', 'По уровням доступа', 'Pēc piekļuves līmeņiem'], ['Who may configure the extension is decided by the access levels of this site, in the permissions of the component.', 'Кто может настраивать расширение, решают уровни доступа этого сайта, в правах компонента.', 'To, kurš drīkst konfigurēt paplašinājumu, nosaka šīs vietnes piekļuves līmeņi komponentes atļaujās.']],
+  },
+  WHMCS: {
+    menu: {
+      place: 'top',
+      items: [['Clients', 'Клиенты', 'Klienti'], ['Orders', 'Заказы', 'Pasūtījumi'], ['Billing', 'Счета', 'Norēķini'], ['Support', 'Поддержка', 'Atbalsts'], ['Reports', 'Отчёты', 'Pārskati'], ['Utilities', 'Утилиты', 'Utilītas'], ['Addons', 'Дополнения', 'Papildinājumi'], ['Help', 'Справка', 'Palīdzība']],
+      current: 6,
+    },
+    settings: ['Configuration', 'Конфигурация', 'Konfigurācija'],
+    log: ['Activity log', 'Журнал активности', 'Aktivitāšu žurnāls'],
+    staff: 'ops-01',
+    heading: ['The module name as a heading, its own page under it', 'Название модуля заголовком, его страница под ним', 'Moduļa nosaukums kā virsraksts, tā lapa zem tā'],
+    notices: ['A box above the page of the module', 'Блок над страницей модуля', 'Bloks virs moduļa lapas'],
+    tables: ['A sortable table with the client number first', 'Сортируемая таблица, первым идёт номер клиента', 'Kārtojama tabula, pirmais ir klienta numurs'],
+    keeps: ['The settings of the addon module', 'Настройки модуля-дополнения', 'Papildmoduļa iestatījumi'],
+    fact: [['Members', 'Участники', 'Dalībnieki'], ['Client records', 'Записи клиентов', 'Klientu ieraksti'], ['A local member is a contact of a client record that already exists here. The module never opens a client account.', 'Локальный участник — контакт уже существующей здесь записи клиента. Модуль никогда не открывает учётную запись клиента.', 'Lokālais dalībnieks ir šeit jau esoša klienta ieraksta kontaktpersona. Modulis nekad neatver klienta kontu.']],
+  },
+  MAGENTO: {
+    menu: {
+      place: 'side',
+      items: [['Dashboard', 'Панель', 'Panelis'], ['Sales', 'Продажи', 'Pārdošana'], ['Catalog', 'Каталог', 'Katalogs'], ['Customers', 'Клиенты', 'Klienti'], ['Marketing', 'Маркетинг', 'Mārketings'], ['Content', 'Контент', 'Saturs'], ['Reports', 'Отчёты', 'Pārskati'], ['Stores', 'Магазины', 'Veikali'], ['System', 'Система', 'Sistēma']],
+      current: 7,
+    },
+    settings: ['Configuration', 'Конфигурация', 'Konfigurācija'],
+    log: ['Action log', 'Журнал операций', 'Operāciju žurnāls'],
+    staff: 'store-admin',
+    heading: ['The page name beside the switch of the scope', 'Название страницы рядом с переключателем области', 'Lapas nosaukums blakus tvēruma pārslēdzējam'],
+    notices: ['A message bar at the top of the page', 'Полоса сообщений вверху страницы', 'Ziņojumu josla lapas augšā'],
+    tables: ['A grid: its filters above, a column of actions at its end', 'Сетка: фильтры над ней, колонка действий в конце', 'Režģis: filtri virs tā, darbību kolonna beigās'],
+    keeps: ['The configuration of the store, by scope', 'Конфигурация магазина, по областям', 'Veikala konfigurācija, pa tvērumiem'],
+    fact: [['Scope', 'Область', 'Tvērums'], ['Main Website', 'Main Website', 'Main Website'], ['Set for one website. Another website or store view of this installation has its own connection.', 'Задано для одного сайта. У другого сайта или витрины этой установки — своё подключение.', 'Iestatīts vienai vietnei. Citai šīs instalācijas vietnei vai veikala skatam ir savs savienojums.']],
+  },
+  PRESTA: {
+    menu: {
+      place: 'side',
+      items: [['Dashboard', 'Панель', 'Panelis'], ['Orders', 'Заказы', 'Pasūtījumi'], ['Catalog', 'Каталог', 'Katalogs'], ['Customers', 'Клиенты', 'Klienti'], ['Customer Service', 'Служба поддержки', 'Klientu apkalpošana'], ['Stats', 'Статистика', 'Statistika'], ['Modules', 'Модули', 'Moduļi'], ['Design', 'Дизайн', 'Dizains'], ['Shipping', 'Доставка', 'Piegāde'], ['Payment', 'Оплата', 'Maksājumi']],
+      current: 6,
+    },
+    settings: ['Configure', 'Настроить', 'Konfigurēt'],
+    log: ['Logs', 'Логи', 'Žurnālieraksti'],
+    staff: 'atelier-admin',
+    heading: ['The path of the page above its name', 'Путь к странице над её названием', 'Lapas ceļš virs tās nosaukuma'],
+    notices: ['A box at the top of the page', 'Блок вверху страницы', 'Bloks lapas augšā'],
+    tables: ['A grid with a row of filters under its head', 'Сетка со строкой фильтров под шапкой', 'Režģis ar filtru rindu zem galvenes'],
+    keeps: ['The configuration of the module, per shop', 'Конфигурация модуля, для каждого магазина', 'Moduļa konfigurācija, katram veikalam'],
+    fact: [['Shops', 'Магазины', 'Veikali'], ['This shop only', 'Только этот магазин', 'Tikai šis veikals'], ['With multistore on, the module is configured for one shop at a time. This page is about this shop only.', 'При включённом мультимагазине модуль настраивается для одного магазина за раз. Эта страница — только об этом магазине.', 'Ja ieslēgts vairāku veikalu režīms, moduli konfigurē vienam veikalam vienlaikus. Šī lapa ir tikai par šo veikalu.']],
+  },
+  SHOPIFY: {
+    menu: {
+      place: 'side',
+      items: [['Home', 'Главная', 'Sākums'], ['Orders', 'Заказы', 'Pasūtījumi'], ['Products', 'Товары', 'Produkti'], ['Customers', 'Клиенты', 'Klienti'], ['Content', 'Контент', 'Saturs'], ['Analytics', 'Аналитика', 'Analītika'], ['Marketing', 'Маркетинг', 'Mārketings'], ['Discounts', 'Скидки', 'Atlaides'], ['Apps', 'Приложения', 'Lietotnes']],
+      current: 8,
+    },
+    settings: ['Settings', 'Настройки', 'Iestatījumi'],
+    log: ['Activity', 'Активность', 'Aktivitāte'],
+    staff: 'owner@ternandtide.example',
+    heading: ['The app name in the bar of the admin; the page is the app itself', 'Название приложения — в панели админки; страница — само приложение', 'Lietotnes nosaukums administrācijas joslā; lapa ir pati lietotne'],
+    notices: ['A banner at the top of the app page', 'Баннер вверху страницы приложения', 'Josla lietotnes lapas augšā'],
+    tables: ['A list with its filters as tabs above it', 'Список с фильтрами в виде вкладок над ним', 'Saraksts ar filtriem kā cilnēm virs tā'],
+    keeps: ['The app, not the store: the store holds only the grant', 'Приложение, а не магазин: в магазине хранится только разрешение', 'Lietotne, nevis veikals: veikalā glabājas tikai atļauja'],
+    fact: [['Access', 'Доступ', 'Piekļuve'], ['OAuth, 3 scopes', 'OAuth, 3 области', 'OAuth, 3 tvērumi'], ['The app has only the access scopes the store owner granted through OAuth. The owner can take them back in the admin at any time.', 'У приложения есть только те области доступа, которые владелец магазина выдал через OAuth. Владелец может отозвать их в админке в любой момент.', 'Lietotnei ir tikai tie piekļuves tvērumi, ko veikala īpašnieks piešķīris ar OAuth. Īpašnieks tos var atsaukt administrācijā jebkurā brīdī.']],
+  },
+  CMS: {
+    menu: {
+      place: 'top',
+      items: [['Pages', 'Страницы', 'Lapas'], ['Media', 'Медиа', 'Multivide'], ['People', 'Люди', 'Cilvēki'], ['Site settings', 'Настройки сайта', 'Vietnes iestatījumi']],
+      current: 3,
+    },
+    settings: ['Settings', 'Настройки', 'Iestatījumi'],
+    log: ['Change log', 'Журнал изменений', 'Izmaiņu žurnāls'],
+    staff: 'parish-admin',
+    heading: ['The page name under the name of its section', 'Название страницы под названием её раздела', 'Lapas nosaukums zem tās sadaļas nosaukuma'],
+    notices: ['One line at the top of the page', 'Одна строка вверху страницы', 'Viena rinda lapas augšā'],
+    tables: ['A plain table, the newest row first', 'Простая таблица, сначала новейшая строка', 'Vienkārša tabula, jaunākā rinda pirmā'],
+    keeps: ['The integration settings of this site', 'Настройки интеграций этого сайта', 'Šīs vietnes integrāciju iestatījumi'],
+    fact: [['Adapter', 'Адаптер', 'Adapteris'], ['Generated', 'Сгенерирован', 'Ģenerēts'], ['There is no package written for this system. The adapter was generated from the published contract and passed the contract tests only.', 'Пакета, написанного для этой системы, нет. Адаптер сгенерирован по опубликованному контракту и прошёл только контрактные тесты.', 'Šai sistēmai rakstītas pakotnes nav. Adapteris ģenerēts no publicētā līguma un izturējis tikai līguma testus.']],
+  },
+  PRIVATE: {
+    menu: {
+      place: 'top',
+      items: [['Stock', 'Запасы', 'Krājumi'], ['Issues', 'Выдачи', 'Izsniegumi'], ['Returns', 'Возвраты', 'Atgriešana'], ['Staff', 'Сотрудники', 'Darbinieki'], ['Administration', 'Администрирование', 'Administrēšana']],
+      current: 4,
+    },
+    settings: ['Configuration', 'Конфигурация', 'Konfigurācija'],
+    log: ['Audit trail', 'Журнал аудита', 'Audita pieraksti'],
+    staff: 'stores-admin-2',
+    heading: ['The page name under the name of the desk', 'Название страницы под названием системы', 'Lapas nosaukums zem sistēmas nosaukuma'],
+    notices: ['One line at the top of the page, also kept in the audit trail', 'Одна строка вверху страницы, она же сохраняется в журнале аудита', 'Viena rinda lapas augšā, tā tiek saglabāta arī audita pierakstos'],
+    tables: ['A plain table, the newest row first, the clerk in the last column', 'Простая таблица, сначала новейшая строка, кладовщик — в последней колонке', 'Vienkārša tabula, jaunākā rinda pirmā, noliktavas darbinieks pēdējā kolonnā'],
+    keeps: ['A file on the server of the desk, inside this network', 'Файл на сервере системы, внутри этой сети', 'Fails sistēmas serverī, šajā tīklā'],
+    fact: [['Network', 'Сеть', 'Tīkls'], ['Outbound only', 'Только исходящие', 'Tikai izejošie'], ['The runtime opens connections outward and accepts none from outside. Nothing of this desk is reachable from the internet.', 'Среда выполнения открывает соединения наружу и не принимает ни одного извне. Ничто в этой системе не доступно из интернета.', 'Izpildvide atver savienojumus uz āru un nepieņem nevienu no ārpuses. Nekas no šīs sistēmas nav sasniedzams no interneta.']],
+  },
+};
+
+// The only identifier each site has for the agent of the story.
+export const HOST_MEMBER: Record<HostId, string> = {
+  WP: 'member-42',
+  WOO: 'member-42',
+  DRUPAL: 'author-19',
+  JOOMLA: 'author-23',
+  WHMCS: 'client-07',
+  MAGENTO: 'customer-31',
+  PRESTA: 'buyer-12',
+  SHOPIFY: 'customer-54',
+  CMS: 'editor-05',
+  PRIVATE: 'clerk-03',
+};
+
 const AT = { en: 0, ru: 1, lv: 2 } as const;
 // One of three, by language.
 export const pick3 = (locale: Locale, three: Three) => three[AT[locale]];
@@ -262,11 +443,9 @@ export const pick3 = (locale: Locale, three: Three) => three[AT[locale]];
 const TAB: Record<HostPart, string> = { SETUP: 'check-ok', AGENTS: 'list', OP: 'draft', LOG: 'entries', LIFE: 'update-available' };
 // The state the standard states of a part are derived from, and the one its retry leads to.
 const BASE: Record<HostPart, string> = { ...TAB, SETUP: 'installed' };
-const TAB_NAMES: Record<Exclude<HostPart, 'LIFE'>, Three> = {
-  SETUP: ['Setup', 'Настройка', 'Iestatīšana'],
+const TAB_NAMES: Record<'AGENTS' | 'OP', Three> = {
   AGENTS: ['Agents', 'Агенты', 'Aģenti'],
   OP: ['Operations', 'Операции', 'Darbības'],
-  LOG: ['Journal', 'Журнал', 'Žurnāls'],
 };
 const QUERY: Record<HostPart, string> = { SETUP: 'setup', AGENTS: 'agents', OP: 'operations', LOG: 'journal', LIFE: 'package' };
 export const hostPath = (host: Host, part: HostPart) => `${host.address}${host.address.includes('?') ? '&' : '?'}tab=${QUERY[part]}`;
@@ -274,8 +453,11 @@ export const hostPath = (host: Host, part: HostPart) => `${host.address}${host.a
 // What stands around every screen of the package: the host's site, the package's place in the host's menu, its five tabs, the site in scope and the environment.
 export function hostFrame(locale: Locale, id: HostId, part: HostPart, env: 'test' | 'live' = 'test'): Frame {
   const host = HOSTS[id];
+  const ui = HOST_UI[id];
   const p = (three: Three) => pick3(locale, three);
-  const tab = (each: HostPart) => ({ text: each === 'LIFE' ? p(host.pkgCap) : p(TAB_NAMES[each]), href: at(locale, `D07-${id}-${each}/${TAB[each]}`), current: each === part });
+  // The host's own words for settings and for a log name those two tabs; the package's tab carries what this host calls a package.
+  const name = (each: HostPart) => (each === 'LIFE' ? p(host.pkgCap) : each === 'SETUP' ? p(ui.settings) : each === 'LOG' ? p(ui.log) : p(TAB_NAMES[each]));
+  const tab = (each: HostPart) => ({ text: name(each), href: at(locale, `D07-${id}-${each}/${TAB[each]}`), current: each === part });
   return {
     host: host.site,
     admin: {
@@ -285,8 +467,10 @@ export function hostFrame(locale: Locale, id: HostId, part: HostPart, env: 'test
       tabs: (['SETUP', 'AGENTS', 'OP', 'LOG', 'LIFE'] as const).map(tab),
       facts: [
         [p(['Site', 'Сайт', 'Vietne']), host.site],
-        [p(['Environment', 'Среда', 'Vide']), env === 'test' ? p(['Test', 'Тест', 'Tests']) : p(['Live', 'Рабочая', 'Darba'])],
+        [p(['Environment', 'Среда', 'Vide']), env === 'test' ? p(['Test', 'Тест', 'Tests']) : p(['Live', 'Рабочая среда', 'Darba vide'])],
+        [p(ui.fact[0]), p(ui.fact[1])],
       ],
+      menu: { place: ui.menu.place, items: ui.menu.items.map(p), current: ui.menu.current },
     },
   };
 }

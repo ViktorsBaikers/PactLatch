@@ -24,6 +24,8 @@ export default function Verify({ locale, files, keys, first, sample: firstSample
   const [sample, setSample] = useState(firstSample);
   const [own, setOwn] = useState<Key[] | null>(null);
   const [trustSaid, setTrustSaid] = useState('');
+  const [name, setName] = useState('');
+  const [trustName, setTrustName] = useState('');
   const trusted = own ?? keys;
   const run = async (content: string) => {
     setBusy(true);
@@ -79,16 +81,18 @@ export default function Verify({ locale, files, keys, first, sample: firstSample
             ? [c.values.absent, 'over']
             : [c.values.notChecked, 'open'];
   const key: [string, Tone] = !result ? ['', 'open'] : result.verdict === 'unknown_issuer' ? [c.values.untrusted, 'alert'] : signed ? (result.archived ? [c.values.archived, 'held'] : [c.values.trusted, 'held']) : [c.values.notChecked, 'open'];
-  const fresh: [string, Tone] = !result ? ['', 'open'] : result.stale ? [c.values.stale, 'alert'] : [c.values.fresh, 'held'];
   const ok = result?.verdict === 'valid';
-  const axes: [string, [string, Tone]][] =
+  // A file that failed its check claims its facts: nothing in it is given a verdict.
+  const claimed = Boolean(result) && !ok;
+  const fresh: [string, Tone] = !result ? ['', 'open'] : claimed ? [c.values.notChecked, 'open'] : result.stale ? [c.values.stale, 'alert'] : [c.values.fresh, 'held'];
+  const axes: [string, [string, Tone], string?][] =
     result?.packet && p
       ? [
           [c.axes.integrity, ok ? [c.values.intact, 'held'] : signature],
           [c.axes.source, key],
           [c.axes.completeness, result.missing.length ? [c.values.incomplete, 'alert'] : [c.values.complete, 'held']],
           [c.axes.freshness, fresh],
-          [c.axes.outcome, ok && !result.missing.length ? [text(p.outcome), 'held'] : [c.values.unknown, 'open']],
+          ok && !result.missing.length ? [c.axes.outcome, [c.values.recorded, 'held'], text(p.outcome)] : [c.axes.outcome, [c.values.unknown, 'open']],
         ]
       : [
           [c.axes.signature, signature],
@@ -101,10 +105,22 @@ export default function Verify({ locale, files, keys, first, sample: firstSample
     <div className="container work">
       <div className="work__in">
         <div className="drop">
-          <label className="field__label" htmlFor="verify-file">
-            {c.choose}
-          </label>
-          <input id="verify-file" type="file" accept=".json,application/json" onChange={(event) => choose(event.target.files?.[0])} />
+          <span className="filepick">
+            <input
+              className="visually-hidden"
+              id="verify-file"
+              type="file"
+              accept=".json,application/json"
+              onChange={(event) => {
+                setName(event.target.files?.[0]?.name ?? '');
+                choose(event.target.files?.[0]);
+              }}
+            />
+            <label className="btn btn--primary" htmlFor="verify-file">
+              {c.choose}
+            </label>
+            <span className="filepick__name">{name || c.none}</span>
+          </span>
           <p className="note">{c.stays}</p>
         </div>
         <div className="field">
@@ -120,11 +136,18 @@ export default function Verify({ locale, files, keys, first, sample: firstSample
           </select>
         </div>
         <div className="acts">
-          <button className="btn btn--primary" type="button" onClick={() => run(files[sample])}>
+          <button className="btn" type="button" onClick={() => run(files[sample])}>
             {c.check}
           </button>
           {result && (
-            <button className="btn" type="button" onClick={() => setResult(null)}>
+            <button
+              className="quiet"
+              type="button"
+              onClick={() => {
+                setResult(null);
+                setName('');
+              }}
+            >
               {c.another}
             </button>
           )}
@@ -147,12 +170,22 @@ export default function Verify({ locale, files, keys, first, sample: firstSample
               ))}
             </dl>
             {!own && <p className="note">{c.trustBuilt}</p>}
-            <div className="field">
-              <label className="field__label" htmlFor="verify-trust">
+            <span className="filepick">
+              <input
+                className="visually-hidden"
+                id="verify-trust"
+                type="file"
+                accept=".json,application/json"
+                onChange={(event) => {
+                  setTrustName(event.target.files?.[0]?.name ?? '');
+                  trust(event.target.files?.[0]);
+                }}
+              />
+              <label className="btn btn--compact" htmlFor="verify-trust">
                 {c.trustOwn}
               </label>
-              <input id="verify-trust" type="file" accept=".json,application/json" onChange={(event) => trust(event.target.files?.[0])} />
-            </div>
+              <span className="filepick__name">{trustName || c.none}</span>
+            </span>
             <p className="said" role="status">
               {trustSaid}
             </p>
@@ -163,6 +196,7 @@ export default function Verify({ locale, files, keys, first, sample: firstSample
                 onClick={() => {
                   setOwn(null);
                   setTrustSaid('');
+                  setTrustName('');
                 }}
               >
                 {c.trustReset}
@@ -176,21 +210,36 @@ export default function Verify({ locale, files, keys, first, sample: firstSample
         <p className="lead" role="status">
           {said}
         </p>
+        {ok && !busy && (
+          <p className="note">
+            {c.whoSigned} {!own && c.trustBuilt}
+          </p>
+        )}
+        {result && !busy && (result.verdict === 'too_large' || result.verdict === 'error') && (
+          <div className="notice" data-tone="alert">
+            <Icon name="alert" />
+            <div className="notice__body">
+              <p>{c.accepted}</p>
+            </div>
+          </div>
+        )}
         {result && !busy && result.verdict !== 'too_large' && result.verdict !== 'error' && (
           <>
             <dl className={result.packet ? 'axes axes--five' : 'axes'}>
-              {axes.map(([name, [value, tone]]) => (
+              {axes.map(([name, [value, tone], token]) => (
                 <div key={name}>
                   <dt>{name}</dt>
                   <dd>
                     <Status tone={tone}>{value}</Status>
+                    {token && <span className="note code">{token}</span>}
                   </dd>
                 </div>
               ))}
             </dl>
             {result.carried && <p className="note">{c.carried}</p>}
+            {p && claimed && <h3 className="claimed">{c.claimed}</h3>}
             {p && (
-              <dl className="facts">
+              <dl className="facts" data-claimed={claimed ? '' : undefined}>
                 <div>
                   <dt>{c.facts.id}</dt>
                   <dd className="code">{text(p.receipt_id ?? p.packet_id)}</dd>

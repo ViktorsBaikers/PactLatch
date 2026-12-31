@@ -215,7 +215,7 @@ const ru: Copy = {
     paused: '{site} сохраняет связь {link} и отклоняет новые действия, пока вы не возобновите доступ.',
     revoked: 'Связь {link} удалена навсегда. Новое подключение получит новую связь.',
     done: 'Подтвердили 2 из 3 сервисов. {shop} не на связи и подтвердит, когда подключится.',
-    confirmedAt: 'Подтверждено 28 дек. 2026, 14:09 EET',
+    confirmedAt: 'Подтверждено 28 декабря 2026, 14:09 EET',
     on: 'Доступ открыт',
     off: 'Доступ закрыт',
     of: 'Доступ для {site}',
@@ -231,7 +231,7 @@ const ru: Copy = {
     action: 'Читать исходный код',
   },
   footer: { legal: 'Прототип дизайна. Все имена, сервисы и суммы вымышлены.' },
-  passport: { title: 'Паспорт агента', registered: 'Зарегистрирован 3 нояб. 2026', home: 'Главная' },
+  passport: { title: 'Паспорт агента', registered: 'Зарегистрирован 3 ноября 2026', home: 'Главная' },
   notice: {
     title: 'Условия изменились. Прежнее согласие больше не действует.',
     noCharge: 'Списания не было.',
@@ -273,10 +273,10 @@ const ru: Copy = {
     decideByNote: 'После этого предложение истечёт.',
   },
   terms: { fare: 'Тариф', fee: 'Аэропортовый и сервисный сбор', total: 'Итого', cancellation: 'Отмена', baggage: 'Багаж', passenger: 'Пассажир' },
-  termValues: { cancellation: 'Бесплатно до 10 февр. 2027, 18:00 EET', baggage: 'Ручная кладь, 8 кг', passenger: '1 взрослый' },
-  flight: { route: 'Из Риги (RIX) в Лиссабон (LIS)', departs: '12 февр. 2027, 06:40 EET', arrives: '12 февр. 2027, 09:25 WET' },
-  times: { agreedAt: '28 дек. 2026, 14:02 EET', observedAt: '28 дек. 2026, 14:06 EET', decideBy: '28 дек. 2026, 14:21 EET' },
-  actions: { review: 'Изучить изменения', decline: 'Отказаться', approve: 'Согласовать {now}', back: 'Назад к уведомлению', reset: 'Начать заново' },
+  termValues: { cancellation: 'Бесплатно до 10 февраля 2027, 18:00 EET', baggage: 'Ручная кладь, 8 кг', passenger: '1 взрослый' },
+  flight: { route: 'Из Риги (RIX) в Лиссабон (LIS)', departs: '12 февраля 2027, 06:40 EET', arrives: '12 февраля 2027, 09:25 WET' },
+  times: { agreedAt: '28 декабря 2026, 14:02 EET', observedAt: '28 декабря 2026, 14:06 EET', decideBy: '28 декабря 2026, 14:21 EET' },
+  actions: { review: 'Изучить изменения', decline: 'Отказаться', approve: 'Одобрить {now}', back: 'Назад к уведомлению', reset: 'Начать заново' },
 };
 
 const lv: Copy = {
@@ -353,7 +353,7 @@ const lv: Copy = {
     paused: '{site} saglabā saiti {link} un noraida jaunas darbības, līdz atsāksiet piekļuvi.',
     revoked: 'Saite {link} ir dzēsta neatgriezeniski. Jauns savienojums saņems jaunu saiti.',
     done: 'Apstiprināja 2 no 3 pakalpojumiem. {shop} nav tiešsaistē un apstiprinās, kad pieslēgsies.',
-    confirmedAt: 'Apstiprināts 2026. gada 28. decembrī, 14.09 EET',
+    confirmedAt: 'Apstiprināts 2026. gada 28. decembrī, 14:09 EET',
     on: 'Piekļuve atvērta',
     off: 'Piekļuve slēgta',
     of: 'Piekļuve: {site}',
@@ -378,7 +378,7 @@ const lv: Copy = {
   review: {
     title: 'Salīdziniet saskaņoto ar pašreizējiem nosacījumiem',
     summary: 'Mainījās maksa, tāpēc kopsumma ir par {delta} lielāka. Pārējie nosacījumi nav mainījušies.',
-    feeReason: '{recipient} paaugstināja lidostas maksu plkst. 14.06 EET, jau pēc jūsu apstiprinājuma.',
+    feeReason: '{recipient} paaugstināja lidostas maksu plkst. 14:06 EET, jau pēc jūsu apstiprinājuma.',
     ifApprove: 'Ja apstiprināsiet, {recipient} iekasēs {now} un izsniegs biļeti.',
     ifDecline: 'Ja atteiksieties, nekas netiks iekasēts, un {agent} uzzinās par atteikumu.',
   },
@@ -411,9 +411,9 @@ const lv: Copy = {
     decideByNote: 'Pēc tam piedāvājums zaudē spēku.',
   },
   terms: { fare: 'Tarifs', fee: 'Lidostas un apkalpošanas maksa', total: 'Kopā', cancellation: 'Atcelšana', baggage: 'Bagāža', passenger: 'Pasažieris' },
-  termValues: { cancellation: 'Bez maksas līdz 2027. gada 10. februārim, 18.00 EET', baggage: 'Rokas bagāža, 8 kg', passenger: '1 pieaugušais' },
-  flight: { route: 'No Rīgas (RIX) uz Lisabonu (LIS)', departs: '2027. gada 12. februāris, 06.40 EET', arrives: '2027. gada 12. februāris, 09.25 WET' },
-  times: { agreedAt: '2026. gada 28. decembris, 14.02 EET', observedAt: '2026. gada 28. decembris, 14.06 EET', decideBy: '2026. gada 28. decembris, 14.21 EET' },
+  termValues: { cancellation: 'Bez maksas līdz 2027. gada 10. februārim, 18:00 EET', baggage: 'Rokas bagāža, 8 kg', passenger: '1 pieaugušais' },
+  flight: { route: 'No Rīgas (RIX) uz Lisabonu (LIS)', departs: '2027. gada 12. februāris, 06:40 EET', arrives: '2027. gada 12. februāris, 09:25 WET' },
+  times: { agreedAt: '2026. gada 28. decembris, 14:02 EET', observedAt: '2026. gada 28. decembris, 14:06 EET', decideBy: '2026. gada 28. decembris, 14:21 EET' },
   actions: { review: 'Izskatīt izmaiņas', decline: 'Atteikties', approve: 'Apstiprināt {now}', back: 'Atpakaļ uz paziņojumu', reset: 'Sākt no jauna' },
 };
 

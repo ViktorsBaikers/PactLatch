@@ -3,7 +3,8 @@
 import { say3, type Block, type Cell } from '../../site/spec';
 import type { Locale } from '../../system/shared/fixture';
 import type { AppBuild, AppSpec, Entry, Say } from '../spec';
-import { TRACE, when } from './common';
+import { trace, when } from './common';
+import { unsent } from './d05c';
 import { IDS, deal, mark } from './deal';
 import { OPS_IDS, ORG, POLICY, SERVICES, STAFF, UNIT, ops } from './ops';
 import { proof } from './proof';
@@ -111,7 +112,7 @@ const words = (locale: Locale) => {
     passed: { text: x('Passed', 'Пройдены', 'Izturēti'), tone: 'held' } as Cell,
     never: { text: x('Never shown', 'Никогда не показывается', 'Nekad netiek rādīta'), withheld: true } as Cell,
     copy: { action: x('Copy', 'Скопировать', 'Kopēt'), done: x('Copied.', 'Скопировано.', 'Nokopēts.'), failed: x('Not copied. The text is selected: press Ctrl+C.', 'Не скопировано. Текст выделен: нажмите Ctrl+C.', 'Nav nokopēts. Teksts ir iezīmēts: nospiediet Ctrl+C.') },
-    // The six steps of connecting a service; the seven parts of mapping one operation are said in one line under them.
+    // The six steps of connecting a service are the one counter; the part of the mapping that is open is named under them, with the one after it.
     path: (n: number) =>
       steps(
         x('Steps of connecting a service', 'Шаги подключения сервиса', 'Pakalpojuma pievienošanas soļi'),
@@ -119,8 +120,9 @@ const words = (locale: Locale) => {
         n,
       ),
     mapping: (n: number): Block => {
-      const part = [x('operation', 'операция', 'operācija'), x('authorization', 'авторизация', 'autorizācija'), x('fields', 'поля', 'lauki'), x('errors', 'ошибки', 'kļūdas'), x('correlation', 'корреляция', 'korelācija'), x('consent', 'согласие', 'piekrišana'), x('difference', 'разница', 'atšķirība')][n];
-      return { kind: 'text', text: x(`Mapping, part ${n + 1} of 7: ${part}`, `Сопоставление, часть ${n + 1} из 7: ${part}`, `Sasaiste, ${n + 1}. daļa no 7: ${part}`) };
+      const parts = [x('operation', 'операция', 'operācija'), x('authorization', 'авторизация', 'autorizācija'), x('fields', 'поля', 'lauki'), x('errors', 'ошибки', 'kļūdas'), x('correlation', 'корреляция', 'korelācija'), x('consent', 'согласие', 'piekrišana'), x('difference', 'разница', 'atšķirība')];
+      const after = parts[n + 1] ?? x('the test', 'тест', 'tests');
+      return { kind: 'text', text: x(`Mapping: ${parts[n]}. After it: ${after}.`, `Сопоставление: ${parts[n]}. Дальше: ${after}.`, `Sasaiste: ${parts[n]}. Pēc tam: ${after}.`) };
     },
   };
 };
@@ -135,7 +137,7 @@ const actions: AppBuild = (state, locale, w) => {
     list: () => {
       const clear = { text: x('Show all', 'Показать все', 'Rādīt visas'), href: w.state('list'), kind: 'quiet' as const };
       const row = (name: string, service: { id: string; name: string }, version: string, profile: string, limit: string) => ({
-        cells: [{ text: name, href: w.to('open') }, service.name, version, t.code(profile), limit] as Cell[],
+        cells: [{ text: name, href: w.to('open') }, service.name, version, t.code(profile), { text: limit, part: true }] as Cell[],
         keys: { service: service.id },
       });
       return {
@@ -184,7 +186,7 @@ const actions: AppBuild = (state, locale, w) => {
             [t.service, [S.name, t.code(S.domain)]],
             [t.profile, [t.code('remote'), x('The command is sent, then the result is read at the source.', 'Команда отправляется, затем результат читается у источника.', 'Komanda tiek nosūtīta, pēc tam rezultātu nolasa pie avota.')]],
             [x('Required facts', 'Обязательные факты', 'Obligātie fakti'), t.code(FACTS)],
-            [x('Approval', 'Согласование', 'Apstiprināšana'), x('A person decides each issue. There is no standing grant.', 'Каждую выдачу решает человек. Постоянного поручения нет.', 'Katru izsniegumu izlemj cilvēks. Pastāvīga pilnvarojuma nav.')],
+            [x('Approval', 'Одобрение', 'Apstiprināšana'), x('A person decides each issue. There is no standing grant.', 'Каждую выдачу решает человек. Постоянного поручения нет.', 'Katru izsniegumu izlemj cilvēks. Pastāvīga pilnvarojuma nav.')],
             [t.retry, [t.code('request_id'), x('A repeat with the same key returns the first result.', 'Повтор с тем же ключом возвращает первый результат.', 'Atkārtojums ar to pašu atslēgu atgriež pirmo rezultātu.')]],
             [x('Readback', 'Независимое чтение', 'Neatkarīgā nolasīšana'), [t.code(API.readback), x('The issue, the unit and the stock left', 'Выдача, единица и остаток', 'Izsniegums, vienība un atlikums')]],
             [x('Outcome lookup', 'Установление исхода', 'Iznākuma noskaidrošana'), t.code(API.lookup)],
@@ -257,13 +259,15 @@ const services: AppBuild = (state, locale, w) => {
   const p = proof(locale);
   const frame = t.dev;
   const title = x('Services', 'Сервисы', 'Pakalpojumi');
-  const ready: Cell = { text: x('Ready', 'Готов', 'Gatavs'), tone: 'held' };
-  const limited: Cell = { text: x('Limited', 'С ограничениями', 'Ar ierobežojumiem'), tone: 'alert' };
+  // The health of a service is read apart from the list, so it is the part that can fail to load; each value says when it was read.
+  const checked = x('checked 29 Dec 2026, 14:09 EET', 'проверено 29 декабря 2026 в 14:09 EET', 'pārbaudīts 2026. gada 29. decembrī 14:09 EET');
+  const ready: Cell = { text: x('Ready', 'Готов', 'Gatavs'), tone: 'held', note: checked, part: true };
+  const limited: Cell = { text: x('Limited', 'С ограничениями', 'Ar ierobežojumiem'), tone: 'alert', note: checked, part: true };
   const toList = [{ text: t.toServices, href: w.state('list'), kind: 'quiet' as const }];
   // The three connected services. Only Stores desk opens: its manifest is the one drawn.
   const table = (health: Cell): Block => ({
     kind: 'table',
-    caption: x('3 services connected in Test. Health checked at 14:09 EET.', '3 сервиса подключены в среде «Тест». Готовность проверена в 14:09 EET.', '3 pakalpojumi pievienoti vidē «Tests». Gatavība pārbaudīta 14:09 EET.'),
+    caption: x('3 services connected in Test', '3 сервиса подключены в среде «Тест»', '3 pakalpojumi pievienoti vidē «Tests»'),
     head: [t.service, x('Install mode', 'Способ подключения', 'Pievienošana'), t.profile, t.write, x('Health', 'Готовность', 'Gatavība')],
     rows: [
       { cells: [{ text: S.name, href: w.to('open'), note: S.domain }, x('Schema import', 'Импорт схемы', 'Shēmas imports'), t.code('remote'), t.on, health] },
@@ -281,7 +285,7 @@ const services: AppBuild = (state, locale, w) => {
         `Vidē «Tests» ir pievienoti trīs pakalpojumi. Diviem ir atļauta rakstīšana; ${H.name} tikai lasa.`,
       ),
       actsAt: 'head',
-      acts: { add: t.connect, admission: { text: x('Agent admission', 'Приём агентов', 'Aģentu uzņemšana'), kind: 'plain' } },
+      acts: { add: t.connect, admission: { text: x('Agent admission', 'Приём агентов', 'Aģentu uzņemšana'), kind: 'plain' }, cabinet: { text: x('Your personal cabinet', 'Ваш личный кабинет', 'Jūsu personīgais kabinets'), kind: 'quiet' } },
       blocks: [table(ready)],
       extra: [{ text: x('Proven combinations', 'Проверенные сочетания', 'Pārbaudītās kombinācijas'), href: w.state('compatibility'), kind: 'quiet' }],
     }),
@@ -356,7 +360,7 @@ const services: AppBuild = (state, locale, w) => {
         },
         t.o.demo,
       ],
-      acts: { open: x('Open the cleaned report', 'Открыть очищенный отчёт', 'Atvērt attīrīto pārskatu') },
+      acts: { open: x('Open the cleaned report', 'Открыть очищенный отчёт', 'Atvērt attīrīto pārskatu'), recheck: { text: x(`Run the tests of ${S.name} again`, `Запустить тесты ${S.name} ещё раз`, `Palaist ${S.name} testus vēlreiz`), kind: 'plain' } },
       extra: toList,
     }),
     admission: () => ({
@@ -382,9 +386,9 @@ const services: AppBuild = (state, locale, w) => {
             },
             {
               cells: [
-                x('Trusted issuers', 'Доверенные издающие узлы', 'Uzticamie izdevējmezgli'),
-                x(`2 issuers: PactLatch and the private issuer of ${ORG.name}`, `2 узла: PactLatch и собственный узел ${ORG.name}`, `2 mezgli: PactLatch un ${ORG.name} privātais mezgls`),
-                { text: x('Issuers', 'Издающие узлы', 'Izdevējmezgli'), href: w.to('issuers') },
+                x('Trusted issuers', 'Доверенные эмитенты', 'Uzticamie izdevēji'),
+                x(`2 issuers: PactLatch and the private issuer of ${ORG.name}`, `2 эмитента: PactLatch и собственный эмитент ${ORG.name}`, `2 emitenti: PactLatch un ${ORG.name} privātais izdevējs`),
+                { text: x('Issuers', 'Эмитенты', 'Izdevēji'), href: w.to('issuers') },
               ],
             },
             {
@@ -522,6 +526,7 @@ const schema: AppBuild = (state, locale, w) => {
         '2. solis no 6: shēma. Dodiet pakalpojuma OpenAPI vai JSON Schema kā failu vai kā tekstu.',
       ),
       top: [t.path(1)],
+      events: { 'not-sent': x('The schema was not uploaded', 'Схема не загружена', 'Shēma nav augšupielādēta') },
       blocks: [
         {
           kind: 'form',
@@ -540,6 +545,17 @@ const schema: AppBuild = (state, locale, w) => {
         },
       ],
     }),
+    'upload-failed': () =>
+      unsent(
+        locale,
+        states.upload(),
+        x('The schema was not uploaded', 'Схема не загружена', 'Shēma nav augšupielādēta'),
+        x(
+          'The connection closed before the whole file arrived. The name and the chosen file are kept below, and nothing was read or saved. Send it again.',
+          'Соединение закрылось раньше, чем файл дошёл целиком. Название и выбранный файл сохранены ниже; ничего не прочитано и не сохранено. Отправьте ещё раз.',
+          'Savienojums aizvērās, pirms fails bija saņemts pilnībā. Nosaukums un izvēlētais fails ir saglabāti zemāk; nekas nav nolasīts vai saglabāts. Sūtiet vēlreiz.',
+        ),
+      ),
     parsing: () => ({
       title: x('Reading the schema', 'Читаем схему', 'Shēmas nolasīšana'),
       frame,
@@ -659,6 +675,8 @@ const map: AppBuild = (state, locale, w) => {
   const unmapped: Cell = { text: x('Not mapped', 'Не сопоставлено', 'Nav sasaistīts'), tone: 'open' };
   const none = x('Not declared', 'Не объявлено', 'Nav deklarēts');
   const added = (term: string, b: Cell) => ({ term, a: none, b, changed: true, missing: 'a' as const });
+  // Every row of the fields is changed on the page of one field.
+  const change = (): Cell => ({ text: x('Change', 'Изменить', 'Mainīt'), href: w.to('edit') });
   const states: Record<string, () => AppSpec> = {
     operation: () => ({
       title: x('Choose the operation', 'Выбор операции', 'Operācijas izvēle'),
@@ -762,20 +780,61 @@ const map: AppBuild = (state, locale, w) => {
         {
           kind: 'table',
           caption: x(`Fields of ${API.execute} and of its readback: 7 expected, 6 mapped`, `Поля ${API.execute} и его независимого чтения: ожидается 7, сопоставлено 6`, `${API.execute} un tā nolasīšanas lauki: gaidīti 7, sasaistīti 6`),
-          head: [x('Expected field', 'Ожидаемое поле', 'Gaidītais lauks'), x('Field in the schema', 'Поле в схеме', 'Lauks shēmā'), x('Needed', 'Нужно ли', 'Vajadzība'), x('Mapping', 'Сопоставление', 'Sasaiste')],
+          head: [x('Expected field', 'Ожидаемое поле', 'Gaidītais lauks'), x('Field in the schema', 'Поле в схеме', 'Lauks shēmā'), x('Needed', 'Нужно ли', 'Vajadzība'), x('Mapping', 'Сопоставление', 'Sasaiste'), x('Change', 'Изменение', 'Maiņa')],
           rows: [
-            { cells: [t.code('employee'), t.code('recipient.employee_id'), required, mapped] },
-            { cells: [t.code('item'), t.code('sku'), required, mapped] },
-            { cells: [t.code('quantity'), t.code('qty'), required, mapped] },
-            { cells: [t.code('stock_left'), t.code('stock.available'), required, mapped] },
-            { cells: [t.code('issue_id'), t.code('id'), required, mapped] },
-            { cells: [t.code('serial'), t.code('unit.serial'), required, mapped] },
-            { cells: [t.code('cost_centre'), x('No field chosen', 'Поле не выбрано', 'Lauks nav izvēlēts'), optional, unmapped] },
+            { cells: [t.code('employee'), t.code('recipient.employee_id'), required, mapped, change()] },
+            { cells: [t.code('item'), t.code('sku'), required, mapped, change()] },
+            { cells: [t.code('quantity'), t.code('qty'), required, mapped, change()] },
+            { cells: [t.code('stock_left'), t.code('stock.available'), required, mapped, change()] },
+            { cells: [t.code('issue_id'), t.code('id'), required, mapped, change()] },
+            { cells: [t.code('serial'), t.code('unit.serial'), required, mapped, change()] },
+            { cells: [t.code('cost_centre'), x('No field chosen', 'Поле не выбрано', 'Lauks nav izvēlēts'), optional, unmapped, { text: x('Choose a field', 'Выбрать поле', 'Izvēlēties lauku'), href: w.to('edit') }] },
           ],
         },
       ],
       acts: { next: { text: x('Next: errors', 'Далее: ошибки', 'Tālāk: kļūdas'), kind: 'primary' } },
       extra: [{ text: x('Unknown fields: 3', 'Неизвестные поля: 3', 'Nezināmi lauki: 3'), href: w.state('unknown-fields'), kind: 'quiet' }],
+    }),
+    'field-edit': () => ({
+      title: x('Map one field', 'Сопоставление одного поля', 'Viena lauka sasaiste'),
+      crumb,
+      frame,
+      lead: x(
+        'The fact cost_centre has no field yet. It is optional: the manifest can be published without it, and then no receipt carries a cost centre.',
+        'У факта cost_centre пока нет поля. Он необязательный: манифест можно опубликовать и без него, но тогда центра затрат не будет ни в одной квитанции.',
+        'Faktam cost_centre vēl nav lauka. Tas nav obligāts: manifestu var publicēt arī bez tā, bet tad nevienā kvītī nebūs izmaksu centra.',
+      ),
+      top: top(2),
+      blocks: [
+        {
+          kind: 'form',
+          action: w.to('save'),
+          submit: x('Save this mapping', 'Сохранить сопоставление', 'Saglabāt sasaisti'),
+          cancel: { text: x('Leave it unmapped', 'Оставить без поля', 'Atstāt bez lauka'), href: w.state('fields'), kind: 'quiet' },
+          note: x('Saving changes the draft only. Nothing is published.', 'Сохранение меняет только черновик. Ничего не публикуется.', 'Saglabāšana maina tikai melnrakstu. Nekas netiek publicēts.'),
+          fields: [
+            { name: 'expected', label: x('Expected field', 'Ожидаемое поле', 'Gaidītais lauks'), value: 'cost_centre', readonly: true, code: true, hint: optional },
+            {
+              name: 'field',
+              label: x('Field in the schema', 'Поле в схеме', 'Lauks shēmā'),
+              value: 'recipient.cost_centre',
+              options: [
+                ['', x('No field', 'Без поля', 'Bez lauka')],
+                ['recipient.cost_centre', x('recipient.cost_centre, text', 'recipient.cost_centre, текст', 'recipient.cost_centre, teksts')],
+                ['recipient.department', x('recipient.department, text', 'recipient.department, текст', 'recipient.department, teksts')],
+                ['order.reference', x('order.reference, text', 'order.reference, текст', 'order.reference, teksts')],
+              ],
+              hint: x(`Only the text fields of ${API.execute} and of its readback are offered.`, `Предлагаются только текстовые поля ${API.execute} и его независимого чтения.`, `Tiek piedāvāti tikai ${API.execute} un tā nolasīšanas teksta lauki.`),
+            },
+            {
+              name: 'empty',
+              label: x('When the source leaves it empty', 'Если источник оставил его пустым', 'Ja avots to atstāj tukšu'),
+              value: 'absent',
+              options: [['absent', x('The fact is absent from the receipt', 'Факта в квитанции нет', 'Fakta kvītī nav')], ['refuse', x('The result is not accepted', 'Результат не принимается', 'Rezultāts netiek pieņemts')]],
+            },
+          ],
+        },
+      ],
     }),
     errors: () => ({
       title: x('Map the errors', 'Сопоставление ошибок', 'Kļūdu sasaiste'),
@@ -891,6 +950,7 @@ const map: AppBuild = (state, locale, w) => {
         `Saglabāšana pievienos darbību ${S.action} manifesta melnrakstam. Tā neko nepublicē un neieslēdz rakstīšanu.`,
       ),
       top: top(6),
+      events: { 'not-sent': x('The mapping was not saved', 'Сопоставление не сохранено', 'Sasaiste nav saglabāta') },
       blocks: [
         {
           kind: 'compare',
@@ -911,6 +971,17 @@ const map: AppBuild = (state, locale, w) => {
       ],
       acts: { save: { text: x('Save and go to tests', 'Сохранить и к тестам', 'Saglabāt un testēt'), kind: 'primary' }, file: { text: x('Show as a file', 'Показать файлом', 'Rādīt kā failu'), kind: 'plain' } },
     }),
+    'save-failed': () =>
+      unsent(
+        locale,
+        states.diff(),
+        x('The mapping was not saved', 'Сопоставление не сохранено', 'Sasaiste nav saglabāta'),
+        x(
+          'No answer came in 10 seconds. All seven parts of the mapping are kept in this browser as you left them, and the draft manifest is unchanged. Save again; a second attempt cannot add the action twice.',
+          'Ответ не пришёл за 10 секунд. Все семь частей сопоставления сохранены в этом браузере такими, как вы их оставили; черновик манифеста не изменился. Сохраните ещё раз: повторная попытка не добавит действие дважды.',
+          'Atbilde nepienāca 10 sekunžu laikā. Visas septiņas sasaistes daļas šajā pārlūkā ir saglabātas tādas, kādas tās atstājāt; manifesta melnraksts nav mainīts. Saglabājiet vēlreiz: atkārtots mēģinājums darbību nepievienos divreiz.',
+        ),
+      ),
     file: () => ({
       title: x('The manifest as a file', 'Манифест как файл', 'Manifests kā fails'),
       crumb,
@@ -1108,7 +1179,7 @@ const test: AppBuild = (state, locale, w) => {
         [ack, mark(dl.delivery.acknowledged)],
       ],
       top,
-      blocks: [sources(x('Acknowledged by the recipient: the digest matches', 'Подтверждено получателем: дайджест совпал', 'Saņēmējs apstiprināja: īssavilkums sakrīt')), t.o.demo],
+      blocks: [sources(x('Acknowledged by the recipient: the digest matches', 'Получена получателем: дайджест совпал', 'Saņēmējs saņēma: īssavilkums sakrīt')), t.o.demo],
       acts: { manifest: { text: t.draft, kind: 'primary' }, verify: { text: x('Verify the receipt', 'Проверить квитанцию', 'Pārbaudīt kvīti'), kind: 'plain' } },
     }),
     'ack-pending': () => ({
@@ -1234,7 +1305,7 @@ const test: AppBuild = (state, locale, w) => {
             [t.sandbox, t.code(SANDBOX)],
             [x('Step', 'Шаг', 'Solis'), x('The health check before the first test', 'Проверка готовности перед первым тестом', 'Gatavības pārbaude pirms pirmā testa')],
             [x('Reason', 'Причина', 'Iemesls'), x('No answer in 10 seconds, at 13:41 EET', 'Нет ответа за 10 секунд, в 13:41 EET', 'Nav atbildes 10 sekunžu laikā, 13:41 EET')],
-            [x('Trace ID', 'Идентификатор запроса', 'Pieprasījuma ID'), t.code(TRACE)],
+            [x('Trace ID', 'Идентификатор запроса', 'Pieprasījuma ID'), t.code(trace(w.pair))],
             [x('Changed', 'Изменено', 'Mainīts'), t.nothing],
           ],
         },
@@ -1274,7 +1345,26 @@ const test: AppBuild = (state, locale, w) => {
         },
         t.o.demo,
       ],
-      acts: { 'revoke-issue': { text: x('Revoke the issue', 'Отозвать выдачу', 'Atsaukt izsniegumu'), kind: 'plain' } },
+      acts: { 'revoke-issue': { text: x('Revoke the issue', 'Отозвать выдачу', 'Atsaukt izsniegumu'), kind: 'ink' } },
+    }),
+    'revoke-confirm': () => ({
+      ...states['last-unit'](),
+      dialog: {
+        title: x(`Revoke issue ${UNIT.issue}?`, `Отозвать выдачу ${UNIT.issue}?`, `Atsaukt izsniegumu ${UNIT.issue}?`),
+        text: x(
+          'This runs in the sandbox and cannot be undone: issuing the unit again would be a new operation with a new decision.',
+          'Это выполняется в песочнице, и отменить это нельзя: выдать единицу снова — значит начать новую операцию с новым решением.',
+          'Tas notiek smilškastē, un to nevar atcelt: izsniegt vienību vēlreiz nozīmē jaunu operāciju ar jaunu lēmumu.',
+        ),
+        ends: [
+          [x('Issue', 'Выдача', 'Izsniegums'), x('Revoked through revoke_issue, the contract that made it', 'Отзывается действием revoke_issue, тем же контрактом, которым сделана', 'Tiek atsaukts ar revoke_issue, to pašu līgumu, ar kuru veikts')],
+          [`${UNIT.item}, ${UNIT.serial}`, x('Returns to stock: 0 becomes 1', 'Возвращается на склад: остаток 0 становится 1', 'Atgriežas noliktavā: atlikums 0 kļūst par 1')],
+          [x('The receipt of the issue', 'Квитанция о выдаче', 'Izsnieguma kvīts'), x('Stays. The revocation is a new linked operation.', 'Остаётся. Отзыв — новая связанная операция.', 'Paliek. Atsaukums ir jauna saistīta operācija.')],
+          [x('Audit entry', 'Запись аудита', 'Audita ieraksts'), x('Written with your name and the time', 'Создаётся с вашим именем и временем', 'Tiek izveidots ar jūsu vārdu un laiku')],
+        ],
+      },
+      acts: { confirm: { text: x('Revoke the issue', 'Отозвать выдачу', 'Atsaukt izsniegumu'), kind: 'ink' } },
+      extra: [{ text: x('Keep the issue', 'Оставить выдачу', 'Paturēt izsniegumu'), href: w.state('last-unit'), kind: 'quiet', focus: true }],
     }),
     'issue-revoked': () => ({
       title: x('The issue is revoked', 'Выдача отозвана', 'Izsniegums ir atsaukts'),
@@ -1294,7 +1384,7 @@ const test: AppBuild = (state, locale, w) => {
         {
           kind: 'facts',
           rows: [
-            [x('Revoked by', 'Отозвал', 'Atsauca'), [STAFF.developer, t.at(29, '13:48')]],
+            [x('Revoked by', 'Отозвал', 'Atsauca'), [STAFF.developer, t.at(29, '11:40')]],
             [x('Read back', 'Прочитано у источника', 'Nolasīts pie avota'), x(`The issue is revoked, and the stock of ${UNIT.sku} is 1 again.`, `Выдача отозвана, остаток ${UNIT.sku} снова равен 1.`, `Izsniegums ir atsaukts, un ${UNIT.sku} atlikums atkal ir 1.`)],
             [x('Audit entry', 'Запись аудита', 'Audita ieraksts'), [t.code('issue.revoked'), x('with who, when and the request it answers', 'кто, когда и на какой запрос', 'kas, kad un uz kuru pieprasījumu')]],
             [x('History', 'История', 'Vēsture'), x('The issue and its receipt stay. A revocation is a new linked operation and erases nothing.', 'Выдача и её квитанция остаются. Отзыв — новая связанная операция, он ничего не стирает.', 'Izsniegums un tā kvīts paliek. Atsaukums ir jauna saistīta operācija un neko neizdzēš.')],
@@ -1320,7 +1410,8 @@ const manifest: AppBuild = (state, locale, w) => {
   const next = now + 1;
   const back = t.back(x('Back to versions', 'К списку версий', 'Atpakaļ pie versijām'));
   const drafted = t.at(29, '11:36');
-  const who = (name: string, time: string): Cell => ({ text: name, note: time });
+  // The authors are read from the members, apart from the versions: the part that can fail to load.
+  const who = (name: string, time: string): Cell => ({ text: name, note: time, part: true });
   const replaced: Cell = { text: x('Replaced', 'Заменена', 'Aizstāta'), tone: 'over' };
   const inForce: Cell = { text: x('In force', 'Действует', 'Spēkā'), tone: 'lit' };
   // The versions as the base state shows them; the question to publish is asked over the same list without its link.
@@ -1543,8 +1634,22 @@ const manifest: AppBuild = (state, locale, w) => {
           ],
         },
       ],
+      dialog: {
+        title: x(`Publish version ${next} with the content of version 3?`, `Опубликовать версию ${next} с содержимым версии 3?`, `Publicēt ${next}. versiju ar 3. versijas saturu?`),
+        text: x(
+          'A published version is never edited or withdrawn. To undo this you publish one more version.',
+          'Опубликованную версию не правят и не отзывают. Чтобы это отменить, придётся опубликовать ещё одну версию.',
+          'Publicētu versiju nelabo un neatsauc. Lai to atceltu, būs jāpublicē vēl viena versija.',
+        ),
+        ends: [
+          [t.version(now), x('Replaced at once for every new check in Test', 'Сразу заменяется для каждой новой проверки в среде «Тест»', 'Uzreiz tiek aizstāta katrai jaunai pārbaudei vidē «Tests»')],
+          [x('Serial number', 'Серийный номер', 'Sērijas numurs'), x('No longer a required fact', 'Перестаёт быть обязательным фактом', 'Vairs nav obligāts fakts')],
+          [x('Operations waiting for admission', 'Операции, ждущие допуска', 'Operācijas, kas gaida pielaidi'), x(`Checked under version ${next}`, `Проверяются по версии ${next}`, `Tiek pārbaudītas pēc ${next}. versijas`)],
+          [x('Commands already sent', 'Уже отправленные команды', 'Jau nosūtītās komandas'), x('Not sent again', 'Повторно не отправляются', 'Atkārtoti netiek sūtītas')],
+        ],
+      },
       acts: { confirm: { text: x(`Publish as version ${next}`, `Опубликовать версию ${next}`, `Publicēt ${next}. versiju`), kind: 'ink' } },
-      extra: [{ text: x(`Keep version ${now}`, `Оставить версию ${now}`, `Paturēt ${now}. versiju`), href: w.state('blocked-mapping'), kind: 'quiet' }],
+      extra: [{ text: x(`Keep version ${now}`, `Оставить версию ${now}`, `Paturēt ${now}. versiju`), href: w.state('blocked-mapping'), kind: 'quiet', focus: true }],
     }),
     empty: () => ({
       title: x('Manifest versions', 'Версии манифеста', 'Manifesta versijas'),
@@ -1588,7 +1693,7 @@ const write: AppBuild = (state, locale, w) => {
     frame,
     lead: x(
       `${S.name} can carry out approved issues in Test. Each issue still needs its own approval.`,
-      `${S.name} может выполнять одобренные выдачи в среде «Тест». Каждой выдаче по-прежнему нужно своё согласование.`,
+      `${S.name} может выполнять одобренные выдачи в среде «Тест». Каждой выдаче по-прежнему нужно своё одобрение.`,
       `${S.name} var izpildīt apstiprinātus izsniegumus vidē «Tests». Katram izsniegumam joprojām vajag savu apstiprinājumu.`,
     ),
     marks: [
@@ -1674,9 +1779,9 @@ const write: AppBuild = (state, locale, w) => {
         title: x('Enable write for two operations?', 'Включить запись для двух операций?', 'Ieslēgt rakstīšanu divām operācijām?'),
         text: asked,
         ends: [
-          [S.action, x('Agents can issue equipment in Test, after each approval', 'Агенты смогут выдавать оборудование в среде «Тест» после каждого согласования', 'Aģenti varēs izsniegt aprīkojumu vidē «Tests» pēc katra apstiprinājuma')],
+          [S.action, x('Agents can issue equipment in Test, after each approval', 'Агенты смогут выдавать оборудование в среде «Тест» после каждого одобрения', 'Aģenti varēs izsniegt aprīkojumu vidē «Tests» pēc katra apstiprinājuma')],
           ['revoke_issue', x('An issue can be revoked through the same contract', 'Выдачу можно будет отозвать через тот же контракт', 'Izsniegumu varēs atsaukt ar to pašu līgumu')],
-          [x('Approval', 'Согласование', 'Apstiprināšana'), x('Still needed for each issue: this approves nothing', 'По-прежнему нужно каждой выдаче: это действие ничего не согласует', 'Joprojām vajadzīga katram izsniegumam: šī darbība neko neapstiprina')],
+          [x('Approval', 'Одобрение', 'Apstiprināšana'), x('Still needed for each issue: this approves nothing', 'По-прежнему нужно каждой выдаче: это действие ничего не согласует', 'Joprojām vajadzīga katram izsniegumam: šī darbība neko neapstiprina')],
           [x('Reading and readback', 'Чтение и проверка чтением', 'Lasīšana un nolasīšana'), x('Unchanged', 'Без изменений', 'Nemainās')],
           [t.live, x('Not touched: production is enabled separately', 'Не затрагивается: рабочая среда включается отдельно', 'Netiek skarta: darba vidi ieslēdz atsevišķi')],
           [x('To undo', 'Чтобы отменить', 'Lai atceltu'), x('Disable write on this page: new commands stop', 'Выключите запись на этой странице: новые команды прекратятся', 'Izslēdziet rakstīšanu šajā lapā: jaunas komandas apstāsies')],

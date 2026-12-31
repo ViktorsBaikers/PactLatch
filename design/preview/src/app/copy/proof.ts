@@ -12,7 +12,7 @@ export const proof = (locale: Locale) => {
     'contract-only': { text: x('Contract tests only', 'Только контрактные тесты', 'Tikai līguma testi'), tone: 'open' },
     reference: { text: x("The project's own stand", 'Собственный стенд проекта', 'Paša projekta stends'), tone: 'held' },
     'official-sandbox': { text: x('Official sandbox', 'Официальная песочница', 'Oficiālā smilškaste'), tone: 'held' },
-    'live-verified': { text: x('Confirmed live environment', 'Подтверждённая живая среда', 'Apstiprināta dzīvā vide'), tone: 'lit' },
+    'live-verified': { text: x('Confirmed live environment', 'Подтверждённая рабочая среда', 'Apstiprināta darba vide'), tone: 'lit' },
     local: { text: x('Local card, not published', 'Локальная карточка, не публикуется', 'Lokāla kartīte, netiek publicēta'), tone: 'held' },
     none: { text: x('No evidence', 'Доказательств нет', 'Pierādījumu nav'), tone: 'open' },
   } satisfies Record<string, Cell>;
@@ -100,6 +100,9 @@ export const proof = (locale: Locale) => {
     rows: [
       [labels.platform, `${host.platform} ${host.version}`],
       [labels.adapter, `${pick3(locale, host.pkgCap)} ${PKG_VERSION}`],
+      // What the card promises and until when stands before how it was produced.
+      [labels.limit, pick3(locale, host.limit)],
+      [labels.until, host.id === 'SHOPIFY' ? dates.until30 : dates.until],
       [labels.sdk, `PHP SDK ${PKG_VERSION}`],
       ...(host.db ? ([[labels.db, host.db]] as [string, Cell][]) : []),
       [labels.operation, pick3(locale, host.operation)],
@@ -110,8 +113,6 @@ export const proof = (locale: Locale) => {
       [labels.method, x('Conformance set in CI', 'Конформанс-набор в CI', 'Atbilstības komplekts CI')],
       [labels.environment, env(host)],
       [labels.tested, dates.tested],
-      [labels.until, host.id === 'SHOPIFY' ? dates.until30 : dates.until],
-      [labels.limit, pick3(locale, host.limit)],
       [labels.commit, { text: '4c1d9e7', code: true }],
       [labels.package, { text: 'sha256:9b2f6c0e41d7a8853c1e5f0a7d6b4c2e8f1a3d5b7c9e0f2a4b6d8c0e1f3a5b7d', code: true }],
       [labels.tests, { text: 'sha256:51b07ae3c4d2f6e8a0b1c3d5e7f9a1b2c4d6e8f0a2b4c6d8e0f1a3b5c7d9e1f3', code: true }],
@@ -165,9 +166,11 @@ export const proof = (locale: Locale) => {
     facts,
     matrix,
     // The card of the combination this host runs: three separate statuses, the key, the evidence, the limit.
-    card: (host: Host): Block[] => [axes(host), facts(host), demo],
+    // The mark of a demonstration stands first, so a picture of the statuses alone still carries it.
+    card: (host: Host): Block[] => [demo, axes(host), facts(host)],
     // The host runs a version nobody verified: the last verified one is shown with its limit, and nothing is promised for the new one.
     unverified: (host: Host): Block[] => [
+      demo,
       axes(host, true),
       {
         kind: 'facts',
@@ -178,7 +181,6 @@ export const proof = (locale: Locale) => {
           [labels.limit, labels.never],
         ],
       },
-      demo,
     ],
   };
 };

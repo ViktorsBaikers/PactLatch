@@ -108,7 +108,7 @@ const navLabel = group ? c.orgNav : onPlatform ? c.platformNav : c.nav;
               </ul>
             </details>
             <span class="env" data-env={env === 'live' ? 'production' : 'test'}>
-              {c.envLabel}: {c.env[env]}
+              {c.envLabel}: {frame.org || frame.env ? c.env[env] : c.perAgent}
             </span>
               </>
             )}
@@ -131,7 +131,10 @@ const navLabel = group ? c.orgNav : onPlatform ? c.platformNav : c.nav;
           }
         </ul>
       </details>
-      <button class="mast__theme" type="button" data-theme-toggle aria-pressed="false" aria-label={c.themeLabel}>{c.theme}</button>
+      <div class="themes" role="group" aria-label={c.theme}>
+        <button type="button" data-theme-set="light" aria-pressed="false">{c.themes.light}</button>
+        <button type="button" data-theme-set="dark" aria-pressed="false">{c.themes.dark}</button>
+      </div>
       {
         signed && (
           <details class="pick">
@@ -217,6 +220,13 @@ const navLabel = group ? c.orgNav : onPlatform ? c.platformNav : c.nav;
     <main class:list={['container', kind, frame.admin && 'host--admin']} id="main" tabindex="-1">
       {kind === 'host' && <p class="sim">{frame.admin ? c.hostAdmin : c.host}</p>}
       {frame.admin && <p class="host__where">{frame.admin.where}</p>}
+      {frame.admin?.menu && (
+        <ul class="host__menu" data-place={frame.admin.menu.place} aria-label={c.hostMenu}>
+          {frame.admin.menu.items.map((item, i) => (
+            <li aria-current={i === frame.admin!.menu!.current ? 'true' : undefined}>{item}</li>
+          ))}
+        </ul>
+      )}
       {channel && <p class="sim">{ch.notes[channel]}</p>}
       {
         views.length > 0 && (
@@ -281,7 +291,10 @@ const navLabel = group ? c.orgNav : onPlatform ? c.platformNav : c.nav;
         </ul>
       )
     }
-    <button class="mast__theme" type="button" data-theme-toggle aria-pressed="false" aria-label={c.themeLabel}>{c.theme}</button>
+    <div class="themes" role="group" aria-label={c.theme}>
+        <button type="button" data-theme-set="light" aria-pressed="false">{c.themes.light}</button>
+        <button type="button" data-theme-set="dark" aria-pressed="false">{c.themes.dark}</button>
+      </div>
     <p class="foot__legal">{c.legal}</p>
   </div>
 </footer>
@@ -289,7 +302,7 @@ const navLabel = group ? c.orgNav : onPlatform ? c.platformNav : c.nav;
   {
     const root = document.documentElement;
     const dark = () => (root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches);
-    const press = () => document.querySelectorAll('[data-theme-toggle]').forEach((button) => button.setAttribute('aria-pressed', String(dark())));
+    const press = () => document.querySelectorAll('[data-theme-set]').forEach((button) => button.setAttribute('aria-pressed', String((button.dataset.themeSet === 'dark') === dark())));
     press();
     // A question the server drew open becomes a modal one: focus goes to its refusal and stays inside it.
     for (const ask of document.querySelectorAll('dialog[open]')) {
@@ -297,10 +310,10 @@ const navLabel = group ? c.orgNav : onPlatform ? c.platformNav : c.nav;
       ask.showModal();
     }
     document.addEventListener('click', async (event) => {
-      const at = event.target.closest('[data-theme-toggle], [data-copy]');
+      const at = event.target.closest('[data-theme-set], [data-copy]');
       if (!at) return;
-      if (at.hasAttribute('data-theme-toggle')) {
-        root.dataset.theme = dark() ? 'light' : 'dark';
+      if (at.dataset.themeSet) {
+        root.dataset.theme = at.dataset.themeSet;
         press();
         return;
       }
@@ -315,6 +328,12 @@ const navLabel = group ? c.orgNav : onPlatform ? c.platformNav : c.nav;
         getSelection().selectAllChildren(code);
         said.textContent = at.dataset.failed;
       }
+    });
+    // The house file button names the file that was chosen.
+    document.addEventListener('change', (event) => {
+      const input = event.target.closest('[data-file]');
+      const name = input?.parentElement.querySelector('[data-file-name]');
+      if (name && input.files[0]) name.textContent = input.files[0].name;
     });
     // A filter above a table: rows that do not match are hidden and the sentence says what is left.
     for (const form of document.querySelectorAll('[data-filter]')) {

@@ -10,11 +10,15 @@ interface Props {
   lang?: string;
 }
 const { spec, lang } = Astro.props;
+// A page of demonstration data says so directly under its lead, in the same place in every state.
+const marks = spec.more?.flatMap((block) => (block.kind === 'text' && block.sim ? [block.text] : [])) ?? [];
+const more = spec.more?.filter((block) => !(block.kind === 'text' && block.sim)) ?? [];
 ---
 
 <section class:list={['container', 'top', spec.figure && 'top--fig']} lang={lang}>
   <h1>{spec.title}</h1>
   <p class="lead">{spec.lead}</p>
+  {marks.map((text) => <p class="sim">{text}</p>)}
   {
     spec.acts && (
       <div class="acts">
@@ -32,9 +36,9 @@ const { spec, lang } = Astro.props;
     )
   }
   {
-    spec.more && (
+    more.length > 0 && (
       <div class="top__more ledger__obj">
-        <Blocks blocks={spec.more} id="top" />
+        <Blocks blocks={more} id="top" />
       </div>
     )
   }

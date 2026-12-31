@@ -1,13 +1,17 @@
 // D01, the decision: an approval asked of a person, what was agreed beside what holds now, the refusal, and the request for new terms.
+// A decision page is read in this order: how much and by when in the head, the choice, then the terms and the parties.
 // Every name, amount, rate, card and moment is fictional.
 import { AGREED, DELTA, NOW, SITES, agent, airline, money, type Locale } from '../../system/shared/fixture';
-import { say3, type Block, type Cell, type Tone } from '../../site/spec';
+import { say3, type Block, type Cell, type Link, type Tone } from '../../site/spec';
 import type { AppBuild, AppSpec, Entry, Frame, Say } from '../spec';
-import { ORG, PEOPLE, standard } from './common';
+import { ORG, PEOPLE, frame as shell, trace } from './common';
 import { HOTEL_LIMIT, IDS, ITEMS, deal, mark } from './deal';
 
 type Rows = [string, Cell | Cell[]][];
 type Line = Extract<Block, { kind: 'compare' }>['rows'][number];
+type Mark = [string, Cell];
+// One way forward of a decision: its button and the sentence that says what follows.
+type Way = [link: Link, says: string];
 
 // The person is signed in on every page of the decision.
 const frame: Frame = { signed: true };
@@ -23,10 +27,12 @@ const SPENT = 6000;
 const kit = (locale: Locale) => {
   const x = say3(locale);
   const d = deal(locale);
+  const sh = shell(locale);
   const air = d.recipient.name;
   const m = (minor: number) => money(minor, locale);
   const t = {
-    title: x(`Flight booking at ${air}`, `Бронирование рейса в ${air}`, `Lidojuma rezervācija: ${air}`),
+    // The head of a decision carries the whole amount.
+    flight: (sum: string) => x(`Flight at ${air}: ${sum} in total`, `Рейс ${air}: всего ${sum}`, `${air} lidojums: kopā ${sum}`),
     domain: x('Domain confirmed', 'Домен подтверждён', 'Domēns apstiprināts'),
     person: x('Person', 'Человек', 'Persona'),
     atlas: x(`${agent.name}, instance Laptop`, `${agent.name}, экземпляр «Ноутбук»`, `${agent.name}, eksemplārs „Klēpjdators“`),
@@ -35,6 +41,7 @@ const kit = (locale: Locale) => {
     offer: x('Offer', 'Предложение', 'Piedāvājums'),
     revision: x('Revision', 'Версия условий', 'Noteikumu versija'),
     deadline: x('Decide by', 'Решить до', 'Lēmuma termiņš'),
+    left: x('Time left', 'Осталось времени', 'Atlikušais laiks'),
     decision: x('Decision', 'Решение', 'Lēmums'),
     charged: x('Charged', 'Списано', 'Iekasēts'),
     sent: x(`Sent to ${air}`, `Отправлено в ${air}`, `Nosūtīts uz ${air}`),
@@ -50,27 +57,35 @@ const kit = (locale: Locale) => {
     rates: x(`Rate table of ${air}`, `Таблица курсов ${air}`, `${air} kursu tabula`),
     same: x('Agreed and now', 'Согласовано и сейчас', 'Saskaņots un tagad'),
     verdict: x('Comparison', 'Сравнение условий', 'Noteikumu salīdzinājums'),
-    refuse: x('Refuse', 'Отказать', 'Atteikt'),
+    compare: x('Compare the terms', 'Сравнить условия', 'Salīdzināt noteikumus'),
+    trace: x('Trace ID', 'Идентификатор запроса', 'Pieprasījuma ID'),
+    refuse: x('Refuse', 'Отказаться', 'Atteikties'),
+    // Said beside every refusal: it is the one final action taken with one press.
     refused: x(
-      `Nothing is carried out and nothing is charged. The refusal is final, and ${agent.name} is told.`,
-      `Ничего не выполняется и ничего не списывается. Отказ окончателен, ${agent.name} о нём узнаёт.`,
-      `Nekas netiek izpildīts un nekas netiek iekasēts. Atteikums ir galīgs, un ${agent.name} par to uzzina.`,
+      `Final: a refusal cannot be undone. Nothing is carried out or charged, and ${agent.name} is told.`,
+      `Окончательно: отказ нельзя отменить. Ничего не выполняется и не списывается, ${agent.name} узнаёт об отказе.`,
+      `Galīgi: atteikumu nevar atsaukt. Nekas netiek izpildīts un nekas netiek iekasēts, un ${agent.name} par to uzzina.`,
     ),
+    final: x('Final: a refusal cannot be undone.', 'Окончательно: отказ нельзя отменить.', 'Galīgi: atteikumu nevar atsaukt.'),
     opens: x(
       'Shows every term, agreed beside now. Nothing is approved by opening it.',
-      'Показывает каждое условие: согласованное рядом с нынешним. Открытие ничего не согласует.',
+      'Показывает каждое условие: согласованное рядом с нынешним. Открытие ничего не одобряет.',
       'Rāda katru noteikumu: saskaņoto blakus pašreizējam. Atvēršana neko neapstiprina.',
     ),
     other: x('Ask for new terms', 'Запросить новые условия', 'Lūgt jaunus noteikumus'),
     otherSays: x(
       `Nothing is approved. You confirm on the next page, and ${agent.name} then asks ${air} for a new offer.`,
-      `Ничего не согласуется. Вы подтверждаете на следующей странице, и ${agent.name} просит у ${air} новое предложение.`,
+      `Ничего не одобряется. Вы подтверждаете на следующей странице, и ${agent.name} просит у ${air} новое предложение.`,
       `Nekas netiek apstiprināts. Jūs apstiprināt nākamajā lapā, un ${agent.name} lūdz ${air} jaunu piedāvājumu.`,
     ),
     back: x('Back to the decision', 'Назад к решению', 'Atpakaļ pie lēmuma'),
     history: x('Open the history', 'Открыть историю', 'Atvērt vēsturi'),
+    facts: x('Open the facts', 'Открыть факты', 'Atvērt faktus'),
     receipt: x('Open the receipt', 'Открыть квитанцию', 'Atvērt kvīti'),
+    home: x('Go to Home', 'На главную', 'Uz sākumu'),
     expired: x('The offer expired', 'Срок предложения истёк', 'Piedāvājuma termiņš beidzās'),
+    lapse: x('When the time runs out', 'Когда время выйдет', 'Kad laiks beidzas'),
+    lapses: x('The offer expires. Nothing is submitted for you.', 'Предложение истекает. За вас ничего не отправляется.', 'Piedāvājums beidzas. Jūsu vietā nekas netiek nosūtīts.'),
   };
   // Who receives the order, for whom, and the only name that recipient has for the agent.
   const who = (name: string, domain: string, local: string): Rows => [
@@ -79,41 +94,50 @@ const kit = (locale: Locale) => {
     [d.c.labels.agent, t.atlas],
     [x(`${name} knows ${agent.name} as`, `${name} знает ${agent.name} как`, `${name} pazīst ${agent.name} kā`), mono(local)],
   ];
+  const here = who(air, d.recipient.domain, d.recipient.local);
+  // The parties, then what the decision rests on, the environment it runs in and what silence does.
+  const party = (basis: Cell | Cell[], rows: Rows = here): Rows => [...rows, [t.basis, basis], [sh.envLabel, sh.env.test], [t.lapse, t.lapses]];
+  // The head of a decision: by when, with the time left only on a page that stands at 14:10 EET, and the environment.
+  const due = (left?: string): Mark => [t.deadline, left ? { text: d.at.decideBy, note: left } : d.at.decideBy];
+  const env: Mark = [sh.envLabel, sh.env.test];
+  const pick = (...ways: Way[]): Block => ({ kind: 'choices', items: ways.map(([link, says]) => ({ link, says })) });
   const rev = (n: number, shown: string) => x(`${n}, shown ${shown}`, `${n}, показана ${shown}`, `${n}., rādīta ${shown}`);
-  // The flight with every part of its amount, in one revision.
-  const offer = (r: typeof NOW, shown: string): Rows => [
+  // The one terms block of an approval: what it buys, each part of the amount, the cancellation terms, and the way to the comparison.
+  const terms = (r: typeof NOW, shown: string, link?: Cell): Rows => [
     [d.c.labels.flight, d.route],
-    [d.c.labels.departs, d.c.flight.departs],
-    [d.c.terms.cancellation, d.c.termValues.cancellation],
+    [d.c.labels.departs, d.flight.departs],
+    [d.c.terms.passenger, [d.c.termValues.passenger, d.c.termValues.baggage]],
+    [d.c.terms.cancellation, { text: d.flight.cancellation, part: true }],
     [d.c.terms.fare, m(r.fare)],
     [d.c.terms.fee, m(r.fee)],
     [d.c.terms.total, m(r.total)],
     [t.revision, rev(r.revision, shown)],
+    ...(link ? ([[t.verdict, link]] as Rows) : []),
   ];
-  const deadline: Rows = [
-    [t.deadline, [d.at.decideBy, d.at.left]],
-    [x('When the time runs out', 'Когда время выйдет', 'Kad laiks beidzas'), x('The offer expires. Nothing is submitted for you.', 'Предложение истекает. За вас ничего не отправляется.', 'Piedāvājums beidzas. Jūsu vietā nekas netiek nosūtīts.')],
-  ];
-  const compare = (caption: string, rows: Line[], sum = true, cols: [string, string] = [d.c.labels.agreed, d.c.labels.now], same = t.same): Block => ({ kind: 'compare', caption, cols, same, rows, sum });
+  const compare = (caption: string, rows: Line[], sum = true, cols: [string, string] = [d.c.labels.agreed, d.c.labels.now], same = d.c.labels.unchanged): Block => ({ kind: 'compare', caption, cols, same, rows, sum });
   // The terms of the flight, one to a row. The fee is the only one that changed between revision 1 and revision 2.
   const flight = {
     same: [
       { term: d.c.labels.flight, both: d.route },
-      { term: d.c.labels.departs, both: d.c.flight.departs },
+      { term: d.c.labels.departs, both: d.flight.departs },
       { term: d.c.terms.passenger, both: d.c.termValues.passenger },
       { term: d.c.terms.baggage, both: d.c.termValues.baggage },
     ] as Line[],
-    cancel: { term: d.c.terms.cancellation, both: d.c.termValues.cancellation } as Line,
+    cancel: { term: d.c.terms.cancellation, both: d.flight.cancellation } as Line,
     fare: { term: d.c.terms.fare, both: m(NOW.fare) } as Line,
-    fee: { term: d.c.terms.fee, a: m(AGREED.fee), b: m(NOW.fee), changed: true, why: d.c.review.feeReason } as Line,
-    total: { term: d.c.terms.total, a: d.agreed, b: d.now, changed: true, why: x(`${d.delta} because of the fee`, `${d.delta} из-за сбора`, `${d.delta} nodevas dēļ`) } as Line,
+    fee: { term: d.c.terms.fee, a: m(AGREED.fee), b: m(NOW.fee), changed: true, why: d.flight.feeReason } as Line,
+    total: { term: d.c.terms.total, a: d.agreed, b: d.now, changed: true, why: x(`${d.delta} because of the fee`, `${d.delta} из-за сбора`, `${d.delta} maksas dēļ`) } as Line,
   };
-  const deny: Say = { text: t.refuse, says: t.refused };
-  return { x, d, t, m, air, who, here: who(air, d.recipient.domain, d.recipient.local), rev, offer, deadline, compare, flight, deny };
+  // The two totals of the flight for a head: the agreed one, and the present one with the difference beside it.
+  const totals: Mark[] = [
+    [d.c.labels.agreed, d.agreed],
+    [d.c.labels.now, { text: d.now, note: d.delta }],
+  ];
+  return { x, d, t, m, air, who, here, party, due, env, pick, rev, terms, compare, flight, totals };
 };
 
 const approve: AppBuild = (state, locale, w) => {
-  const { x, d, t, m, air, who, here, rev, offer, deadline, compare, flight, deny } = kit(locale);
+  const { x, d, t, m, air, who, here, party, due, env, pick, rev, terms, compare, flight, totals } = kit(locale);
   const hotel = d.hotel;
   const forum = SITES.forum;
   const limit = m(airline.limit);
@@ -124,50 +148,97 @@ const approve: AppBuild = (state, locale, w) => {
       `${air} получает запрос забронировать место и один раз списать ${total}. Если к этому моменту условие изменится, списания не будет и вас спросят снова.`,
       `${air} saņem lūgumu rezervēt vietu un vienreiz iekasēt ${total}. Ja līdz tam kāds noteikums mainīsies, nekas netiks iekasēts un jums jautās vēlreiz.`,
     );
-  const first = x('First approval', 'Первое согласование', 'Pirmais apstiprinājums');
-  const second = x('Second approval', 'Второе согласование', 'Otrais apstiprinājums');
+  // The refusal stands beside every approval, with the sentence that says it is final.
+  const no = (says = t.refused, kind?: Link['kind']): Way => [w.link('deny', t.refuse, kind), says];
+  const cmp = (): Cell => ({ text: t.compare, href: w.to('diff') });
+  const review = (): Way => [w.link('review-changes', d.c.actions.review), t.opens];
+  const other = (): Way => [w.link('request-change', t.other), t.otherSays];
+  const first = x('First approval', 'Первое одобрение', 'Pirmais apstiprinājums');
+  const second = x('Second approval', 'Второе одобрение', 'Otrais apstiprinājums');
   const second2 = x(`Revision 2, ${d.now}`, `Версия условий 2, ${d.now}`, `2. noteikumu versija, ${d.now}`);
+  const approvers = x(
+    `${PEOPLE.curator} or ${PEOPLE.admin}, administrators of ${ORG.name}`,
+    `${PEOPLE.curator} или ${PEOPLE.admin}, администраторы ${ORG.name}`,
+    `${PEOPLE.curator} vai ${PEOPLE.admin}, ${ORG.name} administratori`,
+  );
+  const grantNever = x(`The grant for flights up to ${limit} never covers a changed price.`, `Поручение на рейсы до ${limit} никогда не покрывает изменённую цену.`, `Pilnvarojums lidojumiem līdz ${limit} nekad neaptver mainītu cenu.`);
+  // A term changed after the person agreed: the same page for a price, a cancellation term and an audience.
+  const changed = (title: string, lead: string, marks: Mark[], caption: string, lines: Line[], rows: Rows, figure: Block[] = []): AppSpec => ({
+    title,
+    frame,
+    lead,
+    marks: [...marks, env],
+    blocks: [pick(review(), no()), ...figure, compare(caption, lines, false), { kind: 'facts', rows }],
+  });
+  // The page is older than its limit, or the connection is gone: the deadline stands, the time left is not claimed, approval is not offered.
+  const aged = (title: string, said: string, text: string, when: string, ways: Way[]): AppSpec => ({
+    title,
+    frame,
+    top: [{ kind: 'notice', alert: true, title: said, text }],
+    marks: [due(), [t.left, ring(when, 'open')], env],
+    blocks: [
+      pick(...ways),
+      { kind: 'facts', rows: [[x('Last read from the source', 'Последнее чтение у источника', 'Pēdējoreiz nolasīts no avota'), d.at.offered], ...terms(AGREED, d.at.offered)] },
+      { kind: 'facts', rows: party(t.once) },
+    ],
+  });
   const states: Record<string, () => AppSpec> = {
     'one-time': () => ({
-      title: t.title,
+      title: t.flight(d.agreed),
       frame,
       lead: x(
-        `${agent.name} asks to book this flight for you. It is a one-time permission: it covers this booking and creates no grant.`,
-        `${agent.name} просит забронировать для вас этот рейс. Это разовое разрешение: оно действует для одной этой брони и не создаёт поручения.`,
-        `${agent.name} lūdz rezervēt jums šo lidojumu. Tā ir vienreizēja atļauja: tā attiecas uz šo vienu rezervāciju un nerada pilnvarojumu.`,
+        `${agent.name} asks to book this flight for you, once. No grant is created.`,
+        `${agent.name} просит один раз забронировать для вас этот рейс. Поручение не создаётся.`,
+        `${agent.name} lūdz vienreiz rezervēt jums šo lidojumu. Pilnvarojums netiek izveidots.`,
       ),
+      marks: [due(d.at.left), env],
       blocks: [
-        { kind: 'facts', rows: [...here, [t.basis, t.once]] },
-        { kind: 'facts', rows: [...offer(AGREED, d.at.offered), ...deadline] },
-        {
-          kind: 'acts',
-          links: [w.link('diff', x('Compare the terms', 'Сверить условия', 'Salīdzināt noteikumus')), w.link('details', x('Open the facts', 'Открыть факты', 'Atvērt faktus')), w.link('history', t.history)],
-        },
+        pick([w.link('approve', d.approve(d.agreed)), yes(d.agreed)], no(), other()),
+        { kind: 'facts', rows: terms(AGREED, d.at.offered, cmp()) },
+        { kind: 'facts', rows: party(t.once) },
+        { kind: 'acts', links: [w.link('details', t.facts), w.link('history', t.history)] },
       ],
-      acts: {
-        approve: { text: x(`Approve ${d.agreed}`, `Одобрить ${d.agreed}`, `Apstiprināt ${d.agreed}`), says: yes(d.agreed) },
-        deny,
-        'request-change': { text: t.other, says: t.otherSays },
-      },
-      events: { revised: x(`${air} sent revision 2`, `${air} прислал версию условий 2`, `${air} atsūtīja 2. noteikumu versiju`), expired: t.expired },
+      events: { revised: x(`${air} sent revision 2`, `${air} прислала версию условий 2`, `${air} atsūtīja 2. noteikumu versiju`), expired: t.expired },
     }),
     'standing-grant': () => ({
-      title: x(`Standing grant for ${air}`, `Поручение для ${air}`, `Pilnvarojums: ${air}`),
+      title: x(`Standing grant: flights up to ${limit}`, `Поручение: рейсы до ${limit}`, `Pilnvarojums: lidojumi līdz ${limit}`),
       frame,
       lead: x(
-        `${agent.name} asks for a standing grant: it could book flights at ${air} without asking you each time. A one-time approval never creates a grant: only this separate decision does.`,
-        `${agent.name} просит поручение: он сможет бронировать рейсы в ${air}, не спрашивая вас каждый раз. Разовое согласование никогда не создаёт поручение: его создаёт только это отдельное решение.`,
-        `${agent.name} lūdz pilnvarojumu: tas varētu rezervēt lidojumus pie ${air}, nejautājot jums katru reizi. Vienreizēja apstiprināšana nekad nerada pilnvarojumu: to rada tikai šis atsevišķais lēmums.`,
+        `${agent.name} asks to book flights at ${air} without asking you each time. Only this decision creates a grant: a one-time approval never does.`,
+        `${agent.name} просит разрешить бронировать рейсы в ${air}, не спрашивая вас каждый раз. Поручение создаёт только это решение: разовое одобрение его не создаёт никогда.`,
+        `${agent.name} lūdz atļaut rezervēt lidojumus pie ${air}, nejautājot jums katru reizi. Pilnvarojumu rada tikai šis lēmums: vienreizējs apstiprinājums to nerada nekad.`,
       ),
+      marks: [
+        [x('Limit', 'Лимит', 'Limits'), x(`${limit} for the whole period`, `${limit} на весь срок`, `${limit} visam termiņam`)],
+        [x('Period', 'Срок', 'Termiņš'), x('29 Dec 2026 to 28 Feb 2027', 'С 29 декабря 2026 по 28 февраля 2027', 'No 2026. gada 29. decembra līdz 2027. gada 28. februārim')],
+        env,
+      ],
       blocks: [
+        pick(
+          [
+            w.link('approve-grant', x(`Allow up to ${limit} until 28 Feb 2027`, `Разрешить до ${limit} по 28 февраля 2027`, `Atļaut līdz ${limit} līdz 2027. gada 28. februārim`)),
+            x(
+              `Until 28 Feb 2027 ${agent.name} may book flights at ${air} within ${limit} without asking you. You can revoke the grant at any time.`,
+              `До 28 февраля 2027 ${agent.name} может бронировать рейсы в ${air} в пределах ${limit}, не спрашивая вас. Поручение можно отозвать в любой момент.`,
+              `Līdz 2027. gada 28. februārim ${agent.name} drīkst rezervēt lidojumus pie ${air} ${limit} robežās, jums nejautājot. Pilnvarojumu var atsaukt jebkurā brīdī.`,
+            ),
+          ],
+          no(
+            x(
+              `${t.final} No grant is created and nothing is booked, and ${agent.name} is told.`,
+              `${t.final} Поручение не создаётся, ничего не бронируется, ${agent.name} узнаёт об отказе.`,
+              `${t.final} Pilnvarojums netiek izveidots, nekas netiek rezervēts, un ${agent.name} par to uzzina.`,
+            ),
+          ),
+          [
+            w.link('edit-limits', x('Change the limits', 'Изменить лимиты', 'Mainīt limitus')),
+            x('Set a lower limit or an earlier end first. Nothing is created by opening it.', 'Сначала задайте меньший лимит или более ранний срок. Открытие ничего не создаёт.', 'Vispirms iestatiet mazāku limitu vai agrāku termiņu. Atvēršana neko nerada.'),
+          ],
+        ),
         {
           kind: 'facts',
           rows: [
-            ...here,
-            [t.basis, x('A standing grant, created by this decision', 'Поручение, создаётся этим решением', 'Pilnvarojums, ko rada šis lēmums')],
-            [x('What it allows', 'Что оно разрешает', 'Ko tas atļauj'), x(`Booking flights at ${air}`, `Бронировать рейсы в ${air}`, `Rezervēt lidojumus pie ${air}`)],
-            [x('Limit', 'Лимит', 'Limits'), x(`${limit} in total for the whole period`, `${limit} всего за весь срок`, `${limit} kopā par visu termiņu`)],
-            [x('Period', 'Срок', 'Termiņš'), x('From 29 Dec 2026 to 28 Feb 2027', 'С 29 декабря 2026 по 28 февраля 2027', 'No 2026. gada 29. decembra līdz 2027. gada 28. februārim')],
+            [x('What it allows', 'Что оно разрешает', 'Ko tas atļauj'), x(`Booking flights at ${air}, each without a question to you`, `Бронировать рейсы в ${air}, каждый раз без вопроса к вам`, `Rezervēt lidojumus pie ${air}, katru reizi jums nejautājot`)],
             [
               x('Ends', 'Заканчивается', 'Beidzas'),
               x('28 Feb 2027, 23:59 EET. After that every booking needs your decision.', '28 февраля 2027, 23:59 EET. После этого каждая бронь требует вашего решения.', '2027. gada 28. februārī, 23:59 EET. Pēc tam katrai rezervācijai vajadzīgs jūsu lēmums.'),
@@ -177,437 +248,445 @@ const approve: AppBuild = (state, locale, w) => {
               x('A price or a term that changed after the offer was shown', 'Цену или условие, изменившиеся после показа предложения', 'Cenu vai noteikumu, kas mainījies pēc piedāvājuma parādīšanas'),
             ],
             [x('Booked or charged now', 'Забронировано или списано сейчас', 'Tagad rezervēts vai iekasēts'), t.nothing],
+            ...here,
+            [t.basis, x('A standing grant, created by this decision', 'Поручение, создаётся этим решением', 'Pilnvarojums, ko rada šis lēmums')],
           ],
         },
       ],
-      acts: {
-        'approve-grant': {
-          text: x('Create the grant', 'Создать поручение', 'Izveidot pilnvarojumu'),
-          says: x(
-            `Until 28 Feb 2027 ${agent.name} may book flights at ${air} within ${limit} without asking you. You can revoke the grant at any time.`,
-            `До 28 февраля 2027 ${agent.name} может бронировать рейсы в ${air} в пределах ${limit}, не спрашивая вас. Поручение можно отозвать в любой момент.`,
-            `Līdz 2027. gada 28. februārim ${agent.name} drīkst rezervēt lidojumus pie ${air} ${limit} robežās, jums nejautājot. Pilnvarojumu var atsaukt jebkurā brīdī.`,
+    }),
+    'changed-fee': () =>
+      changed(
+        x('The price rose before payment', 'Цена выросла до оплаты', 'Cena pieauga pirms maksājuma'),
+        x(
+          `You agreed to ${d.agreed}. ${air} now asks ${d.now}, so that consent is void and nothing was charged. The new total needs a new decision.`,
+          `Вы согласились на ${d.agreed}. ${air} теперь просит ${d.now}, поэтому то согласие недействительно и ничего не списано. Новый итог требует нового решения.`,
+          `Jūs piekritāt ${d.agreed}. ${air} tagad prasa ${d.now}, tāpēc tā piekrišana vairs nav spēkā un nekas nav iekasēts. Jaunajai kopsummai vajadzīgs jauns lēmums.`,
+        ),
+        [...totals, due()],
+        x('What changed in the flight, agreed and now', 'Что изменилось в условиях рейса: согласовано и сейчас', 'Kas mainījās lidojuma noteikumos: saskaņots un tagad'),
+        [flight.fee, flight.total],
+        [...party([x('None in force: the consent to revision 1 is void', 'Не действует: согласие с версией условий 1 недействительно', 'Nav spēkā: piekrišana 1. noteikumu versijai ir zaudējusi spēku'), grantNever]), [t.charged, t.nothing]],
+        [{ kind: 'terms' }],
+      ),
+    'changed-nonprice': () =>
+      changed(
+        x('Free cancellation was removed', 'Бесплатная отмена убрана', 'Bezmaksas atcelšana ir noņemta'),
+        x(
+          `${hotel.name} still asks ${stay}, but canceling is no longer free. That is a material change: your consent is void, and nothing was reserved or charged.`,
+          `${hotel.name} по-прежнему просит ${stay}, но отмена больше не бесплатная. Это существенное изменение: ваше согласие недействительно, ничего не забронировано и не списано.`,
+          `${hotel.name} joprojām prasa ${stay}, taču atcelšana vairs nav bez maksas. Tā ir būtiska izmaiņa: jūsu piekrišana vairs nav spēkā, nekas nav rezervēts un nekas nav iekasēts.`,
+        ),
+        [
+          [t.price, { text: stay, note: x('as agreed', 'как согласовано', 'kā saskaņots') }],
+          [d.c.terms.cancellation, ring(x('Changed: no longer free', 'Изменилось: больше не бесплатная', 'Mainīts: vairs nav bez maksas'), 'alert')],
+          due(),
+        ],
+        x(`What changed in the stay at ${hotel.name}, agreed and now`, `Что изменилось в условиях проживания в ${hotel.name}: согласовано и сейчас`, `Kas mainījās uzturēšanās noteikumos ${hotel.name}: saskaņots un tagad`),
+        [
+          {
+            term: d.c.terms.cancellation,
+            a: d.flight.cancellation,
+            b: t.noFree,
+            changed: true,
+            why: x(`${hotel.name} removed free cancellation after you agreed`, `${hotel.name} убрал бесплатную отмену после вашего согласия`, `${hotel.name} noņēma bezmaksas atcelšanu pēc jūsu piekrišanas`),
+          },
+          { term: t.price, both: stay },
+        ],
+        [
+          ...party(
+            x(
+              `None in force. The grant limit is ${m(HOTEL_LIMIT)} and the price is under it, but a changed term is never covered.`,
+              `Не действует. Лимит поручения ${m(HOTEL_LIMIT)}, цена в его пределах, но изменённое условие оно не покрывает никогда.`,
+              `Nav spēkā. Pilnvarojuma limits ir ${m(HOTEL_LIMIT)}, un cena ir tā robežās, taču mainītu noteikumu tas neaptver nekad.`,
+            ),
+            who(hotel.name, hotel.domain, hotel.link),
           ),
-        },
-        deny: {
-          text: t.refuse,
-          says: x(
-            `No grant is created and nothing is booked. The refusal is final, and ${agent.name} is told.`,
-            `Поручение не создаётся, ничего не бронируется. Отказ окончателен, ${agent.name} о нём узнаёт.`,
-            `Pilnvarojums netiek izveidots, un nekas netiek rezervēts. Atteikums ir galīgs, un ${agent.name} par to uzzina.`,
-          ),
-        },
-        'edit-limits': {
-          text: x('Change the limits', 'Изменить лимиты', 'Mainīt limitus'),
-          says: x('Set a lower limit or an earlier end first. Nothing is created by opening it.', 'Сначала задайте меньший лимит или более ранний срок. Открытие ничего не создаёт.', 'Vispirms iestatiet mazāku limitu vai agrāku termiņu. Atvēršana neko nerada.'),
-        },
-      },
-    }),
-    'changed-fee': () => ({
-      title: x('The price changed before payment', 'Цена изменилась до оплаты', 'Cena mainījās pirms maksājuma'),
-      frame,
-      lead: x(
-        `You agreed to ${d.agreed} and ${air} now asks ${d.now}, so that consent is void and nothing was charged.`,
-        `Вы согласовали ${d.agreed}, а ${air} теперь просит ${d.now}: то согласие недействительно, и ничего не списано.`,
-        `Jūs piekritāt ${d.agreed}, bet ${air} tagad prasa ${d.now}: tā piekrišana vairs nav spēkā, un nekas nav iekasēts.`,
+          [t.stay, d.items.hotel],
+          [x('Reserved or charged', 'Забронировано или списано', 'Rezervēts vai iekasēts'), t.nothing],
+        ],
       ),
-      blocks: [{ kind: 'terms' }],
-      acts: { 'review-changes': { text: d.c.actions.review, says: t.opens }, deny },
-    }),
-    'changed-nonprice': () => ({
-      title: x('The cancellation terms changed', 'Условия отмены изменились', 'Atcelšanas noteikumi mainījās'),
-      frame,
-      lead: x(
-        `${hotel.name} still asks ${stay}, but free cancellation was removed. That is a material change: your earlier consent is void, and nothing was reserved or charged.`,
-        `${hotel.name} по-прежнему просит ${stay}, но бесплатная отмена убрана. Это существенное изменение: прежнее согласие недействительно, ничего не забронировано и не списано.`,
-        `${hotel.name} joprojām prasa ${stay}, taču bezmaksas atcelšana ir noņemta. Tā ir būtiska izmaiņa: iepriekšējā piekrišana vairs nav spēkā, nekas nav rezervēts un nekas nav iekasēts.`,
+    'changed-audience': () =>
+      changed(
+        x('The audience of the post changed', 'Аудитория публикации изменилась', 'Ieraksta auditorija mainījās'),
+        x(
+          `You agreed to a post that only members of ${forum.name} can read. It would now be public, so that consent is void and nothing was published.`,
+          `Вы согласились на публикацию, которую читают только участники ${forum.name}. Теперь она стала бы общедоступной, поэтому то согласие недействительно и ничего не опубликовано.`,
+          `Jūs piekritāt ierakstam, ko var lasīt tikai ${forum.name} dalībnieki. Tagad tas būtu publisks, tāpēc tā piekrišana vairs nav spēkā un nekas nav publicēts.`,
+        ),
+        [
+          [x('Audience, agreed', 'Аудитория, согласовано', 'Auditorija, saskaņots'), x('Members only', 'Только участники', 'Tikai dalībnieki')],
+          [x('Audience, now', 'Аудитория, сейчас', 'Auditorija, tagad'), ring(x('Public: anyone, without signing in', 'Общедоступно: любой, без входа', 'Publiska: ikviens, bez pierakstīšanās'), 'alert')],
+          due(),
+        ],
+        x(`What changed in the post at ${forum.name}, agreed and now`, `Что изменилось в условиях публикации в ${forum.name}: согласовано и сейчас`, `Kas mainījās ieraksta noteikumos ${forum.name}: saskaņots un tagad`),
+        [
+          {
+            term: x('Audience', 'Аудитория', 'Auditorija'),
+            a: x('Members only', 'Только участники', 'Tikai dalībnieki'),
+            b: x('Public: anyone, without signing in', 'Общедоступно: любой, без входа', 'Publiska: ikviens, bez pierakstīšanās'),
+            changed: true,
+            why: x(`${forum.name} opened this section to the public after you agreed`, `${forum.name} открыл этот раздел для всех после вашего согласия`, `${forum.name} atvēra šo sadaļu visiem pēc jūsu piekrišanas`),
+          },
+          { term: x('What is asked', 'Что запрошено', 'Kas tiek lūgts'), both: x('Publish one post', 'Опубликовать одну запись', 'Publicēt vienu ierakstu') },
+        ],
+        [
+          ...party(x('None in force: the consent to the earlier audience is void', 'Не действует: согласие с прежней аудиторией недействительно', 'Nav spēkā: piekrišana iepriekšējai auditorijai ir zaudējusi spēku'), who(forum.name, forum.domain, forum.link)),
+          [x('Published', 'Опубликовано', 'Publicēts'), t.nothing],
+        ],
       ),
-      blocks: [
-        {
-          kind: 'facts',
-          rows: [
-            ...who(hotel.name, hotel.domain, hotel.link),
-            [t.stay, d.items.hotel],
-            [t.price, [stay, x('the same as agreed', 'та же, что согласована', 'tāda pati kā saskaņotā')]],
-            [d.c.terms.cancellation, ring(x('Changed: no longer free', 'Изменилось: больше не бесплатная', 'Mainīts: vairs nav bez maksas'), 'alert')],
-            [
-              x('Grant limit', 'Лимит поручения', 'Pilnvarojuma limits'),
-              x(`${m(HOTEL_LIMIT)}. The price is under it, but a changed term is never covered.`, `${m(HOTEL_LIMIT)}. Цена в его пределах, но изменённое условие он не покрывает никогда.`, `${m(HOTEL_LIMIT)}. Cena ir tā robežās, taču mainītu noteikumu tas neaptver nekad.`),
-            ],
-          ],
-        },
-      ],
-      acts: { 'review-changes': { text: d.c.actions.review, says: t.opens }, deny },
-    }),
-    'changed-audience': () => ({
-      title: x('The audience of the post changed', 'Аудитория публикации изменилась', 'Ieraksta auditorija mainījās'),
-      frame,
-      lead: x(
-        `You agreed to a post that only members of ${forum.name} can read. It would now be public, so that consent is void and nothing was published.`,
-        `Вы согласовали публикацию, которую читают только участники ${forum.name}. Теперь она стала бы общедоступной, поэтому то согласие недействительно и ничего не опубликовано.`,
-        `Jūs piekritāt ierakstam, ko var lasīt tikai ${forum.name} dalībnieki. Tagad tas būtu publisks, tāpēc tā piekrišana vairs nav spēkā un nekas nav publicēts.`,
-      ),
-      blocks: [
-        {
-          kind: 'facts',
-          rows: [
-            ...who(forum.name, forum.domain, forum.link),
-            [x('What is asked', 'Что запрошено', 'Kas tiek lūgts'), x('Publish one post', 'Опубликовать одну запись', 'Publicēt vienu ierakstu')],
-            [x('Audience, agreed', 'Аудитория, согласовано', 'Auditorija, saskaņots'), x('Members only', 'Только участники', 'Tikai dalībnieki')],
-            [x('Audience, now', 'Аудитория, сейчас', 'Auditorija, tagad'), ring(x('Public: anyone, without signing in', 'Общедоступно: любой, без входа', 'Publiska: ikviens, bez pierakstīšanās'), 'alert')],
-            [x('Published', 'Опубликовано', 'Publicēts'), t.nothing],
-          ],
-        },
-      ],
-      acts: { 'review-changes': { text: d.c.actions.review, says: t.opens }, deny },
-    }),
     'revised-while-reading': () => ({
-      title: t.title,
+      title: x('Revision 1 was replaced', 'Версия условий 1 заменена', '1. noteikumu versija ir aizstāta'),
       frame,
-      lead: x('This page shows revision 1, the one you were reading.', 'На странице показана версия условий 1: её вы читали.', 'Šajā lapā ir 1. noteikumu versija, ko jūs lasījāt.'),
+      lead: x('This page still shows revision 1, the one you were reading.', 'На странице по-прежнему показана версия условий 1: её вы читали.', 'Šajā lapā joprojām ir 1. noteikumu versija, ko jūs lasījāt.'),
+      marks: [due(), env],
       top: [
         {
           kind: 'notice',
           alert: true,
-          title: x(`${air} sent revision 2`, `${air} прислал версию условий 2`, `${air} atsūtīja 2. noteikumu versiju`),
+          title: x(`${air} sent revision 2`, `${air} прислала версию условий 2`, `${air} atsūtīja 2. noteikumu versiju`),
           text: x(
             'Revision 1 can no longer be approved, so its approval is not offered. Nothing was approved or charged, and your place on this page was kept.',
-            'Версию 1 больше нельзя согласовать, поэтому согласование не предлагается. Ничего не согласовано и не списано, ваше место на странице сохранено.',
+            'Версию 1 больше нельзя одобрить, поэтому одобрение не предлагается. Ничего не одобрено и не списано, ваше место на странице сохранено.',
             '1. versiju vairs nevar apstiprināt, tāpēc apstiprināšana netiek piedāvāta. Nekas nav apstiprināts un nekas nav iekasēts, un jūsu vieta lapā ir saglabāta.',
           ),
         },
       ],
       blocks: [
-        { kind: 'facts', rows: [...here, [x('State of revision 1', 'Состояние версии 1', '1. versijas stāvoklis'), ring(x('Replaced by revision 2', 'Заменена версией 2', 'Aizstāta ar 2. versiju'), 'over')]] },
-        { kind: 'facts', rows: offer(AGREED, d.at.offered) },
+        pick(
+          [
+            w.link('review-new', x('Review revision 2', 'Открыть версию 2', 'Skatīt 2. versiju')),
+            x(
+              'Opens the decision on revision 2 with its differences in view. Nothing is approved by opening it.',
+              'Открывает решение по версии 2, отличия видны сразу. Открытие ничего не одобряет.',
+              'Atver lēmumu par 2. versiju ar redzamām atšķirībām. Atvēršana neko neapstiprina.',
+            ),
+          ],
+          no(),
+        ),
+        { kind: 'facts', rows: [[x('State of revision 1', 'Состояние версии 1', '1. versijas stāvoklis'), ring(x('Replaced by revision 2', 'Заменена версией 2', 'Aizstāta ar 2. versiju'), 'over')], ...terms(AGREED, d.at.offered)] },
+        { kind: 'facts', rows: party(t.once) },
       ],
-      acts: {
-        'review-new': {
-          text: x('Review revision 2', 'Открыть версию 2', 'Skatīt 2. versiju'),
-          says: x(
-            'Opens the decision on revision 2 with its differences in view. Nothing is approved by opening it.',
-            'Открывает решение по версии 2, отличия видны сразу. Открытие ничего не согласует.',
-            'Atver lēmumu par 2. versiju ar redzamām atšķirībām. Atvēršana neko neapstiprina.',
-          ),
-        },
-        deny,
-      },
     }),
     'new-revision': () => ({
-      title: t.title,
+      title: x(`Flight at ${air}: now ${d.now}`, `Рейс ${air}: теперь ${d.now}`, `${air} lidojums: tagad ${d.now}`),
       frame,
       lead: x(
-        `Revision 2 replaces the terms you agreed to, and the total is now ${d.now}. Your decision applies to revision 2 only: nothing was charged under revision 1.`,
-        `Версия условий 2 заменяет согласованные вами условия, итог теперь ${d.now}. Ваше решение относится только к версии 2: по версии 1 ничего не списано.`,
-        `2. noteikumu versija aizstāj jūsu saskaņotos noteikumus, un kopsumma tagad ir ${d.now}. Jūsu lēmums attiecas tikai uz 2. versiju: par 1. versiju nekas nav iekasēts.`,
+        'Revision 2 replaces the terms you agreed to. Nothing was charged under revision 1, and your decision applies to revision 2 only.',
+        'Версия условий 2 заменяет условия, на которые вы согласились. По версии 1 ничего не списано, и ваше решение относится только к версии 2.',
+        '2. noteikumu versija aizstāj noteikumus, kuriem jūs piekritāt. Par 1. versiju nekas nav iekasēts, un jūsu lēmums attiecas tikai uz 2. versiju.',
       ),
+      marks: [...totals, due(d.at.left), env],
       blocks: [
-        {
-          kind: 'facts',
-          rows: [
-            ...here,
-            [
-              t.basis,
-              [t.once, x(`The grant for flights up to ${limit} never covers a changed price.`, `Поручение на рейсы до ${limit} никогда не покрывает изменённую цену.`, `Pilnvarojums lidojumiem līdz ${limit} nekad neaptver mainītu cenu.`)],
-            ],
-            [t.revision, rev(2, d.at.changed)],
-            ...deadline,
-          ],
-        },
+        pick([w.link('approve-new', d.approve(d.now)), yes(d.now)], no(), other()),
         compare(x('Terms of the flight, agreed and now', 'Условия рейса: согласовано и сейчас', 'Lidojuma noteikumi: saskaņots un tagad'), [...flight.same, flight.cancel, flight.fare, flight.fee, flight.total]),
         { kind: 'acts', links: [w.link('diff', x('Open the comparison', 'Открыть сравнение', 'Atvērt salīdzinājumu'))] },
+        { kind: 'facts', rows: [...party([t.once, grantNever]), [t.revision, rev(2, d.at.changed)]] },
       ],
-      acts: { 'approve-new': { text: d.c.actions.approve, says: yes(d.now) }, deny, 'request-change': { text: t.other, says: t.otherSays } },
     }),
     'missing-fact': () => ({
-      title: t.title,
+      title: x('A required fact is missing', 'Не хватает обязательного факта', 'Trūkst obligāta fakta'),
       frame,
-      top: [
-        {
-          kind: 'notice',
-          alert: true,
-          title: x('A required fact is missing', 'Не хватает обязательного факта', 'Trūkst obligāta fakta'),
-          text: x(
-            `${air} did not send the cancellation terms of revision 2. The check is not known, so approval is not offered. Nothing was charged.`,
-            `${air} не прислал условия отмены для версии 2. Проверка неизвестна, поэтому согласование не предлагается. Ничего не списано.`,
-            `${air} neatsūtīja 2. versijas atcelšanas noteikumus. Pārbaude nav zināma, tāpēc apstiprināšana netiek piedāvāta. Nekas nav iekasēts.`,
-          ),
-        },
-      ],
+      lead: x(
+        `${air} did not send the cancellation terms of revision 2. The check is not known, so approval is not offered. Nothing was charged.`,
+        `${air} не прислала условия отмены для версии 2. Проверка неизвестна, поэтому одобрение не предлагается. Ничего не списано.`,
+        `${air} neatsūtīja 2. versijas atcelšanas noteikumus. Pārbaude nav zināma, tāpēc apstiprināšana netiek piedāvāta. Nekas nav iekasēts.`,
+      ),
+      marks: [[t.verdict, mark(d.check.unknown)], due(), env],
       blocks: [
+        pick(
+          [
+            w.link('refresh-facts', x('Read the facts again', 'Запросить факты снова', 'Nolasīt faktus vēlreiz')),
+            x(`Asks ${air} for the missing term. Nothing is approved and no order is sent.`, `Запрашивает у ${air} недостающее условие. Ничего не одобряется, заказ не отправляется.`, `Lūdz ${air} trūkstošo noteikumu. Nekas netiek apstiprināts, un pasūtījums netiek sūtīts.`),
+          ],
+          no(),
+        ),
         {
           kind: 'facts',
           rows: [
-            ...here,
-            [t.revision, rev(2, d.at.changed)],
-            [t.verdict, mark(d.check.unknown)],
             [d.c.terms.cancellation, ring(t.notReceived, 'open')],
             [
               x('Known difference', 'Известное отличие', 'Zināmā atšķirība'),
-              x(
-                `${d.c.terms.fee}: ${m(AGREED.fee)} agreed, ${m(NOW.fee)} now. ${d.c.terms.total}: ${d.agreed} agreed, ${d.now} now.`,
-                `${d.c.terms.fee}: согласовано ${m(AGREED.fee)}, сейчас ${m(NOW.fee)}. ${d.c.terms.total}: согласовано ${d.agreed}, сейчас ${d.now}.`,
-                `${d.c.terms.fee}: saskaņots ${m(AGREED.fee)}, tagad ${m(NOW.fee)}. ${d.c.terms.total}: saskaņots ${d.agreed}, tagad ${d.now}.`,
-              ),
+              [
+                x(`${d.c.terms.fee}: agreed ${m(AGREED.fee)}, now ${m(NOW.fee)}`, `${d.c.terms.fee}: согласовано ${m(AGREED.fee)}, сейчас ${m(NOW.fee)}`, `${d.c.terms.fee}: saskaņots ${m(AGREED.fee)}, tagad ${m(NOW.fee)}`),
+                x(`${d.c.terms.total}: agreed ${d.agreed}, now ${d.now}`, `${d.c.terms.total}: согласовано ${d.agreed}, сейчас ${d.now}`, `${d.c.terms.total}: saskaņots ${d.agreed}, tagad ${d.now}`),
+              ],
             ],
             [x('Every term', 'Все условия', 'Visi noteikumi'), { text: x('Open the comparison', 'Открыть сравнение', 'Atvērt salīdzinājumu'), href: w.to('diff') }],
+            [t.revision, rev(2, d.at.changed)],
           ],
         },
+        { kind: 'facts', rows: party([t.once, grantNever]) },
       ],
-      acts: {
-        'refresh-facts': {
-          text: x('Read the facts again', 'Запросить факты снова', 'Nolasīt faktus vēlreiz'),
-          says: x(`Asks ${air} for the missing term. Nothing is approved and no order is sent.`, `Запрашивает у ${air} недостающее условие. Ничего не согласуется, заказ не отправляется.`, `Lūdz ${air} trūkstošo noteikumu. Nekas netiek apstiprināts, un pasūtījums netiek sūtīts.`),
-        },
-        deny,
-      },
     }),
     'rate-missing': () => ({
-      title: t.title,
+      title: x('The exchange rate is missing', 'Нет обменного курса', 'Trūkst valūtas kursa'),
       frame,
-      top: [
-        {
-          kind: 'notice',
-          alert: true,
-          title: x('The exchange rate is missing', 'Нет обменного курса', 'Trūkst valūtas kursa'),
-          text: x(
-            'There is no rate for 29 Dec 2026, the date this charge needs. An older rate is never used in its place, so approval is not offered. Nothing was charged.',
-            'Курса на 29 декабря 2026, который нужен для этого списания, нет. Более старый курс вместо него не используется, поэтому согласование не предлагается. Ничего не списано.',
-            'Nav kursa 2026. gada 29. decembrim, kas vajadzīgs šim maksājumam. Vecāks kurss tā vietā netiek izmantots, tāpēc apstiprināšana netiek piedāvāta. Nekas nav iekasēts.',
-          ),
-        },
+      lead: x(
+        'There is no rate for 29 Dec 2026, the date this charge needs. An older rate is never used in its place, so approval is not offered. Nothing was charged.',
+        'Курса на 29 декабря 2026, который нужен для этого списания, нет. Более старый курс вместо него не используется, поэтому одобрение не предлагается. Ничего не списано.',
+        'Nav kursa 2026. gada 29. decembrim, kas vajadzīgs šim maksājumam. Vecāks kurss tā vietā netiek izmantots, tāpēc apstiprināšana netiek piedāvāta. Nekas nav iekasēts.',
+      ),
+      marks: [
+        [x('Charge', 'Списание', 'Maksājums'), d.now],
+        [x('Equivalent in USD', 'Эквивалент в USD', 'Ekvivalents USD'), ring(x('Not known: no rate for the date', 'Неизвестен: нет курса на дату', 'Nav zināms: nav kursa šim datumam'), 'open')],
+        due(),
+        env,
       ],
       blocks: [
+        pick(
+          [
+            w.link('refresh-facts', x('Read the rate again', 'Запросить курс снова', 'Nolasīt kursu vēlreiz')),
+            x(`Asks the source for the rate of that date. Nothing is approved and nothing is sent to ${air}.`, `Запрашивает у источника курс на эту дату. Ничего не одобряется и ничего не отправляется в ${air}.`, `Lūdz avotam šī datuma kursu. Nekas netiek apstiprināts, un uz ${air} nekas netiek sūtīts.`),
+          ],
+          no(),
+        ),
         {
           kind: 'facts',
           rows: [
-            ...here,
-            [x('Charge', 'Списание', 'Maksājums'), d.now],
             [x('Shown to you in', 'Вам показывается в', 'Jums tiek rādīts'), 'USD'],
-            [x('Equivalent in USD', 'Эквивалент в USD', 'Ekvivalents USD'), ring(x('Not known: no rate for the date', 'Неизвестен: нет курса на дату', 'Nav zināms: nav kursa šim datumam'), 'open')],
             [x('Rate needed', 'Нужен курс', 'Vajadzīgais kurss'), x('From EUR to USD, for 29 Dec 2026', 'Из EUR в USD на 29 декабря 2026', 'No EUR uz USD, 2026. gada 29. decembrim')],
             [t.source, t.rates],
           ],
         },
+        { kind: 'facts', rows: party(t.once) },
       ],
-      acts: {
-        'refresh-facts': {
-          text: x('Read the rate again', 'Запросить курс снова', 'Nolasīt kursu vēlreiz'),
-          says: x(`Asks the source for the rate of that date. Nothing is approved and nothing is sent to ${air}.`, `Запрашивает у источника курс на эту дату. Ничего не согласуется и ничего не отправляется в ${air}.`, `Lūdz avotam šī datuma kursu. Nekas netiek apstiprināts, un uz ${air} nekas netiek sūtīts.`),
-        },
-        deny,
-      },
     }),
     'display-currency': () => ({
-      title: t.title,
+      title: t.flight(d.now),
       frame,
       lead: x(
-        `${air} charges in EUR. You see an equivalent in USD, but you authorize only the amount in EUR.`,
-        `${air} списывает в EUR. Вы видите эквивалент в USD, но разрешаете только сумму в EUR.`,
-        `${air} iekasē EUR. Jūs redzat ekvivalentu USD, taču atļaujat tikai summu EUR.`,
+        `${air} charges in EUR. The amount in USD is shown for reading only: you authorize ${d.now}.`,
+        `${air} списывает в EUR. Сумма в USD показана только для сведения: вы разрешаете ${d.now}.`,
+        `${air} iekasē EUR. Summa USD ir rādīta tikai informācijai: jūs atļaujat ${d.now}.`,
       ),
+      marks: [
+        [x('You authorize', 'Вы разрешаете', 'Jūs atļaujat'), d.now],
+        [x('Equivalent', 'Эквивалент', 'Ekvivalents'), { text: x('222.48\u00a0USD', '222,48\u00a0USD', '222,48\u00a0USD'), note: x('for reading only', 'только для сведения', 'tikai informācijai') }],
+        due(d.at.left),
+        env,
+      ],
       blocks: [
+        pick(
+          [
+            w.link('approve', d.approve(d.now)),
+            x(
+              `${air} is asked to book the seat and charge ${d.now} once. The amount in USD is not part of the approval and is not sent to ${air}.`,
+              `${air} получает запрос забронировать место и один раз списать ${d.now}. Сумма в USD не входит в одобрение и в ${air} не отправляется.`,
+              `${air} saņem lūgumu rezervēt vietu un vienreiz iekasēt ${d.now}. Summa USD nav apstiprinājuma daļa un uz ${air} netiek sūtīta.`,
+            ),
+          ],
+          no(),
+        ),
         {
           kind: 'facts',
           rows: [
-            ...here,
-            [x('Charge, authorized', 'Списание, разрешается', 'Maksājums, tiek atļauts'), d.now],
-            [x('Equivalent, for reading only', 'Эквивалент, только для сведения', 'Ekvivalents, tikai informācijai'), x('222.48\u00a0USD', '222,48\u00a0USD', '222,48\u00a0USD')],
             [x('Rate', 'Курс', 'Kurss'), x('1 EUR = 1.0800 USD', '1 EUR = 1,0800 USD', '1 EUR = 1,0800 USD')],
             [x('Direction', 'Направление', 'Virziens'), x('From EUR to USD', 'Из EUR в USD', 'No EUR uz USD')],
             [x('Rate date', 'Дата курса', 'Kursa datums'), x('29 Dec 2026', '29 декабря 2026', '2026. gada 29. decembris')],
             [t.source, [t.rates, { text: x('Open the rate facts', 'Открыть факты о курсе', 'Atvērt kursa faktus'), href: w.to('rate-details') }]],
-            ...deadline,
           ],
         },
+        { kind: 'facts', rows: terms(NOW, d.at.changed, cmp()) },
+        { kind: 'facts', rows: party(t.once) },
       ],
-      acts: {
-        approve: {
-          text: d.c.actions.approve,
-          says: x(
-            `${air} is asked to book the seat and charge ${d.now} once. The amount in USD is not part of the approval and is not sent to ${air}.`,
-            `${air} получает запрос забронировать место и один раз списать ${d.now}. Сумма в USD не входит в согласование и в ${air} не отправляется.`,
-            `${air} saņem lūgumu rezervēt vietu un vienreiz iekasēt ${d.now}. Summa USD nav apstiprinājuma daļa un uz ${air} netiek sūtīta.`,
-          ),
-        },
-        deny,
-      },
     }),
     'budget-exceeded': () => ({
-      title: t.title,
+      title: t.flight(d.now),
       frame,
       lead: x(
-        `The standing grant at ${air} cannot cover this order: ${m(airline.limit - SPENT)} is left and the order is ${d.now}. Nothing was booked, and a new decision of yours is required.`,
-        `Поручение в ${air} не может покрыть этот заказ: осталось ${m(airline.limit - SPENT)}, а заказ стоит ${d.now}. Ничего не забронировано, нужно ваше новое решение.`,
-        `Pilnvarojums pie ${air} nevar segt šo pasūtījumu: atlicis ${m(airline.limit - SPENT)}, bet pasūtījums ir ${d.now}. Nekas nav rezervēts, un vajadzīgs jūsu jauns lēmums.`,
+        `The standing grant at ${air} has ${m(airline.limit - SPENT)} left, so it cannot cover this order. Nothing was booked: the order needs a decision of yours.`,
+        `В поручении для ${air} осталось ${m(airline.limit - SPENT)}, поэтому оно не может покрыть этот заказ. Ничего не забронировано: заказу нужно ваше решение.`,
+        `Pilnvarojumā pie ${air} atlicis ${m(airline.limit - SPENT)}, tāpēc tas nevar segt šo pasūtījumu. Nekas nav rezervēts: pasūtījumam vajadzīgs jūsu lēmums.`,
       ),
+      marks: [
+        [x('Left in the grant', 'Осталось в поручении', 'Atlicis pilnvarojumā'), m(airline.limit - SPENT)],
+        [x('Short by', 'Не хватает', 'Pietrūkst'), m(NOW.total - (airline.limit - SPENT))],
+        due(d.at.left),
+        env,
+      ],
       blocks: [
+        pick(
+          [
+            w.link('approve-once', x(`Allow once: ${d.now}`, `Разрешить раз: ${d.now}`, `Atļaut reizi: ${d.now}`)),
+            x(
+              `A one-time permission for this booking only: ${air} is asked to charge ${d.now} once. The grant and its limit stay as they are.`,
+              `Разовое разрешение только для этой брони: ${air} получает запрос один раз списать ${d.now}. Поручение и его лимит не меняются.`,
+              `Vienreizēja atļauja tikai šai rezervācijai: ${air} saņem lūgumu vienreiz iekasēt ${d.now}. Pilnvarojums un tā limits nemainās.`,
+            ),
+          ],
+          no(),
+        ),
         {
           kind: 'facts',
           rows: [
-            ...here,
             [
               x('Grant', 'Поручение', 'Pilnvarojums'),
               [x(`Flights up to ${limit} in total`, `Рейсы до ${limit} всего`, `Lidojumi līdz ${limit} kopā`), { text: x('Open the grant', 'Открыть поручение', 'Atvērt pilnvarojumu'), href: w.to('view-grant') }],
             ],
             [x('Used', 'Использовано', 'Izmantots'), m(SPENT)],
-            [x('Left', 'Осталось', 'Atlicis'), m(airline.limit - SPENT)],
             [x('This order', 'Этот заказ', 'Šis pasūtījums'), d.now],
-            [x('Short by', 'Не хватает', 'Pietrūkst'), m(NOW.total - (airline.limit - SPENT))],
-            ...deadline,
           ],
         },
+        { kind: 'facts', rows: terms(NOW, d.at.changed, cmp()) },
+        { kind: 'facts', rows: party(x('One-time permission, if you allow it. The grant does not apply.', 'Разовое разрешение, если вы его дадите. Поручение не применяется.', 'Vienreizēja atļauja, ja to dosiet. Pilnvarojums netiek piemērots.')) },
       ],
-      acts: {
-        'approve-once': {
-          text: x(`Allow once: ${d.now}`, `Разрешить раз: ${d.now}`, `Atļaut reizi: ${d.now}`),
-          says: x(
-            `A one-time permission for this booking only: ${air} is asked to charge ${d.now} once. The grant and its limit stay as they are.`,
-            `Разовое разрешение только для этой брони: ${air} получает запрос один раз списать ${d.now}. Поручение и его лимит не меняются.`,
-            `Vienreizēja atļauja tikai šai rezervācijai: ${air} saņem lūgumu vienreiz iekasēt ${d.now}. Pilnvarojums un tā limits nemainās.`,
-          ),
-        },
-        deny,
-      },
     }),
     'two-person-first': () => ({
-      title: t.title,
+      title: t.flight(d.now),
       frame,
       lead: x(
         `${ORG.name} requires two different people to approve this booking. You are the first: nothing is sent until a second person approves.`,
-        `${ORG.name} требует, чтобы эту бронь согласовали два разных человека. Вы первый: пока не согласует второй, ничего не отправляется.`,
+        `${ORG.name} требует, чтобы эту бронь одобрили два разных человека. Вы первый из двух: пока не одобрит второй, ничего не отправляется.`,
         `${ORG.name} prasa, lai šo rezervāciju apstiprina divi dažādi cilvēki. Jūs esat pirmais: kamēr nav apstiprinājis otrs, nekas netiek sūtīts.`,
       ),
+      marks: [[first, ring(x('Waits for you', 'Ждёт вас', 'Gaida jūs'), 'alert')], [second, x('Another person', 'Другой человек', 'Cits cilvēks')], due(d.at.left), env],
       blocks: [
-        {
-          kind: 'facts',
-          rows: [
-            ...here,
-            [first, ring(x('Waits for you', 'Ждёт вас', 'Gaida jūs'), 'alert')],
-            [second, x('Another person. Nobody gives both.', 'Другой человек. Оба не даёт никто.', 'Cits cilvēks. Abus nedod neviens.')],
-            [t.offer, second2],
-            ...deadline,
+        pick(
+          [
+            w.link('approve', d.approve(d.now)),
+            x(
+              `Your approval is recorded as the first of two. Nothing is sent to ${air} until a second person approves the same revision.`,
+              `Ваше одобрение записывается как первое из двух. В ${air} ничего не отправляется, пока ту же версию условий не одобрит второй человек.`,
+              `Jūsu apstiprinājums tiek ierakstīts kā pirmais no diviem. Uz ${air} nekas netiek sūtīts, kamēr to pašu noteikumu versiju nav apstiprinājis otrs cilvēks.`,
+            ),
           ],
-        },
+          no(
+            x(
+              `${t.final} One refusal is enough: nothing is booked or charged, and the second person is not asked.`,
+              `${t.final} Одного отказа достаточно: ничего не бронируется и не списывается, второго человека не спрашивают.`,
+              `${t.final} Pietiek ar vienu atteikumu: nekas netiek rezervēts un nekas netiek iekasēts, un otram cilvēkam netiek jautāts.`,
+            ),
+          ),
+        ),
+        { kind: 'facts', rows: terms(NOW, d.at.changed, cmp()) },
+        { kind: 'facts', rows: [...party(t.once), [x('Who can give the second', 'Кто может дать второе', 'Kas var dot otro'), approvers]] },
       ],
-      acts: {
-        approve: {
-          text: d.c.actions.approve,
-          says: x(
-            `Your approval is recorded as the first of two. Nothing is sent to ${air} until a second person approves the same revision.`,
-            `Ваше согласование записывается как первое из двух. В ${air} ничего не отправляется, пока ту же версию условий не согласует второй человек.`,
-            `Jūsu apstiprinājums tiek ierakstīts kā pirmais no diviem. Uz ${air} nekas netiek sūtīts, kamēr to pašu noteikumu versiju nav apstiprinājis otrs cilvēks.`,
-          ),
-        },
-        deny: {
-          text: t.refuse,
-          says: x(
-            'One refusal is final. Nothing is booked or charged, and the second person is not asked.',
-            'Одного отказа достаточно, и он окончателен. Ничего не бронируется и не списывается, второго человека не спрашивают.',
-            'Viens atteikums ir galīgs. Nekas netiek rezervēts un nekas netiek iekasēts, un otram cilvēkam netiek jautāts.',
-          ),
-        },
-      },
     }),
     'two-person-waiting': () => ({
-      title: x('Waiting for a second approval', 'Ждём второе согласование', 'Gaida otro apstiprinājumu'),
+      title: x('Waiting for a second approval', 'Ждём второе одобрение', 'Gaida otro apstiprinājumu'),
       frame,
       lead: x(
         'Your approval is recorded. A second authorized person has to approve the same revision, and approving again yourself changes nothing.',
-        'Ваше согласование записано. Ту же версию условий должен согласовать второй уполномоченный человек, а ваше повторное согласование ничего не изменит.',
+        'Ваше одобрение записано. Ту же версию условий должен одобрить второй уполномоченный человек, а ваше повторное одобрение ничего не изменит.',
         'Jūsu apstiprinājums ir ierakstīts. To pašu noteikumu versiju jāapstiprina otram pilnvarotam cilvēkam, un jūsu atkārtots apstiprinājums neko nemaina.',
       ),
+      marks: [[first, { text: t.recorded, tone: 'held', note: d.at.decided }], [second, ring(x('Waited for', 'Ожидается', 'Tiek gaidīts'), 'open')], due(), env],
       blocks: [
         {
           kind: 'facts',
           rows: [
-            [first, [PEOPLE.owner, ring(t.recorded, 'held'), d.at.decided]],
-            [second, ring(x('Waited for', 'Ожидается', 'Tiek gaidīts'), 'open')],
+            [x('Who can give the second', 'Кто может дать второе', 'Kas var dot otro'), approvers],
+            [x('They were told', 'Им сообщено', 'Viņiem paziņots'), d.at.decided],
             [t.offer, second2],
             [t.sent, t.nothing],
             [t.charged, t.nothing],
-            ...deadline,
+            [t.lapse, t.lapses],
           ],
         },
+        pick([
+          w.link('withdraw', x('Withdraw my approval', 'Отозвать моё одобрение', 'Atsaukt manu apstiprinājumu'), 'quiet'),
+          x(
+            'Takes your approval back before the second is given. Nothing was sent, so nothing has to be undone, and you can approve again before the deadline.',
+            'Забирает ваше одобрение до того, как дано второе. Ничего не отправлено, поэтому отменять нечего, и до срока вы можете одобрить снова.',
+            'Atsauc jūsu apstiprinājumu, pirms dots otrais. Nekas nav nosūtīts, tāpēc nav ko atcelt, un līdz termiņam varat apstiprināt vēlreiz.',
+          ),
+        ]),
+        { kind: 'acts', links: [w.link('history', t.history)] },
       ],
-      acts: { history: t.history },
-      events: { 'second-approved': x('A second person approved', 'Второй человек согласовал', 'Otrs cilvēks apstiprināja'), 'second-denied': x('A second person refused', 'Второй человек отказал', 'Otrs cilvēks atteica') },
+      events: {
+        'second-approved': x('A second person approved', 'Второй человек одобрил бронь', 'Otrs cilvēks apstiprināja'),
+        'second-denied': x('A second person refused', 'Второй человек отказался', 'Otrs cilvēks atteicās'),
+      },
     }),
-    'two-person-second': () => ({
-      title: t.title,
+    'approval-withdrawn': () => ({
+      title: x('You withdrew your approval', 'Вы отозвали своё одобрение', 'Jūs atsaucāt savu apstiprinājumu'),
       frame,
       lead: x(
-        `${PEOPLE.curator} gave the first approval. You are the second approver: with your approval the booking is sent.`,
-        `${PEOPLE.curator} дала первое согласование. Вы второй согласующий: после вашего согласования бронь отправляется.`,
-        `${PEOPLE.curator} deva pirmo apstiprinājumu. Jūs esat otrais apstiprinātājs: pēc jūsu apstiprinājuma rezervācija tiek nosūtīta.`,
+        `Nothing was sent to ${air} and nothing was charged. The offer stays open until its deadline, and the second approvers were told that nothing waits for them.`,
+        `В ${air} ничего не отправлено, и ничего не списано. Предложение остаётся открытым до своего срока, а вторым одобряющим сообщено, что их решения никто не ждёт.`,
+        `Uz ${air} nekas nav nosūtīts, un nekas nav iekasēts. Piedāvājums paliek atvērts līdz termiņam, un otrajiem apstiprinātājiem paziņots, ka viņu lēmums netiek gaidīts.`,
       ),
+      marks: [[first, { text: x('Withdrawn', 'Отозвано', 'Atsaukts'), tone: 'over', note: d.at.issued }], [second, x('No longer asked', 'Больше не запрашивается', 'Vairs netiek lūgts')], due(), env],
       blocks: [
         {
           kind: 'facts',
           rows: [
-            ...here,
-            [first, [PEOPLE.curator, ring(t.recorded, 'held'), d.at.now]],
-            [second, ring(x('Waits for you', 'Ждёт вас', 'Gaida jūs'), 'alert')],
-            [t.revision, [rev(2, d.at.changed), x(`the one ${PEOPLE.curator} approved`, `её согласовала ${PEOPLE.curator}`, `to apstiprināja ${PEOPLE.curator}`)]],
-            [d.c.terms.total, d.now],
-            ...deadline,
+            [t.offer, [second2, x('still open', 'ещё открыто', 'joprojām atvērts')]],
+            [t.sent, t.nothing],
+            [t.charged, t.nothing],
+            [x('To approve after all', 'Если всё же одобрить', 'Ja tomēr apstiprināt'), x('Open the decision again: your approval is then the first of two once more', 'Откройте решение снова: ваше одобрение опять станет первым из двух', 'Atveriet lēmumu vēlreiz: jūsu apstiprinājums atkal būs pirmais no diviem')],
           ],
         },
       ],
-      acts: {
-        approve: {
-          text: d.c.actions.approve,
-          says: x(
-            `Both approvals are then recorded, and ${air} is asked to book the seat and charge ${d.now} once.`,
-            `После этого записаны оба согласования, и ${air} получает запрос забронировать место и один раз списать ${d.now}.`,
-            `Tad ir ierakstīti abi apstiprinājumi, un ${air} saņem lūgumu rezervēt vietu un vienreiz iekasēt ${d.now}.`,
+      acts: { decide: { text: x('Open the decision', 'Открыть решение', 'Atvērt lēmumu'), kind: 'quiet' }, history: { text: t.history, kind: 'plain' } },
+    }),
+    'two-person-second': () => ({
+      title: t.flight(d.now),
+      frame,
+      lead: x(
+        `${PEOPLE.curator} gave the first approval. You are the second approver: with your approval the booking is sent.`,
+        `Первое одобрение дала ${PEOPLE.curator}. Ваше одобрение второе: после него бронь отправляется.`,
+        `${PEOPLE.curator} deva pirmo apstiprinājumu. Jūs esat otrais apstiprinātājs: pēc jūsu apstiprinājuma rezervācija tiek nosūtīta.`,
+      ),
+      marks: [[first, { text: t.recorded, tone: 'held', note: `${PEOPLE.curator}, ${d.at.now}` }], [second, ring(x('Waits for you', 'Ждёт вас', 'Gaida jūs'), 'alert')], due(d.at.left), env],
+      blocks: [
+        pick(
+          [
+            w.link('approve', d.approve(d.now)),
+            x(
+              `Both approvals are then recorded, and ${air} is asked to book the seat and charge ${d.now} once.`,
+              `После этого записаны оба одобрения, и ${air} получает запрос забронировать место и один раз списать ${d.now}.`,
+              `Tad ir ierakstīti abi apstiprinājumi, un ${air} saņem lūgumu rezervēt vietu un vienreiz iekasēt ${d.now}.`,
+            ),
+          ],
+          no(
+            x(
+              `${t.final} The booking is refused whatever the first approval was. Nothing is booked or charged.`,
+              `${t.final} Бронь отклоняется, каким бы ни было первое одобрение. Ничего не бронируется и не списывается.`,
+              `${t.final} Rezervācija tiek atteikta, lai kāds bija pirmais apstiprinājums. Nekas netiek rezervēts un nekas netiek iekasēts.`,
+            ),
           ),
-        },
-        deny: {
-          text: t.refuse,
-          says: x(
-            'The booking is refused for good, whatever the first approval was. Nothing is booked or charged.',
-            'Бронь отклоняется окончательно, каким бы ни было первое согласование. Ничего не бронируется и не списывается.',
-            'Rezervācija tiek atteikta galīgi, lai kāds bija pirmais apstiprinājums. Nekas netiek rezervēts un nekas netiek iekasēts.',
-          ),
-        },
-      },
+        ),
+        { kind: 'facts', rows: terms(NOW, d.at.changed, cmp()) },
+        { kind: 'facts', rows: [...party(t.once), [x('Approved first', 'Первое одобрение относится к', 'Pirmais apstiprinājums attiecas uz'), x('The same revision 2 that you see here', 'Той же версии условий 2, что показана здесь', 'To pašu 2. noteikumu versiju, kas redzama šeit')]] },
+      ],
     }),
     'two-person-same-person': () => ({
       title: x('A second person must approve', 'Нужен второй человек', 'Vajadzīgs otrs cilvēks'),
       frame,
       lead: x(
         'You already gave the first approval of this revision. One person never gives both, so nothing was recorded now.',
-        'Первое согласование этой версии условий уже дали вы. Один человек никогда не даёт оба, поэтому сейчас ничего не записано.',
+        'Первое одобрение этой версии условий уже дали вы. Один человек никогда не даёт оба, поэтому сейчас ничего не записано.',
         'Šīs noteikumu versijas pirmo apstiprinājumu jau devāt jūs. Viens cilvēks nekad nedod abus, tāpēc tagad nekas nav ierakstīts.',
       ),
+      marks: [[first, { text: t.recorded, tone: 'held', note: d.at.decided }], [second, ring(x('Waited for', 'Ожидается', 'Tiek gaidīts'), 'open')], due(), env],
       blocks: [
         {
           kind: 'facts',
           rows: [
-            [first, [PEOPLE.owner, ring(t.recorded, 'held'), d.at.decided]],
-            [second, x(`Must come from a different person authorized by ${ORG.name}`, `Должно прийти от другого человека, уполномоченного ${ORG.name}`, `Jānāk no cita cilvēka, ko pilnvarojis ${ORG.name}`)],
+            [x('Who can give the second', 'Кто может дать второе', 'Kas var dot otro'), approvers],
             [x('Recorded now', 'Записано сейчас', 'Ierakstīts tagad'), t.nothing],
             [t.offer, second2],
-            [t.deadline, [d.at.decideBy, d.at.left]],
+            [t.sent, t.nothing],
           ],
         },
       ],
-      acts: { history: t.history },
+      acts: { history: { text: t.history, kind: 'quiet' } },
     }),
     'step-up': () => ({
-      title: x('Confirm that it is you', 'Подтвердите, что это вы', 'Apstipriniet, ka tas esat jūs'),
+      title: x('Confirm that it is you', 'Подтвердите, что это вы', 'Apliecinājums, ka tas esat jūs'),
       frame,
       lead: x(
         `Approving ${d.agreed} at ${air} is a sensitive action, so you confirm it once more. Nothing is approved until you do.`,
-        `Согласование ${d.agreed} в ${air} относится к чувствительным действиям, поэтому вы подтверждаете его ещё раз. До этого ничего не согласовано.`,
-        `${d.agreed} apstiprināšana pie ${air} ir sensitīva darbība, tāpēc jūs to apstiprināt vēlreiz. Līdz tam nekas nav apstiprināts.`,
+        `Одобрение ${d.agreed} в ${air} относится к чувствительным действиям, поэтому вы подтверждаете его ещё раз. До этого ничего не одобрено.`,
+        `${d.agreed} apstiprināšana pie ${air} ir sensitīva darbība, tāpēc jūs to apliecināt vēlreiz. Līdz tam nekas nav apstiprināts.`,
       ),
+      marks: [due(), env],
       blocks: [
         {
           kind: 'form',
           action: w.to('confirm-factor'),
-          submit: x('Confirm', 'Подтвердить', 'Apstiprināt'),
+          submit: x(`Confirm and approve ${d.agreed}`, `Подтвердить и одобрить ${d.agreed}`, `Apliecināt un apstiprināt ${d.agreed}`),
           cancel: w.link('cancel', x('Cancel', 'Отменить', 'Atcelt'), 'quiet'),
           note: x(
             'There is no call, no voice code and no sound. Nothing is confirmed by waiting.',
@@ -617,61 +696,56 @@ const approve: AppBuild = (state, locale, w) => {
           fields: [
             {
               name: 'factor',
-              label: x('How to confirm', 'Как подтвердить', 'Kā apstiprināt'),
+              label: x('How to confirm', 'Как подтвердить', 'Kā apliecināt'),
               value: 'passkey',
               choices: [
                 ['passkey', x('Passkey', 'Ключ доступа', 'Piekļuves atslēga'), x('This device asks for your fingerprint, your face or a PIN.', 'Это устройство попросит отпечаток пальца, лицо или ПИН-код.', 'Šī ierīce lūgs pirksta nospiedumu, seju vai PIN kodu.')],
                 [
                   'code',
                   x('Recovery code, typed by hand', 'Код восстановления, вручную', 'Atkopšanas kods, ar roku'),
-                  x('One of the codes you saved when you set up sign-in. Each works once.', 'Один из кодов, которые вы сохранили при настройке входа. Каждый действует один раз.', 'Viens no kodiem, ko saglabājāt, iestatot pierakstīšanos. Katrs der vienreiz.'),
+                  x('One of the codes you saved when you set up sign-in. Each works once. A field for the code opens when you choose this.', 'Один из кодов, которые вы сохранили при настройке входа. Каждый действует один раз. Поле для кода откроется, когда вы выберете этот способ.', 'Viens no kodiem, ko saglabājāt, iestatot pierakstīšanos. Katrs der vienreiz. Lauks kodam atveras, kad izvēlaties šo veidu.'),
                 ],
               ],
             },
-            {
-              name: 'code',
-              label: x('Recovery code', 'Код восстановления', 'Atkopšanas kods'),
-              code: true,
-              hint: x('Only for the second way. Leave it empty to use the passkey.', 'Только для второго способа. Оставьте пустым, чтобы использовать ключ доступа.', 'Tikai otrajam veidam. Atstājiet tukšu, lai izmantotu piekļuves atslēgu.'),
-            },
           ],
         },
+        { kind: 'facts', rows: terms(AGREED, d.at.offered, cmp()) },
       ],
     }),
     'step-up-failed': () => ({
-      title: x('Not confirmed', 'Не подтверждено', 'Nav apstiprināts'),
+      title: x('Not confirmed', 'Не подтверждено', 'Nav apliecināts'),
       frame,
       top: [
         {
           kind: 'notice',
           alert: true,
-          title: x('The confirmation did not complete', 'Подтверждение не завершено', 'Apstiprināšana netika pabeigta'),
+          title: x('The confirmation did not complete', 'Подтверждение не завершено', 'Apliecināšana netika pabeigta'),
           text: x(
             'The passkey prompt was closed, or the code did not match. Nothing was approved and nothing was sent.',
-            'Окно ключа доступа было закрыто, либо код не совпал. Ничего не согласовано и ничего не отправлено.',
+            'Окно ключа доступа было закрыто, либо код не совпал. Ничего не одобрено и ничего не отправлено.',
             'Piekļuves atslēgas logs tika aizvērts, vai kods nesakrita. Nekas nav apstiprināts un nekas nav nosūtīts.',
           ),
         },
       ],
+      marks: [due(), env],
       blocks: [
         {
           kind: 'facts',
           rows: [
             [t.decision, x('None recorded', 'Не записано', 'Nav ierakstīts')],
-            [t.offer, x('Still open, revision 1', 'Ещё открыто, версия условий 1', 'Joprojām atvērts, 1. noteikumu versija')],
-            [t.deadline, [d.at.decideBy, d.at.left]],
+            [t.offer, x(`Still open, revision 1, ${d.agreed}`, `Ещё открыто, версия условий 1, ${d.agreed}`, `Joprojām atvērts, 1. noteikumu versija, ${d.agreed}`)],
             [x('Recovery codes', 'Коды восстановления', 'Atkopšanas kodi'), x('None was used up', 'Ни один не израсходован', 'Neviens nav izlietots')],
           ],
         },
       ],
-      acts: { 'try-again': { text: x('Try again', 'Попробовать снова', 'Mēģināt vēlreiz'), kind: 'primary' }, cancel: t.back },
+      acts: { 'try-again': { text: x('Try again', 'Попробовать снова', 'Mēģināt vēlreiz'), kind: 'primary' }, cancel: { text: t.back, kind: 'plain' } },
     }),
     'exact-confirm': () => ({
       title: x(`Payment card at ${air}`, `Платёжная карта в ${air}`, `Maksājumu karte: ${air}`),
       frame,
       lead: x(
         `${agent.name} asks ${air} to charge another card from now on. A change of payment details is never covered by a grant or by an earlier approval.`,
-        `${agent.name} просит ${air} списывать впредь с другой карты. Изменение платёжных данных никогда не покрывается поручением или прежним согласованием.`,
+        `${agent.name} просит ${air} списывать впредь с другой карты. Изменение платёжных данных никогда не покрывается поручением или прежним одобрением.`,
         `${agent.name} lūdz ${air} turpmāk iekasēt no citas kartes. Maksājumu datu maiņu nekad neaptver pilnvarojums vai agrāks apstiprinājums.`,
       ),
       blocks: [
@@ -704,12 +778,12 @@ const approve: AppBuild = (state, locale, w) => {
         deny: {
           text: t.refuse,
           focus: true,
-          says: x(`The card stays as it is. The refusal is final, and ${agent.name} is told.`, `Карта остаётся прежней. Отказ окончателен, ${agent.name} о нём узнаёт.`, `Karte paliek tā pati. Atteikums ir galīgs, un ${agent.name} par to uzzina.`),
+          says: x(`${t.final} The card stays as it is, and ${agent.name} is told.`, `${t.final} Карта остаётся прежней, ${agent.name} узнаёт об отказе.`, `${t.final} Karte paliek tā pati, un ${agent.name} par to uzzina.`),
         },
       },
     }),
     irreversible: () => ({
-      title: x(`Stay at ${hotel.name}`, `Проживание в ${hotel.name}`, `Uzturēšanās: ${hotel.name}`),
+      title: x(`Stay at ${hotel.name}: ${stay} in total`, `Проживание в ${hotel.name}: всего ${stay}`, `Uzturēšanās ${hotel.name}: kopā ${stay}`),
       frame,
       top: [
         {
@@ -717,79 +791,85 @@ const approve: AppBuild = (state, locale, w) => {
           alert: true,
           title: x('This charge cannot be returned', 'Это списание нельзя вернуть', 'Šo maksājumu nevar atgūt'),
           text: x(
-            `There is no free cancellation. Once ${hotel.name} charges ${stay}, cancelling the stay returns nothing.`,
+            `There is no free cancellation. Once ${hotel.name} charges ${stay}, canceling the stay returns nothing.`,
             `Бесплатной отмены нет. После того как ${hotel.name} спишет ${stay}, отмена проживания ничего не вернёт.`,
             `Bezmaksas atcelšanas nav. Kad ${hotel.name} būs iekasējis ${stay}, uzturēšanās atcelšana neko neatgriezīs.`,
           ),
         },
       ],
+      marks: [due(d.at.left), env],
       blocks: [
+        pick(
+          [
+            w.link('approve', d.approve(stay)),
+            x(
+              `${hotel.name} is asked to reserve 3 nights and charge ${stay} once. Canceling later does not bring the money back.`,
+              `${hotel.name} получает запрос забронировать 3 ночи и один раз списать ${stay}. Последующая отмена деньги не вернёт.`,
+              `${hotel.name} saņem lūgumu rezervēt 3 naktis un vienreiz iekasēt ${stay}. Vēlāka atcelšana naudu neatgriezīs.`,
+            ),
+          ],
+          no(),
+        ),
         {
           kind: 'facts',
           rows: [
-            ...who(hotel.name, hotel.domain, hotel.link),
-            [t.basis, t.once],
             [t.stay, d.items.hotel],
-            [t.price, stay],
             [d.c.terms.cancellation, x('Not free: the full price is kept', 'Не бесплатная: удерживается полная цена', 'Nav bez maksas: tiek paturēta pilna cena')],
+            [d.c.terms.total, [stay, x('no separate fees', 'без отдельных сборов', 'bez atsevišķām maksām')]],
             [x('Repeats', 'Повторяется', 'Atkārtojas'), x('No. One charge, once.', 'Нет. Одно списание, один раз.', 'Nē. Viens maksājums, vienreiz.')],
-            ...deadline,
+            [t.verdict, cmp()],
           ],
         },
+        { kind: 'facts', rows: party(t.once, who(hotel.name, hotel.domain, hotel.link)) },
       ],
-      acts: {
-        approve: {
-          text: x(`Approve ${stay}`, `Одобрить ${stay}`, `Apstiprināt ${stay}`),
-          says: x(
-            `${hotel.name} is asked to reserve 3 nights and charge ${stay} once. Cancelling later does not bring the money back.`,
-            `${hotel.name} получает запрос забронировать 3 ночи и один раз списать ${stay}. Последующая отмена деньги не вернёт.`,
-            `${hotel.name} saņem lūgumu rezervēt 3 naktis un vienreiz iekasēt ${stay}. Vēlāka atcelšana naudu neatgriezīs.`,
-          ),
-        },
-        deny,
-      },
     }),
     'partial-consent': () => ({
       title: x('Consent to a partial result', 'Согласие на частичный результат', 'Piekrišana daļējam rezultātam'),
       frame,
       lead: x(
         'The trip is three independent orders, and no one can promise that all of them succeed. This is a separate consent: approving the amounts did not include it.',
-        'Поездка состоит из трёх независимых заказов, и никто не может обещать, что удадутся все. Это отдельное согласие: согласование сумм его не включало.',
+        'Поездка состоит из трёх независимых заказов, и никто не может обещать, что удадутся все. Это отдельное согласие: одобрение сумм его не включало.',
         'Ceļojums ir trīs neatkarīgi pasūtījumi, un neviens nevar apsolīt, ka izdosies visi. Šī ir atsevišķa piekrišana: summu apstiprināšana to neietvēra.',
       ),
+      marks: [[x('Three orders', 'Три заказа', 'Trīs pasūtījumi'), m(TRIP.now)], due(), env],
       blocks: [
+        pick(
+          [
+            w.link('allow-partial', x('Allow a partial result', 'Разрешить частично', 'Atļaut daļēju rezultātu')),
+            x(
+              'Each order runs on its own. What succeeds stays, with its own receipt. What cannot be carried out is reported, and is never replaced or repeated.',
+              'Каждый заказ выполняется отдельно. Удавшееся остаётся, со своей квитанцией. О невыполнимом сообщается, оно не заменяется и не повторяется.',
+              'Katrs pasūtījums tiek izpildīts atsevišķi. Izdevušais paliek, ar savu kvīti. Par neizpildāmo tiek paziņots, tas netiek aizstāts un netiek atkārtots.',
+            ),
+          ],
+          no(
+            x(
+              `${t.final} Nothing is ordered at any of the three providers, and ${agent.name} is told.`,
+              `${t.final} Ни у одного из трёх поставщиков ничего не заказывается, ${agent.name} узнаёт об отказе.`,
+              `${t.final} Ne pie viena no trim piegādātājiem nekas netiek pasūtīts, un ${agent.name} par to uzzina.`,
+            ),
+          ),
+        ),
         {
           kind: 'table',
           caption: x(`Group ${IDS.group}: 3 independent orders`, `Группа ${IDS.group}: 3 независимых заказа`, `Grupa ${IDS.group}: 3 neatkarīgi pasūtījumi`),
-          head: [x('Order', 'Заказ', 'Pasūtījums'), x('Provider', 'Поставщик', 'Piegādātājs'), x('Amount', 'Сумма', 'Summa')],
-          num: [2],
+          head: [x('Order', 'Заказ', 'Pasūtījums'), x('Provider', 'Поставщик', 'Piegādātājs'), d.c.terms.cancellation, x('Amount', 'Сумма', 'Summa')],
+          num: [3],
           rows: [
-            { cells: [d.items.flight, air, m(ITEMS.flight)] },
-            { cells: [d.items.hotel, hotel.name, m(ITEMS.hotel)] },
-            { cells: [d.items.book, d.shop.name, m(ITEMS.book)] },
-            { cells: [d.c.terms.total, '', m(TRIP.now)] },
+            { cells: [d.items.flight, air, d.flight.cancellation, m(ITEMS.flight)] },
+            { cells: [d.items.hotel, hotel.name, t.noFree, m(ITEMS.hotel)] },
+            { cells: [d.items.book, d.shop.name, x('Free until dispatch', 'Бесплатно до отправки', 'Bez maksas līdz nosūtīšanai'), m(ITEMS.book)] },
           ],
         },
-        { kind: 'facts', rows: [[x('Without this consent', 'Без этого согласия', 'Bez šīs piekrišanas'), x('No order of the group starts', 'Не начинается ни один заказ группы', 'Nesākas neviens grupas pasūtījums')]] },
+        {
+          kind: 'facts',
+          rows: [
+            [x('Without this consent', 'Без этого согласия', 'Bez šīs piekrišanas'), x('No order of the group starts', 'Не начинается ни один заказ группы', 'Nesākas neviens grupas pasūtījums')],
+            [t.verdict, { text: x('Compare the three orders with what you agreed', 'Сравнить три заказа с согласованным', 'Salīdzināt trīs pasūtījumus ar saskaņoto'), href: w.to('diff') }],
+            [d.c.labels.agent, t.atlas],
+          ],
+        },
       ],
-      acts: {
-        'allow-partial': {
-          text: x('Allow a partial result', 'Разрешить частично', 'Atļaut daļēju rezultātu'),
-          says: x(
-            'Each order runs on its own. What succeeds stays, with its own receipt. What cannot be carried out is reported, and is never replaced or repeated.',
-            'Каждый заказ выполняется отдельно. Удавшееся остаётся, со своей квитанцией. О невыполнимом сообщается, оно не заменяется и не повторяется.',
-            'Katrs pasūtījums tiek izpildīts atsevišķi. Izdevušais paliek, ar savu kvīti. Par neizpildāmo tiek paziņots, tas netiek aizstāts un netiek atkārtots.',
-          ),
-        },
-        deny: {
-          text: t.refuse,
-          says: x(
-            `Nothing is ordered at any of the three providers. The refusal is final, and ${agent.name} is told.`,
-            `Ни у одного из трёх поставщиков ничего не заказывается. Отказ окончателен, ${agent.name} о нём узнаёт.`,
-            `Ne pie viena no trim piegādātājiem nekas netiek pasūtīts. Atteikums ir galīgs, un ${agent.name} par to uzzina.`,
-          ),
-        },
-      },
     }),
     'all-or-none-unavailable': () => ({
       title: x('All or nothing is not possible', 'Режим «всё или ничего» недоступен', '„Viss vai nekas“ nav iespējams'),
@@ -800,6 +880,19 @@ const approve: AppBuild = (state, locale, w) => {
         `${air}, ${hotel.name} un ${d.shop.name} ir neatkarīgi piegādātāji, tāpēc neviens nevar garantēt, ka izdosies visi trīs pasūtījumi vai neviens. Grupa tika noraidīta, pirms kaut kas tika rezervēts vai iekasēts.`,
       ),
       blocks: [
+        pick(
+          [
+            w.link('choose-partial', x('Choose partial handling', 'Выбрать частичный режим', 'Izvēlēties daļēju režīmu')),
+            x('Opens the question of a partial result. Nothing starts before you answer it.', 'Открывает вопрос о частичном результате. Пока вы не ответите, ничего не начинается.', 'Atver jautājumu par daļēju rezultātu. Kamēr neatbildat, nekas nesākas.'),
+          ],
+          no(
+            x(
+              `${t.final} The group stays rejected and nothing is ordered, and ${agent.name} is told.`,
+              `${t.final} Группа остаётся отклонённой, ничего не заказывается, ${agent.name} узнаёт об отказе.`,
+              `${t.final} Grupa paliek noraidīta, nekas netiek pasūtīts, un ${agent.name} par to uzzina.`,
+            ),
+          ),
+        ),
         {
           kind: 'facts',
           rows: [
@@ -813,34 +906,37 @@ const approve: AppBuild = (state, locale, w) => {
           ],
         },
       ],
-      acts: {
-        'choose-partial': {
-          text: x('Choose partial handling', 'Выбрать частичный режим', 'Izvēlēties daļēju režīmu'),
-          says: x('Opens the question of a partial result. Nothing starts before you answer it.', 'Открывает вопрос о частичном результате. Пока вы не ответите, ничего не начинается.', 'Atver jautājumu par daļēju rezultātu. Kamēr neatbildat, nekas nesākas.'),
-        },
-        deny: {
-          text: t.refuse,
-          says: x(
-            `The group stays rejected and nothing is ordered. The refusal is final, and ${agent.name} is told.`,
-            `Группа остаётся отклонённой, ничего не заказывается. Отказ окончателен, ${agent.name} о нём узнаёт.`,
-            `Grupa paliek noraidīta, un nekas netiek pasūtīts. Atteikums ir galīgs, un ${agent.name} par to uzzina.`,
-          ),
-        },
-      },
     }),
     compensation: () => ({
-      title: x(`Refund from ${air}`, `Возврат от ${air}`, `Atmaksa no ${air}`),
+      title: x(`Refund of ${m(DELTA)} from ${air}`, `Возврат ${m(DELTA)} от ${air}`, `Atmaksa ${m(DELTA)} no ${air}`),
       frame,
       lead: x(
-        `${air} charged ${m(OBSERVED)} where you approved ${d.now}, and now offers to return the difference. This compensation is a separate operation with its own decision: the original stays as it happened.`,
-        `${air} списал ${m(OBSERVED)}, хотя вы согласовали ${d.now}, и теперь предлагает вернуть разницу. Эта компенсация оформляется отдельной операцией со своим решением: исходная остаётся такой, какой была.`,
-        `${air} iekasēja ${m(OBSERVED)}, lai gan jūs apstiprinājāt ${d.now}, un tagad piedāvā atmaksāt starpību. Šī kompensācija ir atsevišķa operācija ar savu lēmumu: sākotnējā paliek tāda, kāda notika.`,
+        `${air} charged ${m(OBSERVED)} where you approved ${d.now}, and offers to return the difference. The refund is a separate operation with its own decision: the original stays as it happened.`,
+        `${air} списала ${m(OBSERVED)}, хотя вы одобрили ${d.now}, и предлагает вернуть разницу. Возврат оформляется отдельной операцией со своим решением: исходная остаётся такой, какой была.`,
+        `${air} iekasēja ${m(OBSERVED)}, lai gan jūs apstiprinājāt ${d.now}, un piedāvā atmaksāt starpību. Atmaksa ir atsevišķa operācija ar savu lēmumu: sākotnējā paliek tāda, kāda notika.`,
       ),
+      marks: [[x('Charged', 'Списано', 'Iekasēts'), m(OBSERVED)], [x('You approved', 'Вы одобрили', 'Jūs apstiprinājāt'), d.now], [x('Refund offered', 'Предложен возврат', 'Piedāvātā atmaksa'), m(DELTA)], env],
       blocks: [
+        pick(
+          [
+            w.link('approve-compensation', x(`Accept the refund of ${m(DELTA)}`, `Принять возврат ${m(DELTA)}`, `Pieņemt atmaksu ${m(DELTA)}`)),
+            x(
+              `${air} is asked to return ${m(DELTA)}. The refund gets its own result and its own receipt, linked to the original operation.`,
+              `${air} получает запрос вернуть ${m(DELTA)}. У возврата свой результат и своя квитанция, связанные с исходной операцией.`,
+              `${air} saņem lūgumu atmaksāt ${m(DELTA)}. Atmaksai ir savs rezultāts un sava kvīts, kas saistīti ar sākotnējo operāciju.`,
+            ),
+          ],
+          no(
+            x(
+              `${t.final} No refund is asked for. The booking, the difference and your right to a dispute stay as they are.`,
+              `${t.final} Возврат не запрашивается. Бронь, расхождение и ваше право на спор остаются как есть.`,
+              `${t.final} Atmaksa netiek lūgta. Rezervācija, atšķirība un jūsu tiesības uz strīdu paliek, kā ir.`,
+            ),
+          ),
+        ),
         {
           kind: 'facts',
           rows: [
-            ...here,
             [x('Refund', 'Возврат', 'Atmaksa'), [m(DELTA), x('to the payment method that was charged', 'на тот же способ оплаты', 'uz to pašu maksāšanas līdzekli')]],
             [
               x('Compensates', 'Компенсирует', 'Kompensē'),
@@ -850,44 +946,39 @@ const approve: AppBuild = (state, locale, w) => {
               x('Does not change', 'Не меняет', 'Nemaina'),
               x('The booking, the original receipt and your right to a dispute', 'Бронь, исходную квитанцию и ваше право на спор', 'Rezervāciju, sākotnējo kvīti un jūsu tiesības uz strīdu'),
             ],
+            ...here,
           ],
         },
       ],
-      acts: {
-        'approve-compensation': {
-          text: x(`Accept ${m(DELTA)} refund`, `Принять возврат ${m(DELTA)}`, `Pieņemt atmaksu ${m(DELTA)}`),
-          says: x(
-            `${air} is asked to return ${m(DELTA)}. The refund gets its own result and its own receipt, linked to the original operation.`,
-            `${air} получает запрос вернуть ${m(DELTA)}. У возврата свой результат и своя квитанция, связанные с исходной операцией.`,
-            `${air} saņem lūgumu atmaksāt ${m(DELTA)}. Atmaksai ir savs rezultāts un sava kvīts, kas saistīti ar sākotnējo operāciju.`,
-          ),
-        },
-        deny: {
-          text: t.refuse,
-          says: x(
-            'No refund is asked for. The original operation and its difference stay as they are.',
-            'Возврат не запрашивается. Исходная операция и её расхождение остаются как есть.',
-            'Atmaksa netiek lūgta. Sākotnējā operācija un tās atšķirība paliek, kā ir.',
-          ),
-        },
-      },
     }),
     'unverified-recipient': () => ({
       title: x('The recipient is not confirmed', 'Получатель не подтверждён', 'Saņēmējs nav apstiprināts'),
       frame,
       lead: x(
-        `The offer names ${air}, but it came from a domain that nobody has confirmed. Approval is not offered: the server allows a refusal and a look at the facts.`,
-        `В предложении назван ${air}, но оно пришло с домена, который никто не подтвердил. Согласование не предлагается: сервер разрешает отказ и просмотр фактов.`,
-        `Piedāvājumā nosaukts ${air}, taču tas nāca no domēna, ko neviens nav apstiprinājis. Apstiprināšana netiek piedāvāta: serveris atļauj atteikumu un faktu apskati.`,
+        `The offer names ${air}, but it came from a domain that nobody has confirmed. Approval is not offered: you can refuse the offer or look at the facts first.`,
+        `В предложении названа ${air}, но оно пришло с домена, который никто не подтвердил. Одобрение не предлагается: вы можете отказаться или сначала посмотреть факты.`,
+        `Piedāvājumā nosaukts ${air}, taču tas nāca no domēna, ko neviens nav apstiprinājis. Apstiprināšana netiek piedāvāta: varat atteikties vai vispirms apskatīt faktus.`,
       ),
+      marks: [[d.c.labels.recipient, ring(x('Domain not confirmed', 'Домен не подтверждён', 'Domēns nav apstiprināts'), 'alert')], [x('Asked', 'Запрошено', 'Lūgts'), `${d.what}, ${d.now}`], env],
       blocks: [
+        pick(
+          no(
+            x(
+              `${t.final} Nothing is sent to this domain, and ${agent.name} is told.`,
+              `${t.final} На этот домен ничего не отправляется, ${agent.name} узнаёт об отказе.`,
+              `${t.final} Uz šo domēnu nekas netiek sūtīts, un ${agent.name} par to uzzina.`,
+            ),
+            'quiet',
+          ),
+          [
+            w.link('details', t.facts, 'plain'),
+            x('Shows what was checked about this domain and when. Nothing is approved by opening it.', 'Показывает, что и когда проверялось по этому домену. Открытие ничего не одобряет.', 'Rāda, kas un kad par šo domēnu pārbaudīts. Atvēršana neko neapstiprina.'),
+          ],
+        ),
         {
           kind: 'facts',
           rows: [
-            [
-              d.c.labels.recipient,
-              [x(`Calls itself ${air}`, `Называет себя ${air}`, `Sauc sevi par ${air}`), mono('linnetair-booking.example'), ring(x('Domain not confirmed', 'Домен не подтверждён', 'Domēns nav apstiprināts'), 'alert')],
-            ],
+            [x('Calls itself', 'Называет себя', 'Sauc sevi par'), [air, mono('linnetair-booking.example')]],
             [x(`Confirmed domain of ${air}`, `Подтверждённый домен ${air}`, `${air} apstiprinātais domēns`), mono(d.recipient.domain)],
             [t.person, PEOPLE.owner],
             [d.c.labels.agent, t.atlas],
@@ -895,46 +986,31 @@ const approve: AppBuild = (state, locale, w) => {
               x('Known to this domain as', 'Этому домену известен как', 'Šim domēnam zināms kā'),
               x(`No name: ${agent.name} has no connection with it`, `Имени нет: у ${agent.name} нет с ним подключения`, `Vārda nav: ${agent.name} ar to nav savienojuma`),
             ],
-            [x('Asked', 'Запрошено', 'Lūgts'), `${d.what}, ${d.now}`],
             [x('Sent to this domain', 'Отправлено на этот домен', 'Nosūtīts uz šo domēnu'), t.nothing],
           ],
         },
       ],
-      acts: {
-        deny: {
-          text: t.refuse,
-          says: x(
-            `Nothing is sent to this domain. The refusal is final, and ${agent.name} is told.`,
-            `На этот домен ничего не отправляется. Отказ окончателен, ${agent.name} о нём узнаёт.`,
-            `Uz šo domēnu nekas netiek sūtīts. Atteikums ir galīgs, un ${agent.name} par to uzzina.`,
-          ),
-        },
-        details: {
-          text: x('Open the facts', 'Открыть факты', 'Atvērt faktus'),
-          says: x('Shows what was checked about this domain and when. Nothing is approved by opening it.', 'Показывает, что и когда проверялось по этому домену. Открытие ничего не согласует.', 'Rāda, kas un kad par šo domēnu pārbaudīts. Atvēršana neko neapstiprina.'),
-        },
-      },
     }),
     'expiring-soon': () => ({
-      title: t.title,
+      title: t.flight(d.now),
       frame,
-      top: [
-        {
-          kind: 'notice',
-          alert: true,
-          title: x('2 minutes left to decide', 'На решение осталось 2 минуты', 'Lēmumam atlikušas 2 minūtes'),
-          text: x(
-            `The offer expires: ${d.at.decideBy}. When the time runs out nothing is submitted for you: the offer ends and nothing is booked.`,
-            `Предложение истекает: ${d.at.decideBy}. Когда время выйдет, за вас ничего не отправится: предложение закончится, ничего не будет забронировано.`,
-            `Piedāvājums beidzas: ${d.at.decideBy}. Kad laiks beigsies, jūsu vietā nekas netiks nosūtīts: piedāvājums beigsies un nekas netiks rezervēts.`,
-          ),
-        },
-      ],
+      lead: x(
+        'When the time runs out the offer ends. Nothing is submitted for you, and nothing is booked.',
+        'Когда время выйдет, предложение закончится. За вас ничего не отправится, и ничего не будет забронировано.',
+        'Kad laiks beigsies, piedāvājums beigsies. Jūsu vietā nekas netiks nosūtīts, un nekas netiks rezervēts.',
+      ),
+      marks: [[t.left, ring(x('2 minutes left', 'Осталось 2 минуты', 'Atlikušas 2 minūtes'), 'alert')], due(), env],
       blocks: [
-        { kind: 'facts', rows: [...here, [t.basis, t.once]] },
-        { kind: 'facts', rows: [...offer(NOW, d.at.changed), [t.deadline, [d.at.decideBy, x('2 minutes left', 'осталось 2 минуты', 'atlikušas 2 minūtes')]]] },
+        pick(
+          [
+            w.link('approve', d.approve(d.now)),
+            x(`2 minutes left. ${yes(d.now)}`, `Осталось 2 минуты. ${yes(d.now)}`, `Atlikušas 2 minūtes. ${yes(d.now)}`),
+          ],
+          no(),
+        ),
+        { kind: 'facts', rows: terms(NOW, d.at.changed, cmp()) },
+        { kind: 'facts', rows: party(t.once) },
       ],
-      acts: { approve: { text: d.c.actions.approve, says: yes(d.now) }, deny },
       events: { expired: t.expired },
     }),
     expired: () => ({
@@ -942,22 +1018,22 @@ const approve: AppBuild = (state, locale, w) => {
       frame,
       lead: x(
         'The offer ended without a decision, so approval is no longer offered. Nothing was booked and nothing was charged.',
-        'Предложение закончилось без решения, поэтому согласование больше не предлагается. Ничего не забронировано и не списано.',
+        'Предложение закончилось без решения, поэтому одобрение больше не предлагается. Ничего не забронировано и не списано.',
         'Piedāvājums beidzās bez lēmuma, tāpēc apstiprināšana vairs netiek piedāvāta. Nekas nav rezervēts un nekas nav iekasēts.',
       ),
+      marks: [[d.axes.action, mark(d.action.expired)], [x('Expired', 'Истекло', 'Beidzās'), d.at.decideBy], env],
       blocks: [
         {
           kind: 'facts',
           rows: [
             [d.c.labels.recipient, [air, mono(d.recipient.domain)]],
             [t.offer, [mono(IDS.offer), second2]],
-            [d.axes.action, mark(d.action.expired)],
-            [x('Expired', 'Истекло', 'Beidzās'), d.at.decideBy],
             [t.decision, x('None was given, and none was made for you', 'Не принято, и за вас его никто не принял', 'Nav pieņemts, un jūsu vietā to neviens nepieņēma')],
+            [t.charged, t.nothing],
           ],
         },
       ],
-      acts: { 'request-new-terms': { text: x('Ask for a new offer', 'Запросить предложение', 'Lūgt jaunu piedāvājumu'), kind: 'primary' }, dismiss: x('Close', 'Закрыть', 'Aizvērt') },
+      acts: { 'request-new-terms': { text: t.other, kind: 'primary' }, dismiss: { text: t.home, kind: 'plain' } },
     }),
     submitting: () => ({
       title: x('Recording your decision', 'Записываем ваше решение', 'Ieraksta jūsu lēmumu'),
@@ -971,7 +1047,8 @@ const approve: AppBuild = (state, locale, w) => {
         {
           kind: 'facts',
           rows: [
-            [t.decision, x(`Approval of revision 2, ${d.now}`, `Согласование версии условий 2, ${d.now}`, `2. noteikumu versijas apstiprinājums, ${d.now}`)],
+            [t.decision, x(`Approval of revision 2, ${d.now}`, `Одобрение версии условий 2, ${d.now}`, `2. noteikumu versijas apstiprinājums, ${d.now}`)],
+            [t.offer, [mono(IDS.offer), air]],
             [x('Recorded so far', 'Записано на этот момент', 'Līdz šim ierakstīts'), t.nothing],
             [t.sent, t.nothing],
           ],
@@ -988,14 +1065,16 @@ const approve: AppBuild = (state, locale, w) => {
       title: x('Decision sent, answer not received', 'Решение отправлено, ответа нет', 'Lēmums nosūtīts, atbildes nav'),
       frame,
       lead: x(
-        'The connection dropped after your decision left this device. Whether the server received it is not known, and it is not sent a second time.',
-        'Соединение пропало после того, как решение ушло с этого устройства. Получил ли его сервер, неизвестно, и повторно оно не отправляется.',
-        'Savienojums pazuda pēc tam, kad lēmums bija aizgājis no šīs ierīces. Nav zināms, vai serveris to saņēma, un otrreiz tas netiek sūtīts.',
+        `Your approval of ${d.now} left this device, and then the connection dropped. Whether the server received it is not known, and it is not sent a second time.`,
+        `Ваше одобрение ${d.now} ушло с этого устройства, после чего соединение пропало. Получил ли его сервер, неизвестно, и повторно оно не отправляется.`,
+        `Jūsu apstiprinājums par ${d.now} aizgāja no šīs ierīces, un tad savienojums pazuda. Nav zināms, vai serveris to saņēma, un otrreiz tas netiek sūtīts.`,
       ),
       blocks: [
         {
           kind: 'facts',
           rows: [
+            [t.decision, x(`Approval of revision 2, ${d.now}`, `Одобрение версии условий 2, ${d.now}`, `2. noteikumu versijas apstiprinājums, ${d.now}`)],
+            [t.offer, [mono(IDS.offer), air]],
             [x('Left this device', 'Ушло с устройства', 'Aizgāja no ierīces'), d.at.decided],
             [x('Held by the server', 'Что хранит сервер', 'Kas ir serverī'), ring(t.notKnown, 'open')],
             [t.sent, ring(t.notKnown, 'open')],
@@ -1029,15 +1108,16 @@ const approve: AppBuild = (state, locale, w) => {
           ),
         },
       ],
+      marks: [...totals, due(), env],
       blocks: [
         {
           kind: 'facts',
           rows: [
             [
               x('Your decision', 'Ваше решение', 'Jūsu lēmums'),
-              [x(`Approval of revision 1, ${d.agreed}`, `Согласование версии условий 1, ${d.agreed}`, `1. noteikumu versijas apstiprinājums, ${d.agreed}`), ring(x('Not recorded', 'Не записано', 'Nav ierakstīts'), 'over')],
+              [x(`Approval of revision 1, ${d.agreed}`, `Одобрение версии условий 1, ${d.agreed}`, `1. noteikumu versijas apstiprinājums, ${d.agreed}`), ring(x('Not recorded', 'Не записано', 'Nav ierakstīts'), 'over')],
             ],
-            [x('What changed', 'Что изменилось', 'Kas mainījās'), x(`${air} sent revision 2: ${d.at.changed}`, `${air} прислал версию условий 2: ${d.at.changed}`, `${air} atsūtīja 2. noteikumu versiju: ${d.at.changed}`)],
+            [x('What changed', 'Что изменилось', 'Kas mainījās'), x(`${air} sent revision 2: ${d.at.changed}`, `${air} прислала версию условий 2: ${d.at.changed}`, `${air} atsūtīja 2. noteikumu versiju: ${d.at.changed}`)],
             [x('Holds now', 'Действует сейчас', 'Tagad spēkā'), second2],
             [t.charged, t.nothing],
           ],
@@ -1050,7 +1130,7 @@ const approve: AppBuild = (state, locale, w) => {
       frame,
       lead: x(
         'You approved revision 2 of this offer earlier. Opening the link again runs nothing and changes nothing.',
-        'Версию условий 2 этого предложения вы согласовали раньше. Повторное открытие ссылки ничего не запускает и ничего не меняет.',
+        'Версию условий 2 этого предложения вы одобрили раньше. Повторное открытие ссылки ничего не запускает и ничего не меняет.',
         'Šī piedāvājuma 2. noteikumu versiju jūs apstiprinājāt agrāk. Saites atkārtota atvēršana neko nepalaiž un neko nemaina.',
       ),
       blocks: [
@@ -1072,28 +1152,74 @@ const approve: AppBuild = (state, locale, w) => {
           ),
         },
       ],
-      acts: { 'open-result': x('Open the result', 'Открыть результат', 'Atvērt rezultātu') },
+      acts: { 'open-result': { text: x('Open the result', 'Открыть результат', 'Atvērt rezultātu'), kind: 'quiet' } },
     }),
-    forbidden: () => {
-      const s = standard(locale);
-      return {
-        title: s.forbidden.title,
-        frame,
-        lead: x(
-          'This page does not exist, or it is not addressed to the account you are signed in with. The two are not told apart, and nothing more is shown.',
-          'Такой страницы нет, либо она адресована не той учётной записи, под которой вы вошли. Эти случаи не различаются, и больше ничего не показано.',
-          'Šādas lapas nav, vai tā nav adresēta kontam, ar kuru esat pierakstījies. Šie gadījumi netiek atšķirti, un vairāk nekas netiek rādīts.',
+    forbidden: () => ({
+      title: x('Not available', 'Недоступно', 'Nav pieejams'),
+      frame,
+      lead: x(
+        'This page does not exist, or it is not addressed to the account you are signed in with. The two are not told apart, and nothing more is shown.',
+        'Такой страницы нет, либо она адресована не той учётной записи, под которой вы вошли. Эти случаи не различаются, и больше ничего не показано.',
+        'Šādas lapas nav, vai tā nav adresēta kontam, ar kuru esat pierakstījies. Šie gadījumi netiek atšķirti, un vairāk nekas netiek rādīts.',
+      ),
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [x('Signed in as', 'Вы вошли как', 'Pierakstījies kā'), PEOPLE.owner],
+            [x('Whom to ask', 'К кому обратиться', 'Kam jautāt'), x('The person or the service that gave you this address', 'К человеку или сервису, который дал вам этот адрес', 'Cilvēkam vai pakalpojumam, kas jums iedeva šo adresi')],
+          ],
+        },
+      ],
+      acts: { 'switch-account': { text: x('Switch account', 'Сменить учётную запись', 'Mainīt kontu'), kind: 'quiet' }, back: { text: x('Back', 'Назад', 'Atpakaļ'), kind: 'plain' } },
+    }),
+    stale: () =>
+      aged(
+        x('These terms may be out of date', 'Эти условия могли устареть', 'Šie noteikumi var būt novecojuši'),
+        x('Refresh before you decide', 'Обновите страницу перед решением', 'Atsvaidziniet pirms lēmuma'),
+        x(
+          'This page is older than its freshness limit, so approval is not offered and the time left is not known until you refresh. The deadline itself has not moved.',
+          'Странице больше допустимого срока свежести, поэтому одобрение не предлагается, а оставшееся время неизвестно, пока вы не обновите страницу. Сам срок не сдвинулся.',
+          'Šī lapa ir vecāka par pieļaujamo, tāpēc apstiprināšana netiek piedāvāta un atlikušais laiks nav zināms, līdz atsvaidzināsiet lapu. Pats termiņš nav mainījies.',
         ),
-        blocks: [{ kind: 'facts', rows: [[s.forbidden.address, mono(w.path)], [x('Signed in as', 'Вы вошли как', 'Pierakstījies kā'), PEOPLE.owner]] }],
-        acts: { 'switch-account': x('Switch account', 'Сменить учётную запись', 'Mainīt kontu'), back: s.acts.back },
-      };
-    },
+        x('Not known until you refresh', 'Неизвестно, пока не обновите', 'Nav zināms, līdz atsvaidzināsiet'),
+        [
+          [
+            w.link('refresh', x('Refresh the terms', 'Обновить условия', 'Atsvaidzināt noteikumus')),
+            x(`Reads the offer from ${air} again. Nothing is approved by refreshing.`, `Заново читает предложение ${air}. Обновление ничего не одобряет.`, `Vēlreiz nolasa ${air} piedāvājumu. Atsvaidzināšana neko neapstiprina.`),
+          ],
+          no(
+            x(
+              `${t.final} A refusal needs no fresh terms: nothing is carried out or charged, and ${agent.name} is told.`,
+              `${t.final} Отказу свежие условия не нужны: ничего не выполняется и не списывается, ${agent.name} узнаёт об отказе.`,
+              `${t.final} Atteikumam svaigi noteikumi nav vajadzīgi: nekas netiek izpildīts un nekas netiek iekasēts, un ${agent.name} par to uzzina.`,
+            ),
+          ),
+        ],
+      ),
+    offline: () =>
+      aged(
+        x('No connection', 'Нет соединения', 'Nav savienojuma'),
+        x('Nothing can be decided from this page now', 'С этой страницы сейчас нельзя принять решение', 'No šīs lapas pašlaik nevar pieņemt lēmumu'),
+        x(
+          'This is the copy loaded before the connection was lost. A decision is not sent, and none is made for you. The deadline has not moved, and the time left is not known here.',
+          'Это копия, загруженная до потери соединения. Решение не отправляется, и за вас его никто не принимает. Срок не сдвинулся, а оставшееся время здесь неизвестно.',
+          'Šī ir kopija, kas ielādēta pirms savienojuma zuduma. Lēmums netiek sūtīts, un jūsu vietā to neviens nepieņem. Termiņš nav mainījies, un atlikušais laiks šeit nav zināms.',
+        ),
+        x('Not known without a connection', 'Неизвестно без соединения', 'Nav zināms bez savienojuma'),
+        [
+          [
+            w.link('retry', x('Try the connection again', 'Проверить соединение снова', 'Pārbaudīt savienojumu vēlreiz')),
+            x('Loads the offer again when the connection is back. Nothing is approved by it.', 'Заново загружает предложение, когда соединение вернётся. Это ничего не одобряет.', 'Vēlreiz ielādē piedāvājumu, kad savienojums ir atpakaļ. Tas neko neapstiprina.'),
+          ],
+        ],
+      ),
   };
   return states[state]?.();
 };
 
 const diff: AppBuild = (state, locale) => {
-  const { x, d, t, m, air, rev, compare, flight, deny } = kit(locale);
+  const { x, d, t, m, air, rev, compare, flight, totals } = kit(locale);
   const hotel = d.hotel;
   const forum = SITES.forum;
   const title = t.same;
@@ -1105,68 +1231,70 @@ const diff: AppBuild = (state, locale) => {
   ];
   const decide = (text: string): Say => ({
     text,
-    says: x('Opens the decision on the terms as they are now. Nothing is approved by opening it.', 'Открывает решение по нынешним условиям. Открытие ничего не согласует.', 'Atver lēmumu par pašreizējiem noteikumiem. Atvēršana neko neapstiprina.'),
+    says: x('Opens the decision on the terms as they are now. Nothing is approved by opening it.', 'Открывает решение по нынешним условиям. Открытие ничего не одобряет.', 'Atver lēmumu par pašreizējiem noteikumiem. Atvēršana neko neapstiprina.'),
   });
-  const terms = x('Decide on the new terms', 'Решить по новым условиям', 'Lemt par jauno versiju');
+  const deny: Say = { text: t.refuse, says: t.refused };
+  const onNew = x('Decide on the new terms', 'Принять решение по новым условиям', 'Lemt par jaunajiem noteikumiem');
   const flightTerms = x('Terms of the flight, agreed and now', 'Условия рейса: согласовано и сейчас', 'Lidojuma noteikumi: saskaņots un tagad');
   const masked: Cell = { text: x('Masked, equal on both sides', 'Скрыто, с обеих сторон одинаково', 'Maskēts, abās pusēs vienāds'), withheld: true };
   const states: Record<string, () => AppSpec> = {
     'fee-changed': () => ({
       title,
       frame,
-      lead: d.c.review.summary,
-      blocks: [{ kind: 'facts', rows: [...revisions, [t.verdict, mark(d.check.mismatch)], [t.charged, t.nothing]] }, compare(flightTerms, [...flight.same, flight.cancel, flight.fare, flight.fee, flight.total])],
-      acts: { decide: decide(x('Decide on revision 2', 'Решить по версии 2', 'Lemt par 2. versiju')), deny },
+      lead: x(
+        `The fee changed, so the total is ${d.delta} higher. The other terms are the same, and nothing was charged.`,
+        `Изменился сбор, поэтому итог вырос на ${d.delta}. Остальные условия прежние, и ничего не списано.`,
+        `Mainījās maksa, tāpēc kopsumma ir par ${d.delta} lielāka. Pārējie noteikumi nav mainījušies, un nekas nav iekasēts.`,
+      ),
+      marks: [...totals, [t.verdict, { text: d.check.mismatch.text, tone: d.check.mismatch.tone, part: true }]],
+      blocks: [compare(flightTerms, [...flight.same, flight.cancel, flight.fare, flight.fee, flight.total]), { kind: 'facts', rows: [...revisions, [t.charged, t.nothing]] }],
+      acts: { decide: decide(x('Decide on revision 2', 'Принять решение по версии 2', 'Lemt par 2. versiju')), deny },
     }),
     'nonprice-changed': () => ({
       title,
       frame,
       lead: x(
-        'The price is the same. The cancellation terms are not, and that is a difference: your consent to the earlier terms is void.',
-        'Цена та же. Условия отмены другие, и это отличие: ваше согласие с прежними условиями недействительно.',
-        'Cena ir tā pati. Atcelšanas noteikumi nav, un tā ir atšķirība: jūsu piekrišana iepriekšējiem noteikumiem vairs nav spēkā.',
+        'The price is the same. The cancellation terms are not, and that is a material difference: your consent to the earlier terms is void.',
+        'Цена та же. Условия отмены другие, и это существенное отличие: ваше согласие с прежними условиями недействительно.',
+        'Cena ir tā pati. Atcelšanas noteikumi nav, un tā ir būtiska atšķirība: jūsu piekrišana iepriekšējiem noteikumiem vairs nav spēkā.',
       ),
+      marks: [
+        [t.verdict, mark(d.check.mismatch)],
+        [t.price, { text: m(ITEMS.hotel), note: x('as agreed', 'как согласовано', 'kā saskaņots') }],
+      ],
       blocks: [
-        {
-          kind: 'facts',
-          rows: [
-            [d.c.labels.recipient, [hotel.name, mono(hotel.domain), ring(t.domain, 'held')]],
-            [t.verdict, mark(d.check.mismatch)],
-            [x('Grant limit', 'Лимит поручения', 'Pilnvarojuma limits'), x(`${m(HOTEL_LIMIT)}: the price is under it`, `${m(HOTEL_LIMIT)}: цена в его пределах`, `${m(HOTEL_LIMIT)}: cena ir tā robežās`)],
-            none,
-          ],
-        },
         compare(x(`Terms of the stay at ${hotel.name}, agreed and now`, `Условия проживания в ${hotel.name}: согласовано и сейчас`, `Uzturēšanās noteikumi ${hotel.name}: saskaņots un tagad`), [
           { term: t.stay, both: x('3 nights', '3 ночи', '3 naktis') },
           {
             term: d.c.terms.cancellation,
-            a: d.c.termValues.cancellation,
+            a: d.flight.cancellation,
             b: t.noFree,
             changed: true,
             why: x(`${hotel.name} removed free cancellation after you agreed`, `${hotel.name} убрал бесплатную отмену после вашего согласия`, `${hotel.name} noņēma bezmaksas atcelšanu pēc jūsu piekrišanas`),
           },
           { term: d.c.terms.total, both: m(ITEMS.hotel) },
         ]),
+        {
+          kind: 'facts',
+          rows: [
+            [d.c.labels.recipient, [hotel.name, mono(hotel.domain), ring(t.domain, 'held')]],
+            [x('Grant limit', 'Лимит поручения', 'Pilnvarojuma limits'), x(`${m(HOTEL_LIMIT)}: the price is under it, but a changed term is never covered`, `${m(HOTEL_LIMIT)}: цена в его пределах, но изменённое условие оно не покрывает`, `${m(HOTEL_LIMIT)}: cena ir tā robežās, taču mainītu noteikumu tas neaptver`)],
+            none,
+          ],
+        },
       ],
-      acts: { decide: decide(terms), deny },
+      acts: { decide: decide(onNew), deny },
     }),
     'audience-changed': () => ({
       title,
       frame,
       lead: x(
         'The post is the same. Who can read it is not: it would be public where you agreed to members only.',
-        'Запись та же. Круг читателей другой: она стала бы общедоступной, хотя вы согласовали показ только участникам.',
+        'Запись та же. Круг читателей другой: она стала бы общедоступной, хотя вы согласились на показ только участникам.',
         'Ieraksts ir tas pats. Lasītāju loks nav: tas būtu publisks, lai gan jūs piekritāt rādīšanai tikai dalībniekiem.',
       ),
+      marks: [[t.verdict, mark(d.check.mismatch)]],
       blocks: [
-        {
-          kind: 'facts',
-          rows: [
-            [d.c.labels.recipient, [forum.name, mono(forum.domain), ring(t.domain, 'held')]],
-            [t.verdict, mark(d.check.mismatch)],
-            [x('Published', 'Опубликовано', 'Publicēts'), t.nothing],
-          ],
-        },
         compare(
           x(`Terms of the post at ${forum.name}, agreed and now`, `Условия публикации в ${forum.name}: согласовано и сейчас`, `Ieraksta noteikumi ${forum.name}: saskaņots un tagad`),
           [
@@ -1189,8 +1317,15 @@ const diff: AppBuild = (state, locale) => {
           ],
           false,
         ),
+        {
+          kind: 'facts',
+          rows: [
+            [d.c.labels.recipient, [forum.name, mono(forum.domain), ring(t.domain, 'held')]],
+            [x('Published', 'Опубликовано', 'Publicēts'), t.nothing],
+          ],
+        },
       ],
-      acts: { decide: decide(terms), deny },
+      acts: { decide: decide(onNew), deny },
     }),
     'one-of-three': () => ({
       title,
@@ -1200,25 +1335,42 @@ const diff: AppBuild = (state, locale) => {
         'Из трёх позиций изменилась одна: рейс. Отель и путеводитель соответствуют согласованному, новое решение нужно только по рейсу.',
         'No trim pozīcijām mainījās viena: lidojums. Viesnīca un ceļvedis atbilst saskaņotajam, un jauns lēmums vajadzīgs tikai par lidojumu.',
       ),
+      marks: [
+        [x('To decide', 'Требует решения', 'Jāizlemj'), { text: d.now, note: d.items.flight }],
+        [x('Changed', 'Изменилось', 'Mainījās'), x('1 of 3 items', '1 позиция из 3', '1 no 3 pozīcijām')],
+      ],
       blocks: [
-        { kind: 'facts', rows: [[d.axes.group, mono(IDS.group)], [x('Changed', 'Изменилось', 'Mainījās'), x('1 of 3 items', '1 позиция из 3', '1 no 3 pozīcijām')], [x('Charged for the flight', 'Списано за рейс', 'Iekasēts par lidojumu'), t.nothing]] },
-        compare(x('The three items, agreed and now', 'Три позиции: согласовано и сейчас', 'Trīs pozīcijas: saskaņots un tagad'), [
-          { term: d.items.flight, a: d.agreed, b: d.now, changed: true, why: d.c.review.feeReason },
-          { term: d.items.hotel, both: m(ITEMS.hotel) },
-          { term: d.items.book, both: m(ITEMS.book) },
-          { term: d.c.terms.total, a: m(TRIP.agreed), b: m(TRIP.now), changed: true, why: x('Only the flight differs', 'Отличается только рейс', 'Atšķiras tikai lidojums') },
-        ]),
+        compare(
+          x('The three items, agreed and now', 'Три позиции: согласовано и сейчас', 'Trīs pozīcijas: saskaņots un tagad'),
+          [
+            { term: d.items.flight, a: d.agreed, b: d.now, changed: true, why: d.flight.feeReason },
+            { term: d.items.hotel, both: m(ITEMS.hotel) },
+            { term: d.items.book, both: m(ITEMS.book) },
+          ],
+          false,
+        ),
+        {
+          kind: 'facts',
+          rows: [
+            [d.axes.group, mono(IDS.group)],
+            [
+              x('All three together', 'Все три вместе', 'Visas trīs kopā'),
+              x(`Agreed ${m(TRIP.agreed)}, now ${m(TRIP.now)}. Only the flight is asked again.`, `Согласовано ${m(TRIP.agreed)}, сейчас ${m(TRIP.now)}. Повторно спрашивают только о рейсе.`, `Saskaņots ${m(TRIP.agreed)}, tagad ${m(TRIP.now)}. Vēlreiz tiek jautāts tikai par lidojumu.`),
+            ],
+            [x('Charged for the flight', 'Списано за рейс', 'Iekasēts par lidojumu'), t.nothing],
+          ],
+        },
       ],
       acts: {
         decide: {
-          text: x('Decide on the flight', 'Решить по рейсу', 'Lemt par lidojumu'),
+          text: x(`Decide on the flight, ${d.now}`, `Принять решение по рейсу, ${d.now}`, `Lemt par lidojumu, ${d.now}`),
           says: x(
             'Opens the decision on the flight alone. The two unchanged items are not asked again and are not run again.',
-            'Открывает решение только по рейсу. Две неизменённые позиции повторно не согласуются и не выполняются.',
+            'Открывает решение только по рейсу. Две неизменённые позиции повторно не одобряются и не выполняются.',
             'Atver lēmumu tikai par lidojumu. Par abām nemainītajām pozīcijām vēlreiz netiek jautāts, un tās netiek izpildītas atkārtoti.',
           ),
         },
-        group: { text: x('Open the group', 'Открыть группу', 'Atvērt grupu'), says: x('Shows the result of each of the three items apart.', 'Показывает результат каждой из трёх позиций отдельно.', 'Rāda katras no trim pozīcijām rezultātu atsevišķi.') },
+        group: { text: x('Open the group', 'Открыть группу', 'Atvērt grupu'), kind: 'plain', says: x('Shows the result of each of the three items apart.', 'Показывает результат каждой из трёх позиций отдельно.', 'Rāda katras no trim pozīcijām rezultātu atsevišķi.') },
       },
     }),
     'all-changed': () => ({
@@ -1229,13 +1381,16 @@ const diff: AppBuild = (state, locale) => {
         'Все три позиции отличаются от согласованного. Ни у одного поставщика ничего не забронировано и не списано.',
         'Visas trīs pozīcijas atšķiras no saskaņotā. Ne pie viena piegādātāja nekas nav rezervēts un nekas nav iekasēts.',
       ),
+      marks: [
+        [x('Changed', 'Изменилось', 'Mainījās'), x('3 of 3 items', '3 позиции из 3', '3 no 3 pozīcijām')],
+        [x('Reserved or charged', 'Забронировано или списано', 'Rezervēts vai iekasēts'), t.nothing],
+      ],
       blocks: [
-        { kind: 'facts', rows: [[d.axes.group, mono(IDS.group)], [x('Changed', 'Изменилось', 'Mainījās'), x('3 of 3 items', '3 позиции из 3', '3 no 3 pozīcijām')], none] },
         compare(x('The three items, agreed and now', 'Три позиции: согласовано и сейчас', 'Trīs pozīcijas: saskaņots un tagad'), [
-          { term: d.items.flight, a: d.agreed, b: d.now, changed: true, why: d.c.review.feeReason },
+          { term: d.items.flight, a: d.agreed, b: d.now, changed: true, why: d.flight.feeReason },
           {
             term: x(`${hotel.name}: cancellation`, `${hotel.name}: отмена`, `${hotel.name}: atcelšana`),
-            a: d.c.termValues.cancellation,
+            a: d.flight.cancellation,
             b: t.noFree,
             changed: true,
             why: x(`${hotel.name} removed free cancellation`, `${hotel.name} убрал бесплатную отмену`, `${hotel.name} noņēma bezmaksas atcelšanu`),
@@ -1251,40 +1406,44 @@ const diff: AppBuild = (state, locale) => {
           { term: x(`${d.items.book}: price`, `${d.items.book}: цена`, `${d.items.book}: cena`), both: m(ITEMS.book) },
           { term: d.c.terms.total, a: m(TRIP.agreed), b: m(TRIP.now), changed: true, why: x(`${d.delta} because of the flight`, `${d.delta} из-за рейса`, `${d.delta} lidojuma dēļ`) },
         ]),
+        { kind: 'facts', rows: [[d.axes.group, mono(IDS.group)]] },
       ],
-      acts: { decide: decide(terms), deny },
+      acts: { decide: decide(onNew), deny },
     }),
     'missing-and-changed': () => ({
       title,
       frame,
       lead: x(
         `The fee differs, and ${air} did not send the cancellation terms of revision 2. With a required fact missing the check is not known, and the known difference stays listed.`,
-        `Сбор отличается, а условия отмены для версии 2 ${air} не прислал. Без обязательного факта проверка неизвестна, а найденное отличие остаётся в списке.`,
-        `Nodeva atšķiras, un ${air} neatsūtīja 2. versijas atcelšanas noteikumus. Bez obligāta fakta pārbaude nav zināma, un zināmā atšķirība paliek sarakstā.`,
+        `Сбор отличается, а условия отмены для версии 2 ${air} не прислала. Без обязательного факта проверка неизвестна, а найденное отличие остаётся в списке.`,
+        `Maksa atšķiras, un ${air} neatsūtīja 2. versijas atcelšanas noteikumus. Bez obligāta fakta pārbaude nav zināma, un zināmā atšķirība paliek sarakstā.`,
       ),
+      marks: [[t.verdict, mark(d.check.unknown)], ...totals],
       blocks: [
-        { kind: 'facts', rows: [...revisions, [t.verdict, mark(d.check.unknown)], [x('Approval', 'Согласование', 'Apstiprināšana'), x('Not offered while a fact is missing', 'Не предлагается, пока не хватает факта', 'Netiek piedāvāta, kamēr trūkst fakta')], [t.charged, t.nothing]] },
         compare(flightTerms, [
           ...flight.same,
-          { term: d.c.terms.cancellation, a: d.c.termValues.cancellation, b: t.notReceived, missing: 'b', why: x(`${air} did not send this term with revision 2`, `${air} не прислал это условие с версией 2`, `${air} neatsūtīja šo noteikumu ar 2. versiju`) },
+          { term: d.c.terms.cancellation, a: d.flight.cancellation, b: t.notReceived, missing: 'b', why: x(`${air} did not send this term with revision 2`, `${air} не прислала это условие с версией 2`, `${air} neatsūtīja šo noteikumu ar 2. versiju`) },
           flight.fare,
           flight.fee,
           flight.total,
         ]),
+        { kind: 'facts', rows: [...revisions, [x('Approval', 'Одобрение', 'Apstiprināšana'), x('Not offered while a fact is missing', 'Не предлагается, пока не хватает факта', 'Netiek piedāvāta, kamēr trūkst fakta')], [t.charged, t.nothing]] },
       ],
-      acts: { back: t.back },
+      acts: { back: { text: t.back, kind: 'quiet' } },
     }),
     'observed-mismatch': () => ({
       title: x('Agreed and observed', 'Согласовано и наблюдается', 'Saskaņots un novērots'),
       frame,
       lead: x(
         `The booking happened. The record of ${air}, read back after the order, shows a charge of ${m(OBSERVED)} where you approved ${d.now}.`,
-        `Бронирование состоялось. Запись ${air}, прочитанная после заказа, показывает списание ${m(OBSERVED)}, хотя вы согласовали ${d.now}.`,
+        `Бронирование состоялось. Запись ${air}, прочитанная после заказа, показывает списание ${m(OBSERVED)}, хотя вы одобрили ${d.now}.`,
         `Rezervācija notika. ${air} ieraksts, kas nolasīts pēc pasūtījuma, rāda maksājumu ${m(OBSERVED)}, lai gan jūs apstiprinājāt ${d.now}.`,
       ),
       marks: [
         [d.axes.action, mark(d.action.committed)],
         [d.axes.check, mark(d.check.mismatch)],
+        [x('You approved', 'Вы одобрили', 'Jūs apstiprinājāt'), d.now],
+        [x('Charged', 'Списано', 'Iekasēts'), { text: m(OBSERVED), note: d.delta }],
       ],
       top: [
         {
@@ -1293,21 +1452,12 @@ const diff: AppBuild = (state, locale) => {
           title: x('The operation took effect', 'Операция состоялась', 'Operācija ir notikusi'),
           text: x(
             'It is not waiting for a new approval, and it cannot be run again. An incident is open, and a dispute is yours to start.',
-            'Она не ждёт нового согласования, и выполнить её повторно нельзя. Инцидент открыт, а спор можете начать вы.',
+            'Она не ждёт нового одобрения, и выполнить её повторно нельзя. Инцидент открыт, а спор можете начать вы.',
             'Tā negaida jaunu apstiprinājumu, un to nevar izpildīt atkārtoti. Incidents ir atvērts, un strīdu varat sākt jūs.',
           ),
         },
       ],
       blocks: [
-        {
-          kind: 'facts',
-          rows: [
-            [t.operation, mono(IDS.operation)],
-            [x(`Request at ${air}`, `Запрос в ${air}`, `Pieprasījums pie ${air}`), mono(IDS.request)],
-            [x('Approved', 'Согласовано', 'Apstiprināts'), [x(`Revision 2, ${d.now}`, `Версия условий 2, ${d.now}`, `2. noteikumu versija, ${d.now}`), d.at.decided]],
-            [x('Observed', 'Наблюдение', 'Novērots'), d.at.observed],
-          ],
-        },
         compare(
           x(`Terms of the flight, agreed and observed at ${air}`, `Условия рейса: согласовано и наблюдается у ${air}`, `Lidojuma noteikumi: saskaņots un novērots pie ${air}`),
           [
@@ -1322,16 +1472,24 @@ const diff: AppBuild = (state, locale) => {
               changed: true,
               why: x(`In the record of ${air}, with no term that explains it`, `Есть в записи ${air}, но ни одно условие этого не объясняет`, `Ir ${air} ierakstā, bet neviens noteikums to neizskaidro`),
             },
-            { term: d.c.terms.total, a: d.now, b: m(OBSERVED), changed: true, why: x(`${d.delta} above what you approved`, `${d.delta} сверх согласованного`, `${d.delta} virs apstiprinātā`) },
+            { term: d.c.terms.total, a: d.now, b: m(OBSERVED), changed: true, why: x(`${d.delta} above what you approved`, `${d.delta} сверх одобренного`, `${d.delta} virs apstiprinātā`) },
           ],
           true,
           [d.c.labels.agreed, x('Observed', 'Наблюдается', 'Novērots')],
-          x('Agreed and observed', 'Согласовано и наблюдается', 'Saskaņots un novērots'),
         ),
+        {
+          kind: 'facts',
+          rows: [
+            [t.operation, mono(IDS.operation)],
+            [x(`Request at ${air}`, `Запрос в ${air}`, `Pieprasījums pie ${air}`), mono(IDS.request)],
+            [x('Approved', 'Одобрено', 'Apstiprināts'), [x(`Revision 2, ${d.now}`, `Версия условий 2, ${d.now}`, `2. noteikumu versija, ${d.now}`), d.at.decided]],
+            [x('Observed', 'Наблюдение', 'Novērots'), d.at.observed],
+          ],
+        },
       ],
       acts: {
         dispute: {
-          text: x('Open a dispute', 'Открыть спор', 'Sākt strīdu'),
+          text: x('Open a dispute', 'Открыть спор', 'Pieteikt strīdu'),
           says: x(
             'Starts a dispute with these facts attached. It does not run the order again and does not cancel the booking.',
             'Начинает спор, к которому приложены эти факты. Заказ не выполняется повторно, бронь не отменяется.',
@@ -1340,6 +1498,7 @@ const diff: AppBuild = (state, locale) => {
         },
         result: {
           text: x('Open the result', 'Открыть результат', 'Atvērt rezultātu'),
+          kind: 'plain',
           says: x('Shows the action, the fact check, the delivery and the incident, each apart.', 'Показывает действие, проверку фактов, доставку и инцидент, каждое отдельно.', 'Rāda darbību, faktu pārbaudi, piegādi un incidentu, katru atsevišķi.'),
         },
       },
@@ -1349,24 +1508,27 @@ const diff: AppBuild = (state, locale) => {
       frame,
       lead: x(
         `The terms you were shown and the terms ${air} holds now are equal in every required field. That is not an approval and not a result.`,
-        `Показанные вам условия и условия, которые ${air} держит сейчас, совпадают во всех обязательных полях. Это ещё не согласование и не результат.`,
+        `Показанные вам условия и условия, которые ${air} держит сейчас, совпадают во всех обязательных полях. Это ещё не одобрение и не результат.`,
         `Jums rādītie noteikumi un noteikumi, kas ${air} ir tagad, sakrīt visos obligātajos laukos. Tas nav ne apstiprinājums, ne rezultāts.`,
       ),
+      marks: [
+        [t.verdict, mark(d.check.match)],
+        [d.c.terms.total, d.agreed],
+      ],
       blocks: [
+        compare(flightTerms, [...flight.same, flight.cancel, { term: d.c.terms.fare, both: m(AGREED.fare) }, { term: d.c.terms.fee, both: m(AGREED.fee) }, { term: d.c.terms.total, both: d.agreed }]),
         {
           kind: 'facts',
           rows: [
             [t.offer, mono(IDS.offer)],
             [t.revision, rev(1, d.at.offered)],
             [x('Read from the source', 'Прочитано у источника', 'Nolasīts no avota'), d.at.now],
-            [t.verdict, mark(d.check.match)],
             [x('Missing fields', 'Отсутствующие поля', 'Trūkstošie lauki'), x('None', 'Нет', 'Nav')],
             [t.charged, t.nothing],
           ],
         },
-        compare(flightTerms, [...flight.same, flight.cancel, { term: d.c.terms.fare, both: m(AGREED.fare) }, { term: d.c.terms.fee, both: m(AGREED.fee) }, { term: d.c.terms.total, both: d.agreed }]),
       ],
-      acts: { back: t.back },
+      acts: { back: { text: t.back, kind: 'quiet' } },
     }),
     masked: () => ({
       title,
@@ -1376,17 +1538,8 @@ const diff: AppBuild = (state, locale) => {
         `Вы читаете это как оператор ${ORG.name}. Личные данные и детали поездки скрыты с обеих сторон, а скрытое условие всё равно сообщает, изменилось ли оно.`,
         `Jūs to lasāt kā ${ORG.name} operators. Personas un ceļojuma dati ir maskēti abās pusēs, un maskēts noteikums tomēr pasaka, vai tas mainījās.`,
       ),
+      marks: [[t.verdict, mark(d.check.mismatch)], ...totals],
       blocks: [
-        {
-          kind: 'facts',
-          rows: [
-            [t.operation, mono(IDS.operation)],
-            [t.offer, mono(IDS.offer)],
-            [t.person, { text: x('Masked', 'Скрыто', 'Maskēts'), withheld: true }],
-            [t.verdict, mark(d.check.mismatch)],
-            [t.charged, t.nothing],
-          ],
-        },
         compare(x('Terms of the offer with sensitive values masked, agreed and now', 'Условия предложения со скрытыми чувствительными значениями: согласовано и сейчас', 'Piedāvājuma noteikumi ar maskētām sensitīvām vērtībām: saskaņots un tagad'), [
           { term: d.c.labels.flight, both: masked },
           { term: d.c.labels.departs, both: masked },
@@ -1394,11 +1547,21 @@ const diff: AppBuild = (state, locale) => {
           { term: d.c.terms.baggage, both: d.c.termValues.baggage },
           { term: d.c.terms.cancellation, both: x('Free until a date that is masked', 'Бесплатно до даты, которая скрыта', 'Bez maksas līdz datumam, kas ir maskēts') },
           flight.fare,
-          flight.fee,
+          // The operator is not the one who agreed: the reason names the person in the third person.
+          { ...flight.fee, why: x(`${air} raised the airport fee at 14:06 EET, after the person agreed.`, `${air} повысила аэропортовый сбор в 14:06 EET, уже после согласия человека.`, `${air} paaugstināja lidostas maksu plkst. 14:06 EET, jau pēc personas piekrišanas.`) },
           flight.total,
         ]),
+        {
+          kind: 'facts',
+          rows: [
+            [t.operation, mono(IDS.operation)],
+            [t.offer, mono(IDS.offer)],
+            [t.person, { text: x('Masked', 'Скрыто', 'Maskēts'), withheld: true }],
+            [t.charged, t.nothing],
+          ],
+        },
       ],
-      acts: { back: x('Back to the operation', 'Назад к операции', 'Atpakaļ pie operācijas') },
+      acts: { back: { text: x('Back to the operation', 'Назад к операции', 'Atpakaļ pie operācijas'), kind: 'quiet' } },
     }),
   };
   return states[state]?.();
@@ -1412,14 +1575,34 @@ const refusal: AppBuild = (state, locale, w) => {
     [d.axes.action, mark(d.action.denied)],
     [t.recorded, d.at.decided],
   ];
+  // The optional reason: the same field when it is first written and when its saving failed, with the text the person typed.
+  const reason = (value?: string): Block => ({
+    kind: 'form',
+    action: w.to('save'),
+    submit: x('Save the reason', 'Сохранить причину', 'Saglabāt iemeslu'),
+    cancel: w.link('leave', x('Leave it without a reason', 'Оставить без причины', 'Atstāt bez iemesla'), 'quiet'),
+    fields: [
+      {
+        name: 'reason',
+        label: x('Reason, optional', 'Причина, необязательно', 'Iemesls, nav obligāts'),
+        area: true,
+        value,
+        hint: x(
+          `Plain text, up to 500 characters. ${agent.name} and ${air} receive it with the refusal, so write no payment details.`,
+          `Обычный текст, до 500 знаков. ${agent.name} и ${air} получат его вместе с отказом, поэтому не пишите платёжные данные.`,
+          `Vienkāršs teksts, līdz 500 zīmēm. ${agent.name} un ${air} to saņem kopā ar atteikumu, tāpēc nerakstiet maksājumu datus.`,
+        ),
+      },
+    ],
+  });
   const states: Record<string, () => AppSpec> = {
     denied: () => ({
-      title: x('You refused', 'Вы отказали', 'Jūs atteicāt'),
+      title: x('You refused', 'Вы отказались', 'Jūs atteicāties'),
       frame,
       lead: x(
-        `The refusal was recorded with one press and is final. Nothing will be booked or charged, and ${agent.name} received a final outcome.`,
-        `Отказ записан одним нажатием и окончателен. Ничего не будет забронировано и списано, а ${agent.name} получил окончательный исход.`,
-        `Atteikums ierakstīts ar vienu spiedienu un ir galīgs. Nekas netiks rezervēts un nekas netiks iekasēts, un ${agent.name} saņēma galīgu iznākumu.`,
+        `The refusal is final and cannot be undone. Nothing will be booked or charged, and ${agent.name} was told.`,
+        `Отказ окончателен, отменить его нельзя. Ничего не будет забронировано и списано, ${agent.name} об этом узнал.`,
+        `Atteikums ir galīgs, un to nevar atsaukt. Nekas netiks rezervēts un nekas netiks iekasēts, un ${agent.name} par to uzzināja.`,
       ),
       blocks: [
         {
@@ -1428,16 +1611,18 @@ const refusal: AppBuild = (state, locale, w) => {
             ...what,
             [x('Will be carried out', 'Будет выполнено', 'Tiks izpildīts'), t.nothing],
             [t.charged, t.nothing],
-            [x('Reason', 'Причина', 'Iemesls'), [x('None given. It is optional.', 'Не указана. Она необязательна.', 'Nav norādīts. Tas nav obligāts.'), { text: x('Add a reason', 'Добавить причину', 'Pievienot iemeslu'), href: w.to('add-reason') }]],
+            [
+              x('Reason', 'Причина', 'Iemesls'),
+              [{ text: x('None given. It is optional.', 'Не указана. Она необязательна.', 'Nav norādīts. Tas nav obligāts.'), part: true }, { text: x('Add a reason', 'Добавить причину', 'Pievienot iemeslu'), href: w.to('add-reason') }],
+            ],
             [
               x('To change your mind', 'Если передумаете', 'Ja pārdomājat'),
-              x(`A refusal is never taken back. ${agent.name} has to bring a new offer, and you decide on it anew.`, `Отказ не отменяется. ${agent.name} должен принести новое предложение, и вы решаете по нему заново.`, `Atteikums netiek atsaukts. ${agent.name} jāatnes jauns piedāvājums, un jūs par to lemjat no jauna.`),
+              x(`${agent.name} has to bring a new offer, and you decide on it anew.`, `${agent.name} должен принести новое предложение, и вы решаете по нему заново.`, `${agent.name} jāatnes jauns piedāvājums, un jūs par to lemjat no jauna.`),
             ],
           ],
         },
-        { kind: 'text', text: x('A refusal has a receipt too.', 'У отказа тоже есть квитанция.', 'Arī atteikumam ir kvīts.') },
       ],
-      acts: { receipt: t.receipt, home: x('Open the cabinet', 'Открыть кабинет', 'Atvērt kabinetu') },
+      acts: { receipt: { text: x('Open the refusal receipt', 'Открыть квитанцию отказа', 'Atvērt atteikuma kvīti'), kind: 'quiet' }, home: { text: t.home, kind: 'plain' } },
     }),
     reason: () => ({
       title: x('Add a reason', 'Добавить причину', 'Pievienot iemeslu'),
@@ -1447,26 +1632,32 @@ const refusal: AppBuild = (state, locale, w) => {
         'Отказ записан и остаётся окончательным и с причиной, и без неё.',
         'Atteikums ir ierakstīts un paliek galīgs gan ar iemeslu, gan bez tā.',
       ),
-      blocks: [
-        { kind: 'facts', rows: what },
+      blocks: [reason(), { kind: 'facts', rows: what }],
+      events: { 'not-sent': x('The server did not answer', 'Сервер не ответил', 'Serveris neatbildēja') },
+    }),
+    'reason-not-sent': () => ({
+      title: x('The reason was not saved', 'Причина не сохранена', 'Iemesls nav saglabāts'),
+      frame,
+      lead: x(
+        'Your text is kept in the field below. The refusal itself is recorded and stays final.',
+        'Ваш текст сохранён в поле ниже. Сам отказ записан и остаётся окончательным.',
+        'Jūsu teksts ir saglabāts laukā zemāk. Pats atteikums ir ierakstīts un paliek galīgs.',
+      ),
+      top: [
         {
-          kind: 'form',
-          action: w.to('save'),
-          submit: x('Save the reason', 'Сохранить причину', 'Saglabāt iemeslu'),
-          cancel: { text: x('Leave it without a reason', 'Оставить без причины', 'Atstāt bez iemesla'), href: w.state('denied'), kind: 'quiet' },
-          fields: [
-            {
-              name: 'reason',
-              label: x('Reason, optional', 'Причина, необязательно', 'Iemesls, nav obligāts'),
-              area: true,
-              hint: x(
-                `Plain text, up to 500 characters. ${agent.name} and ${air} receive it with the refusal, so write no payment details.`,
-                `Обычный текст, до 500 знаков. ${agent.name} и ${air} получат его вместе с отказом, поэтому не пишите платёжные данные.`,
-                `Vienkāršs teksts, līdz 500 zīmēm. ${agent.name} un ${air} to saņem kopā ar atteikumu, tāpēc nerakstiet maksājumu datus.`,
-              ),
-            },
-          ],
+          kind: 'notice',
+          alert: true,
+          title: x('Not sent', 'Не отправлено', 'Nav nosūtīts'),
+          text: x(
+            `The server did not answer in 10 seconds, so the reason reached neither ${agent.name} nor ${air}. Check the connection and save it again, or leave the refusal without a reason.`,
+            `Сервер не ответил за 10 секунд, поэтому причина не дошла ни до ${agent.name}, ни до ${air}. Проверьте соединение и сохраните её снова либо оставьте отказ без причины.`,
+            `Serveris neatbildēja 10 sekunžu laikā, tāpēc iemesls nesasniedza ne ${agent.name}, ne ${air}. Pārbaudiet savienojumu un saglabājiet to vēlreiz vai atstājiet atteikumu bez iemesla.`,
+          ),
         },
+      ],
+      blocks: [
+        reason(x('The total changed after I agreed to it.', 'Итог изменился уже после моего согласия.', 'Kopsumma mainījās jau pēc manas piekrišanas.')),
+        { kind: 'facts', rows: [[x('Saved', 'Сохранено', 'Saglabāts'), t.nothing], [t.trace, mono(trace(w.pair))], ...what] },
       ],
     }),
     reopen: () => ({
@@ -1474,62 +1665,80 @@ const refusal: AppBuild = (state, locale, w) => {
       frame,
       lead: x(
         'You refused this offer earlier. Opening the link again runs nothing, and the decision cannot be changed here.',
-        'Это предложение вы отклонили раньше. Повторное открытие ссылки ничего не запускает, и изменить решение здесь нельзя.',
-        'Šo piedāvājumu jūs atteicāt agrāk. Saites atkārtota atvēršana neko nepalaiž, un lēmumu šeit mainīt nevar.',
+        'От этого предложения вы отказались раньше. Повторное открытие ссылки ничего не запускает, и изменить решение здесь нельзя.',
+        'No šī piedāvājuma jūs atteicāties agrāk. Saites atkārtota atvēršana neko nepalaiž, un lēmumu šeit mainīt nevar.',
       ),
       blocks: [{ kind: 'facts', rows: [...what, [x('Run by opening this link', 'Запущено открытием ссылки', 'Palaists, atverot saiti'), t.nothing], [t.charged, t.nothing]] }],
-      acts: { receipt: t.receipt },
+      acts: { receipt: { text: x('Open the refusal receipt', 'Открыть квитанцию отказа', 'Atvērt atteikuma kvīti'), kind: 'quiet' } },
     }),
   };
   return states[state]?.();
 };
 
-const request: AppBuild = (state, locale) => {
-  const { x, d, t, air } = kit(locale);
-  const offer: Rows[number] = [t.offer, [mono(IDS.offer), x(`revision 2, ${d.now}`, `версия условий 2, ${d.now}`, `2. noteikumu versija, ${d.now}`)]];
+const request: AppBuild = (state, locale, w) => {
+  const { x, d, t, air, due, env } = kit(locale);
+  const offer: Rows[number] = [t.offer, [mono(IDS.offer), { text: x(`revision 2, ${d.now}`, `версия условий 2, ${d.now}`, `2. noteikumu versija, ${d.now}`), part: true }]];
   const consent: Rows[number] = [x(`Earlier consent to ${d.agreed}`, `Прежнее согласие на ${d.agreed}`, `Iepriekšējā piekrišana ${d.agreed}`), ring(x('Void, and it stays void', 'Недействительно и таким останется', 'Nav spēkā un tāda paliek'), 'over')];
+  const told: Rows[number] = [x(`What ${agent.name} is told`, `Что получит ${agent.name}`, `Ko saņems ${agent.name}`), x('To request a new offer for the same flight', 'Запросить новое предложение на тот же рейс', 'Lūgt jaunu piedāvājumu tam pašam lidojumam')];
+  // The same two ways forward before the request is sent and after its sending failed.
+  const ask = {
+    request: {
+      text: t.other,
+      says: x(
+        `${agent.name} asks ${air} for a new offer. The present offer is closed without approval, and nothing is charged.`,
+        `${agent.name} просит у ${air} новое предложение. Нынешнее закрывается без одобрения, ничего не списывается.`,
+        `${agent.name} lūdz ${air} jaunu piedāvājumu. Pašreizējais tiek slēgts bez apstiprinājuma, un nekas netiek iekasēts.`,
+      ),
+    },
+    back: {
+      text: t.back,
+      says: x('Nothing is sent. The present offer stays open until its deadline.', 'Ничего не отправляется. Нынешнее предложение остаётся открытым до своего срока.', 'Nekas netiek sūtīts. Pašreizējais piedāvājums paliek atvērts līdz savam termiņam.'),
+    },
+  };
   const states: Record<string, () => AppSpec> = {
     confirm: () => ({
-      title: x('Ask for new terms', 'Запросить новые условия', 'Lūgt jaunus noteikumus'),
+      title: t.other,
       frame,
       lead: x(
         `${agent.name} will be told to ask ${air} for a new offer. Nothing is approved by asking, and you decide again when a new offer exists.`,
-        `${agent.name} получит указание запросить у ${air} новое предложение. Сам запрос ничего не согласует, а когда появится новое предложение, вы решите заново.`,
+        `${agent.name} получит указание запросить у ${air} новое предложение. Сам запрос ничего не одобряет, а когда появится новое предложение, вы решите заново.`,
         `${agent.name} saņems norādi lūgt ${air} jaunu piedāvājumu. Lūgums neko neapstiprina, un, kad būs jauns piedāvājums, jūs lemsiet no jauna.`,
       ),
-      blocks: [
+      marks: [due(), env],
+      blocks: [{ kind: 'facts', rows: [[d.c.labels.recipient, [air, mono(d.recipient.domain), ring(t.domain, 'held')]], offer, consent, told, [t.charged, t.nothing]] }],
+      acts: ask,
+      events: { 'not-sent': x('The server did not answer', 'Сервер не ответил', 'Serveris neatbildēja') },
+    }),
+    'not-sent': () => ({
+      title: x('The request was not sent', 'Запрос не отправлен', 'Pieprasījums nav nosūtīts'),
+      frame,
+      lead: x(
+        `Nothing reached ${agent.name} or ${air}, and nothing has to be entered again. The offer is still open until its deadline.`,
+        `Ни до ${agent.name}, ни до ${air} ничего не дошло, и заново вводить ничего не нужно. Предложение по-прежнему открыто до своего срока.`,
+        `Ne ${agent.name}, ne ${air} neko nesaņēma, un no jauna nekas nav jāievada. Piedāvājums joprojām ir atvērts līdz termiņam.`,
+      ),
+      marks: [due(), env],
+      top: [
         {
-          kind: 'facts',
-          rows: [
-            [d.c.labels.recipient, [air, mono(d.recipient.domain), ring(t.domain, 'held')]],
-            offer,
-            consent,
-            [x(`What ${agent.name} is told`, `Что получит ${agent.name}`, `Ko saņems ${agent.name}`), x('To request a new offer for the same flight', 'Запросить новое предложение на тот же рейс', 'Lūgt jaunu piedāvājumu tam pašam lidojumam')],
-            [t.charged, t.nothing],
-          ],
-        },
-      ],
-      acts: {
-        request: {
-          text: x('Ask for new terms', 'Запросить новые условия', 'Lūgt jaunus noteikumus'),
-          says: x(
-            `${agent.name} asks ${air} for a new offer. The present offer is closed without approval, and nothing is charged.`,
-            `${agent.name} просит у ${air} новое предложение. Нынешнее закрывается без согласования, ничего не списывается.`,
-            `${agent.name} lūdz ${air} jaunu piedāvājumu. Pašreizējais tiek slēgts bez apstiprinājuma, un nekas netiek iekasēts.`,
+          kind: 'notice',
+          alert: true,
+          title: x('Not sent', 'Не отправлено', 'Nav nosūtīts'),
+          text: x(
+            'The server did not answer in 10 seconds. Check the connection and ask again: a request that was not received cannot be sent twice.',
+            'Сервер не ответил за 10 секунд. Проверьте соединение и запросите снова: запрос, который не был получен, не может уйти дважды.',
+            'Serveris neatbildēja 10 sekunžu laikā. Pārbaudiet savienojumu un lūdziet vēlreiz: pieprasījums, kas netika saņemts, nevar aiziet divreiz.',
           ),
         },
-        back: {
-          text: t.back,
-          says: x('Nothing is sent. The present offer stays open until its deadline.', 'Ничего не отправляется. Нынешнее предложение остаётся открытым до своего срока.', 'Nekas netiek sūtīts. Pašreizējais piedāvājums paliek atvērts līdz savam termiņam.'),
-        },
-      },
+      ],
+      blocks: [{ kind: 'facts', rows: [[x('Request', 'Запрос', 'Pieprasījums'), ring(x('Not sent', 'Не отправлен', 'Nav nosūtīts'), 'alert')], offer, consent, told, [t.trace, mono(trace(w.pair))]] }],
+      acts: ask,
     }),
     requested: () => ({
       title: x('New terms requested', 'Новые условия запрошены', 'Jauni noteikumi pieprasīti'),
       frame,
       lead: x(
         `${agent.name} was told to ask ${air} for a new offer, and you will be asked again when one exists. Until then nothing is approved and nothing is charged.`,
-        `${agent.name} получил указание запросить у ${air} новое предложение, и когда оно появится, вас спросят снова. До тех пор ничего не согласовано и не списано.`,
+        `${agent.name} получил указание запросить у ${air} новое предложение, и когда оно появится, вас спросят снова. До тех пор ничего не одобрено и не списано.`,
         `${agent.name} saņēma norādi lūgt ${air} jaunu piedāvājumu, un, kad tāds būs, jums jautās vēlreiz. Līdz tam nekas nav apstiprināts un nekas nav iekasēts.`,
       ),
       blocks: [
@@ -1537,14 +1746,14 @@ const request: AppBuild = (state, locale) => {
           kind: 'facts',
           rows: [
             [x('Request', 'Запрос', 'Pieprasījums'), [ring(x('Waiting for a new offer', 'Ждёт нового предложения', 'Gaida jaunu piedāvājumu'), 'open'), d.at.decided]],
-            [x('Offer you were shown', 'Показанное вам предложение', 'Jums rādītais piedāvājums'), [mono(IDS.offer), x('closed without approval', 'закрыто без согласования', 'slēgts bez apstiprinājuma')]],
+            [x('Offer you were shown', 'Показанное вам предложение', 'Jums rādītais piedāvājums'), [mono(IDS.offer), x('closed without approval', 'закрыто без одобрения', 'slēgts bez apstiprinājuma')]],
             consent,
             [x('If no offer comes', 'Если предложения не будет', 'Ja piedāvājuma nebūs'), x('Nothing happens. Silence is never an approval.', 'Ничего не происходит. Молчание никогда не означает согласия.', 'Nekas nenotiek. Klusēšana nekad nav apstiprinājums.')],
           ],
         },
       ],
-      acts: { home: x('Open the cabinet', 'Открыть кабинет', 'Atvērt kabinetu') },
-      events: { offered: x(`${air} sent a new offer`, `${air} прислал новое предложение`, `${air} atsūtīja jaunu piedāvājumu`) },
+      acts: { home: { text: t.home, kind: 'quiet' } },
+      events: { offered: x(`${air} sent a new offer`, `${air} прислала новое предложение`, `${air} atsūtīja jaunu piedāvājumu`) },
     }),
     unavailable: () => ({
       title: x('New terms cannot be requested', 'Запросить новые условия нельзя', 'Jaunus noteikumus nevar pieprasīt'),
@@ -1569,15 +1778,92 @@ const request: AppBuild = (state, locale) => {
           ],
         },
       ],
-      acts: { dismiss: x('Close', 'Закрыть', 'Aizvērt') },
+      acts: { dismiss: { text: t.home, kind: 'quiet' } },
     }),
   };
   return states[state]?.();
 };
 
 export const d01a: Record<string, Entry> = {
-  'D01-APPROVE': { build: approve, frame: 'gate', base: 'one-time', noun: ['the decision', 'решение', 'lēmums'], part: ['The history of this offer', 'история этого предложения', 'šī piedāvājuma vēsture'] },
-  'D01-DIFF': { build: diff, frame: 'gate', base: 'fee-changed', noun: ['the comparison', 'сравнение', 'salīdzinājums'], part: ['The reasons of the changes', 'причины изменений', 'izmaiņu iemesli'] },
-  'D01-DENY': { build: refusal, frame: 'gate', base: 'denied', noun: ['the refusal', 'отказ', 'atteikums'], part: ['The receipt of the refusal', 'квитанция отказа', 'atteikuma kvīts'] },
-  'D01-REQUEST-NEW': { build: request, frame: 'gate', base: 'confirm', noun: ['the request for new terms', 'запрос новых условий', 'jaunu noteikumu pieprasījums'], part: ['The state of the offer', 'состояние предложения', 'piedāvājuma stāvoklis'] },
+  'D01-APPROVE': {
+    build: approve,
+    frame: 'gate',
+    base: 'one-time',
+    noun: ['the decision', 'решение', 'lēmums'],
+    part: ['The cancellation terms', 'условия отмены', 'atcelšanas noteikumi'],
+    says: {
+      reopen: [
+        'You opened this decision again. It is the same offer with the same deadline, and nothing was decided or sent while it was closed.',
+        'Вы снова открыли это решение. Предложение и срок те же, и пока страница была закрыта, ничего не решено и не отправлено.',
+        'Jūs atvērāt šo lēmumu vēlreiz. Piedāvājums un termiņš ir tie paši, un, kamēr lapa bija aizvērta, nekas nav izlemts un nekas nav nosūtīts.',
+      ],
+    },
+  },
+  'D01-DIFF': {
+    build: diff,
+    frame: 'gate',
+    base: 'fee-changed',
+    noun: ['the comparison', 'сравнение', 'salīdzinājums'],
+    part: ['The verdict of the comparison', 'итог сравнения', 'salīdzinājuma slēdziens'],
+    says: {
+      stale: [
+        'The terms may have changed again since this comparison was made. Refresh before you decide.',
+        'С момента этого сравнения условия могли измениться ещё раз. Обновите страницу перед решением.',
+        'Kopš šī salīdzinājuma noteikumi varēja mainīties vēlreiz. Atsvaidziniet pirms lēmuma.',
+      ],
+      offline: [
+        'This comparison was loaded before the connection was lost and may be behind the offer. Nothing is decided or sent from here until the connection returns.',
+        'Это сравнение загружено до потери соединения и может отставать от предложения. Отсюда ничего не решается и не отправляется, пока соединение не вернётся.',
+        'Šis salīdzinājums ielādēts pirms savienojuma zuduma un var atpalikt no piedāvājuma. No šejienes nekas netiek izlemts un nekas netiek sūtīts, līdz savienojums atgriežas.',
+      ],
+      reopen: [
+        'This is the same comparison of the same two revisions. Nothing was decided while it was closed.',
+        'Это то же сравнение тех же двух версий условий. Пока страница была закрыта, ничего не решено.',
+        'Šis ir tas pats to pašu divu versiju salīdzinājums. Kamēr lapa bija aizvērta, nekas nav izlemts.',
+      ],
+    },
+  },
+  'D01-DENY': {
+    build: refusal,
+    frame: 'gate',
+    base: 'denied',
+    noun: ['the refusal', 'отказ', 'atteikums'],
+    part: ['The reason of the refusal', 'причина отказа', 'atteikuma iemesls'],
+    says: {
+      stale: [
+        'The refusal is final and does not change. Refresh to see whether a reason or a receipt was added since.',
+        'Отказ окончателен и не меняется. Обновите страницу, чтобы увидеть, добавлены ли с тех пор причина или квитанция.',
+        'Atteikums ir galīgs un nemainās. Atsvaidziniet, lai redzētu, vai kopš tā laika pievienots iemesls vai kvīts.',
+      ],
+      offline: [
+        'The refusal was recorded before the connection was lost and stays final. A reason cannot be saved until the connection returns.',
+        'Отказ записан до потери соединения и остаётся окончательным. Причину нельзя сохранить, пока соединение не вернётся.',
+        'Atteikums ierakstīts pirms savienojuma zuduma un paliek galīgs. Iemeslu nevar saglabāt, līdz savienojums atgriežas.',
+      ],
+    },
+  },
+  'D01-REQUEST-NEW': {
+    build: request,
+    frame: 'gate',
+    base: 'confirm',
+    noun: ['the request for new terms', 'запрос новых условий', 'jaunu noteikumu pieprasījums'],
+    part: ['The present revision of the offer', 'нынешняя версия условий предложения', 'piedāvājuma pašreizējā noteikumu versija'],
+    says: {
+      stale: [
+        'The offer may have changed or expired since this page was loaded. Refresh before you ask.',
+        'С момента загрузки страницы предложение могло измениться или истечь. Обновите страницу перед запросом.',
+        'Kopš lapas ielādes piedāvājums varēja mainīties vai beigties. Atsvaidziniet pirms lūguma.',
+      ],
+      offline: [
+        'Nothing is asked of the agent until the connection returns. The offer keeps its deadline meanwhile.',
+        'Пока соединение не вернётся, агенту ничего не передаётся. Срок предложения при этом не сдвигается.',
+        'Līdz savienojums atgriežas, aģentam nekas netiek nodots. Piedāvājuma termiņš tikmēr nemainās.',
+      ],
+      reopen: [
+        'Nothing was asked while this page was closed. The offer and its deadline are as shown.',
+        'Пока страница была закрыта, ничего не запрошено. Предложение и его срок такие, как показано.',
+        'Kamēr lapa bija aizvērta, nekas nav pieprasīts. Piedāvājums un tā termiņš ir tādi, kā rādīts.',
+      ],
+    },
+  },
 };

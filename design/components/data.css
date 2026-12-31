@@ -22,14 +22,14 @@
 
 .ident { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-md); }
 .amount { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.amount--was { color: var(--color-muted); text-decoration-line: line-through; }
+.amount--was { color: var(--color-muted); }
 .amount--now { color: var(--color-accent); font-weight: var(--weight-strong); }
 .amount--delta { color: var(--color-muted); }
 .when { font-variant-numeric: tabular-nums; }
 /* A deadline is a moment with its zone and, beside it, how long is left. */
 .deadline { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-sm); font-size: var(--text-sm); color: var(--color-muted); }
 .deadline[data-state="due"] .deadline__left { color: var(--color-accent); font-weight: var(--weight-medium); }
-.deadline[data-state="past"] .when { text-decoration-line: line-through; }
+.deadline[data-state="past"] .when { color: var(--color-muted); }
 /* Who receives: the name people know and the domain that was checked. */
 .party { display: grid; gap: var(--space-3xs); justify-items: start; }
 .party__name { font-weight: var(--weight-medium); }
@@ -39,14 +39,13 @@
 .rights { justify-self: stretch; max-width: 30rem; border-top: var(--rule-hair) solid var(--color-rule); }
 .rights li { display: flex; justify-content: space-between; gap: var(--space-2xl); padding-block: var(--space-sm); border-bottom: var(--rule-hair) solid var(--color-rule); }
 .rights li[data-refused] { color: var(--color-muted); }
-.rights li[data-refused] .rights__name { text-decoration-line: line-through; }
 
 /* What was agreed beside what is asked now, one term to a row. With three value columns it sets what the owner allowed beside what the site permits and what holds. */
 .cmp { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .cmp th, .cmp td { padding: var(--space-sm) 0 var(--space-sm) var(--space-lg); border-bottom: var(--rule-hair) solid var(--color-rule); font-weight: var(--weight-body); text-align: end; vertical-align: baseline; }
 .cmp tbody th { padding-inline-start: 0; text-align: start; overflow-wrap: break-word; hyphens: auto; }
 .cmp thead th { font-size: var(--text-sm); color: var(--color-muted); }
-.cmp:not(.cmp--three) [data-changed] td:nth-child(2) { color: var(--color-muted); text-decoration-line: line-through; }
+.cmp:not(.cmp--three) [data-changed] td:nth-child(2) { color: var(--color-muted); }
 .cmp:not(.cmp--three) [data-changed] td:last-child, .cmp td[data-differs] { color: var(--color-accent); font-weight: var(--weight-strong); }
 .cmp td[data-absent] { color: var(--color-muted); }
 .cmp--sum tbody tr:last-child > * { border-bottom-color: var(--color-ink); font-size: var(--text-lg); }

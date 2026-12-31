@@ -18,7 +18,7 @@ export default function Receipt({ locale, change: first, more, href }: { locale:
       <p className="lead" role="status">
         {sentence(o, knobs, c)}
       </p>
-      <table className="cmp cmp--sum">
+      <table className="cmp cmp--sum cmp--rec">
         <caption className="visually-hidden">{c.compare}</caption>
         <thead>
           <tr>
@@ -31,8 +31,8 @@ export default function Receipt({ locale, change: first, more, href }: { locale:
           {o.lines.map((line) => (
             <tr key={line.id} data-changed={line.changed ? '' : undefined}>
               <th scope="row">{c.lines[line.id as keyof typeof c.lines]}</th>
-              <td>{shown(line.agreed, c, locale)}</td>
-              <td>{shown(line.observed, c, locale)}</td>
+              <td data-label={c.agreed}>{shown(line.agreed, c, locale)}</td>
+              <td data-label={c.observed}>{shown(line.observed, c, locale)}</td>
             </tr>
           ))}
         </tbody>

@@ -28,11 +28,11 @@ const TARGETS = [[ARTICLE, ARTICLE, ARTICLE, ARTICLE], ['D02-SELFHOST/default', 
 const ART = {
   en: {
     title: 'Connect a forum at L1', lead: 'Let an AI agent register and sign in as its own member. No orders, no payments, no cloud.', quick: 'Quickstart', all: 'All docs', toc: 'On this page',
-    install: { title: 'Install the plugin', lead: 'Add it to WordPress, then activate it.' },
-    needs: [['Needs', 'WordPress 6.6 or newer'], ['Does not need', 'Root access or a compiler']] as [string, string][],
+    install: [{ title: 'Install the plugin', lead: 'Add it to WordPress, then activate it.' }, { title: 'Install the SDK', lead: 'Add it to your Node service.' }],
+    needs: [[['Needs', 'WordPress 6.6 or newer'], ['Does not need', 'Root access or a compiler']], [['Needs', 'Node 20 or newer'], ['Does not need', 'A plugin or a CMS']]] as [string, string][][],
     path: [['1', 'Add one action to the forum'], ['2', 'Run it once in the sandbox'], ['3', 'Check the receipt on your device']] as [string, string][],
     rights: { title: 'Choose what an agent may do', rows: [['Role', 'Member, separate from people'], ['Allowed', 'Read threads, write drafts'], ['Publishing', 'Stays with a person'], ['Transactions', 'Off at level 1']] } as Listed,
-    test: { title: 'Test the sign-in', lead: 'The sandbox registers a fictional agent.' }, expect: [['First run', 'Registered as member-42'], ['Second run', 'Recognised, no duplicate']] as [string, string][],
+    test: { title: 'Test the sign-in', lead: 'The sandbox registers a fictional agent.' }, expect: [['First run', 'Registered as member-42'], ['Second run', 'Recognized, no duplicate']] as [string, string][],
     next: { title: 'Next: a trial receipt', lead: 'Add one action and the quickstart ends in a receipt with its delivery confirmation.' }, steps: 'Follow the quickstart', verify: 'Verify a receipt',
     clipboard: 'The clipboard is unavailable. The sample is selected: copy it with the keyboard.',
     old: 'You are reading version 2.0. This page changed in 2.1.', toCurrent: 'Go to the current version',
@@ -40,8 +40,8 @@ const ART = {
   },
   ru: {
     title: 'Подключить форум на L1', lead: 'Позвольте ИИ-агенту зарегистрироваться и входить как отдельный участник. Без заказов, платежей и облака.', quick: 'Быстрый старт', all: 'Вся документация', toc: 'На этой странице',
-    install: { title: 'Установите плагин', lead: 'Добавьте его в WordPress и активируйте.' },
-    needs: [['Нужно', 'WordPress 6.6 или новее'], ['Не нужно', 'Доступ root или компилятор']] as [string, string][],
+    install: [{ title: 'Установите плагин', lead: 'Добавьте его в WordPress и активируйте.' }, { title: 'Установите SDK', lead: 'Добавьте его в свой сервис на Node.' }],
+    needs: [[['Нужно', 'WordPress 6.6 или новее'], ['Не нужно', 'Доступ root или компилятор']], [['Нужно', 'Node 20 или новее'], ['Не нужно', 'Плагин или CMS']]] as [string, string][][],
     path: [['1', 'Добавьте форуму одно действие'], ['2', 'Запустите его один раз в песочнице'], ['3', 'Проверьте квитанцию на своём устройстве']] as [string, string][],
     rights: { title: 'Выберите, что может агент', rows: [['Роль', 'Участник, отдельно от людей'], ['Разрешено', 'Читать темы, писать черновики'], ['Публикация', 'Остаётся за человеком'], ['Транзакции', 'Выключены на уровне 1']] } as Listed,
     test: { title: 'Проверьте вход', lead: 'Песочница регистрирует вымышленного агента.' }, expect: [['Первый запуск', 'Зарегистрирован как member-42'], ['Второй запуск', 'Узнан, без дубликата']] as [string, string][],
@@ -52,8 +52,8 @@ const ART = {
   },
   lv: {
     title: 'Pieslēgt forumu L1 līmenī', lead: 'Ļaujiet MI aģentam reģistrēties un pierakstīties kā atsevišķam dalībniekam. Bez pasūtījumiem, maksājumiem un mākoņa.', quick: 'Ātrais sākums', all: 'Visa dokumentācija', toc: 'Šajā lapā',
-    install: { title: 'Instalējiet spraudni', lead: 'Pievienojiet to WordPress un aktivizējiet.' },
-    needs: [['Vajag', 'WordPress 6.6 vai jaunāku'], ['Nevajag', 'Root piekļuvi vai kompilatoru']] as [string, string][],
+    install: [{ title: 'Instalējiet spraudni', lead: 'Pievienojiet to WordPress un aktivizējiet.' }, { title: 'Instalējiet SDK', lead: 'Pievienojiet to savam Node pakalpojumam.' }],
+    needs: [[['Vajag', 'WordPress 6.6 vai jaunāku'], ['Nevajag', 'Root piekļuvi vai kompilatoru']], [['Vajag', 'Node 20 vai jaunāku'], ['Nevajag', 'Spraudni vai CMS']]] as [string, string][][],
     path: [['1', 'Pievienojiet forumam vienu darbību'], ['2', 'Palaidiet to vienreiz smilškastē'], ['3', 'Pārbaudiet kvīti savā ierīcē']] as [string, string][],
     rights: { title: 'Izvēlieties, ko aģents drīkst', rows: [['Loma', 'Dalībnieks, atsevišķi no cilvēkiem'], ['Atļauts', 'Lasīt tēmas, rakstīt melnrakstus'], ['Publicēšana', 'Paliek cilvēka ziņā'], ['Transakcijas', '1. līmenī izslēgtas']] } as Listed,
     test: { title: 'Pārbaudiet pierakstīšanos', lead: 'Smilškaste reģistrē izdomātu aģentu.' }, expect: [['Pirmā reize', 'Reģistrēts kā member-42'], ['Otrā reize', 'Atpazīts, bez dublikāta']] as [string, string][],
@@ -63,7 +63,7 @@ const ART = {
     gone: 'Šīs lapas versijā 2.0 nav', goneLead: 'Tā pievienota versijā 2.1. Šīs ir tuvākās lapas versijā 2.0.', near: { title: 'Tuvākās versijā 2.0', rows: [['Pierakstīšanās', 'Pieslēgt vietni'], ['Tiesības', 'Lomas un limiti'], ['Pārbaude', 'Smilškaste']] } as Listed,
   },
 };
-const RUNTIMES = [['WordPress', 'wp plugin install pactlatch.zip --activate'], ['Node', 'npm install @pactlatch/sdk'], ['REST', 'curl -X POST https://forum.example/pactlatch/v1/enroll']] as const;
+const RUNTIMES = [['WordPress', 'wp plugin install pactlatch.zip --activate'], ['Node', 'npm install @pactlatch/sdk']] as const;
 
 export const docs: Build = (state, locale) => {
   if (state === 'index') {
@@ -78,10 +78,10 @@ export const docs: Build = (state, locale) => {
   if (state === 'missing-in-version') return { title: t.gone, lead: t.goneLead, acts: [current, all], sections: [facts('near', { ...t.near, rows: t.near.rows.map(([name, text]) => [name, { text: text as string, href: to(locale, 'D03-DOCS/old-version') }]) })], shell: {} };
   const runtime = state === 'runtime-switched' ? 1 : 0;
   const tabs = RUNTIMES.map(([text], n) => ({ text, href: to(locale, n === 1 ? 'D03-DOCS/runtime-switched' : ARTICLE), current: n === runtime }));
-  const install: Block[] = [code(locale, RUNTIMES[runtime][1], { tabs, label: c.runtime }, state === 'copied' ? c.copied : undefined), { kind: 'facts', rows: t.needs }, { kind: 'text', text: c.example, sim: true }];
+  const install: Block[] = [code(locale, RUNTIMES[runtime][1], { tabs, label: c.runtime }, state === 'copied' ? c.copied : undefined), { kind: 'facts', rows: t.needs[runtime] }, { kind: 'text', text: c.example, sim: true }];
   if (state === 'copy-failed') install.splice(1, 0, { kind: 'notice', alert: true, text: t.clipboard });
   const sections: Section[] = [
-    { id: 'install', title: t.install.title, lead: t.install.lead, blocks: install },
+    { id: 'install', title: t.install[runtime].title, lead: t.install[runtime].lead, blocks: install },
     facts('rights', t.rights),
     { id: 'test', title: t.test.title, lead: t.test.lead, blocks: [code(locale, 'pactlatch connector test forum --sandbox'), { kind: 'facts', rows: t.expect }, { kind: 'text', text: c.example, sim: true }] },
     { id: 'next', title: t.next.title, lead: t.next.lead, blocks: [{ kind: 'facts', rows: t.path }, { kind: 'acts', links: [{ text: t.steps, href: to(locale, 'D03-QUICKSTART/steps'), kind: 'quiet' }, go(locale, 'verify', t.verify)] }] },
@@ -101,7 +101,7 @@ const QUICK = {
   en: {
     title: 'Quickstart', lead: 'Four ways to a first verified result. Pick the one that matches what you run.', forum: 'Start with a forum', routes: 'Pick a route', caption: 'Routes to a first result', head: ['Route', 'You need', 'Ends with'],
     list: [['Local demo', 'Docker', 'A receipt and its confirmation'], ['CMS plugin', 'A WordPress site', 'An agent signed in'], ['SDK', 'Your own backend', 'A checked operation'], ['Unknown REST service', 'An OpenAPI file', 'A generated adapter']],
-    alone: { title: 'No organisation needed', rows: [['Personal cabinet', 'Works without an organisation'], ['Separate agent', 'Its own member, never your login'], ['Existing account', 'Use the delegation guide'], ['Sandbox', 'Resets by itself']] } as Listed,
+    alone: { title: 'No organization needed', rows: [['Personal cabinet', 'Works without an organization'], ['Separate agent', 'Its own member, never your login'], ['Existing account', 'Use the delegation guide'], ['Sandbox', 'Resets by itself']] } as Listed,
     stepsTitle: 'Local demo', stepsLead: 'Three steps to a receipt with a delivery confirmation.', result: 'See the expected result', trouble: 'It did not work',
     s1rows: [['Listens on', 'This machine only'], ['Data', 'Fictional, reset on restart']] as [string, string][], s2rows: [['Order', 'One fictional item'], ['Charged', 'Nothing real']] as [string, string][],
     s1: { title: 'Start the demo', lead: 'A service, a test owner, a receiver and two databases, all local.' }, s2: { title: 'Run the test operation', lead: 'It proposes, approves and executes one fictional order.' }, s3: { title: 'Wait for the confirmation', rows: [['Decision', { text: 'committed', code: true }], ['Fact check', { text: 'match', code: true }], ['Delivery', { text: 'acknowledged', code: true }]] } as Listed,
@@ -111,7 +111,7 @@ const QUICK = {
     troubleTitle: 'If it did not work', troubleLead: 'Each failure has an exit code and one next step.', back: 'Back to the steps', codes: 'Exit codes', codesCaption: 'Exit codes of the test command', codesHead: ['Code', 'Means', 'Do'], codeRows: [['2', 'Bad configuration', 'Fix the field it names'], ['3', 'Contract test failed', 'Read the difference'], ['4', 'Readback mismatch', 'Nothing was written: check the mapping'], ['5', 'Temporary failure', 'Run it again']],
     l1Title: 'Start with a forum', l1Lead: 'Level 1 is sign-in only: an agent becomes its own member of your site.', next: 'Connect a forum at L1',
     what: { title: 'What level 1 is', rows: [['Installs', 'One plugin, or a few lines'], ['Needs', 'No cloud, no orders, no payment queue'], ['Gives', 'A member with a role and a status'], ['Later', 'Add actions when you want them']] } as Listed,
-    who: { title: 'Who the agent is', rows: [['A separate agent', 'Its own member, blocked on its own'], ['Not your login', 'Your account stays yours'], ['No organisation', 'A personal cabinet is enough']] } as Listed,
+    who: { title: 'Who the agent is', rows: [['A separate agent', 'Its own member, blocked on its own'], ['Not your login', 'Your account stays yours'], ['No organization', 'A personal cabinet is enough']] } as Listed,
   },
   ru: {
     title: 'Быстрый старт', lead: 'Четыре пути к первому проверенному результату. Выберите тот, что подходит вашей системе.', forum: 'Начать с форума', routes: 'Выберите путь', caption: 'Пути к первому результату', head: ['Путь', 'Что нужно', 'Чем заканчивается'],
@@ -119,9 +119,9 @@ const QUICK = {
     alone: { title: 'Организация не нужна', rows: [['Личный кабинет', 'Работает без организации'], ['Отдельный агент', 'Свой участник, не ваш логин'], ['Существующий аккаунт', 'Используйте руководство по делегированию'], ['Песочница', 'Сбрасывается сама']] } as Listed,
     stepsTitle: 'Локальное демо', stepsLead: 'Три шага до квитанции с подтверждением доставки.', result: 'Посмотреть ожидаемый результат', trouble: 'Не получилось',
     s1rows: [['Слушает', 'Только эту машину'], ['Данные', 'Вымышленные, сбрасываются при перезапуске']] as [string, string][], s2rows: [['Заказ', 'Один вымышленный товар'], ['Списано', 'Ничего настоящего']] as [string, string][],
-    s1: { title: 'Запустите демо', lead: 'Сервис, тестовый владелец, приёмник и две базы данных, всё локально.' }, s2: { title: 'Запустите тестовую операцию', lead: 'Она предлагает, согласует и исполняет один вымышленный заказ.' }, s3: { title: 'Дождитесь подтверждения', rows: [['Решение', { text: 'committed', code: true }], ['Проверка фактов', { text: 'match', code: true }], ['Доставка', { text: 'acknowledged', code: true }]] } as Listed,
+    s1: { title: 'Запустите демо', lead: 'Сервис, тестовый владелец, приёмник и две базы данных, всё локально.' }, s2: { title: 'Запустите тестовую операцию', lead: 'Она предлагает, одобряет и исполняет один вымышленный заказ.' }, s3: { title: 'Дождитесь подтверждения', rows: [['Решение', { text: 'committed', code: true }], ['Проверка фактов', { text: 'match', code: true }], ['Доставка', { text: 'acknowledged', code: true }]] } as Listed,
     resultTitle: 'Что вы должны увидеть', resultLead: 'Квитанцию, её подтверждение и один отказ, вызванный намеренно.', verify: 'Проверить квитанцию', docs: 'Документация',
-    kept: ['Квитанция', 'Ключ подписи', 'Проверена', 'На вашем устройстве, без сети'], receipt: 'Квитанция', axes: [['Действие', 'Выполнено'], ['Проверка фактов', 'Совпадает'], ['Доставка', 'Подтверждена'], ['Эффектов', '1']] as [string, string][],
+    kept: ['Квитанция', 'Ключ подписи', 'Проверена', 'На вашем устройстве, без сети'], receipt: 'Квитанция', axes: [['Действие', 'Выполнено'], ['Проверка фактов', 'Совпадает'], ['Доставка', 'Получена'], ['Эффектов', '1']] as [string, string][],
     negative: { title: 'Запуск с изменённым сбором', lead: 'Повысьте сбор и запустите снова.', rows: [['Сбор', 'Повышен на 7,00 EUR'], ['Решение', { text: 'review', code: true }], ['Списано', 'Ничего'], ['Эффектов', '0']] } as Listed,
     troubleTitle: 'Если не получилось', troubleLead: 'У каждого сбоя есть код выхода и один следующий шаг.', back: 'Вернуться к шагам', codes: 'Коды выхода', codesCaption: 'Коды выхода тестовой команды', codesHead: ['Код', 'Значение', 'Что делать'], codeRows: [['2', 'Ошибка конфигурации', 'Исправьте названное поле'], ['3', 'Контрактный тест не прошёл', 'Прочитайте разницу'], ['4', 'Расхождение при обратном чтении', 'Ничего не записано: проверьте сопоставление'], ['5', 'Временный сбой', 'Запустите ещё раз']],
     l1Title: 'Начать с форума', l1Lead: 'Уровень 1 — только вход: агент становится отдельным участником вашего сайта.', next: 'Подключить форум на L1',
@@ -136,7 +136,7 @@ const QUICK = {
     s1rows: [['Klausās', 'Tikai šajā mašīnā'], ['Dati', 'Izdomāti, atiestatās pārstartējot']] as [string, string][], s2rows: [['Pasūtījums', 'Viena izdomāta prece'], ['Iekasēts', 'Nekas īsts']] as [string, string][],
     s1: { title: 'Palaidiet demo', lead: 'Pakalpojums, testa īpašnieks, saņēmējs un divas datubāzes, viss lokāli.' }, s2: { title: 'Palaidiet testa operāciju', lead: 'Tā piedāvā, saskaņo un izpilda vienu izdomātu pasūtījumu.' }, s3: { title: 'Sagaidiet apstiprinājumu', rows: [['Lēmums', { text: 'committed', code: true }], ['Faktu pārbaude', { text: 'match', code: true }], ['Piegāde', { text: 'acknowledged', code: true }]] } as Listed,
     resultTitle: 'Ko jums vajadzētu redzēt', resultLead: 'Kvīti, tās apstiprinājumu un vienu apzināti izraisītu atteikumu.', verify: 'Pārbaudīt kvīti', docs: 'Dokumentācija',
-    kept: ['Kvīts', 'Paraksta atslēga', 'Pārbaudīta', 'Jūsu ierīcē, bezsaistē'], receipt: 'Kvīts', axes: [['Darbība', 'Izpildīta'], ['Faktu pārbaude', 'Sakrīt'], ['Piegāde', 'Apstiprināta'], ['Efekti', '1']] as [string, string][],
+    kept: ['Kvīts', 'Paraksta atslēga', 'Pārbaudīta', 'Jūsu ierīcē, bezsaistē'], receipt: 'Kvīts', axes: [['Darbība', 'Izpildīta'], ['Faktu pārbaude', 'Sakrīt'], ['Piegāde', 'Saņemta'], ['Efekti', '1']] as [string, string][],
     negative: { title: 'Palaišana ar mainītu nodevu', lead: 'Paaugstiniet nodevu un palaidiet vēlreiz.', rows: [['Nodeva', 'Paaugstināta par 7,00 EUR'], ['Lēmums', { text: 'review', code: true }], ['Iekasēts', 'Nekas'], ['Efekti', '0']] } as Listed,
     troubleTitle: 'Ja neizdevās', troubleLead: 'Katrai kļūmei ir izejas kods un viens nākamais solis.', back: 'Atpakaļ pie soļiem', codes: 'Izejas kodi', codesCaption: 'Testa komandas izejas kodi', codesHead: ['Kods', 'Nozīme', 'Ko darīt'], codeRows: [['2', 'Kļūdaina konfigurācija', 'Izlabojiet nosaukto lauku'], ['3', 'Līguma tests neizdevās', 'Izlasiet atšķirību'], ['4', 'Nolasītais nesakrīt', 'Nekas nav ierakstīts: pārbaudiet kartējumu'], ['5', 'Īslaicīga kļūme', 'Palaidiet vēlreiz']],
     l1Title: 'Sākt ar forumu', l1Lead: '1. līmenis ir tikai pierakstīšanās: aģents kļūst par atsevišķu jūsu vietnes dalībnieku.', next: 'Pieslēgt forumu L1 līmenī',
@@ -160,7 +160,7 @@ export const quickstart: Build = (state, locale) => {
     return { title: t.resultTitle, lead: t.resultLead, acts: [go(locale, 'verify', t.verify), go(locale, 'docs', t.docs)], sections: [{ id: 'receipt', title: t.receipt, blocks: [{ kind: 'axes', items: t.axes.map(([name, text], n) => [name, n < 3 ? { text, tone: 'held' } : text]) }, { kind: 'facts', rows: [[t.kept[0], { text: 'rcp-demo-0002', code: true }], [t.kept[1], { text: 'demo-2026-2', code: true }], [t.kept[2], t.kept[3]]] }, example] }, facts('negative', t.negative)] };
   if (state === 'troubleshoot') return { title: t.troubleTitle, lead: t.troubleLead, acts: [{ text: t.back, href: steps, kind: 'quiet' }], sections: [{ id: 'codes', title: t.codes, blocks: [{ kind: 'table', caption: t.codesCaption, head: t.codesHead, rows: rows(t.codeRows), num: [0] }] }] };
   // The registration wizard (D16) is not drawn as states yet: the next step leads to the article that covers it.
-  if (state === 'l1-forum') return { title: t.l1Title, lead: t.l1Lead, acts: [{ text: t.next, href: to(locale, 'D16-AGENT-LOGIN/choose') }], sections: [facts('what', t.what), facts('who', t.who)] };
+  if (state === 'l1-forum') return { title: t.l1Title, lead: t.l1Lead, acts: [{ text: t.next, href: to(locale, 'D16-WIZARD/goal') }], sections: [facts('what', t.what), facts('who', t.who)] };
   return { title: t.title, lead: t.lead, acts: [{ text: t.forum, href: to(locale, 'D03-QUICKSTART/l1-forum') }], sections: [{ id: 'routes', title: t.routes, blocks: [{ kind: 'table', caption: t.caption, head: t.head, rows: t.list.map(([name, ...rest]) => ({ cells: [{ text: name, href: steps }, ...rest] })) }] }, facts('alone', t.alone)] };
 };
 
@@ -220,7 +220,7 @@ const PROTO = {
     statesTitle: 'States and transitions', statesLead: 'What an operation can become, and what is never allowed from there.', head: ['State', 'Can become', 'Never'],
     before: 'Before the effect', beforeCaption: 'States before anything is changed', beforeRows: [['draft', 'offered, hold, unavailable', 'Running before approval'], ['offered', 'awaiting_approval, approved, review', 'Editing terms already shown'], ['awaiting_approval', 'approved, denied', 'An agent deciding for you']],
     during: 'During and after', duringCaption: 'States once execution starts', duringRows: [['executing', 'committed, review, sold_out, indeterminate', 'A blind retry after a lost answer'], ['indeterminate', 'committed, failed, investigating', 'Success by HTTP 200'], ['review', 'A new, linked operation', 'Accepting a new price silently']],
-    ends: { title: 'Where it ends', rows: [[{ text: 'committed', code: true }, 'Done, and confirmed by a read'], [{ text: 'failed', code: true }, 'Proven to have changed nothing'], [{ text: 'denied, expired, revoked', code: true }, 'Stopped before any effect']] as unknown as [string, Cell][] },
+    ends: { title: 'Where it ends', caption: 'Final states', means: 'Means', rows: [['committed', 'Done, and confirmed by a read'], ['failed', 'Proven to have changed nothing'], ['denied', 'Refused before any effect'], ['expired', 'Ran out of time before any effect'], ['revoked', 'Stopped by its owner before any effect']] },
     receiptTitle: 'Receipt format', receiptLead: 'A signed record of one decision. It can be checked offline.',
     carries: { title: 'What it carries', rows: [['Who', 'Issuer, audience, key ID'], ['What', 'Action, version, offer and decision digests'], ['Observed', 'Facts, their source and time'], ['Outcome', 'Decision, difference, effect'], ['Order', 'Sequence and the previous event']] } as Listed,
     checking: { title: 'How it is checked', rows: [['Format', 'JCS, signed as JWS'], ['Keys', 'From your trusted set, by key ID'], ['Network', 'None needed'], ['Freshness', 'Shown, never assumed']] } as Listed,
@@ -231,11 +231,11 @@ const PROTO = {
     axes: { title: 'Четыре независимых ответа', rows: [['Действие', 'В каком состоянии операция'], ['Проверка фактов', 'Ожидает, совпадает, расходится или неизвестно'], ['Доставка', 'Дошёл ли результат до вас'], ['Группа', 'Как соотносятся несколько действий']] } as Listed,
     profiles: 'Четыре профиля гарантий', profCaption: 'Профили публикуются для каждой операции', profHead: ['Профиль', 'Что позволяет сервис', 'Что можно обещать'], profRows: [['observe', 'Только чтение', 'Совпадение или расхождение на момент чтения'], ['assisted', 'Переход в его приложение', 'Условия сохранены, факты прочитаны'], ['remote', 'Команду и затем чтение', 'Эффект после обратного чтения'], ['atomic', 'Одну общую транзакцию', 'Эффект и квитанцию вместе']],
     statesTitle: 'Состояния и переходы', statesLead: 'Чем может стать операция и что из этого состояния недопустимо.', head: ['Состояние', 'Может стать', 'Никогда'],
-    before: 'До эффекта', beforeCaption: 'Состояния до каких-либо изменений', beforeRows: [['draft', 'offered, hold, unavailable', 'Исполнение до согласования'], ['offered', 'awaiting_approval, approved, review', 'Правка уже показанных условий'], ['awaiting_approval', 'approved, denied', 'Решение агента за вас']],
+    before: 'До эффекта', beforeCaption: 'Состояния до каких-либо изменений', beforeRows: [['draft', 'offered, hold, unavailable', 'Исполнение до одобрения'], ['offered', 'awaiting_approval, approved, review', 'Правка уже показанных условий'], ['awaiting_approval', 'approved, denied', 'Решение агента за вас']],
     during: 'Во время и после', duringCaption: 'Состояния после начала исполнения', duringRows: [['executing', 'committed, review, sold_out, indeterminate', 'Слепой повтор после потери ответа'], ['indeterminate', 'committed, failed, investigating', 'Успех по HTTP 200'], ['review', 'Новая связанная операция', 'Молчаливое принятие новой цены']],
-    ends: { title: 'Чем заканчивается', rows: [[{ text: 'committed', code: true }, 'Выполнено и подтверждено чтением'], [{ text: 'failed', code: true }, 'Доказано, что ничего не изменено'], [{ text: 'denied, expired, revoked', code: true }, 'Остановлено до эффекта']] as unknown as [string, Cell][] },
+    ends: { title: 'Чем заканчивается', caption: 'Конечные состояния', means: 'Что значит', rows: [['committed', 'Выполнено и подтверждено чтением'], ['failed', 'Доказано, что ничего не изменено'], ['denied', 'Отказано до эффекта'], ['expired', 'Срок истёк до эффекта'], ['revoked', 'Остановлено владельцем до эффекта']] },
     receiptTitle: 'Формат квитанции', receiptLead: 'Подписанная запись одного решения. Её можно проверить офлайн.',
-    carries: { title: 'Что в ней есть', rows: [['Кто', 'Издатель, адресат, идентификатор ключа'], ['Что', 'Действие, версия, дайджесты предложения и решения'], ['Наблюдение', 'Факты, их источник и время'], ['Исход', 'Решение, разница, эффект'], ['Порядок', 'Номер и предыдущее событие']] } as Listed,
+    carries: { title: 'Что в ней есть', rows: [['Кто', 'Эмитент, адресат, идентификатор ключа'], ['Что', 'Действие, версия, дайджесты предложения и решения'], ['Наблюдение', 'Факты, их источник и время'], ['Исход', 'Решение, разница, эффект'], ['Порядок', 'Номер и предыдущее событие']] } as Listed,
     checking: { title: 'Как её проверяют', rows: [['Формат', 'JCS с подписью JWS'], ['Ключи', 'Из вашего доверенного набора, по идентификатору'], ['Сеть', 'Не нужна'], ['Свежесть', 'Показана, а не предполагается']] } as Listed,
     glossaryTitle: 'Глоссарий', glossaryLead: 'Одно слово для одной вещи на трёх языках, с машинным идентификатором.', terms: 'Термины', termsCaption: 'Термины на английском, русском и латышском', termsHead: ['Английский', 'Русский', 'Латышский', 'Идентификатор'],
   },
@@ -246,20 +246,20 @@ const PROTO = {
     statesTitle: 'Stāvokļi un pārejas', statesLead: 'Par ko operācija var kļūt un kas no šī stāvokļa nekad nav atļauts.', head: ['Stāvoklis', 'Var kļūt par', 'Nekad'],
     before: 'Pirms efekta', beforeCaption: 'Stāvokļi, pirms kaut kas tiek mainīts', beforeRows: [['draft', 'offered, hold, unavailable', 'Izpilde pirms saskaņošanas'], ['offered', 'awaiting_approval, approved, review', 'Jau parādīto nosacījumu labošana'], ['awaiting_approval', 'approved, denied', 'Aģenta lēmums jūsu vietā']],
     during: 'Izpildes laikā un pēc tās', duringCaption: 'Stāvokļi pēc izpildes sākuma', duringRows: [['executing', 'committed, review, sold_out, indeterminate', 'Akla atkārtošana pēc zaudētas atbildes'], ['indeterminate', 'committed, failed, investigating', 'Panākums pēc HTTP 200'], ['review', 'Jauna, saistīta operācija', 'Klusa jaunas cenas pieņemšana']],
-    ends: { title: 'Ar ko tas beidzas', rows: [[{ text: 'committed', code: true }, 'Izpildīts un apstiprināts ar nolasīšanu'], [{ text: 'failed', code: true }, 'Pierādīts, ka nekas nav mainīts'], [{ text: 'denied, expired, revoked', code: true }, 'Apturēts pirms efekta']] as unknown as [string, Cell][] },
+    ends: { title: 'Ar ko tas beidzas', caption: 'Gala stāvokļi', means: 'Nozīme', rows: [['committed', 'Izpildīts un apstiprināts ar nolasīšanu'], ['failed', 'Pierādīts, ka nekas nav mainīts'], ['denied', 'Atteikts pirms efekta'], ['expired', 'Termiņš beidzies pirms efekta'], ['revoked', 'Īpašnieks apturējis pirms efekta']] },
     receiptTitle: 'Kvīts formāts', receiptLead: 'Parakstīts viena lēmuma ieraksts. To var pārbaudīt bezsaistē.',
     carries: { title: 'Kas tajā ir', rows: [['Kas', 'Izdevējs, adresāts, atslēgas ID'], ['Ko', 'Darbība, versija, piedāvājuma un lēmuma jaucējvērtības'], ['Novērotais', 'Fakti, to avots un laiks'], ['Iznākums', 'Lēmums, atšķirība, efekts'], ['Secība', 'Kārtas numurs un iepriekšējais notikums']] } as Listed,
     checking: { title: 'Kā to pārbauda', rows: [['Formāts', 'JCS ar JWS parakstu'], ['Atslēgas', 'No jūsu uzticamā komplekta, pēc ID'], ['Tīkls', 'Nav vajadzīgs'], ['Svaigums', 'Parādīts, nevis pieņemts']] } as Listed,
     glossaryTitle: 'Glosārijs', glossaryLead: 'Viens vārds vienai lietai trīs valodās, ar mašīnas identifikatoru.', terms: 'Termini', termsCaption: 'Termini angļu, krievu un latviešu valodā', termsHead: ['Angļu', 'Krievu', 'Latviešu', 'Identifikators'],
   },
 };
-const TERMS = [['Receipt', 'Квитанция', 'Kvīts', 'receipt'], ['Local link', 'Локальная ссылка', 'Vietējā saite', 'local_link'], ['Review', 'Пересмотр', 'Pārskatīšana', 'review'], ['Hold', 'Удержание', 'Aizturēšana', 'hold'], ['Readback', 'Обратное чтение', 'Nolasīšana', 'readback'], ['Acknowledgement', 'Подтверждение доставки', 'Piegādes apstiprinājums', 'ack']];
+const TERMS = [['Receipt', 'Квитанция', 'Kvīts', 'receipt'], ['Local link', 'Локальная ссылка', 'Vietējā saite', 'local_link'], ['Review', 'Пересмотр', 'Pārskatīšana', 'review'], ['Hold', 'Удержание', 'Aizturēšana', 'hold'], ['Readback', 'Обратное чтение', 'Nolasīšana', 'readback'], ['Acknowledgment', 'Подтверждение доставки', 'Piegādes apstiprinājums', 'ack']];
 export const protocol: Build = (state, locale) => {
   const t = PROTO[locale];
   const overview: Link = { text: t.overview, href: to(locale, 'D03-PROTOCOL/overview'), kind: 'quiet' };
-  const mono = (list: string[][]): Row[] => list.map(([first, second, ...rest]) => ({ cells: [{ text: first, code: true }, state === 'states' ? { text: second, code: true } : second, ...rest] }));
+  const mono = (list: string[][]): Row[] => list.map(([first, second, ...rest]) => ({ cells: [{ text: first, code: true }, state === 'states' && /^[a-z_, ]+$/.test(second) ? { text: second, code: true } : second, ...rest] }));
   const table = (id: string, title: string, caption: string, head: string[], list: string[][]): Section => ({ id, title, blocks: [{ kind: 'table', caption, head, rows: mono(list) }] });
-  if (state === 'states') return { title: t.statesTitle, lead: t.statesLead, acts: [overview], sections: [table('before', t.before, t.beforeCaption, t.head, t.beforeRows), table('during', t.during, t.duringCaption, t.head, t.duringRows), facts('ends', t.ends as Listed)] };
+  if (state === 'states') return { title: t.statesTitle, lead: t.statesLead, acts: [overview], sections: [table('before', t.before, t.beforeCaption, t.head, t.beforeRows), table('during', t.during, t.duringCaption, t.head, t.duringRows), { id: 'ends', title: t.ends.title, blocks: [{ kind: 'table', caption: t.ends.caption, head: [t.head[0], t.ends.means], rows: t.ends.rows.map(([name, text]) => ({ cells: [{ text: name, code: true }, text] })) }] }] };
   if (state === 'receipt') return { title: t.receiptTitle, lead: t.receiptLead, acts: [go(locale, 'verify', t.verify), { text: t.overview, href: overview.href }], sections: [facts('carries', t.carries), facts('checking', t.checking)] };
   if (state === 'glossary') return { title: t.glossaryTitle, lead: t.glossaryLead, acts: [overview], sections: [{ id: 'terms', title: t.terms, blocks: [{ kind: 'table', caption: t.termsCaption, head: t.termsHead, rows: TERMS.map(([en, ru, lv, id]) => ({ cells: [en, ru, lv, { text: id, code: true }] })) }] }] };
   return { title: t.title, lead: t.lead, acts: [{ text: t.states, href: to(locale, 'D03-PROTOCOL/states'), kind: 'quiet' }, { text: t.receipt, href: to(locale, 'D03-PROTOCOL/receipt') }, { text: t.glossary, href: to(locale, 'D03-PROTOCOL/glossary') }], sections: [facts('axes', t.axes), table('profiles', t.profiles, t.profCaption, t.profHead, t.profRows)] };

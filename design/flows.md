@@ -4,7 +4,7 @@ Transitions between screens and systems, including refusal, errors and recovery.
 [`inventory.json`](inventory.json); each pair keeps its meaning across theme, language and width. Flows F-01 to F-12 are the eleven
 journeys of AC-081 (lost response and lost ACK are separate flows).
 
-Status: design in progress. The states of D01 to D11 and D16 are drawn in the preview and checked by CI on every push; the states of the other four groups (D12 to D15) are not drawn yet, so a flow that enters one of them is drawn only as far as its last drawn state ([what is drawn](#what-is-drawn)). F-01 to F-36 are the flows of the 1.4 inventory with the same IDs, titles and steps; the steps of F-04 and F-17 that stood on the three replaced cabinet screens are written with their successors in D12 and D13 (`migration.json` → `id_map`). The journeys and handoff paths of 2.1 follow them.
+Status: design in progress, not accepted. Every state of D01 to D16 is drawn in the preview and checked by CI on every push ([what is drawn](#what-is-drawn)). F-01 to F-36 are the flows of the 1.4 inventory with the same IDs, titles and steps; the steps of F-04 and F-17 that stood on the three replaced cabinet screens are written with their successors in D12 and D13 (`migration.json` → `id_map`). The journeys and handoff paths of 2.1 follow them.
 
 ## Rules that hold in every flow
 
@@ -24,18 +24,54 @@ Status: design in progress. The states of D01 to D11 and D16 are drawn in the pr
 
 ## What is drawn
 
-Every state of D01 (approval and receipt), D02 (public site and demo), D03 (documentation, catalogue and verification), D04 (sign-in and cabinet), D05 (developer and administrator), D06 (operations, support and cloud), D07 (embedding and CMS), D08 (notifications, export and terminal), D09 (registry and registration wizard), D10 (passport, publisher and instances), D11 (registration at a service and sign-in) and D16 (integration for the service owner) has a page in the preview at `s/{screen_id}/{state_id}/`. Inside these twelve groups each action of the inventory leads to the state it names. Where an action names a state of a group that is not drawn yet, the page links elsewhere and says so here:
+Every applicable state of D01 to D16 has a page in the preview: 3,060 states on 224 screens. Whether a page renders clean is said by the `ci` run of its commit and by the `status` the inventory takes from that run.
 
-| From | Action | State the inventory names | Where the drawn page leads | Why |
-|---|---|---|---|---|
-| D01, D04 to D11 and D16 | 34 of their 1,778 transitions: 10 into D12, 10 into D13, 9 into D14, 5 into D15. Seven leave D01: to a standing grant (D12), to the access center (D13) and to an appeal (D14). Five leave D05: from the admission of agents at a service to the trusted issuers (D15), the applications and the rules of the directory (D14), and from the members to the company directory and to the agents left without a responsible person (D15). Six leave D06: to the packet of a dispute, the moderation of the directory and an appeal (D14), and to a revocation at one site (D13). One leaves D16: a copied draft of a policy is activated by a separate approval (D12) | The state named | The index of that group, `/g/Dnn/`, which lists the state as planned | The group is not drawn |
-| The cabinet's side list | Connections | `D13-CONNECTIONS/by-agent` | `/g/D13/` | D13 is not drawn |
+The inventory holds 3,816 transitions (actions and events), 453 of them between groups. Every one leads to a drawn state; no page leads to the index of a group any more. A normal, busy or empty state has at least one action or event, or is one of the 74 states marked `end: true`, where the task is over and the page says so.
+
+Transitions of the earlier inventory that this pass removed or pointed elsewhere (1,790 were added, with 369 states):
+
+| From | Action or event | Led to | Now |
+|---|---|---|---|
+| `D07-{HOST}-OP/mismatch` on all ten hosts | `review` | `D07-EMBED-APPROVAL/changed` | removed; the page now offers `dispute` (`D01-DISPUTE/compose`), `cancel` (`…-OP/cancel-confirm`) and `accept` (`…-OP/accepted`). On WooCommerce the registry's required way to the changed terms stays as `next-time`, worded as what the owner is asked before the next order |
+| `D04-SIGNIN/returned` | `continue` | `D04-ORG-SELECT/list` | removed |
+| `D05-CREDENTIALS/rotated` | `back` | `D05-CREDENTIALS/list` | removed |
+| `D05-CREDENTIALS/live-locked` | `open` | `D05-PRODUCTION/checklist` | removed |
+| `D09-RECOVERY/pending` | `confirmed` | `D09-RECOVERY/restored` | removed |
+| `D10-TRANSFER/completed` | `open` | `D10-AGENT/overview` | removed |
+| `D11-CONNECT/discovered` | `standalone` | `D11-REGISTER/review` | removed |
+| `D11-CONNECT/discovered` | `delegated` | `D11-LINK/handoff` | removed |
+| `D11-CONNECT/discovered` | `enterprise` | `D11-SERVICE-ROLE/assign` | removed |
+| `D06-ENVIRONMENT/switched` | `recovery` | `D06-RECOVERY/window` | removed |
+| `D06-ENVIRONMENT/incident` | `recovery` | `D06-RECOVERY/window` | removed |
+| `D06-ENVIRONMENT/incident` | `controls` | `D06-CONTROLS/paused` | removed |
+| `D01-DIFF/nonprice-changed` | `decide` | `D01-APPROVE/new-revision` | `D01-APPROVE/irreversible` |
+| `D01-GROUP/two-done-one-disputed` | `dispute-item` | `D01-DISPUTE/compose` | `D01-DISPUTE/in-investigation` |
+| `D04-ORG-SELECT/env` | `open` | `D04-HOME/default` | `D04-SHELL/test` |
+| `D04-SHELL/session-expiring` | `extend` | `D04-SHELL/test` | `D04-AGENTS/active` |
+| `D04-HOME/empty` | `agents` | `D04-AGENTS/empty` | `D09-AGENTS/no-connections` |
+| `D05-TEST/last-unit` | `revoke-issue` | `D05-TEST/issue-revoked` | `D05-TEST/revoke-confirm` |
+| `D05-CONFIG-TRANSFER/import-review` | `apply` | `D05-CONFIG-TRANSFER/secrets-required` | `D05-CONFIG-TRANSFER/apply-confirm` |
+| `D06-QUEUE/review` | `open` | `D06-OPERATION/overview` | `D06-OPERATION/in-review` |
+| `D06-REDELIVER/confirm` | `cancel` | `D06-REDELIVER/detail` | `D06-REDELIVER/ready` |
+| `D06-CONTROLS/running` | `pause` | `D06-CONTROLS/pause-confirm` | `D06-CONTROLS/pause-scope` |
+| `D06-RETENTION/subject` | `delete` | `D06-RETENTION/delete-confirm` | `D06-RETENTION/subject-delete-confirm` |
+| `D06-SUPPORT-ACCESS/active` | `revoke` | `D06-SUPPORT-ACCESS/revoked` | `D06-SUPPORT-ACCESS/revoke-confirm` |
+| `D06-SUPPORT-SESSION/active` | `queue` | `D06-QUEUE/all` | `D06-SUPPORT-SESSION/queue` |
+| `D06-CLOUD-ORG/abuse-report` | `restrict` | `D06-CLOUD-ORG/restricted` | `D06-CLOUD-ORG/restrict-confirm` |
+| `D09-AGENTS/first-run` | `connect-existing` | `D09-NEW/method` | `D09-NEW/connect-existing` |
+| `D09-RECOVERY/start` | `submit` | `D09-RECOVERY/pending` | `D09-RECOVERY/confirm` |
+| `D10-TRANSFER/incoming` | `accept` | `D10-TRANSFER/completed` | `D10-TRANSFER/accepted` |
+| `D10-TRANSFER/incoming` | `decline` | `D10-TRANSFER/declined` | `D10-TRANSFER/refused` |
+| `D11-SIGNIN/first` | `sign-out` | `D11-SIGNIN/repeat` | `D11-EMBED/both` |
+| `D12-CONSENT/extension` | `grant` | `D12-CONSENT/partial-grant` | `D12-CONSENT/extension-granted` |
+| `D13-REVOKE/preview` | `confirm` | `D13-REVOKE/confirmed` | `D13-REVOKE/confirm-scope` |
+| `D06-SUPPORT-CASE/closed` | `delete` | `D06-SUPPORT-CASE/deleted` | `D06-SUPPORT-CASE/delete-confirm` |
 
 "Register an agent" on the home page now opens `D09-AGENTS/first-run`, and `D02-HOME/what-the-site-sees` links to `D10-PASSPORT/recipient-forum`. The eight transitions of D04, D10 and D11 into D01 and D08 now lead to the drawn states: a decision that waits in the cabinet opens `D01-APPROVE`, an entry of the history opens `D01-RESULT`. "Add agent sign-in" on the home page and "Register the site" in the quickstart now open `D16-AGENT-LOGIN/choose`; the 37 transitions of D07 into D01, D04 and D11 and the one of D16 into D03 lead to the drawn states.
 
 Since D05 and D06 are drawn, "Open a case" on `D02-SUPPORT/channels` opens `D06-SUPPORT-CASE/compose`, and the eleven transitions of D01, D04, D07 to D11 and D16 into D05 and D06 lead to the states they name: a dispute goes to the operator's queue, the draft of a policy copied in D16 opens in the editor of D05.
 
-### Work screens (D01, D04 to D11, D16)
+### Work screens (D01, D04 to D16)
 
 - The transitions come from `inventory.json`, not from the page. A state names an action or an event by its ID and the build looks up where it leads. The build stops, listing every case at once, when a state draws a transition the inventory does not give it or leaves one out. Of the 1,778 transitions of these groups 1,660 are actions a person takes and 118 are events the system produces.
 - An event is drawn as a link under the words "Simulation. What the system does next", so each path can be walked by hand: for example `D09-NEW/instance-proof` offers "The installation proved its key" and "Another instance answered".
@@ -362,7 +398,7 @@ Alternatives, failures and recovery:
 | host role cannot configure | `D07-WOO-SETUP/forbidden` | Host capability missing |
 | fee changed on the draft | `D07-WOO-OP/fee-changed`, `D07-EMBED-APPROVAL/changed` | Decision needed again |
 | only the callback arrived | `D07-WOO-OP/signal`, `D07-WOO-OP/recheck` | Stored state is read before any result is shown |
-| stored order differs | `D07-WOO-OP/mismatch` | Decision needed; nothing repeated |
+| stored order differs | `D07-WOO-OP/mismatch` | The order stands as stored and the page says so; it ends in a dispute, a cancellation by the shop or the owner's acceptance of the difference. Nothing is repeated |
 | no built artifact yet | `D03-INTEGRATION/download-unavailable` | Build instructions |
 | multisite | `D07-WP-SETUP/network`, `D07-WP-SETUP/site-scope` | Site scope named everywhere |
 

@@ -13,9 +13,11 @@ export interface Link {
   focus?: boolean;
 }
 // One value: plain words, a status with its ring, an identifier, a link, or a number that says it is a demonstration.
-export type Cell = string | { text: string; tone?: Tone; code?: boolean; href?: string; note?: string; demo?: string; withheld?: boolean };
+// part: the value belongs to the part of the page that is named when it fails to load; the partial state writes "Did not load" in its place.
+export type Cell = string | { text: string; tone?: Tone; code?: boolean; href?: string; note?: string; demo?: string; withheld?: boolean; part?: boolean };
 export interface Row {
-  cells: Cell[];
+  // A cell may hold several values, each drawn in turn.
+  cells: (Cell | Cell[])[];
   // What a filter matches the row by.
   keys?: Record<string, string>;
 }
@@ -38,7 +40,7 @@ export interface Field {
   // An identifier or a code, in the mono face.
   code?: boolean;
 }
-export type Block =
+type Piece =
   | { kind: 'facts'; rows: [string, Cell | Cell[]][] }
   // pager: the table shows one page of a longer list; said names the rows shown and the total.
   | { kind: 'table'; caption: string; head: string[]; rows: Row[]; num?: number[]; pager?: { label: string; said: string; prev?: Link; next?: Link } }
@@ -54,7 +56,8 @@ export type Block =
   | { kind: 'history'; items: { time: string; who: string; what: string }[] }
   | { kind: 'toc'; summary: string; open?: boolean; links: Link[] }
   | { kind: 'axes'; items: [string, Cell][] }
-  | { kind: 'busy'; text: string; rows: number }
+  // shape: the blocks that will come, so the page keeps its layout while it loads. Each is the kind of a block and the number of its rows.
+  | { kind: 'busy'; text: string; rows: number; shape?: [kind: 'facts' | 'table' | 'form' | 'figure' | 'lines', rows: number][] }
   // The steps of a wizard: the ones before `at` are done, `at` is the present one.
   | { kind: 'steps'; label: string; items: (string | Link)[]; at: number }
   // A decision: each button with the sentence that says what follows from it.
@@ -93,7 +96,12 @@ export type Block =
   // The terms of the flight as a seal with the amount at its centre: agreed, now and the difference. step: after the decision.
   | { kind: 'terms'; step?: 'approved' | 'declined' }
   // What an agent says to a person, as plain text.
-  | { kind: 'msg'; from: string; lines: string[] };
+  | { kind: 'msg'; from: string; lines: string[] }
+  // What each site of the fixture confirmed, as the seal with one ring per site. on: verified by a check at the site. asked: the notice is stored or applied and not verified. off: no answer yet.
+  // said: the count in words, such as "Confirmed at 1 of 3 sites".
+  | { kind: 'sites'; label: string; said: string; items: { site: 'forum' | 'hotel' | 'shop'; name: string; status: Cell | Cell[]; ring: 'on' | 'asked' | 'off'; rows?: [string, Cell | Cell[]][]; link?: Link }[] };
+// part: the whole block belongs to the part of the page that is named when it fails to load.
+export type Block = Piece & { part?: boolean };
 export interface Section {
   id: string;
   title: string;

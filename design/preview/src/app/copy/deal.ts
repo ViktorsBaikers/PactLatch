@@ -12,8 +12,10 @@ export interface State {
   tone: Tone;
   code: string;
 }
+// States that say there is nothing to report. They carry no ring: a ring repeats a state, and "does not apply" is not one.
+const ABSENT = new Set(['not_applicable', 'none', 'not_required', 'not_started']);
 // On a screen: the word with its ring.
-export const mark = (state: State): Cell => ({ text: state.text, tone: state.tone });
+export const mark = (state: State): Cell => (ABSENT.has(state.code) ? state.text : { text: state.text, tone: state.tone });
 // Where there is no ring: the word, then the code.
 export const plain = (state: State) => `${state.text} (${state.code})`;
 
@@ -33,6 +35,14 @@ export const deal = (locale: Locale) => {
     // What Linnet Air is asked to do, in the words of the reference scene.
     what: x('Flight booking', 'Бронирование рейса', 'Lidojuma rezervācija'),
     route: c.flight.route,
+    // The flight's own terms in the notation of the work screens: a month written in full, a colon in the time, the zone named.
+    flight: {
+      departs: x('12 Feb 2027, 06:40 EET', '12 февраля 2027, 06:40 EET', '2027. gada 12. februārī, 06:40 EET'),
+      cancellation: x('Free until 10 Feb 2027, 18:00 EET', 'Бесплатно до 10 февраля 2027, 18:00 EET', 'Bez maksas līdz 2027. gada 10. februārim, 18:00 EET'),
+      feeReason: x(`${airline.name} raised the airport fee at 14:06 EET, after you agreed.`, `${airline.name} повысила аэропортовый сбор в 14:06 EET, уже после вашего согласия.`, `${airline.name} paaugstināja lidostas maksu plkst. 14:06 EET, jau pēc jūsu piekrišanas.`),
+    },
+    // The button that accepts an offer names its amount.
+    approve: (sum: string) => x(`Approve ${sum}`, `Одобрить ${sum}`, `Apstiprināt ${sum}`),
     // Every moment of the deal. The zone is always written.
     at: {
       offered: x('29 Dec 2026, 14:02 EET', '29 декабря 2026, 14:02 EET', '2026. gada 29. decembrī, 14:02 EET'),
@@ -71,9 +81,9 @@ export const deal = (locale: Locale) => {
       sold_out: st('sold_out', 'over', 'Sold out, nothing done', 'Распродано, ничего не сделано', 'Izpārdots, nekas nav izdarīts'),
       unavailable: st('unavailable', 'over', 'Nothing fits, nothing done', 'Ничего не подошло, ничего не сделано', 'Nekas neder, nekas nav izdarīts'),
       expired: st('expired', 'over', 'Expired, nothing done', 'Истекло, ничего не сделано', 'Beidzies, nekas nav izdarīts'),
-      denied: st('denied', 'over', 'Refused', 'Отказано', 'Atteikts'),
+      denied: st('denied', 'over', 'Refused', 'Отказ', 'Atteikums'),
       revoked: st('revoked', 'over', 'Revoked', 'Отозвано', 'Atsaukts'),
-      cancelled: st('cancelled', 'over', 'Cancelled, nothing done', 'Отменено, ничего не сделано', 'Atcelts, nekas nav izdarīts'),
+      cancelled: st('cancelled', 'over', 'Canceled, nothing done', 'Отменено, ничего не сделано', 'Atcelts, nekas nav izdarīts'),
       failed: st('failed', 'over', 'No effect, proven', 'Эффекта нет, доказано', 'Ietekmes nav, pierādīts'),
     },
     // The check of the facts against what was agreed.
@@ -81,18 +91,19 @@ export const deal = (locale: Locale) => {
       pending: st('pending', 'open', 'Not checked yet', 'Ещё не проверено', 'Vēl nav pārbaudīts'),
       match: st('match', 'held', 'Facts match', 'Факты совпадают', 'Fakti sakrīt'),
       mismatch: st('mismatch', 'alert', 'Differs from what was agreed', 'Отличается от согласованного', 'Atšķiras no saskaņotā'),
-      unknown: st('unknown', 'open', 'Not known: a fact is missing', 'Неизвестно: не хватает факта', 'Nav zināms: trūkst fakta'),
+      unknown: st('unknown', 'open', 'Not known: facts are missing', 'Неизвестно: не хватает фактов', 'Nav zināms: trūkst faktu'),
       // Nothing was done at the service, so there is no effect to compare.
       none: st('not_applicable', 'over', 'Nothing to check', 'Проверять нечего', 'Nav ko pārbaudīt'),
     },
     // The delivery of the receipt to the one who asked. It never changes what happened.
+    // An acknowledgment says the receipt was received: it is never the word for a fact that was confirmed.
     delivery: {
       not_required: st('not_required', 'over', 'Not required', 'Не требуется', 'Nav vajadzīga'),
       pending: st('pending', 'open', 'Waiting to be sent', 'Ждёт отправки', 'Gaida nosūtīšanu'),
       sending: st('sending', 'open', 'Being sent', 'Отправляется', 'Tiek sūtīta'),
       retry_wait: st('retry_wait', 'open', 'Waiting to retry', 'Ждёт повтора', 'Gaida atkārtojumu'),
-      acknowledged: st('acknowledged', 'held', 'Acknowledged', 'Подтверждена', 'Apstiprināta'),
-      sent_unconfirmed: st('sent_unconfirmed', 'open', 'Sent, not confirmed', 'Отправлена, не подтверждена', 'Nosūtīta, nav apstiprināta'),
+      acknowledged: st('acknowledged', 'held', 'Acknowledged', 'Получена', 'Saņemta'),
+      sent_unconfirmed: st('sent_unconfirmed', 'open', 'Sent, not acknowledged', 'Отправлена, ответа о получении нет', 'Nosūtīta, atbildes par saņemšanu nav'),
       dead_letter: st('dead_letter', 'alert', 'Not delivered', 'Не доставлена', 'Nav piegādāta'),
     },
     group: {
@@ -103,7 +114,7 @@ export const deal = (locale: Locale) => {
       compensated: st('compensated', 'held', 'Compensated', 'Компенсирована', 'Kompensēta'),
       needs_attention: st('needs_attention', 'alert', 'Needs attention', 'Требует внимания', 'Jāpievērš uzmanība'),
       completed: st('completed', 'held', 'All items done', 'Все позиции выполнены', 'Visas pozīcijas izpildītas'),
-      cancelled: st('cancelled', 'over', 'Cancelled, nothing done', 'Отменена, ничего не сделано', 'Atcelta, nekas nav izdarīts'),
+      cancelled: st('cancelled', 'over', 'Canceled, nothing done', 'Отменена, ничего не сделано', 'Atcelta, nekas nav izdarīts'),
       rejected: st('rejected', 'over', 'Rejected whole, nothing done', 'Отклонена целиком, ничего не сделано', 'Noraidīta visa, nekas nav izdarīts'),
     },
     signature: {

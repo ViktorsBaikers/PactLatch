@@ -1,6 +1,5 @@
 // D16: the page a site owner starts from. Which profile to take first, which package, which account model, what L1 needs alone, and what exists when no plugin fits.
 // Each page is the seal and a few short ledgers: a section says one thing in at most thirty words. The evidence level comes from the K05 card and is demonstration data, and the page that shows it says so.
-import { HOST_IDS } from '../../app/copy/hosts';
 import { proof } from '../../app/copy/proof';
 import type { Locale } from '../../system/shared/fixture';
 import { to } from '../routes';
@@ -77,7 +76,7 @@ export const login: Build = (state, locale) => {
         facts('packages', {
           title: x('Each package needs', 'Что нужно пакету', 'Kas vajadzīgs pakotnei'),
           rows: [
-            [x('CMS plugin', 'Плагин CMS', 'CMS spraudnis'), x('PHP 8.1 or newer, no root', 'PHP 8.1 или новее, без root', 'PHP 8.1 vai jaunāks, bez root')],
+            [x('CMS plugin', 'Плагин CMS', 'CMS spraudnis'), x('PHP 8.2 or newer, no root', 'PHP 8.2 или новее, без root', 'PHP 8.2 vai jaunāks, bez root')],
             ['SDK', x('Your server language', 'Язык вашего сервера', 'Jūsu servera valoda')],
             ['Sidecar', x('One process beside yours', 'Один процесс рядом с вашим', 'Viens process blakus jūsējam')],
             ['REST', x('An HTTP client', 'HTTP-клиент', 'HTTP klients')],
@@ -164,18 +163,23 @@ export const login: Build = (state, locale) => {
           id: 'ready',
           title: x('What you can use', 'Чем можно пользоваться', 'Ko var izmantot'),
           blocks: [
+            p.demo,
+            {
+              kind: 'table',
+              caption: x('Ready plugins and their limits', 'Готовые плагины и их ограничения', 'Gatavie spraudņi un to ierobežojumi'),
+              head: [x('Plugin', 'Плагин', 'Spraudnis'), x('Level', 'Уровень', 'Līmenis'), x('Limit', 'Ограничение', 'Ierobežojums')],
+              rows: [
+                { cells: [{ text: 'Example CMS', href: to(locale, 'D03-INTEGRATION/verified-local') }, 'L1', x('Sign-in only: no transactions', 'Только вход: без транзакций', 'Tikai pierakstīšanās: bez transakcijām')] },
+                { cells: [{ text: 'Example Shop', href: to(locale, 'D03-INTEGRATION/partial-operations') }, 'L3', x('Orders and refunds. No direct change of stock', 'Заказы и возвраты. Без прямой правки остатков', 'Pasūtījumi un atmaksas. Bez tiešas atlikumu maiņas')] },
+              ],
+            },
             {
               kind: 'facts',
               rows: [
-                [
-                  x('Ready packages', 'Готовые пакеты', 'Gatavās pakotnes'),
-                  { text: x(`${HOST_IDS.length} hosts`, `${HOST_IDS.length} хостов`, `${HOST_IDS.length} resursdatori`), href: to(locale, 'D03-COMPATIBILITY/matrix') },
-                ],
                 [x('Unknown REST service', 'Неизвестный REST-сервис', 'Nezināms REST pakalpojums'), p.levels['contract-only']],
                 ['observe', readOnly],
               ],
             },
-            p.demo,
           ],
         },
         facts('generator', {

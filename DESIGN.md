@@ -199,6 +199,7 @@ Every control has these states, and each is shown on the components page:
 Rules of behaviour:
 
 - One primary action on a screen. A final, hard to undo action (stop all access) is the ink button, never the accent, and is confirmed in an alert dialog whose focus starts on the refusal.
+- Refusing an offer is the one final action without a dialog: one press on the outline button records it, because a refusal runs nothing and charges nothing. The page that follows says it is final.
 - A decision is never submitted by timeout, by closing a dialog or by pressing Escape.
 - An action that takes time says what it is doing, then what happened, with the service's own confirmation apart from PactLatch's ("Confirmed by 2 of 3 services").
 - A message stays where the thing it is about is. A toast is only for something already done and undoable; an error is never a toast.

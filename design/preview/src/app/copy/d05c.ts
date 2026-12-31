@@ -428,7 +428,7 @@ const roles: AppBuild = (state, locale, w) => {
               held(x('Enable production', 'Включить рабочую среду', 'Ieslēgt darba vidi'), 'production.enable', t.roles.owner),
               held(x('Enable write for a service', 'Включить запись для сервиса', 'Ieslēgt rakstīšanu pakalpojumam'), 'services.enable_write', t.roles.owner),
               held(x('Approve a purchase', 'Согласовать покупку', 'Saskaņot pirkumu'), 'approvals.decide', t.roles.approver),
-              held(x('Publish a policy', 'Опубликовать политику', 'Publicēt politiku'), 'policies.publish', x('Owner, administrator', 'Владелец, администратор', 'Īpašnieks, administrators'), x('as the second person, never the author', 'вторым человеком, но не автор', 'kā otrs cilvēks, nekad autors')),
+              held(x('Publish a policy', 'Опубликовать политику', 'Publicēt politiku'), 'policies.publish', x('Owner, administrator', 'Владелец, администратор', 'Īpašnieks, administrators'), x('as the second person, never the author; a rollback takes one person', 'вторым человеком, но не автор; откат делает один человек', 'kā otrs cilvēks, nekad autors; atritināšanu veic viens cilvēks')),
               held(x('See masked fields', 'Видеть скрытые поля', 'Redzēt maskētos laukus'), AUDIT.right, t.roles.auditor, x('with a reason, and the view is recorded', 'с причиной, просмотр записывается', 'ar iemeslu, un skatījums tiek ierakstīts')),
               held(x('Read the audit log', 'Читать журнал аудита', 'Lasīt audita žurnālu'), 'audit.read', x('Owner, administrator, auditor', 'Владелец, администратор, аудитор', 'Īpašnieks, administrators, auditors')),
               held(x('Export the audit log', 'Выгрузить журнал аудита', 'Eksportēt audita žurnālu'), 'exports.create', x('Owner, auditor', 'Владелец, аудитор', 'Īpašnieks, auditors')),
@@ -576,7 +576,7 @@ const policies: AppBuild = (state, locale, w) => {
           head: [x('Version', 'Версия', 'Versija'), x('Published', 'Опубликована', 'Publicēta'), x('Author, second', 'Автор, второй', 'Autors, otrs'), x('What it did', 'Что она сделала', 'Ko tā izdarīja')],
           rows: [
             { cells: [t.version(6), days.v6, by(STAFF.owner, STAFF.admin), x(`Limit per operation: ${LIMIT}`, `Предел на одну операцию: ${LIMIT}`, `Robeža vienai operācijai: ${LIMIT}`)] },
-            { cells: [t.version(5), days.v5, by(STAFF.owner, STAFF.admin), rollback] },
+            { cells: [t.version(5), days.v5, { text: STAFF.owner, note: x('rollback: no second person', 'откат: без второго человека', 'atritināšana: bez otra cilvēka') }, rollback] },
             { cells: [t.version(4), days.v4, by(STAFF.admin, STAFF.owner), x('Equipment issued without a person', 'Выдача оборудования без человека', 'Aprīkojuma izsniegšana bez cilvēka')] },
             { cells: [t.version(3), days.v3, by(STAFF.admin, STAFF.owner), x('Two people decide wider rights', 'Расширение прав решают двое', 'Plašākas tiesības lemj divi')] },
             { cells: [t.version(2), days.v2, by(STAFF.owner, STAFF.admin), x('Denial of passing a grant on', 'Запрет передавать поручение дальше', 'Aizliegums nodot pilnvarojumu tālāk')] },
@@ -1036,9 +1036,9 @@ const policyPublish: AppBuild = (state, locale, w) => {
       dialog: {
         title: x('Roll back to the content of version 6?', 'Откатить к содержанию версии 6?', 'Atritināt uz 6. versijas saturu?'),
         text: x(
-          `A rollback publishes the content of version ${POLICY.published} again as version ${next}. It needs the right policies.publish, and nothing is erased.`,
-          `Откат заново публикует содержание версии ${POLICY.published} как версию ${next}. Для него нужно право policies.publish, и ничего не стирается.`,
-          `Atritināšana vēlreiz publicē ${POLICY.published}. versijas saturu kā ${next}. versiju. Tai vajadzīgas tiesības policies.publish, un nekas netiek dzēsts.`,
+          `A rollback publishes the content of version ${POLICY.published} again as version ${next}. It needs the right policies.publish and no second person, because that content was in force before. Nothing is erased.`,
+          `Откат заново публикует содержание версии ${POLICY.published} как версию ${next}. Для него нужно право policies.publish, а второй человек не нужен: это содержание уже действовало. Ничего не стирается.`,
+          `Atritināšana vēlreiz publicē ${POLICY.published}. versijas saturu kā ${next}. versiju. Tai vajadzīgas tiesības policies.publish, bet otrs cilvēks nav vajadzīgs: šis saturs jau bija spēkā. Nekas netiek dzēsts.`,
         ),
         ends: [
           [t.version(next), x('In force, with you as its author', 'Действует, её автор — вы', 'Spēkā, tās autors esat jūs')],
@@ -1070,7 +1070,7 @@ const policyPublish: AppBuild = (state, locale, w) => {
             { cells: [t.version(POLICY.published), { text: t.replaced, tone: 'over' }, STAFF.owner, x(`Limit per operation: ${LIMIT}`, `Предел на одну операцию: ${LIMIT}`, `Robeža vienai operācijai: ${LIMIT}`)] },
           ],
         },
-        { kind: 'facts', rows: [[x('Rolled back', 'Откат выполнен', 'Atritināts'), d.now], [x('Erased', 'Стёрто', 'Dzēsts'), t.nothing]] },
+        { kind: 'facts', rows: [[x('Rolled back', 'Откат выполнен', 'Atritināts'), d.now], [t.second, x('Not needed for a rollback', 'Для отката не нужен', 'Atritināšanai nav vajadzīgs')], [x('Erased', 'Стёрто', 'Dzēsts'), t.nothing]] },
       ],
       acts: { history: { text: history, kind: 'quiet' } },
     }),

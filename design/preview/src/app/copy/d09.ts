@@ -645,7 +645,7 @@ const claim: AppBuild = (state, locale, w) => {
   const x = say3(locale);
   const t = words(locale);
   const until = day(locale, '14:17');
-  const again = x('Start a new request', 'Создать новую заявку', 'Izveidot jaunu pieteikumu');
+  const anew = x('Start a new request', 'Создать новую заявку', 'Izveidot jaunu pieteikumu');
   // What the installation itself is shown: it has no owner yet, so there is no workspace around it.
   const closed = (title: string, lead: string, command: string, line: string, means: string, exit: number): AppSpec => ({
     surface: 'gate',
@@ -656,7 +656,7 @@ const claim: AppBuild = (state, locale, w) => {
       { kind: 'head', text: t.example },
       { kind: 'term', command, lines: [{ text: line, mark: exit ? 'alert' : 'muted' }, x('To start a new request: atlas enroll', 'Новая заявка: atlas enroll', 'Jauns pieteikums: atlas enroll')], exit, means },
     ],
-    acts: { restart: { text: again, kind: 'quiet' } },
+    acts: { restart: { text: anew, kind: 'quiet' } },
   });
   const marks = (installation: string): [string, Cell][] => [
     [t.ownership, { text: t.byYou, tone: 'held' }],
@@ -803,7 +803,7 @@ const claim: AppBuild = (state, locale, w) => {
           means: x('Refused for now. Nothing was created.', 'Пока отказано. Ничего не создано.', 'Pagaidām atteikts. Nekas nav izveidots.'),
         },
       ],
-      acts: { restart: { text: again, kind: 'quiet', off: x('Available after 15:10 EET', 'Доступно после 15:10 EET', 'Pieejams pēc 15:10 EET') } },
+      acts: { restart: { text: anew, kind: 'quiet', off: x('Available after 15:10 EET', 'Доступно после 15:10 EET', 'Pieejams pēc 15:10 EET') } },
     }),
   };
   return states[state]?.();

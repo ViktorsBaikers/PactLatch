@@ -2108,7 +2108,7 @@ const audit: AppBuild = (state, locale, w) => {
         filter: { text: x('Saved view: policy', 'Сохранённый вид: политика', 'Saglabāts skats: politika'), kind: 'quiet' },
         export: { text: x('Export the log', 'Выгрузить журнал', 'Eksportēt žurnālu'), kind: 'quiet' },
       },
-      blocks: [filter({}, { text: clearText, href: w.state('list') }, whole), table(w.to('open')), o.demo],
+      blocks: [filter({}, { text: clearText, href: w.state('list') }, whole), table(state === 'list' ? w.to('open') : undefined), o.demo],
     }),
     filtered: () => ({ title, frame, lead: shared, actsAt: 'head', blocks: [filter({ object: 'policy', period: 'today' }, w.link('clear', clearText)), table(w.to('open'), 3)], acts: { export: { text: x('Export the log', 'Выгрузить журнал', 'Eksportēt žurnālu'), kind: 'quiet' } } }),
     'filtered-empty': () => ({ title, frame, lead: shared, blocks: [filter({ actor: 'elin', type: 'read', period: 'today' }, w.link('clear', clearText)), table(undefined, 0)] }),

@@ -4,7 +4,7 @@ import type { Locale } from '../../system/shared/fixture';
 import { say3, type Block, type Cell, type Field, type Link, type Row } from '../../site/spec';
 import type { AppBuild, AppSpec, Entry, Frame } from '../spec';
 import { noAnswer, trace } from './common';
-import { loadedAt } from './d06a';
+import { loadedAt, unanswered } from './d06a';
 import { deal, mark } from './deal';
 import { CLOUD_ORGS, OPS_IDS, ORG, SERVICES, STAFF, ops } from './ops';
 
@@ -51,6 +51,8 @@ const HM = {
   restricted: '12:15',
   granted: '13:00',
   withdrawn: '13:01',
+  // The withdrawals of the acts of 14:10 that got no answer.
+  undone: '14:11',
   grantSaid: '13:02',
   queueSeen: '13:10',
   operationSeen: '13:25',
@@ -251,6 +253,7 @@ const access: AppBuild = (state, locale, w) => {
       },
     ],
   };
+  const un = unanswered(locale);
   const end = x('End access now', 'Закрыть доступ сейчас', 'Beigt piekļuvi tūlīt');
   const again = x('Grant a new access', 'Выдать новый доступ', 'Piešķirt jaunu piekļuvi');
   const states: Record<string, () => AppSpec> = {
@@ -329,8 +332,7 @@ const access: AppBuild = (state, locale, w) => {
           kind: 'facts',
           rows: [
             [x('Withdrawn by', 'Кто отозвал', 'Kas atsauca'), [STAFF.admin, t.day(HM.withdrawn)]],
-            [x('If the grant had arrived', 'Если запрос дошёл', 'Ja pieprasījums pienāca'), x('The access ended then. Every view before that is in the audit log', 'Доступ тогда же закрылся. Просмотры до этого есть в журнале аудита', 'Piekļuve tad arī beidzās. Skatījumi pirms tam ir audita žurnālā')],
-            [x('If it arrives later', 'Если запрос придёт позже', 'Ja pieprasījums pienāks vēlāk'), x('It is refused', 'Он будет отклонён', 'Tas tiks noraidīts')],
+            [x('If the access had begun', 'Если доступ успел начаться', 'Ja piekļuve bija sākusies'), x('It ended then, and support is told. Every view before that is in the audit log', 'Он тогда же закрылся, поддержке об этом сообщают. Просмотры до этого есть в журнале аудита', 'Tā tad arī beidzās, un atbalstam par to paziņo. Skatījumi pirms tam ir audita žurnālā')],
           ],
         },
       ],
@@ -342,6 +344,7 @@ const access: AppBuild = (state, locale, w) => {
     }),
     'revoke-confirm': () => ({
       ...held,
+      events: { lost: x('No answer came', 'Ответа не было', 'Atbildes nebija') },
       dialog: {
         title: x('End support access now?', 'Закрыть доступ поддержки сейчас?', 'Beigt atbalsta piekļuvi tūlīt?'),
         text: x(
@@ -367,6 +370,32 @@ const access: AppBuild = (state, locale, w) => {
         },
         cancel: { text: x('Keep the access', 'Оставить доступ', 'Paturēt piekļuvi'), focus: true, says: x(`It runs ${t.till(t.grantEnds)}, as granted.`, `Он действует ${t.till(t.grantEnds)}, как и был выдан.`, `Tā ir spēkā ${t.till(t.grantEnds)}, kā piešķirta.`) },
       },
+    }),
+    'revoke-not-sent': () => ({
+      title: end,
+      frame,
+      top: [un.lost()],
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [x('Access of support', 'Доступ поддержки', 'Atbalsta piekļuve'), { text: x('Not known: in force or ended', 'Неизвестно: действует или закрыт', 'Nav zināms: spēkā vai beigta'), tone: 'open' }],
+            [x('Ends by itself', 'Закончится сам', 'Beigsies pati'), t.grantEnds],
+            ...un.lostRows(w.pair),
+          ],
+        },
+      ],
+      acts: { revoke: { text: end, kind: 'ink', says: un.resays }, withdraw: { ...un.undo, kind: 'quiet' } },
+    }),
+    'revoke-withdrawn': () => ({
+      ...un.undone(
+        HM.undone,
+        x(`Access that has not ended yet runs ${t.till(t.grantEnds)}.`, `Если доступ ещё не закрыт, он действует ${t.till(t.grantEnds)}.`, `Ja piekļuve vēl nav beigta, tā ir spēkā ${t.till(t.grantEnds)}.`),
+        x('The access has ended and stays ended. Support is told; to admit it again, grant a new access', 'Доступ закрыт и остаётся закрытым. Поддержке об этом сообщают; чтобы снова её допустить, выдайте новый доступ', 'Piekļuve ir beigta un paliek beigta. Atbalstam par to paziņo; lai to atkal pielaistu, piešķiriet jaunu piekļuvi'),
+        STAFF.admin,
+      ),
+      frame,
+      acts: { back: { text: x('Back to support access', 'К доступу поддержки', 'Atpakaļ pie piekļuves'), kind: 'quiet' } },
     }),
     expired: () => ({
       title: x('Support access has ended', 'Доступ поддержки закончился', 'Atbalsta piekļuve ir beigusies'),
@@ -1477,6 +1506,8 @@ const orgs: AppBuild = (state, locale, w) => {
     saltmarsh: x(`open report ${OPS_IDS.abuse}`, `открыта жалоба ${OPS_IDS.abuse}`, `atvērta sūdzība ${OPS_IDS.abuse}`),
     northgate: x('since 27 Dec 2026', 'с 27 декабря 2026', 'kopš 2026. gada 27. decembra'),
   };
+  // One organization of the cloud has its pages: the others say in their row why they do not open.
+  const unopened = x('its page is not drawn in this preview', 'её страницы нет в этом макете', 'tās lapas šajā maketā nav');
   const table = (open: string): Block => ({
     kind: 'table',
     caption: x(
@@ -1488,7 +1519,7 @@ const orgs: AppBuild = (state, locale, w) => {
     rows: CLOUD_ORGS.map((org): Row => {
       const [used, limit] = USE[org.slug];
       return {
-        cells: [org === SALTMARSH ? { text: org.name, href: open } : org.name, { text: org.region, code: true }, c.said(org.state, under[org.slug]), { text: x(`${c.num(used)} of ${c.num(limit)}`, `${c.num(used)} из ${c.num(limit)}`, `${c.num(used)} no ${c.num(limit)}`), part: true }],
+        cells: [org === SALTMARSH ? { text: org.name, href: open } : { text: org.name, note: unopened }, { text: org.region, code: true }, c.said(org.state, under[org.slug]), { text: x(`${c.num(used)} of ${c.num(limit)}`, `${c.num(used)} из ${c.num(limit)}`, `${c.num(used)} no ${c.num(limit)}`), part: true }],
         keys: { state: org.state, region: org.region },
       };
     }),
@@ -1547,10 +1578,10 @@ const orgs: AppBuild = (state, locale, w) => {
       actsAt: 'head',
       acts: {
         create: { text: c.create, kind: 'plain' },
-        filter: { text: x(`Only ${OPS_IDS.regionStandby}`, `Только ${OPS_IDS.regionStandby}`, `Tikai ${OPS_IDS.regionStandby}`), kind: 'plain' },
         abuse: { text: x('Open abuse reports', 'Открыть жалобы', 'Atvērt sūdzības'), kind: 'primary' },
       },
       blocks: [filter({ text: clearText, href: w.state('list') }), table(w.to('open')), o.demo],
+      events: { filter: x(`The region ${OPS_IDS.regionStandby} is chosen`, `Выбран регион ${OPS_IDS.regionStandby}`, `Izvēlēts reģions ${OPS_IDS.regionStandby}`) },
     }),
     create: () => ({
       title: c.create,
@@ -1603,7 +1634,6 @@ const orgs: AppBuild = (state, locale, w) => {
     }),
     created: () => ({
       title: x(`${ROWAN.name} is created`, `Организация ${ROWAN.name} создана`, `Organizācija ${ROWAN.name} ir izveidota`),
-      crumb: c.title,
       lead: x(
         'It has no members yet. The first owner has an invitation, and only they can open the console of the organization.',
         'Участников пока нет. Первому владельцу отправлено приглашение, и открыть консоль организации может только он.',
@@ -2018,6 +2048,13 @@ const oneOrg: AppBuild = (state, locale, w) => {
       o.demo,
     ],
   });
+  const un = unanswered(locale);
+  const suspendText = x('Suspend', 'Приостановить', 'Apturēt');
+  const suspendReason = x(
+    `Abuse report ${OPS_IDS.abuse}: mass registrations, confirmed by the log`,
+    `Жалоба ${OPS_IDS.abuse}: массовые регистрации, подтверждены журналом`,
+    `Sūdzība ${OPS_IDS.abuse}: masveida reģistrācijas, ko apstiprina žurnāls`,
+  );
   const noLimit = x('Close, no limit needed', 'Закрыть без ограничений', 'Slēgt bez ierobežojumiem');
   const restrictText = x('Restrict the publisher', 'Ограничить издателя', 'Ierobežot izdevēju');
   const states: Record<string, () => AppSpec> = {
@@ -2048,7 +2085,7 @@ const oneOrg: AppBuild = (state, locale, w) => {
       // The two dangerous actions are ink, and each asks again in its own dialog.
       acts: {
         limit: { text: changeLimits, kind: 'primary' },
-        suspend: { text: x('Suspend', 'Приостановить', 'Apturēt'), kind: 'ink' },
+        suspend: { text: suspendText, kind: 'ink' },
         delete: { text: x('Delete', 'Удалить', 'Dzēst'), kind: 'ink' },
       },
     }),
@@ -2095,6 +2132,7 @@ const oneOrg: AppBuild = (state, locale, w) => {
       return {
         ...head,
         blocks: [quotas, o.demo],
+        events: { lost: x('No answer came', 'Ответа не было', 'Atbildes nebija') },
         dialog: {
           title: x(`Suspend ${name}?`, `Приостановить организацию ${name}?`, `Apturēt organizāciju ${name}?`),
           text: x(
@@ -2114,7 +2152,7 @@ const oneOrg: AppBuild = (state, locale, w) => {
         },
         acts: {
           suspend: {
-            text: x('Suspend', 'Приостановить', 'Apturēt'),
+            text: suspendText,
             kind: 'ink',
             says: x(`Writes of ${name} stop now.`, `Запись организации ${name} останавливается сейчас.`, `Organizācijas ${name} rakstīšana apstājas tagad.`),
           },
@@ -2122,6 +2160,29 @@ const oneOrg: AppBuild = (state, locale, w) => {
         },
       };
     },
+    'suspend-not-sent': () => ({
+      title: name,
+      marks: [
+        [t.state, { text: x('Not known: active or suspended', 'Неизвестно: активна или приостановлена', 'Nav zināms: aktīva vai apturēta'), tone: 'open' }],
+        [t.region, { text: one.region, code: true }],
+      ],
+      frame,
+      top: [un.lost()],
+      blocks: [{ kind: 'facts', rows: [[t.reasonLabel, suspendReason], ...un.lostRows(w.pair)] }],
+      acts: { suspend: { text: suspendText, kind: 'ink', says: un.resays }, withdraw: { ...un.undo, kind: 'quiet' } },
+    }),
+    'suspend-withdrawn': () => ({
+      ...un.undone(
+        HM.undone,
+        x(`${name} is active.`, `Организация ${name} активна.`, `Organizācija ${name} ir aktīva.`),
+        x('Writes were stopped until 14:11 EET. The organization has the notice and is told that the suspension is withdrawn', 'Запись была остановлена до 14:11 EET. У организации есть уведомление; ей сообщают, что приостановка отозвана', 'Rakstīšana bija apturēta līdz 14:11 EET. Organizācijai ir paziņojums; tai paziņo, ka apturēšana ir atsaukta'),
+        STAFF.cloud,
+      ),
+      crumb: name,
+      marks: marks('active'),
+      frame,
+      acts: { back: { text: toOrg, kind: 'quiet' } },
+    }),
     suspended: () => ({
       title: name,
       lead: x(
@@ -2148,11 +2209,7 @@ const oneOrg: AppBuild = (state, locale, w) => {
             [x('Suspended by', 'Кто приостановил', 'Apturēja'), STAFF.cloud],
             [
               t.reasonLabel,
-              x(
-                `Abuse report ${OPS_IDS.abuse}: mass registrations, confirmed by the log`,
-                `Жалоба ${OPS_IDS.abuse}: массовые регистрации, подтверждены журналом`,
-                `Sūdzība ${OPS_IDS.abuse}: masveida reģistrācijas, ko apstiprina žurnāls`,
-              ),
+              suspendReason,
             ],
             [
               x('The organization was told', 'Организации сообщили', 'Organizācijai paziņots'),

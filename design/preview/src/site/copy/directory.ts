@@ -3,27 +3,32 @@
 // The one entry is the agent of the fixture. No directory is running, and every page says so.
 import { agent } from '../../system/shared/fixture';
 import { to } from '../routes';
-import { facts, say3, type Block, type Build, type Cell, type Link } from '../spec';
+import type { Draw, Figure, Ring } from '../figure';
+import { facts, say3, type Block, type Cell, type Link } from '../spec';
+import { oneLine } from './catalog';
 
 const D = 'D14-DIRECTORY';
-export const directory: Build = (state, locale) => {
+export const directory: Draw = (state, locale) => {
   const x = say3(locale);
   const go = (id: string, text: string, kind?: Link['kind']): Link => ({ text, href: to(locale, `${D}/${id}`), kind });
   const title = x('Agent directory', 'Каталог агентов', 'Aģentu katalogs');
-  const sim: Block = { kind: 'text', sim: true, text: x('Demonstration. Atlas and its publisher are fictional, and no directory is running.', 'Демонстрация. Atlas и его издатель вымышлены, каталог не запущен.', 'Demonstrācija. Atlas un tā izdevējs ir izdomāti, katalogs nav palaists.') };
+  const sim: Block = { kind: 'text', sim: true, text: x('Demonstration: the agent is fictional, no directory is running.', 'Демонстрация: агент вымышлен, каталог не запущен.', 'Demonstrācija: aģents ir izdomāts, katalogs nav palaists.') };
+  // The seal from the rim inward: the owner's identifier, three sites, and the agent at the core. Only the agent is ever published.
+  const seal = (core: Ring, said: string): Figure => ({ kind: 'rings', seal: 'agent', rings: ['none', 'none', 'none', 'none', core], said });
+  const published = seal('on', x('Only the core of the seal is public: the agent. Its owner and sites stay dark.', 'Публично только ядро печати: сам агент. Владелец и сайты остаются тёмными.', 'Publisks ir tikai zīmoga kodols: pats aģents. Īpašnieks un vietnes paliek tumšas.'));
   const back = go('search', x('Back to the directory', 'Назад в каталог', 'Atpakaļ uz katalogu'), 'quiet');
   const report: Link = { text: x('Report abuse', 'Сообщить о нарушении', 'Ziņot par pārkāpumu'), href: to(locale, 'D02-REPORT-ABUSE/form') };
   const publish: Link = { text: x('Publish a profile', 'Опубликовать профиль', 'Publicēt profilu'), href: to(locale, 'D10-PUBLISHERS/list') };
   const domain: Cell = { text: agent.publisher, code: true };
   const confirmed: Cell = { text: x('Domain confirmed', 'Домен подтверждён', 'Domēns apstiprināts'), tone: 'held' };
   const stated = x("Publisher's statement", 'Заявление издателя', 'Izdevēja apgalvojums');
-  const since = x('12 Dec 2026', '12 декабря 2026', '2026. gada 12. decembrī');
+  const since = oneLine(x('12 Dec 2026', '12 декабря 2026', '2026. gada 12. decembrī'));
   const retry = x('30 Dec 2026, 14:10 EET', '30 декабря 2026, 14:10 EET', '2026. gada 30. decembrī, 14:10 EET');
   const find = (query?: string): Block => ({
     kind: 'form',
     action: to(locale, `${D}/no-match`),
     submit: x('Search', 'Найти', 'Meklēt'),
-    note: x("Searches published names, descriptions and publishers' domains. Nothing else is searched.", 'Поиск идёт по опубликованным именам, описаниям и доменам издателей. Больше ни по чему.', 'Meklē publicētajos vārdos, aprakstos un izdevēju domēnos. Nekur citur.'),
+    note: x('Only published fields are searched.', 'Поиск идёт только по опубликованным полям.', 'Meklē tikai publicētajos laukos.'),
     fields: [{ name: 'q', label: x('Name, description or domain', 'Имя, описание или домен', 'Vārds, apraksts vai domēns'), type: 'search', value: query }],
   });
   const method = facts('method', {
@@ -39,9 +44,10 @@ export const directory: Build = (state, locale) => {
   if (state === 'card')
     return {
       title: agent.name,
-      lead: x('What is published about this agent, who states it and how each fact is known.', 'Что опубликовано об этом агенте, кто это утверждает и откуда известен каждый факт.', 'Kas par šo aģentu publicēts, kas to apgalvo un kā katrs fakts ir zināms.'),
+      lead: x('What is published, who states it and how it is known.', 'Что опубликовано, кто это утверждает и откуда это известно.', 'Kas ir publicēts, kas to apgalvo un kā tas ir zināms.'),
       acts: [back, report],
       more: [sim],
+      object: published,
       sections: [
         {
           id: 'published',
@@ -49,13 +55,13 @@ export const directory: Build = (state, locale) => {
           blocks: [
             {
               kind: 'table',
-              caption: x('Each field with its source and its date', 'Каждое поле с источником и датой', 'Katrs lauks ar avotu un datumu'),
+              caption: x('Each with its source and date', 'Каждое с источником и датой', 'Katrs ar avotu un datumu'),
               head: [x('Field', 'Поле', 'Lauks'), x('Value', 'Значение', 'Vērtība'), x('Source', 'Источник', 'Avots'), x('As of', 'По состоянию на', 'Stāvoklis uz')],
               rows: [
                 { cells: [x('Name', 'Имя', 'Vārds'), agent.name, stated, since] },
                 { cells: [x('What it does', 'Что делает', 'Ko dara'), x('Errands for one person: travel, stays and small orders', 'Поручения одного человека: поездки, проживание и мелкие заказы', 'Viena cilvēka uzdevumi: ceļojumi, naktsmītnes un nelieli pasūtījumi'), stated, since] },
                 { cells: [x('Publisher', 'Издатель', 'Izdevējs'), domain, x('A DNS record of the domain', 'DNS-запись домена', 'Domēna DNS ieraksts'), since] },
-                { cells: [x('Version', 'Версия', 'Versija'), agent.version, x('Statement of the owner', 'Заявление владельца', 'Īpašnieka apgalvojums'), x('14 Dec 2026', '14 декабря 2026', '2026. gada 14. decembrī')] },
+                { cells: [x('Version', 'Версия', 'Versija'), agent.version, x('Statement of the owner', 'Заявление владельца', 'Īpašnieka apgalvojums'), oneLine(x('14 Dec 2026', '14 декабря 2026', '2026. gada 14. decembrī'))] },
               ],
             },
           ],
@@ -80,8 +86,7 @@ export const directory: Build = (state, locale) => {
           rows: [
             [x('Score or rating', 'Балл или рейтинг', 'Punkti vai reitings'), x('None exists', 'Не существует', 'Tāda nav')],
             [x('Owner', 'Владелец', 'Īpašnieks'), { text: x('Not published', 'Не опубликован', 'Nav publicēts'), withheld: true }],
-            [x('Connected sites', 'Подключённые сайты', 'Pieslēgtās vietnes'), { text: x('Never shown', 'Никогда не показываются', 'Nekad netiek rādītas'), withheld: true }],
-            [x('Activity', 'Действия', 'Darbības'), x('No event of any site is shown', 'Не показывается ни одно событие ни одного сайта', 'Netiek rādīts neviens nevienas vietnes notikums')],
+            [x('Sites and activity', 'Сайты и действия', 'Vietnes un darbības'), { text: x('Never shown', 'Никогда не показываются', 'Nekad netiek rādītas'), withheld: true }],
             [x('Global identifier', 'Глобальный идентификатор', 'Globālais identifikators'), x('Stays with the owner', 'Остаётся у владельца', 'Paliek pie īpašnieka')],
           ],
         }),
@@ -93,6 +98,7 @@ export const directory: Build = (state, locale) => {
       lead: x('Nothing is published yet: a profile appears only when its publisher lists it.', 'Пока ничего не опубликовано: профиль появляется, только когда его публикует издатель.', 'Vēl nekas nav publicēts: profils parādās tikai tad, kad to publicē izdevējs.'),
       acts: [{ ...publish, kind: 'quiet' }, report],
       more: [sim],
+      object: seal('none', x('No seal is published. The first one will light its core here.', 'Ни одна печать не опубликована. Первая зажжёт здесь своё ядро.', 'Neviens zīmogs nav publicēts. Pirmais šeit iedegs savu kodolu.')),
       sections: [method],
     };
   if (state === 'no-match')
@@ -101,6 +107,7 @@ export const directory: Build = (state, locale) => {
       lead: x('No published profile matches “zeppelin”.', 'Опубликованных профилей по запросу «zeppelin» нет.', 'Neviens publicēts profils neatbilst vaicājumam „zeppelin”.'),
       acts: [go('search', x('Clear the search', 'Сбросить поиск', 'Notīrīt meklēšanu'), 'quiet'), report],
       more: [sim],
+      object: seal('none', x('No published seal answers to this name.', 'На это имя не отзывается ни одна опубликованная печать.', 'Uz šo vārdu neatsaucas neviens publicēts zīmogs.')),
       sections: [
         { id: 'find', title: x('Search', 'Поиск', 'Meklēšana'), blocks: [find('zeppelin')] },
         facts('means', {
@@ -119,6 +126,7 @@ export const directory: Build = (state, locale) => {
       lead: x('Its publisher took it down on 29 Dec 2026.', 'Издатель снял его с публикации 29 декабря 2026.', 'Izdevējs to noņēma 2026. gada 29. decembrī.'),
       acts: [back, report],
       more: [sim],
+      object: seal('none', x('The core of this seal is no longer public.', 'Ядро этой печати больше не публично.', 'Šī zīmoga kodols vairs nav publisks.')),
       sections: [
         facts('gone', {
           title: x('After the removal', 'После снятия', 'Pēc noņemšanas'),
@@ -158,6 +166,7 @@ export const directory: Build = (state, locale) => {
     lead: x('Agents whose publishers chose to list them.', 'Агенты, которых решили показать их издатели.', 'Aģenti, kurus izvēlējās parādīt to izdevēji.'),
     acts: [{ ...publish, kind: 'quiet' }, report],
     more: [sim],
+    object: published,
     sections: [
       {
         id: 'listed',
@@ -166,7 +175,7 @@ export const directory: Build = (state, locale) => {
           find(),
           {
             kind: 'table',
-            caption: x('Published profiles, newest first', 'Опубликованные профили, сначала новые', 'Publicētie profili, jaunākie vispirms'),
+            caption: x('Newest first', 'Сначала новые', 'Jaunākie vispirms'),
             head: [x('Agent', 'Агент', 'Aģents'), x('Publisher', 'Издатель', 'Izdevējs'), x('Origin', 'Происхождение', 'Izcelsme'), x('Published', 'Опубликован', 'Publicēts')],
             rows: [{ cells: [{ text: agent.name, href: to(locale, `${D}/card`) }, domain, confirmed, since] }],
           },

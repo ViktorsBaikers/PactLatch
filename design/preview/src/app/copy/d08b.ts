@@ -6,7 +6,7 @@ import type { AppBuild, AppSpec, Entry } from '../spec';
 import { wire } from '../wire';
 import { frame as shell, when } from './common';
 import { d01b } from './d01b';
-import { LONG_ID, hiddenFields, linkOf, revocationWords } from './d08a';
+import { FIRST, LONG_ID, hiddenFields, linkOf, revocationWords } from './d08a';
 import { IDS, ITEMS, deal, mark, plain, type State } from './deal';
 import { OPS_IDS } from './ops';
 import { packetLists } from './packet';
@@ -79,10 +79,25 @@ const words = (locale: Locale) => {
 
 // What fits on one sheet between its head and its foot, in CSS pixels. Letter is the shorter sheet, so the room is counted for it.
 const ROOM = 756;
-// How tall a block stands on paper: a row is as tall as its value or its name, whichever takes more lines.
-const wraps = (cell: Cell) => (typeof cell === 'string' ? [cell] : [cell.text, cell.note ?? '']).reduce((n, text) => n + Math.ceil(text.length / 54), 0);
-const tall = (rows: Rows) => rows.reduce((sum, [name, value]) => sum + 21 + 29 * Math.max(Math.ceil(name.length / 23), (Array.isArray(value) ? value : [value]).reduce((n, cell) => n + wraps(cell), 0)), 0);
-const prose = (text: string) => 26 * Math.ceil(text.length / 80);
+// How tall a block stands on paper: a row is as tall as its value or its name, whichever takes more lines. A note follows its value on the line, and under a status it takes its own.
+const span = (length: number) => 4 + 25 * Math.max(1, Math.ceil(length / 54));
+const height = (cell: Cell) => {
+  if (typeof cell === 'string') return span(cell.length);
+  const note = cell.note?.length ?? 0;
+  return cell.tone ? span(cell.text.length) + 25 * Math.ceil(note / 54) : span(cell.text.length + note);
+};
+const tall = (rows: Rows) => rows.reduce((sum, [name, value]) => sum + 21 + Math.max(24 * Math.ceil(name.length / 23), [value].flat().reduce((n, cell) => n + height(cell), 0)), 0);
+const prose = (text: string) => 23 * Math.ceil(text.length / 96);
+// Paper is wide and short of height: plain words that belong to one value follow it on its line, as a sentence does.
+const joined = (own: Cell[]): Cell[] => {
+  const [first, ...rest] = own;
+  const said = rest.filter((cell): cell is string => typeof cell === 'string');
+  if (!said.length || said.length < rest.length) return own;
+  const more = said.join(', ');
+  if (typeof first === 'string') return [`${first}, ${more}`];
+  if (first.note) return own;
+  return [first.code ? { ...first, note: more } : { ...first, text: `${first.text}, ${more}` }];
+};
 // A list of rows breaks between rows only, and never so that one or two of them stand alone under a head or at the top of a sheet.
 const runs = (rows: Rows): Rows[] => (rows.length === 0 ? [] : rows.length < 7 ? [rows] : [rows.slice(0, 3), ...rows.slice(3, -3).map((row) => [row]), rows.slice(-3)]);
 // Blocks laid out on sheets: a part or a run of rows moves to the next sheet whole, a head never stands last on a sheet, and the number of sheets comes from the content.
@@ -92,7 +107,7 @@ function sheets(blocks: Block[], change: (cell: Cell) => Cell = (cell) => cell):
   const cells = (value: Cell | Cell[]): Cell[] => (Array.isArray(value) ? value : [value]).filter((cell) => typeof cell === 'string' || !cell.href).map(paper);
   const kept = (rows: Rows = []): Rows =>
     rows.flatMap(([name, value]): Rows => {
-      const own = cells(value);
+      const own = joined(cells(value));
       return own.length ? [[name, own.length === 1 ? own[0] : own]] : [];
     });
   // under: the head a run of rows belongs to, printed again when the run opens a sheet.
@@ -105,28 +120,30 @@ function sheets(blocks: Block[], change: (cell: Cell) => Cell = (cell) => cell):
     if (block.kind === 'parts')
       for (const item of block.items) {
         const own = kept(item.rows);
-        units.push({ block: { kind: 'parts', items: [{ title: item.title, status: paper(item.status), by: item.by, rows: own.length ? own : undefined, note: item.note }] }, size: 104 + tall(own) + (item.note ? 24 + prose(item.note) : 0) });
+        units.push({ block: { kind: 'parts', items: [{ title: item.title, status: paper(item.status), by: item.by, rows: own.length ? own : undefined, note: item.note }] }, size: 76 + (item.by ? 28 : 0) + tall(own) + (item.note ? (own.length ? 4 : 0) + prose(item.note) : 0) });
       }
     else if (block.kind === 'facts') {
       // What a page folds away is printed open, under its name.
-      if (block.fold) units.push({ block: { kind: 'head', text: block.fold }, size: 56, lead: true });
-      runs(kept(block.rows)).forEach((rows, n) => units.push({ block: { kind: 'facts', rows }, size: tall(rows), under: n > 0 && over ? over : undefined }));
+      if (block.fold) units.push({ block: { kind: 'head', text: block.fold }, size: 50, lead: true });
+      const goes = units[units.length - 1]?.block.kind === 'facts';
+      runs(kept(block.rows)).forEach((rows, n) => units.push({ block: { kind: 'facts', rows }, size: tall(rows), under: (n > 0 || goes) && over ? over : undefined }));
     }
-    else if (block.kind === 'head') units.push({ block, size: 56, lead: true });
+    else if (block.kind === 'head') units.push({ block, size: 50, lead: true });
     else if (block.kind === 'text') units.push({ block, size: prose(block.text) });
-    else if (block.kind === 'notice') units.push({ block: { kind: 'notice', title: block.title, text: block.text, alert: block.alert }, size: 72 + prose(block.text) });
+    else if (block.kind === 'notice') units.push({ block: { kind: 'notice', title: block.title, text: block.text, alert: block.alert }, size: 56 + 25 * Math.ceil(block.text.length / 75) });
     else if (block.kind === 'table') units.push({ block, size: 56 * (block.rows.length + 2) });
   }
   const pages: Block[][] = [[]];
   let used = 0;
   units.forEach((unit, i) => {
     const next = units[i + 1];
-    // The last part on a sheet needs no gap under it.
-    const need = unit.size + (unit.lead && next ? 24 + next.size : 0) - (unit.block.kind === 'parts' ? 36 : 0);
-    const gap = unit.block.kind === units[i - 1]?.block.kind ? 0 : 24;
+    // The last part on a sheet, or before another block, needs no gap under it.
+    const part = unit.block.kind === 'parts';
+    const need = unit.size + (unit.lead && next ? 24 + next.size : 0) - (part ? 36 : 0);
+    const gap = used === 0 || unit.block.kind === units[i - 1]?.block.kind ? 0 : 24;
     if (used > 0 && used + gap + need > ROOM) {
       pages.push(unit.under ? [{ kind: 'head', text: unit.under }] : []);
-      used = unit.under ? 80 : 0;
+      used = unit.under ? 50 : 0;
     }
     const page = pages[pages.length - 1];
     const last = page[page.length - 1];
@@ -135,14 +152,14 @@ function sheets(blocks: Block[], change: (cell: Cell) => Cell = (cell) => cell):
     else if (unit.block.kind === 'facts' && last && last.kind === 'facts') page[page.length - 1] = { kind: 'facts', rows: [...last.rows, ...unit.block.rows] };
     else {
       page.push(unit.block);
-      used += 24;
+      if (used > 0) used += 24;
     }
-    used += unit.size;
+    used += unit.size - (part && next?.block.kind !== 'parts' ? 36 : 0);
   });
   return pages;
 }
 
-// The printed page. A receipt is printed from the receipt page itself, so its sections, rows, labels and their order are the ones of the screen.
+// The printed page. A receipt is printed from the receipt page itself, so its parts, rows, labels and their order are the ones of the screen; the last two lists stand under one head.
 const print: AppBuild = (state, locale) => {
   const x = say3(locale);
   const d = deal(locale);
@@ -173,13 +190,17 @@ const print: AppBuild = (state, locale) => {
       ...(of === 'review-no-effect' && !has(t.charged) ? [[t.charged, x('Nothing', 'Ничего', 'Nekas')] as Rows[number]] : []),
       ...(of === 'masked' && !has(asked) ? [[asked, { text: x('Withheld', 'Скрыто', 'Slēpts'), withheld: true }] as Rows[number]] : []),
     ];
+    // The next attempt and the words about it are news of the screen: on paper they are old before they are read.
+    const onPaper = (rows: Rows = []): Rows => rows.filter(([name]) => name !== x('Next attempt', 'Следующая попытка', 'Nākamais mēģinājums'));
     return blocks.map((block) => {
-      if (block.kind === 'parts') return { ...block, items: block.items.map((item) => (item.title === d.axes.check ? { ...item, rows: [...(item.rows ?? []), ...extra] } : item)) };
+      if (block.kind === 'parts')
+        return { ...block, items: block.items.map((item) => (item.title === d.axes.check ? { ...item, rows: [...(item.rows ?? []), ...extra] } : of === 'delivery-pending' && item.title === d.axes.delivery ? { ...item, rows: onPaper(item.rows), note: undefined } : item)) };
+      // One head for the last list: the signature follows the basis it signs, so a receipt takes two sheets and no sheet holds two rows.
+      if (block.kind === 'head') return { ...block, text: x('Who acted, basis and signature', 'Кто действовал, основание и подпись', 'Kas rīkojās, pamats un paraksts') };
       if (block.kind !== 'facts') return block;
-      // The screen names the group beside the title, and leaves the signature without a head where it is what the page is about.
+      // The screen names the group beside the title.
       if (block.rows.some(([name]) => name === t.receipt)) return { ...block, rows: [...block.rows, ...(has(t.environment) ? [] : [inTest]), ...(group ? [[`${d.axes.group} ${IDS.group}`, group] as Rows[number]] : [])] };
-      if (!block.fold && block.rows.some(([name]) => name === d.axes.signature)) return { ...block, fold: x('Signature and sequence', 'Подпись и порядок', 'Paraksts un secība') };
-      return block;
+      return block.rows.some(([name]) => name === d.axes.signature) ? { ...block, fold: undefined } : block;
     });
   };
   // of: the receipt page it prints. id: the receipt of that outcome, on the head and in the row alike. first: what a specimen says in place of the lead of the screen.
@@ -224,7 +245,11 @@ const print: AppBuild = (state, locale) => {
         issued: x('not signed yet', 'ещё не подписана', 'vēl nav parakstīta'),
         foot: x('Not signed yet: there is no signature to verify.', 'Ещё не подписана: проверять пока нечего.', 'Vēl nav parakstīta: paraksta, ko pārbaudīt, nav.'),
       }),
-    masked: () => printed(x('Printed receipt, masked copy', 'Печатная квитанция, маскированная копия', 'Drukāta kvīts, maskēta kopija'), x('Receipt, masked copy', 'Квитанция, маскированная копия', 'Kvīts, maskēta kopija'), 'masked', { foot: verifies(`receipt-${IDS.receipt}.redacted.json`) }),
+    masked: () =>
+      printed(x('Printed receipt, masked copy', 'Печатная квитанция, маскированная копия', 'Drukāta kvīts, maskēta kopija'), x('Receipt, masked copy', 'Квитанция, маскированная копия', 'Kvīts, maskēta kopija'), 'masked', {
+        foot: verifies(`receipt-${IDS.receipt}.redacted.json`),
+        first: { kind: 'text', text: x('The marked values are withheld, and this copy carries its own signature.', 'Отмеченные значения скрыты, у этой копии собственная подпись.', 'Atzīmētās vērtības ir slēptas, un šai kopijai ir savs paraksts.') },
+      }),
     extremes: () =>
       printed(
         x('Printed receipt, extreme values', 'Печатная квитанция, крайние значения', 'Drukāta kvīts, galējās vērtības'),
@@ -506,6 +531,7 @@ const message: AppBuild = (state, locale, w) => {
         [
           about,
           stateIs(d.action.committed),
+          is(d.stages.ticket, d.stages.issued),
           is(d.axes.check, d.check.match),
           is(d.axes.delivery, d.delivery.acknowledged),
           x('The booking reference is not repeated in this chat.', 'Номер брони в этом чате не повторяется.', 'Rezervācijas numurs šajā sarunā netiek atkārtots.'),
@@ -521,6 +547,7 @@ const message: AppBuild = (state, locale, w) => {
         [
           about,
           stateIs(d.action.committed),
+          is(d.stages.ticket, d.stages.issued),
           is(d.axes.check, d.check.match),
           is(d.axes.delivery, d.delivery.retry_wait),
           x(`The booking stands. ${name} has not acknowledged the receipt yet.`, `Бронь оформлена. ${name} ещё не сообщила о получении квитанции.`, `Rezervācija ir spēkā. ${name} vēl nav ziņojusi par kvīts saņemšanu.`),
@@ -749,14 +776,14 @@ const message: AppBuild = (state, locale, w) => {
     unknown: () =>
       said(
         x('Agent cannot confirm the facts', 'Агент не может подтвердить факты', 'Aģents nevar apstiprināt faktus'),
-        x('Shown when the airline answered and a required fact is missing.', 'Показывается, когда авиакомпания ответила, но обязательного факта не хватает.', 'Rāda, kad aviokompānija atbildēja, bet trūkst obligāta fakta.'),
+        x('Shown when the airline answered and its required facts are still missing.', 'Показывается, когда авиакомпания ответила, но обязательных фактов ещё не хватает.', 'Rāda, kad aviokompānija atbildēja, bet obligāto faktu vēl trūkst.'),
         [d.action.pending_verification.code, d.check.unknown.code],
         x('Read the status. It may not send the request again.', 'Читать статус. Отправлять запрос повторно он не может.', 'Nolasīt statusu. Sūtīt pieprasījumu vēlreiz tas nedrīkst.'),
         [
           about,
           stateIs(d.action.pending_verification),
           is(d.axes.check, d.check.unknown),
-          x(`${name} answered, but its record lacks the charged amount.`, `${name} ответила, но в её записи нет списанной суммы.`, `${name} atbildēja, bet tās ierakstā nav iekasētās summas.`),
+          x(`${name} answered. Its booking, charge and ticket are not read yet.`, `${name} ответила. Бронь, списание и билет ещё не прочитаны.`, `${name} atbildēja. Rezervācija, maksājums, biļete vēl nav nolasīti.`),
           x('So the outcome is not known yet. I do not repeat the request.', 'Поэтому исход пока неизвестен. Запрос я не повторяю.', 'Tāpēc iznākums vēl nav zināms. Pieprasījumu es neatkārtoju.'),
           reread,
         ],
@@ -795,14 +822,14 @@ const identity: AppBuild = (state, locale) => {
         ['owner_confirmation_required'],
         x('Wait. It may not confirm for the person, and it has no rights until the person confirms.', 'Ждать. Подтверждать за человека он не может, и до подтверждения у него нет прав.', 'Gaidīt. Apstiprināt cilvēka vietā tas nedrīkst, un līdz apstiprinājumam tam nav tiesību.'),
         [
-          x(`I am ${agent.name} ${agent.version} from ${agent.publisher}, on the instance Server.`, `Я ${agent.name} ${agent.version} от ${agent.publisher}, экземпляр «Сервер».`, `Es esmu ${agent.name} ${agent.version} no ${agent.publisher}, eksemplārs „Serveris”.`),
+          x(`I am ${agent.name} ${FIRST} from ${agent.publisher}, on the instance Laptop.`, `Я ${agent.name} ${FIRST} от ${agent.publisher}, экземпляр «Ноутбук».`, `Es esmu ${agent.name} ${FIRST} no ${agent.publisher}, eksemplārs „Klēpjdators”.`),
           x('Registration: waits for its owner (owner_confirmation_required)', 'Регистрация: ждёт владельца (owner_confirmation_required)', 'Reģistrācija: gaida īpašnieku (owner_confirmation_required)'),
           x('Until you confirm, I have no rights and no access anywhere.', 'Пока вы не подтвердите, у меня нет ни прав, ни доступа.', 'Līdz jūsu apstiprinājumam man nav ne tiesību, ne piekļuves.'),
           x('I cannot confirm this myself, and nothing is confirmed in this chat.', 'Сам я подтвердить не могу, и в этом чате ничего не подтверждается.', 'Pats to apstiprināt nevaru, un šajā sarunā nekas netiek apstiprināts.'),
           x('Sign in and decide on the protected PactLatch form:', 'Войдите и решите в защищённой форме PactLatch:', 'Pierakstieties un izlemiet aizsargātajā PactLatch veidlapā:'),
           CLAIM,
           `${t.code}: ${CODE}`,
-          `${d.c.labels.decideBy}: ${moment(locale, '14:17')}`,
+          `${d.c.labels.decideBy}: ${x('3 Nov 2026, 14:15 EET', '3 ноября 2026, 14:15 EET', '2026. gada 3. novembrī, 14:15 EET')}`,
           x('Confirm only if you started this installation yourself.', 'Подтверждайте, только если сами запустили эту установку.', 'Apstipriniet tikai tad, ja šo instalāciju palaidāt jūs.'),
         ],
         true,
@@ -865,6 +892,7 @@ const verified = (locale: Locale, operation = IDS.operation): Line[] => {
       [t.issuer, ISSUER],
       [t.issued, `${d.at.issued} (${ISSUED})`],
       [d.axes.action, plain(d.action.committed)],
+      [d.stages.ticket, plain(d.stages.issued)],
       [d.axes.check, plain(d.check.match)],
       [t.effect, `${d.what}, ${d.recipient.domain}, ${d.now}`],
       [t.environment, x('test', 'тестовая', 'testa')],
@@ -1645,6 +1673,7 @@ const common: AppBuild = (state, locale) => {
           issued_at: ISSUED,
           environment: 'test',
           action: d.action.committed.code,
+          ticket: d.stages.issued.code,
           fact_check: d.check.match.code,
           signature: d.signature.signed.code,
           key_id: IDS.key,
@@ -1685,6 +1714,7 @@ const common: AppBuild = (state, locale) => {
             [t.operation, IDS.operation],
             [t.effect, `${d.what}, ${d.recipient.domain}, ${d.now}`],
             [d.axes.action, plain(d.action.committed)],
+            [d.stages.ticket, plain(d.stages.issued)],
             [d.axes.check, plain(d.check.match)],
             [d.axes.delivery, plain(d.delivery.retry_wait)],
             [d.axes.group, `${IDS.group}, ${plain(d.group.completed)}`],

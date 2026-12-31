@@ -15,6 +15,8 @@ export const home = (locale: Locale) => {
     // What the switch would say about each site, said once for all three where no switch works.
     each: x('Each site sees one link: no owner, no instances.', 'Каждый сайт видит одну связь: ни владельца, ни экземпляров.', 'Katra vietne redz vienu saiti: ne īpašnieku, ne instances.'),
     still: x('Motion is off, as your system asks.', 'Движение выключено, как просит ваша система.', 'Kustība ir izslēgta, kā lūdz jūsu sistēma.'),
+    // The switch shows three of the four connections; the fourth is the deal of the next example.
+    fourth: x('The fourth, Linnet Air, is in the next example.', 'Четвёртая связь, Linnet Air, в следующем примере.', 'Ceturtais savienojums, Linnet Air, ir nākamajā piemērā.'),
     receipt: {
       title: x('Watch a deal change', 'Измените сделку', 'Mainiet darījumu'),
       lead: x('Raise the fee after approval.', 'Повысьте сбор после одобрения.', 'Paaugstiniet nodevu pēc apstiprināšanas.'),

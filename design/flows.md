@@ -24,9 +24,9 @@ Status: design in progress, not accepted. Every state of D01 to D16 is drawn in 
 
 ## What is drawn
 
-Every applicable state of D01 to D16 has a page in the preview: 3,745 states on 224 screens. Whether a page renders clean is said by the `ci` run of its commit and by the `status` the inventory takes from that run.
+Every applicable state of D01 to D16 has a page in the preview: 3,870 states on 224 screens. Whether a page renders clean is said by the `ci` run of its commit and by the `status` the inventory takes from that run.
 
-The inventory holds 5,364 transitions (actions and events), 649 of them between groups. Every one leads to a drawn state; no page leads to the index of a group any more. A normal, busy or empty state has at least one action or event, or is one of the 110 states marked `end: true`, where the task is over and the page says so.
+The inventory holds 5,665 transitions (actions and events), 686 of them between groups. Every one leads to a drawn state; no page leads to the index of a group any more. A normal, busy or empty state has at least one action or event, or is one of the 100 states marked `end: true`, where the task is over and the page says so.
 
 The answers to the repeated independent audit then added 357 states and 959 transitions, pointed 320 at another state and removed 93; a comparison of `inventory.json` with commit `19ac4dd` lists them.
 
@@ -77,7 +77,7 @@ Since D05 and D06 are drawn, "Open a case" on `D02-SUPPORT/channels` opens `D06-
 
 ### Work screens (D01, D04 to D16)
 
-- The transitions come from `inventory.json`, not from the page. A state names an action or an event by its ID and the build looks up where it leads. The build stops, listing every case at once, when a state draws a transition the inventory does not give it or leaves one out. Of the 5,151 transitions of these groups 4,668 are actions a person takes and 483 are events the system produces.
+- The transitions come from `inventory.json`, not from the page. A state names an action or an event by its ID and the build looks up where it leads. The build stops, listing every case at once, when a state draws a transition the inventory does not give it or leaves one out. Of the 5,448 transitions of these groups 4,902 are actions a person takes and 546 are events the system produces.
 - An event is drawn as a link under the words "Simulation. What the system does next", so each path can be walked by hand: for example `D09-NEW/instance-proof` offers "The installation proved its key" and "Another instance answered".
 - The seven standard states (loading, partial, stale, forbidden, error, offline, reopen) are derived from the screen's base state by one rule each, in `preview/src/app/standard.ts`, unless the inventory gives that state a requirement or an action of its own. A partial state adds the part that did not load as a named row; stale and offline keep the data readable and leave the actions of the page in their place, switched off, with the reason said once; forbidden shows the address and nothing about the object.
 - A state whose ID ends in `-confirm` is the question asked over the screen it belongs to: a modal sheet that lists what ends, with the focus on the refusal. The final action is the ink button.
@@ -565,14 +565,16 @@ AC: AC-009
 | 2 | approver | sees it recorded and waits | `D01-APPROVE/two-person-waiting` |
 | 3 | approver | the second person is notified | `D08-EMAIL-DECISION/second-approver` |
 | 4 | approver | the second person decides | `D01-APPROVE/two-person-second` |
-| 5 | system | the operation is admitted | `D01-RESULT/queued` |
+| 5 | system | both approvals are recorded and the operation is admitted | `D01-RESULT/queued-second` |
+| 6 | user | sees the result with both people and both times | `D01-RESULT/second-match` |
+| 7 | user | opens the receipt that names both | `D01-RECEIPT/two-person` |
 
 Alternatives, failures and recovery:
 
 | When | Screen / state | Outcome |
 |---|---|---|
 | the same person tries to give the second approval | `D01-APPROVE/two-person-same-person` | Blocked until a different person decides |
-| the second person refuses | `D01-RESULT/denied` | Terminal |
+| the second person refuses | `D01-RESULT/second-refused` | Terminal |
 | the revision changes in between | `D01-APPROVE/decision-conflict`, `D01-APPROVE/new-revision` | Both decide again on the new revision |
 | the offer expires while waiting | `D01-APPROVE/expired` | New terms can be requested |
 
@@ -588,7 +590,7 @@ AC: AC-011
 | 2 | system | the deadline is reached | `D01-APPROVE/expired` |
 | 3 | user | asks for new terms | `D01-REQUEST-NEW/confirm` |
 | 4 | user | is told the request was sent | `D01-REQUEST-NEW/requested` |
-| 5 | user | decides on the new offer | `D01-APPROVE/new-revision` |
+| 5 | user | decides on the new offer | `D01-APPROVE/new-offer` |
 
 Alternatives, failures and recovery:
 
@@ -596,7 +598,7 @@ Alternatives, failures and recovery:
 |---|---|---|
 | reminder by email | `D08-EMAIL-DECISION/expiring` | Link to the protected form |
 | new terms cannot be requested | `D01-REQUEST-NEW/unavailable` | Reason stated |
-| expired after approval, before admission | `D01-RESULT/expired` | No effect |
+| expired after approval, before admission | `D01-RESULT/expired-approved` | No effect |
 | fare deadline at a carrier | `D07-EXT-CARRIER/fare-expired` | New terms |
 
 <a id="f-17"></a>
@@ -966,10 +968,11 @@ Alternatives, failures and recovery:
 | When | Screen / state | Outcome |
 |---|---|---|
 | discrepancies found | `D06-RECOVERY/discrepancies`, `D06-INVESTIGATE/open` | Affected operations stay blocked |
+| the end of the pause gets no answer | `D06-CONTROLS/resume-not-sent`, `resume-withdrawn` | It is not known whether writes run; sent again or withdrawn |
 | change feed gap | `D06-MONITOR/cdc-gap` | Unconfirmed data cannot permit writes |
 | someone asks to mark success by hand | `D06-INVESTIGATE/no-manual-success` | An outcome needs evidence |
 | source down | `D06-MONITOR/source-down` | Stated |
-| the region fails | `D06-ENVIRONMENT/status`, `switch-confirm`, `switched`, `incident` | The window of possible loss is said before the switch; the incident names who leads |
+| the region fails | `D06-ENVIRONMENT/status`, `switch-confirm`, `switch-not-sent`, `switched`, `incident` | The window of possible loss is said before the switch; the incident names who leads |
 | a restore or a rollback is needed | `D06-ENVIRONMENT/backups`, `restore-confirm`, `rollback-confirm` | The copy, its age and what is undone are named first |
 | who is on duty | `D06-ENVIRONMENT/duty`, `runbooks` | Text channels only; an instruction per role |
 

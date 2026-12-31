@@ -86,7 +86,7 @@ const here = docs?.items.flatMap((item) => [item, ...(item.sub ?? [])]).find((le
     </article>
   ) : (
     <>
-      <section class:list={[box, 'top', spec.figure && 'top--fig', spec.object && 'top--obj', text && 'top--text']} lang={lang}>
+      <section class:list={[box, 'top', spec.figure && 'top--fig', spec.object && 'top--obj', spec.legend && 'top--list', text && 'top--text']} lang={lang}>
         <h1>{spec.title}</h1>
         <p class="lead">{spec.lead}</p>
         {spec.acts && (
@@ -126,6 +126,16 @@ const here = docs?.items.flatMap((item) => [item, ...(item.sub ?? [])]).find((le
           </div>
         </section>
       ))}
+      {spec.legend && (
+        <section class="container sec ledger" aria-labelledby={spec.legend.id}>
+          <div class="sec__say">
+            <h2 id={spec.legend.id}>{spec.legend.title}</h2>
+          </div>
+          <div class="ledger__obj">
+            <Figure figure={spec.legend.figure} locale={locale} />
+          </div>
+        </section>
+      )}
     </>
   )
 }

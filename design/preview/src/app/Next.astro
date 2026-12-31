@@ -1,0 +1,30 @@
+---
+// What happens next without a press of the reader: the events the inventory gives the state.
+import type { Locale } from '../system/shared/fixture';
+import { frame } from './copy/common';
+import type { Resolved } from './wire';
+
+interface Props {
+  links: Resolved;
+  locale: Locale;
+}
+const { links, locale } = Astro.props;
+const c = frame(locale);
+---
+
+{
+  links.events.length > 0 && (
+    <div class="next">
+      <p class="sim">{c.next}</p>
+      <ul>
+        {links.events.map((link) => (
+          <li>
+            <a class="quiet" href={link.href}>
+              {link.text}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}

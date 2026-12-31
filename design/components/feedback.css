@@ -1,7 +1,7 @@
 /* What the interface says back. A notice stays in the page between two rules; a toast passes; an empty place names the next step. */
-.notice { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-2xs) var(--space-sm); align-items: start; max-width: 44rem; padding-block: var(--space-sm); border-block: var(--rule-hair) solid var(--color-ink); }
+.notice { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-2xs) var(--space-sm); align-items: start; padding-block: var(--space-sm); border-block: var(--rule-hair) solid var(--color-ink); }
 .notice > .icon { margin-block-start: 0.15em; }
-.notice__body { display: grid; gap: var(--space-2xs); justify-items: start; }
+.notice__body { display: grid; max-width: 44rem; gap: var(--space-2xs); justify-items: start; }
 .notice__title { font-weight: var(--weight-strong); }
 .notice[data-tone="alert"] { border-block-color: var(--color-accent); }
 .notice[data-tone="alert"] :is(.icon, .notice__title) { color: var(--color-accent); }

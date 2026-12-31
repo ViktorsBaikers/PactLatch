@@ -129,7 +129,8 @@ const step = (locale: Locale, label: string, asked: string[], more: string[] = [
   };
 };
 // The rights in force, each with its ring.
-const inForce = (locale: Locale, label: string): Block => {
+// orders: the second grant of the connection, given at 13:23, after the sign-in of 13:20.
+const inForce = (locale: Locale, label: string, orders = false): Block => {
   const x = say3(locale);
   const t = words(locale);
   return {
@@ -139,6 +140,9 @@ const inForce = (locale: Locale, label: string): Block => {
     rows: [
       { cells: [t.names.read, ring(t.granted, 'lit')] },
       { cells: [t.names.draft, ring(t.granted, 'lit')] },
+      ...(orders
+        ? [{ cells: [{ text: x(`Order at ${shop.name}`, `Заказывать в ${shop.name}`, `Pasūtīt ${shop.name}`), note: x(`up to ${money(5000, locale)} in total`, `всего до ${money(5000, locale)}`, `kopā līdz ${money(5000, locale)}`) }, { text: t.granted, tone: 'lit' as const, note: x('since 13:23, after this sign-in', 'с 13:23, уже после этого входа', 'kopš 13:23, jau pēc šīs pierakstīšanās') }] }]
+        : []),
       { cells: [t.names.publish, ring(x('Asked, not granted. Atlas cannot publish.', 'Запрошено, не выдано. Публиковать Atlas не может.', 'Prasīts, nav piešķirts. Atlas publicēt nevar.'), 'open')] },
     ],
   };
@@ -252,26 +256,28 @@ const connect: AppBuild = (state, locale) => {
       ],
       acts: { versions: { text: x('Open the versions of Atlas', 'Открыть версии Atlas', 'Atvērt Atlas versijas'), kind: 'quiet' }, connections: toConnections },
     }),
+    // The page of the service that refused, because the agent belongs to nobody in this cabinet.
     'issuer-unknown': () => ({
       title: x(`Issuer unknown to ${desk.name}`, `${desk.name} не знает эмитента`, `${desk.name} nepazīst emitentu`),
       crumb: desk.name,
+      frame: { org: ORG.name, user: STAFF.admin },
       lead: x(
-        `${desk.name} accepts passports only from issuers its administrator has listed. No member was created and no session was opened.`,
-        `${desk.name} принимает паспорта только от эмитентов, которых внёс в список его администратор. Участник не создан, сеанс не открыт.`,
-        `${desk.name} pieņem pases tikai no emitentiem, kurus sarakstā iekļāvis tā administrators. Dalībnieks nav izveidots, sesija nav atvērta.`,
+        `An agent came with a passport from an issuer that is not on your list, and ${desk.name} refused it. No member was created and no session was opened.`,
+        `Агент пришёл с паспортом от эмитента, которого нет в вашем списке, и ${desk.name} отказал ему. Участник не создан, сеанс не открыт.`,
+        `Aģents ieradās ar pasi no emitenta, kura nav jūsu sarakstā, un ${desk.name} to noraidīja. Dalībnieks nav izveidots, sesija nav atvērta.`,
       ),
       blocks: [
         {
           kind: 'facts',
           rows: [
             [t.service, [desk.name, mono(desk.domain), ring(t.domain, 'held')]],
-            [t.agent, x(`${STRANGE_AGENT}, not one of yours. Atlas is not affected.`, `${STRANGE_AGENT}, не ваш агент. Atlas это не затрагивает.`, `${STRANGE_AGENT}, nav jūsu aģents. Atlas tas neskar.`)],
+            [t.agent, x(`${STRANGE_AGENT}, not an agent of ${ORG.name}`, `${STRANGE_AGENT}, не агент ${ORG.name}`, `${STRANGE_AGENT}, nav ${ORG.name} aģents`)],
             [t.issuer, [mono(STRANGER), x('Named in the passport the agent brought', 'Назван в паспорте, который принёс агент', 'Nosaukts pasē, ko atnesa aģents')]],
             [x(`Answer of ${desk.name}`, `Ответ ${desk.name}`, `${desk.name} atbilde`), ring(x('Refused', 'Отказано', 'Atteikts'), 'over')],
-            [x('Request to its administrator', 'Запрос его администратору', 'Pieprasījums tā administratoram'), ring(x(`Sent by ${desk.name}, not decided`, `Отправлен ${desk.name}, решения нет`, `Nosūtījis ${desk.name}, lēmuma nav`), 'open')],
+            [x('Request to you', 'Запрос вам', 'Pieprasījums jums'), { text: x('Not decided', 'Решения нет', 'Lēmuma nav'), tone: 'open', note: clock(locale, '13:52') }],
             [
               x('Who decides', 'Кто решает', 'Kas lemj'),
-              x(`The administrator of ${desk.name} alone. Neither you nor PactLatch can add an issuer to its list.`, `Только администратор ${desk.name}. Ни вы, ни PactLatch не можете добавить эмитента в его список.`, `Tikai ${desk.name} administrators. Ne jūs, ne PactLatch nevar pievienot emitentu tā sarakstam.`),
+              x(`An administrator of ${ORG.name}. PactLatch adds no issuer to your list.`, `Администратор ${ORG.name}. PactLatch не добавляет эмитентов в ваш список.`, `${ORG.name} administrators. PactLatch jūsu sarakstam emitentus nepievieno.`),
             ],
             [
               x('Never done', 'Никогда не делается', 'Nekad netiek darīts'),
@@ -280,7 +286,7 @@ const connect: AppBuild = (state, locale) => {
           ],
         },
       ],
-      acts: { connections: toConnections },
+      acts: { request: { text: x('Open the request', 'Открыть запрос', 'Atvērt pieprasījumu'), kind: 'primary' } },
     }),
     // The outcome of the policy on one screen: a path that is offered is a button, a path that is not says why.
     'policy-choice': () => ({
@@ -664,7 +670,7 @@ const register: AppBuild = (state, locale, w) => {
             [x('Withdrawn', 'Отозвана', 'Atsaukts'), on.joined('14:20')],
             [x('Account at Quay Forum', 'Аккаунт на Quay Forum', 'Konts Quay Forum'), ring(x('Not known yet', 'Пока неизвестно', 'Vēl nav zināms'), 'open')],
             [x('If it exists', 'Если он есть', 'Ja tas ir'), x('Quay Forum is asked to close it. Atlas cannot sign in to it.', 'Quay Forum получает просьбу его закрыть. Войти в него Atlas не может.', 'Quay Forum tiek lūgts to slēgt. Atlas tajā nevar pierakstīties.')],
-            [x('How it becomes known', 'Как это выяснится', 'Kā to uzzinās'), [x('PactLatch keeps reading the result under the same key', 'PactLatch продолжает читать результат по тому же ключу', 'PactLatch turpina lasīt rezultātu ar to pašu atslēgu'), mono('idem_8d4k1w')]],
+            [x('How it becomes known', 'Как это выяснится', 'Kā to uzzinās'), [x('PactLatch keeps asking under the same key. The result will be under Connections.', 'PactLatch продолжает спрашивать по тому же ключу. Результат появится в разделе «Подключения».', 'PactLatch turpina jautāt ar to pašu atslēgu. Rezultāts būs sadaļā «Savienojumi».'), mono('idem_8d4k1w')]],
           ],
         },
       ],
@@ -747,12 +753,12 @@ const signin: AppBuild = (state, locale, w) => {
           rows: [
             [t.member, mono(forum.link)],
             [t.localRole, t.role],
-            [entry, d.now],
+            [entry, clock(locale, '13:20')],
             [gets, x('The same name and a fresh passport. Nothing new about Atlas.', 'То же имя и свежий паспорт. Ничего нового об Atlas.', 'To pašu vārdu un jaunu pasi. Neko jaunu par Atlas.')],
             kept,
           ],
         },
-        inForce(locale, x('Rights in force at Quay Forum', 'Права, действующие на Quay Forum', 'Quay Forum spēkā esošās tiesības')),
+        inForce(locale, x('Rights in force at Quay Forum', 'Права, действующие на Quay Forum', 'Quay Forum spēkā esošās tiesības'), true),
       ],
       acts: { return: toForum, connections: toConnections },
     }),
@@ -1081,6 +1087,7 @@ const link: AppBuild = (state, locale, w) => {
           rows: [
             [x('Withdrawn', 'Отозвана', 'Atsaukta'), dates(locale).joined('14:14')],
             [x('Your confirmation', 'Ваше подтверждение', 'Jūsu apstiprinājums'), ring(x('Not known whether it arrived', 'Неизвестно, дошло ли оно', 'Nav zināms, vai tas pienāca'), 'open')],
+            [forum.name, x('If it has the confirmation, it is told that the link is withdrawn', 'Если подтверждение у него, ему сообщают, что привязка отозвана', 'Ja tam ir apstiprinājums, tam paziņo, ka saite ir atsaukta')],
             [x('Rights in your account', 'Права в вашем аккаунте', 'Tiesības jūsu kontā'), x('None. A link starts only when you decide the rights, and you decided none.', 'Нет. Привязка начинается, только когда вы решаете о правах, а такого решения не было.', 'Nav. Saite sākas tikai tad, kad lemjat par tiesībām, un šāda lēmuma nebija.')],
           ],
         },
@@ -1191,8 +1198,8 @@ const role: AppBuild = (state, locale, w) => {
   const ended = clock(locale, '14:30');
   // The role is given and not usable: Courier writes again only after two different people decide.
   const suspended: Fact = [
-    x('In force', 'Действует', 'Spēkā'),
-    { text: x('Suspended, needs the second decision', 'Приостановлена, нужно второе решение', 'Apturēta, vajadzīgs otrs lēmums'), tone: 'open', note: x(`${STAFF.owner} decides by ${clock(locale, '14:02', 30)}. Until then Courier only reads.`, `${STAFF.owner} решает до ${clock(locale, '14:02', 30)}. До этого Courier только читает.`, `${STAFF.owner} lemj līdz ${clock(locale, '14:02', 30)}. Līdz tam Courier tikai lasa.`) },
+    x('State of the role', 'Состояние роли', 'Lomas stāvoklis'),
+    { text: x('Suspended', 'Приостановлена', 'Apturēta'), tone: 'open', note: x(`Needs the second decision: ${STAFF.owner}, by ${clock(locale, '14:02', 30)}. Until then Courier only reads.`, `Нужно второе решение: ${STAFF.owner}, до ${clock(locale, '14:02', 30)}. До этого Courier только читает.`, `Vajadzīgs otrs lēmums: ${STAFF.owner}, līdz ${clock(locale, '14:02', 30)}. Līdz tam Courier tikai lasa.`) },
   ];
   // The form of the role. top: the message of an assignment that was not sent, above the same form.
   const assigning = (top?: Block[]): AppSpec => ({
@@ -1285,21 +1292,17 @@ const role: AppBuild = (state, locale, w) => {
     ),
     marks: [
       [roleName, { text: drafter, note: does }],
-      suspended as [string, Cell],
       [t.environment, t.test],
       [scope, section],
       [x('Answers for it', 'Отвечает за него', 'Par to atbild'), { text: PEOPLE.curator, note: x('curator since 29 Dec 2026, after the handover', 'куратор с 29 декабря 2026, после передачи', 'kuratore kopš 2026. gada 29. decembra, pēc nodošanas') }],
     ],
     blocks: [
       {
-        kind: 'table',
-        caption: x('1 installation, 1 identity of its own', '1 установка, 1 собственная идентичность', '1 instalācija, 1 sava identitāte'),
-        head: [x('Installation', 'Установка', 'Instalācija'), x('Service identity', 'Служебная идентичность', 'Dienesta identitāte'), x('State', 'Состояние', 'Stāvoklis')],
-        rows: [{ cells: [x('Server', 'Сервер', 'Serveris'), mono(SUBJECT), ring(x('Active', 'Активен', 'Aktīvs'), 'lit')] }],
-      },
-      {
         kind: 'facts',
         rows: [
+          suspended,
+          [x('Installation', 'Установка', 'Instalācija'), [x('Server', 'Сервер', 'Serveris'), ring(x('Active', 'Активен', 'Aktīvs'), 'lit')]],
+          [x('Service identity', 'Служебная идентичность', 'Dienesta identitāte'), mono(SUBJECT)],
           [x('Given by', 'Кто выдал', 'Kas piešķīra'), [`${STAFF.admin}, ${ORG.name}`, d.now]],
           [x('Accepted by Quay Forum', 'Принято Quay Forum', 'Quay Forum pieņēma'), [ring(x('Checked at the service', 'Проверено в сервисе', 'Pārbaudīts pakalpojumā'), 'held'), accepted]],
           [
@@ -1363,6 +1366,7 @@ const role: AppBuild = (state, locale, w) => {
         },
         cancel: { text: x('Keep the role', 'Оставить роль', 'Paturēt lomu'), says: x('Nothing changes.', 'Ничего не меняется.', 'Nekas nemainās.'), focus: true },
       },
+      events: { 'not-sent': silence(locale) },
     }),
     // The assignment was taken back after its answer was lost: whether the role had been given is not known.
     withdrawn: () => ({
@@ -1408,6 +1412,24 @@ const role: AppBuild = (state, locale, w) => {
         },
         cancel: { text: x('Keep the role', 'Оставить роль', 'Paturēt lomu'), says: x('Nothing changes.', 'Ничего не меняется.', 'Nekas nemainās.'), focus: true },
       },
+      events: { 'not-sent': silence(locale) },
+    }),
+    // One page for both ways to end the role: taking it back and ending it lead to the same end.
+    'end-not-sent': () => ({
+      title: x('Was the end of the role recorded?', 'Записано ли завершение роли?', 'Vai lomas izbeigšana ir ierakstīta?'),
+      crumb,
+      frame,
+      top: unsent(locale, w.pair, false),
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [x('To be ended', 'Прекратить', 'Izbeigt'), x(`The role of Courier at ${forum.name}`, `Роль Courier на ${forum.name}`, `Courier loma pakalpojumā ${forum.name}`)],
+            [x('Until it is recorded', 'Пока это не записано', 'Kamēr tas nav ierakstīts'), x('Courier may still sign in and read there', 'Courier, возможно, ещё может входить туда и читать', 'Courier, iespējams, vēl var tur pierakstīties un lasīt')],
+          ],
+        },
+      ],
+      acts: { end: { text: x('Send it again', 'Отправить ещё раз', 'Nosūtīt vēlreiz'), kind: 'ink' }, open: toAgents },
     }),
     'role-ended': () => ({
       title: x('The service role ended', 'Служебная роль завершена', 'Dienesta loma ir beigusies'),

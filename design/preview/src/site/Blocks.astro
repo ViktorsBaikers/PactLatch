@@ -70,7 +70,7 @@ const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
               <tr role="row">
                 <th role="rowheader" scope="row">
                   {row.name}
-                  {row.note && <span class="note">{row.note}</span>}
+                  {row.note && <span class="note">{tie(row.note)}</span>}
                 </th>
                 <td role="cell" data-label={b.head[1]}>
                   {row.value}
@@ -189,7 +189,7 @@ const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
           <Icon name={b.alert ? 'alert' : 'info'} />
           <div class="notice__body">
             {b.title && <p class="notice__title">{b.title}</p>}
-            <p>{b.text}</p>
+            <p>{tie(b.text)}</p>
             {b.action && (
               <a class={b.button ? 'btn notice__act' : 'quiet'} href={b.action.href}>
                 {b.action.text}
@@ -352,7 +352,7 @@ const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
             )}
             {b.off && b.cancel?.decides && <span class="note">{b.off}</span>}
           </div>
-          {b.note && <p class="note">{b.note}</p>}
+          {b.note && <p class="note">{tie(b.note)}</p>}
         </form>
       );
     if (b.kind === 'acts')
@@ -370,7 +370,7 @@ const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
           {b.off && <span class="note">{b.off}</span>}
         </div>
       );
-    if (b.kind === 'text') return <p class={b.sim ? 'sim' : 'note'}>{b.text}</p>;
+    if (b.kind === 'text') return <p class={b.sim ? 'sim' : 'note'}>{tie(b.text)}</p>;
     if (b.kind === 'history')
       return (
         <ol class="history">
@@ -378,8 +378,8 @@ const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
             <li>
               <time>{tie(item.time)}</time>
               <div class="history__what">
-                <span class="history__who">{item.who}</span>
-                <span>{item.what}</span>
+                <span class="history__who">{tie(item.who)}</span>
+                <span>{tie(item.what)}</span>
               </div>
             </li>
           ))}
@@ -430,7 +430,7 @@ const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
           {b.items.map((item, i) => (
             <div class="choice">
               <Act link={{ ...item.link, kind: item.link.kind ?? (i === 0 ? 'primary' : 'quiet') }} />
-              <p>{item.says}</p>
+              <p>{tie(item.says)}</p>
             </div>
           ))}
         </div>
@@ -557,7 +557,7 @@ const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
           )}
         </div>
       );
-    if (b.kind === 'head') return <h2 class="work__h">{b.text}</h2>;
+    if (b.kind === 'head') return <h2 class="work__h">{tie(b.text)}</h2>;
     if (b.kind === 'levels')
       return (
         <figure class="levels" data-on={b.items.filter((item) => item.ring === 'on').map((item) => item.id).join(' ')} data-asked={b.items.filter((item) => item.ring === 'asked' || item.ring === 'off').map((item) => item.id).join(' ')}>
@@ -568,7 +568,7 @@ const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
                 <li>
                   <b>{item.name}</b>
                   <Cell value={item.status} />
-                  <span>{item.says}</span>
+                  <span>{tie(item.says)}</span>
                 </li>
               ))}
             </ul>
@@ -632,9 +632,9 @@ const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
                 </h2>
                 <Cell value={item.status} />
               </header>
-              {item.by && <p class="note">{item.by}</p>}
+              {item.by && <p class="note">{tie(item.by)}</p>}
               {item.rows && <Astro.self blocks={[{ kind: 'facts', rows: item.rows }]} id={`${id}-part-${n}-${i}`} />}
-              {item.note && <p class="note">{item.note}</p>}
+              {item.note && <p class="note">{tie(item.note)}</p>}
             </Part>
           ))}
         </List>
@@ -662,7 +662,7 @@ const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
       return (
         <div class="toasts">
           <div class="toast" role="status">
-            <span>{b.text}</span>
+            <span>{tie(b.text)}</span>
             {b.action && (
               <a class="quiet" href={b.action.href}>
                 {b.action.text}
@@ -816,12 +816,16 @@ const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
     const lines = (count: number, widths: number[]) => Array.from({ length: count }, (_, i) => <span class="skeleton" style={`--w:${widths[i % widths.length]}%`} />);
     return (
       <div class="loading" aria-busy="true">
-        {b.text && <p class="note">{b.text}</p>}
+        {b.text && <p class="note">{tie(b.text)}</p>}
         {b.shape
           ? b.shape.map(([kind, rows]) => (
               <div class={`loading__part loading__part--${kind}`} aria-hidden="true">
                 {kind === 'figure' && <span class="loading__ring" />}
-                <div class="loading__rows">{lines(rows, kind === 'table' ? [100] : kind === 'form' ? [58] : kind === 'facts' ? [86, 70, 78] : [72, 48, 64, 40, 56])}</div>
+                <div class="loading__rows">
+                  {kind === 'facts' || kind === 'table'
+                    ? Array.from({ length: rows }, (_, i) => <span class="loading__row">{kind === 'facts' ? lines(2, [54, [72, 48, 61][i % 3]]) : lines(4, [[80, 62, 71][i % 3], 66, 52, 44])}</span>)
+                    : lines(rows, kind === 'form' ? [58] : kind === 'axes' ? [70] : [72, 48, 64, 40, 56])}
+                </div>
               </div>
             ))
           : lines(b.rows, [72, 48, 64, 40, 56])}

@@ -77,7 +77,6 @@ const strokes = (from: number, to: number, of: number) => Array.from({ length: t
 {
   f.kind === 'ladder' && (
     <figure class="fig fig--ladder">
-      <figcaption class="fig__said">{f.said}</figcaption>
       <ol>
         {f.steps.map(([name, says], n) => (
           <li>

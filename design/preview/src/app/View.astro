@@ -4,8 +4,9 @@ import { agent, type Locale } from '../system/shared/fixture';
 import Act from '../site/Act.astro';
 import Blocks from '../site/Blocks.astro';
 import Cell from '../site/Cell.astro';
-import type { Link } from '../site/spec';
+import { breaks, tie, type Link } from '../site/spec';
 import { frame } from './copy/common';
+import Next from './Next.astro';
 import type { AppSpec } from './spec';
 import { at, type Resolved } from './wire';
 
@@ -41,8 +42,8 @@ const path = section && (spec.crumb || section.text !== spec.title);
 {
   !spec.bare && (
     <header class="work__head">
-      <h1 class="console__title">{spec.title}</h1>
-      {spec.lead && <p class="lead">{spec.lead}</p>}
+      <h1 class="console__title">{tie(spec.title)}</h1>
+      {spec.lead && <p class="lead">{tie(spec.lead)}</p>}
       {spec.marks && (
         <dl class:list={['axes', spec.marks.length === 5 && 'axes--five']}>
           {spec.marks.map(([name, value]) => (
@@ -73,15 +74,15 @@ const path = section && (spec.crumb || section.text !== spec.title);
     <dialog class="modal" role="alertdialog" open aria-labelledby="ask-title" aria-describedby={spec.dialog.text ? 'ask-text' : undefined}>
       <div class="dialog">
         <h2 class="dialog__title" id="ask-title">
-          {spec.dialog.title}
+          {tie(spec.dialog.title)}
         </h2>
-        {spec.dialog.text && <p id="ask-text">{spec.dialog.text}</p>}
+        {spec.dialog.text && <p id="ask-text">{tie(spec.dialog.text)}</p>}
         {spec.dialog.ends && (
           <ul class:list={['conseq', spec.dialog.ends.length > 6 && 'conseq--long']} tabindex={spec.dialog.ends.length > 6 ? 0 : undefined} aria-label={spec.dialog.ends.length > 6 ? spec.dialog.title : undefined}>
             {spec.dialog.ends.map(([what, result]) => (
               <li>
-                <span>{what}</span>
-                <span>{result}</span>
+                <span>{tie(what)}</span>
+                {/^[a-z]+([._][a-z]+)+$/.test(result) ? <span class="code" set:html={breaks(result)} /> : <span>{tie(result)}</span>}
               </li>
             ))}
           </ul>
@@ -125,19 +126,4 @@ const path = section && (spec.crumb || section.text !== spec.title);
     </div>
   )
 }
-{
-  links.events.length > 0 && (
-    <div class="next">
-      <p class="sim">{c.next}</p>
-      <ul>
-        {links.events.map((link) => (
-          <li>
-            <a class="quiet" href={link.href}>
-              {link.text}
-            </a>
-          </li>
-        ))}
-      </ul>
-    </div>
-  )
-}
+<Next links={links} locale={locale} />

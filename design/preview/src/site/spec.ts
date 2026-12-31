@@ -72,7 +72,7 @@ type Piece =
   | { kind: 'toc'; summary: string; open?: boolean; links: Link[] }
   | { kind: 'axes'; items: [string, Cell][] }
   // shape: the blocks that will come, so the page keeps its layout while it loads. Each is the kind of a block and the number of its rows.
-  | { kind: 'busy'; text: string; rows: number; shape?: [kind: 'facts' | 'table' | 'form' | 'figure' | 'lines', rows: number][] }
+  | { kind: 'busy'; text: string; rows: number; shape?: [kind: 'axes' | 'facts' | 'table' | 'form' | 'figure' | 'lines', rows: number][] }
   // The steps of a wizard: the ones before `at` are done, `at` is the present one.
   | { kind: 'steps'; label: string; items: (string | Link)[]; at: number }
   // A decision: each button with the sentence that says what follows from it.

@@ -18,9 +18,8 @@ const OTHER = 'agt_3p8d1n6v';
 // Who issues the identity of a personal agent.
 const ISSUER = 'pactlatch.example';
 const MAIL = 'alex@fernhill.example';
-// A moment of the day the recovery of Server is set on, of the day after, when every key is lost, and of the day Atlas is registered.
-const day = (locale: Locale, hm: string) => say3(locale)(`29 Dec 2026, ${hm} EET`, `29 декабря 2026, ${hm} EET`, `2026. gada 29. decembrī, ${hm} EET`);
-const dayAfter = (locale: Locale, hm: string) => say3(locale)(`30 Dec 2026, ${hm} EET`, `30 декабря 2026, ${hm} EET`, `2026. gada 30. decembrī, ${hm} EET`);
+// A moment of the day a key is lost and recovered, and of the day Atlas is registered.
+const day = (locale: Locale, hm: string) => say3(locale)(`30 Dec 2026, ${hm} EET`, `30 декабря 2026, ${hm} EET`, `2026. gada 30. decembrī, ${hm} EET`);
 const joined = (locale: Locale, hm: string) => say3(locale)(`3 Nov 2026, ${hm} EET`, `3 ноября 2026, ${hm} EET`, `2026. gada 3. novembrī, ${hm} EET`);
 
 const words = (locale: Locale) => {
@@ -90,10 +89,11 @@ const agents: AppBuild = (state, locale, w) => {
   const title = t.agents;
   // The same six columns in every state of the list.
   const head = [t.cols.agent, t.cols.env, t.cols.publisher, t.cols.installations, t.cols.connections, t.cols.next];
-  const known: Cell = {
+  const publisher = (version: string): Cell => ({
     text: agent.publisher,
-    note: x(`domain confirmed, version ${agent.version} not verified`, `домен подтверждён, версия ${agent.version} не проверена`, `domēns apstiprināts, versija ${agent.version} nav pārbaudīta`),
-  };
+    note: x(`domain confirmed, version ${version} not verified`, `домен подтверждён, версия ${version} не проверена`, `domēns apstiprināts, versija ${version} nav pārbaudīta`),
+  });
+  const known = publisher(agent.version);
   const both = x('Laptop active, Server paused', 'Ноутбук активен, сервер приостановлен', 'Klēpjdators aktīvs, serveris apturēts');
   const one = x('Laptop active', 'Ноутбук активен', 'Klēpjdators aktīvs');
   const desktop = x('Desktop active', 'Настольный компьютер активен', 'Galddators aktīvs');
@@ -149,7 +149,7 @@ const agents: AppBuild = (state, locale, w) => {
           ),
         },
       ],
-      blocks: [{ kind: 'table', caption: owned(x('1 agent', '1 агент', '1 aģents')), head, num: [4], rows: [{ cells: row(agent.id, t.test, known, one, '0', t.choose) }] }],
+      blocks: [{ kind: 'table', caption: owned(x('1 agent', '1 агент', '1 aģents')), head, num: [4], rows: [{ cells: row(agent.id, t.test, publisher(FIRST), one, '0', t.choose) }] }],
       acts: { 'choose-service': { text: t.choose, kind: 'primary' } },
     }),
     'pending-claims': () => ({
@@ -853,11 +853,10 @@ const bulk: AppBuild = (state, locale, w) => {
   const toAgents = { text: x('Open service agents', 'Открыть служебных агентов', 'Atvērt dienesta aģentus'), kind: 'quiet' as const };
   const create = x('Create 3 records', 'Создать 3 записи', 'Izveidot 3 ierakstus');
   const another = x('Choose another file', 'Выбрать другой файл', 'Izvēlēties citu failu');
-  // A new record is not in the list of service agents until its key is proved, so this report is where it is found.
   const where = x(
-    'A new record joins the list of service agents once its installation proves its key.',
-    'Новая запись появится в списке служебных агентов, когда её установка подтвердит ключ.',
-    'Jaunais ieraksts parādīsies dienesta aģentu sarakstā, kad tā instalācija pierādīs atslēgu.',
+    'A new record is in the list at once and cannot act until its key is proved.',
+    'Новая запись сразу появляется в списке, но не может действовать, пока ключ не подтверждён.',
+    'Jaunais ieraksts uzreiz ir sarakstā, bet nevar rīkoties, līdz atslēga ir pierādīta.',
   );
   const states: Record<string, () => AppSpec> = {
     stale: () => again(d09['D09-IMPORT'], 'stale', locale, w, states.preview()),
@@ -937,9 +936,9 @@ const bulk: AppBuild = (state, locale, w) => {
       title,
       frame,
       lead: x(
-        `2 records created, 1 row skipped, 1 failed. No new agent is active or has access. ${where}`,
-        `Создано 2 записи, 1 строка пропущена, 1 с ошибкой. Ни один новый агент не активен и не имеет доступа. ${where}`,
-        `Izveidoti 2 ieraksti, 1 rinda izlaista, 1 neizdevās. Neviens jaunais aģents nav aktīvs, un piekļuves tam nav. ${where}`,
+        `2 records created, 1 row skipped, 1 failed. No new agent has access. ${where}`,
+        `Создано 2 записи, 1 строка пропущена, 1 с ошибкой. Доступа нет ни у одного нового агента. ${where}`,
+        `Izveidoti 2 ieraksti, 1 rinda izlaista, 1 neizdevās. Piekļuves nav nevienam jaunajam aģentam. ${where}`,
       ),
       blocks: [
         table(x('Report for 4 rows', 'Отчёт по 4 строкам', 'Pārskats par 4 rindām'), x('Result', 'Результат', 'Rezultāts'), [
@@ -974,9 +973,9 @@ const bulk: AppBuild = (state, locale, w) => {
       title,
       frame,
       lead: x(
-        `3 records created, 1 row skipped, none failed. No new agent is active or has access. ${where}`,
-        `Создано 3 записи, 1 строка пропущена, ошибок нет. Ни один новый агент не активен и не имеет доступа. ${where}`,
-        `Izveidoti 3 ieraksti, 1 rinda izlaista, kļūdu nav. Neviens jaunais aģents nav aktīvs, un piekļuves tam nav. ${where}`,
+        `3 records created, 1 row skipped, none failed. No new agent has access. ${where}`,
+        `Создано 3 записи, 1 строка пропущена, ошибок нет. Доступа нет ни у одного нового агента. ${where}`,
+        `Izveidoti 3 ieraksti, 1 rinda izlaista, kļūdu nav. Piekļuves nav nevienam jaunajam aģentam. ${where}`,
       ),
       blocks: [
         table(x('Report for 4 rows', 'Отчёт по 4 строкам', 'Pārskats par 4 rindām'), x('Result', 'Результат', 'Rezultāts'), [
@@ -1027,18 +1026,28 @@ const recovery: AppBuild = (state, locale, w) => {
   const toAtlas = { text: x('Back to Atlas', 'Назад к Atlas', 'Atpakaļ pie Atlas'), kind: 'quiet' as const };
   const keyOf = x('Key of Server', 'Ключ сервера', 'Servera atslēga');
   // Three statements that are never merged: what PactLatch stopped, what each service confirmed, what had already left.
-  const revoked: Cell = { text: x('Revoked at PactLatch for good', 'Отозван в PactLatch навсегда', 'Atsaukta PactLatch uz visiem laikiem'), tone: 'over', note: d.now };
+  const revoked: Cell = { text: x('Revoked at PactLatch for good', 'Отозван в PactLatch навсегда', 'Atsaukta PactLatch uz visiem laikiem'), tone: 'over', note: day(locale, '12:00') };
   const three = SITE_IDS.map((id) => SITES[id].name).join(', ');
   const sent: [string, Cell] = [x('Already sent', 'Уже отправлено', 'Jau nosūtīts'), x('Nothing: Server was paused before it was lost', 'Ничего: сервер был приостановлен ещё до потери', 'Nekas: serveris bija apturēts jau pirms zaudēšanas')];
   const none = x('Nothing to confirm: it holds no account of Atlas', 'Подтверждать нечего: учётной записи Atlas там нет', 'Nav ko apstiprināt: Atlas konta tur nav');
   const notYet: Cell = { text: x('Not yet: may still accept the old key', 'Ещё нет: может принимать старый ключ', 'Vēl nav: var pieņemt veco atslēgu'), tone: 'open' };
   const keysOf = x('Keys of Laptop and Server', 'Ключи ноутбука и сервера', 'Klēpjdatora un servera atslēgas');
-  const bothRevoked: Cell = { text: x('Revoked at PactLatch for good', 'Отозваны в PactLatch навсегда', 'Atsauktas PactLatch uz visiem laikiem'), tone: 'over', note: dayAfter(locale, '12:00') };
-  // hotel: the moment Hotel Linden confirmed, once it has. every: both keys were lost, a day later.
+  const bothRevoked: Cell = { text: x('Revoked at PactLatch for good', 'Отозваны в PactLatch навсегда', 'Atsauktas PactLatch uz visiem laikiem'), tone: 'over', note: day(locale, '12:00') };
+  // The stay Laptop asked for two minutes before both keys ended. The hotel's record settled it at 12:06.
+  const stay = (read: boolean): [string, Cell[]] => [
+    sent[0],
+    [
+      { text: x('Reserve a stay at Hotel Linden', 'Бронирование в Hotel Linden', 'Rezervēt uzturēšanos Hotel Linden'), note: day(locale, '11:58') },
+      read
+        ? { text: x('Not carried out, no charge', 'Не выполнено, списания нет', 'Nav izpildīts, nekas nav iekasēts'), tone: 'over', note: x('read 12:06 EET', 'прочитано в 12:06 EET', 'nolasīts 12:06 EET') }
+        : { text: x('Being established', 'Выясняется', 'Tiek noskaidrots'), tone: 'open' },
+    ],
+  ];
+  // hotel: the moment Hotel Linden confirmed, once it has, with the answer about the stay. every: both keys were lost.
   const stops = (hotel?: string, every = false): Block[] => {
     const at = (hm: string): Cell => ({ text: x(`Confirmed ${hm} EET`, `Подтверждено в ${hm} EET`, `Apstiprināts ${hm} EET`), tone: 'held' });
     return [
-      { kind: 'facts', rows: every ? [[keysOf, bothRevoked], ['Linnet Air', none]] : [[keyOf, revoked], sent, ['Linnet Air', none]] },
+      { kind: 'facts', rows: every ? [[keysOf, bothRevoked], stay(true), ['Linnet Air', none]] : [[keyOf, revoked], sent, ['Linnet Air', none]] },
       {
         kind: 'sites',
         label: x('What each service confirmed', 'Что подтвердил каждый сервис', 'Ko apstiprināja katrs pakalpojums'),
@@ -1046,7 +1055,7 @@ const recovery: AppBuild = (state, locale, w) => {
           ? x('Old keys: end confirmed at 2 of 3 sites', 'Старые ключи: конец подтвердили 2 из 3 сайтов', 'Vecās atslēgas: beigas apstiprinātas 2 no 3 vietnēm')
           : hotel ? x('Old key: end confirmed at 2 of 3 sites', 'Старый ключ: конец подтвердили 2 из 3 сайтов', 'Vecā atslēga: beigas apstiprinātas 2 no 3 vietnēm') : x('Old key: end confirmed at 1 of 3 sites', 'Старый ключ: конец подтвердил 1 из 3 сайтов', 'Vecā atslēga: beigas apstiprinātas 1 no 3 vietnēm'),
         items: [
-          { site: 'forum', name: SITES.forum.name, status: at(every ? '12:01' : '14:10'), ring: 'on' },
+          { site: 'forum', name: SITES.forum.name, status: at('12:01'), ring: 'on' },
           { site: 'hotel', name: SITES.hotel.name, status: hotel ? at(hotel) : notYet, ring: hotel ? 'on' : 'asked' },
           { site: 'shop', name: SITES.shop.name, status: every ? { text: x('Not yet: may still accept the old keys', 'Ещё нет: может принимать старые ключи', 'Vēl nav: var pieņemt vecās atslēgas'), tone: 'open' } : notYet, ring: 'asked' },
         ],
@@ -1097,17 +1106,17 @@ const recovery: AppBuild = (state, locale, w) => {
     hint: x('From the mail. You have 3 attempts.', 'Из письма. У вас 3 попытки.', 'No vēstules. Jums ir 3 mēģinājumi.'),
     ...(error ? { error } : {}),
   });
-  const mailed = (at: string): [string, Cell] => [
+  const sentAt = day(locale, '12:02');
+  const mailed: [string, Cell] = [
     x('Recovery code', 'Код восстановления', 'Atkopšanas kods'),
-    x(`Mailed as text to ${MAIL} on ${at}. It is never shown here and never said by voice.`, `Отправлен текстом на ${MAIL} ${at}. Здесь он не показан и голосом не сообщается.`, `Nosūtīts kā teksts uz ${MAIL} ${at}. Šeit tas netiek rādīts un ar balsi netiek paziņots.`),
+    x(`Mailed as text to ${MAIL} on ${sentAt}. It is never shown here and never said by voice.`, `Отправлен текстом на ${MAIL} ${sentAt}. Здесь он не показан и голосом не сообщается.`, `Nosūtīts kā teksts uz ${MAIL} ${sentAt}. Šeit tas netiek rādīts un ar balsi netiek paziņots.`),
   ];
   const confirmOwnership = x('Confirm ownership', 'Подтвердить владение', 'Apstiprināt īpašumtiesības');
   const withdraw = { text: x('Withdraw the request', 'Отозвать заявку', 'Atsaukt pieteikumu'), kind: 'quiet' as const };
   const anew = x('Ask for a new code', 'Запросить новый код', 'Pieprasīt jaunu kodu');
   const deadline = x('Deadline', 'Срок', 'Termiņš');
-  const keysUntil = x('6 Jan 2027, 12:10 EET', '6 января 2027, 12:10 EET', '2027. gada 6. janvārī, 12:10 EET');
-  // The same request in two scenes: the key of Server alone on 29 Dec, or every key on 30 Dec. every tells them apart.
-  const on = (one: string, two: string, every: boolean) => (every ? dayAfter(locale, two) : day(locale, one));
+  const until = x('6 Jan 2027, 12:02 EET', '6 января 2027, 12:02 EET', '2027. gada 6. janvārī, 12:02 EET');
+  // Every page below stands twice: for the key of Server alone, and for every key.
   const mismatched = (every: boolean): AppSpec => ({
     title: every ? x('Both keys are lost', 'Потеряны оба ключа', 'Zaudētas abas atslēgas') : title,
     crumb,
@@ -1117,8 +1126,8 @@ const recovery: AppBuild = (state, locale, w) => {
         kind: 'facts',
         rows: [
           [x('Attempts left', 'Осталось попыток', 'Atlikuši mēģinājumi'), x('2 of 3', '2 из 3', '2 no 3')],
-          mailed(on('14:10', '12:10', every)),
-          [deadline, every ? keysUntil : d.until],
+          mailed,
+          [deadline, until],
           every ? [keysOf, bothRevoked] : [keyOf, revoked],
         ],
       },
@@ -1146,7 +1155,7 @@ const recovery: AppBuild = (state, locale, w) => {
           'Ничего не восстановлено. Ключ сервера остаётся отозванным: отзыв заявки его не возвращает.',
           'Nekas nav atjaunots. Servera atslēga paliek atsaukta: pieteikuma atsaukšana to neatgriež.',
         ),
-    blocks: [{ kind: 'facts', rows: [[x('Withdrawn', 'Отозвана', 'Atsaukts'), on('14:12', '12:12', every)]] }, ...(every ? stops('12:06', true) : stops('14:11'))],
+    blocks: [{ kind: 'facts', rows: [[x('Withdrawn', 'Отозвана', 'Atsaukts'), day(locale, '12:12')]] }, ...stops('12:06', every)],
     acts: { restart: anew },
   });
   const failed = (every: boolean): AppSpec => ({
@@ -1158,10 +1167,10 @@ const recovery: AppBuild = (state, locale, w) => {
         kind: 'facts',
         rows: [
           [x('Reason', 'Причина', 'Iemesls'), x('The recovery code did not match in 3 attempts.', 'Код восстановления не совпал за 3 попытки.', 'Atkopšanas kods nesakrita 3 mēģinājumos.')],
-          [x('Decided', 'Решено', 'Izlemts'), on('14:13', '12:13', every)],
+          [x('Decided', 'Решено', 'Izlemts'), day(locale, '12:13')],
         ],
       },
-      ...(every ? stops('12:06', true) : stops('14:11')),
+      ...stops('12:06', every),
     ],
     acts: { restart: anew, appeal: { text: x('Appeal the decision', 'Обжаловать решение', 'Pārsūdzēt lēmumu'), kind: 'quiet' } },
   });
@@ -1222,7 +1231,7 @@ const recovery: AppBuild = (state, locale, w) => {
     lead: every
       ? x('No installation proved a new key in 15 minutes, so none is active. Your ownership stays confirmed.', 'За 15 минут ни одна установка не подтвердила новый ключ, поэтому ни одна не активна. Владение остаётся подтверждённым.', '15 minūtēs neviena instalācija nepierādīja jaunu atslēgu, tāpēc neviena nav aktīva. Īpašumtiesības paliek apstiprinātas.')
       : x('Server proved no new key in 15 minutes, so it is not active. Your ownership stays confirmed.', 'За 15 минут сервер не подтвердил новый ключ, поэтому он не активен. Владение остаётся подтверждённым.', '15 minūtēs serveris nepierādīja jaunu atslēgu, tāpēc tas nav aktīvs. Īpašumtiesības paliek apstiprinātas.'),
-    blocks: [{ kind: 'facts', rows: [[t.ownership, { text: x('Confirmed by the mailed code', 'Подтверждено кодом из письма', 'Apstiprinātas ar kodu no vēstules'), tone: 'held', note: on('14:14', '12:14', every) }], every ? [keysOf, bothRevoked] : [keyOf, revoked]] }],
+    blocks: [{ kind: 'facts', rows: [[t.ownership, { text: x('Confirmed by the mailed code', 'Подтверждено кодом из письма', 'Apstiprinātas ar kodu no vēstules'), tone: 'held', note: day(locale, '12:14') }], every ? [keysOf, bothRevoked] : [keyOf, revoked]] }],
     acts: { renew: { text: x('Get a new command', 'Получить новую команду', 'Saņemt jaunu komandu'), kind: 'primary' } },
   });
   const states: Record<string, () => AppSpec> = {
@@ -1292,7 +1301,7 @@ const recovery: AppBuild = (state, locale, w) => {
       title,
       crumb,
       lead: x('The key of Server is stopped at PactLatch. Enter the code from the mail to prove that Atlas is yours.', 'Ключ сервера остановлен в PactLatch. Введите код из письма, чтобы подтвердить, что Atlas ваш.', 'Servera atslēga PactLatch ir apturēta. Ievadiet kodu no vēstules, lai pierādītu, ka Atlas ir jūsu.'),
-      blocks: [{ kind: 'facts', rows: [mailed(d.now), [deadline, d.until]] }, { kind: 'form', action: w.to('check'), submit: confirmOwnership, fields: [codeField()] }, ...stops()],
+      blocks: [{ kind: 'facts', rows: [mailed, [deadline, until]] }, { kind: 'form', action: w.to('check'), submit: confirmOwnership, fields: [codeField()] }, ...stops()],
       acts: { withdraw },
       events: {
         'wrong-code': x('The code did not match', 'Код не совпал', 'Kods nesakrita'),
@@ -1310,8 +1319,9 @@ const recovery: AppBuild = (state, locale, w) => {
           rows: [
             [keysOf, bothRevoked],
             [x('What the services confirmed', 'Что подтвердили сервисы', 'Ko apstiprināja pakalpojumi'), { text: x('Follow the confirmations', 'Следить за подтверждениями', 'Sekot apstiprinājumiem'), href: w.to('revocation') }],
-            mailed(dayAfter(locale, '12:10')),
-            [deadline, keysUntil],
+            stay(false),
+            mailed,
+            [deadline, until],
           ],
         },
         { kind: 'form', action: w.to('check'), submit: confirmOwnership, fields: [codeField()] },
@@ -1342,8 +1352,8 @@ const recovery: AppBuild = (state, locale, w) => {
         {
           kind: 'facts',
           rows: [
-            [x('New key of Laptop', 'Новый ключ ноутбука', 'Jaunā klēpjdatora atslēga'), { text: KEY.remade, code: true, note: dayAfter(locale, '12:16') }],
-            [x('New key of Server', 'Новый ключ сервера', 'Jaunā servera atslēga'), { text: KEY.renewed, code: true, note: dayAfter(locale, '12:18') }],
+            [x('New key of Laptop', 'Новый ключ ноутбука', 'Jaunā klēpjdatora atslēga'), { text: KEY.remade, code: true, note: day(locale, '12:16') }],
+            [x('New key of Server', 'Новый ключ сервера', 'Jaunā servera atslēga'), { text: KEY.renewed, code: true, note: day(locale, '12:18') }],
           ],
         },
         ...stops('12:06', true),
@@ -1362,11 +1372,11 @@ const recovery: AppBuild = (state, locale, w) => {
         {
           kind: 'facts',
           rows: [
-            [x('New key', 'Новый ключ', 'Jaunā atslēga'), [{ text: KEY.renewed, code: true }, { text: x('Proved by its signature', 'Подтверждён подписью', 'Pierādīta ar parakstu'), tone: 'held', note: day(locale, '14:16') }]],
-            [t.ownership, x('Confirmed by the mailed code, 29 Dec 2026, 14:14 EET', 'Подтверждено кодом из письма 29 декабря 2026, 14:14 EET', 'Apstiprinātas ar kodu no vēstules 2026. gada 29. decembrī, 14:14 EET')],
+            [x('New key', 'Новый ключ', 'Jaunā atslēga'), [{ text: KEY.renewed, code: true }, { text: x('Proved by its signature', 'Подтверждён подписью', 'Pierādīta ar parakstu'), tone: 'held', note: day(locale, '12:16') }]],
+            [t.ownership, x(`Confirmed by the mailed code, ${day(locale, '12:14')}`, `Подтверждено кодом из письма ${day(locale, '12:14')}`, `Apstiprinātas ar kodu no vēstules ${day(locale, '12:14')}`)],
           ],
         },
-        ...stops('14:11'),
+        ...stops('12:06'),
       ],
       acts: { 'choose-service': { text: t.choose, kind: 'primary' } },
     }),
@@ -1376,7 +1386,7 @@ const recovery: AppBuild = (state, locale, w) => {
       title: x('The deadline passed', 'Срок прошёл', 'Termiņš ir pagājis'),
       crumb,
       lead: x('No matching code came in 7 days, so the request is closed and nothing was restored. You can start a new one.', 'За 7 дней верный код не пришёл, поэтому заявка закрыта и ничего не восстановлено. Можно создать новую.', '7 dienu laikā pareizs kods nepienāca, tāpēc pieteikums ir slēgts un nekas nav atjaunots. Varat izveidot jaunu.'),
-      blocks: [{ kind: 'facts', rows: [[x('Closed', 'Закрыта', 'Slēgts'), d.until], [keyOf, revoked]] }],
+      blocks: [{ kind: 'facts', rows: [[x('Closed', 'Закрыта', 'Slēgts'), until], [keyOf, revoked]] }],
       acts: { restart: anew },
     }),
     'issuer-gone': () => ({

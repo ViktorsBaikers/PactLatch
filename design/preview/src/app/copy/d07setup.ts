@@ -3,7 +3,7 @@
 import { say3, type Block, type Cell, type Field, type Link } from '../../site/spec';
 import type { AppBuild, AppSpec, Entry, Three } from '../spec';
 import { ORG, noAnswer, trace, when } from './common';
-import { HOST_UI, NEW_DOMAIN, PKG_NEXT, PKG_VERSION, askedObject, hostEntries, hostFrame, issuerOf, pick3, testObject, trustedBy, type Host, type HostId } from './hosts';
+import { HOST_UI, NEW_DOMAIN, PKG_NEXT, PKG_VERSION, askedObject, december, hostEntries, hostFrame, issuerOf, pick3, testObject, trustedBy, type Host, type HostId } from './hosts';
 import { proof } from './proof';
 
 // What the descriptor of a host does not hold. All of it is invented for the preview.
@@ -42,6 +42,7 @@ const LOCAL: Record<HostId, Local> = {
 // The access the Shopify app asks for, in plain words, and what each is for.
 const SCOPES: { name: Three; why: Three }[] = [
   { name: ['Read orders', 'Читать заказы', 'Lasīt pasūtījumus'], why: ['To read a stored order back before any result is shown', 'Чтобы перечитать сохранённый заказ, прежде чем показать результат', 'Lai nolasītu saglabāto pasūtījumu, pirms tiek rādīts rezultāts'] },
+  { name: ['Change and refund orders', 'Изменять и возвращать заказы', 'Mainīt un atmaksāt pasūtījumus'], why: ['To cancel an order or return its money, each only after its own decision', 'Чтобы отменить заказ или вернуть деньги, каждый раз по отдельному решению', 'Lai atceltu pasūtījumu vai atmaksātu naudu, katru reizi pēc atsevišķa lēmuma'] },
   { name: ['Write draft orders', 'Создавать черновики заказов', 'Veidot pasūtījumu melnrakstus'], why: ['To prepare an order that has no effect until a person approves it', 'Чтобы подготовить заказ, который ничего не меняет, пока человек его не одобрит', 'Lai sagatavotu pasūtījumu, kam nav seku, līdz cilvēks to apstiprina'] },
   { name: ['Read customers', 'Читать покупателей', 'Lasīt klientus'], why: ['To find the customer account an agent acts for', 'Чтобы найти аккаунт покупателя, от имени которого действует агент', 'Lai atrastu klienta kontu, kura vārdā darbojas aģents'] },
 ];
@@ -550,7 +551,7 @@ const build =
             rows: [
               [x('PactLatch installation', 'Сервер PactLatch', 'PactLatch serveris'), { text: url, code: true }],
               [t.trusted, trusted.map((each): Cell => ({ text: each, code: true }))],
-              [x('Checked', 'Проверено', 'Pārbaudīts'), x('29 Dec 2026, 13:58 EET', '29 декабря 2026, 13:58 EET', '2026. gada 29. decembrī, 13:58 EET')],
+              [x('Checked', 'Проверено', 'Pārbaudīts'), december(locale, 29, host.id === 'WP' ? '13:18' : '13:58')],
               [t.env, t.test],
               [t.changed, t.nothing],
               [x('Object of the test operation', 'Объект тестовой операции', 'Testa darbības objekts'), pick3(locale, askedObject(host))],
@@ -922,22 +923,22 @@ const build =
         oauth: () => ({
           title: x(`Install through ${host.platform}`, `Установка через ${host.platform}`, `Instalēšana caur ${host.platform}`),
           lead: x(
-            `PactLatch asks ${host.platform} for three kinds of access and nothing more. You approve or refuse on the screen of ${host.platform} itself.`,
-            `PactLatch просит у ${host.platform} три вида доступа и ничего сверх этого. Одобрить или отказаться вы сможете на экране самого ${host.platform}.`,
-            `PactLatch lūdz ${host.platform} trīs piekļuves veidus un neko vairāk. Apstiprināt vai atteikties varēsiet paša ${host.platform} ekrānā.`,
+            `PactLatch asks ${host.platform} for four kinds of access and nothing more. You approve or refuse on the screen of ${host.platform} itself.`,
+            `PactLatch просит у ${host.platform} четыре вида доступа и ничего сверх этого. Одобрить или отказаться вы сможете на экране самого ${host.platform}.`,
+            `PactLatch lūdz ${host.platform} četrus piekļuves veidus un neko vairāk. Apstiprināt vai atteikties varēsiet paša ${host.platform} ekrānā.`,
           ),
           top: [steps(0)],
           blocks: [
             {
               kind: 'table',
-              caption: x('Access requested: 3 scopes', 'Запрашиваемый доступ: 3 области', 'Pieprasītā piekļuve: 3 tvērumi'),
+              caption: x('Access requested: 4 scopes', 'Запрашиваемый доступ: 4 области', 'Pieprasītā piekļuve: 4 tvērumi'),
               head: [x('Access', 'Доступ', 'Piekļuve'), x('What it is for', 'Зачем он нужен', 'Kam tā vajadzīga')],
               rows: SCOPES.map((scope) => ({ cells: [pick3(locale, scope.name), pick3(locale, scope.why)] })),
             },
             {
               kind: 'facts',
               rows: [
-                [x('Not asked for', 'Не запрашивается', 'Netiek prasīts'), { text: x('Payments, products, themes, staff accounts', 'Платежи, товары, темы, учётные записи сотрудников', 'Maksājumi, preces, motīvi, darbinieku konti'), withheld: true }],
+                [x('Not asked for', 'Не запрашивается', 'Netiek prasīts'), { text: x('Payment settings, products, themes, staff accounts', 'Настройки платежей, товары, темы, учётные записи сотрудников', 'Maksājumu iestatījumi, preces, motīvi, darbinieku konti'), withheld: true }],
                 [x('Secret typed here', 'Секрет вводится здесь', 'Šeit ievadāms noslēpums'), t.none],
                 [x('Until you approve', 'Пока вы не одобрили', 'Līdz apstiprināsiet'), x('Nothing is connected', 'Ничего не подключено', 'Nekas nav savienots')],
                 [x('To take the access back', 'Чтобы забрать доступ', 'Lai atņemtu piekļuvi'), x(`Revoke it in the admin of ${host.platform}, at any time`, `Отзовите его в панели управления ${host.platform} в любой момент`, `Atsauciet to ${host.platform} administrācijā jebkurā brīdī`)],
@@ -953,18 +954,18 @@ const build =
         'oauth-granted': () => ({
           title: x(`${host.platform}: access granted`, `${host.platform}: доступ выдан`, `${host.platform}: piekļuve piešķirta`),
           lead: x(
-            `${host.platform} confirmed that the store owner approved the three kinds of access. The store is not connected to a PactLatch installation yet.`,
-            `${host.platform} подтвердил, что владелец магазина одобрил три вида доступа. К серверу PactLatch магазин ещё не подключён.`,
-            `${host.platform} apstiprināja, ka veikala īpašnieks ir apstiprinājis trīs piekļuves veidus. PactLatch serverim veikals vēl nav pievienots.`,
+            `${host.platform} confirmed that the store owner approved the four kinds of access. The store is not connected to a PactLatch installation yet.`,
+            `${host.platform} подтвердил, что владелец магазина одобрил четыре вида доступа. К серверу PactLatch магазин ещё не подключён.`,
+            `${host.platform} apstiprināja, ka veikala īpašnieks ir apstiprinājis četrus piekļuves veidus. PactLatch serverim veikals vēl nav pievienots.`,
           ),
           top: [steps(1)],
           blocks: [
             {
               kind: 'facts',
               rows: [
-                [t.access, { text: x('3 scopes, as listed before', '3 области, как было показано', '3 tvērumi, kā tika rādīts'), tone: 'held' }],
+                [t.access, { text: x('4 scopes, as listed before', '4 области, как было показано', '4 tvērumi, kā tika rādīts'), tone: 'held' }],
                 [x('Granted by', 'Выдал', 'Piešķīra'), [{ text: ui.staff, code: true }, admin]],
-                [x('Granted', 'Выдан', 'Piešķirts'), when(locale).now],
+                [x('Granted', 'Выдан', 'Piešķirts'), december(locale, 3, '13:55')],
                 [x('Read from the store so far', 'Прочитано из магазина', 'Līdz šim nolasīts no veikala'), t.nothing],
                 [t.connected, { text: x('Not yet', 'Ещё нет', 'Vēl nav'), tone: 'open' }],
                 [x('To take the access back', 'Чтобы забрать доступ', 'Lai atņemtu piekļuvi'), x(`Revoke it in the admin of ${host.platform}, at any time`, `Отзовите его в панели управления ${host.platform} в любой момент`, `Atsauciet to ${host.platform} administrācijā jebkurā brīdī`)],
@@ -1079,8 +1080,8 @@ const build =
               rows: [
                 [x('Public ingress', 'Вход извне', 'Ieeja no ārpuses'), x('None: no port is open to the internet', 'Нет: наружу не открыт ни один порт', 'Nav: internetam nav atvērts neviens ports')],
                 [x('Outgoing requests', 'Исходящие запросы', 'Izejošie pieprasījumi'), x('Only to the two issuers below, through the proxy', 'Только к двум эмитентам ниже, через прокси', 'Tikai pie diviem zemāk norādītajiem emitentiem, caur starpniekserveri')],
-                [x('Custom issuer', 'Свой эмитент', 'Pašu emitents'), [{ text: url, code: true }, x(`Service agents of ${ORG.name}`, `Служебные агенты ${ORG.name}`, `${ORG.name} dienesta aģenti`)]],
-                [x('Issuer of personal agents', 'Эмитент личных агентов', 'Personīgo aģentu emitents'), [{ text: trusted[0], code: true }, x(`Agents of the members of ${ORG.name}`, `Агенты участников ${ORG.name}`, `${ORG.name} dalībnieku aģenti`)]],
+                [x('Custom issuer', 'Свой эмитент', 'Pašu emitents'), [{ text: url, code: true }, x(`Vouches for the agents of ${ORG.name} and of its members`, `Ручается за агентов ${ORG.name} и её участников`, `Galvo par ${ORG.name} un tās dalībnieku aģentiem`)]],
+                [x('Issuer of personal agents', 'Эмитент личных агентов', 'Personīgo aģentu emitents'), [{ text: trusted[0], code: true }, x('Vouches for personal agents registered at PactLatch', 'Ручается за личных агентов, зарегистрированных в PactLatch', 'Galvo par personīgajiem aģentiem, kas reģistrēti PactLatch')]],
                 [x('Proxy', 'Прокси', 'Starpniekserveris'), { text: PROXY, code: true }],
                 [x('Trusted roots', 'Доверенные корни', 'Uzticamās saknes'), [{ text: ROOTS, code: true }, x(`1 root: ${ORG.name} Internal CA`, `1 корень: ${ORG.name} Internal CA`, `1 sakne: ${ORG.name} Internal CA`)]],
                 [x('Public certificate authorities', 'Публичные центры сертификации', 'Publiskās sertifikācijas iestādes'), x('Not trusted here: the proxy answers with the internal root', 'Здесь не доверены: прокси отвечает с внутренним корнем', 'Šeit nav uzticamas: starpniekserveris atbild ar iekšējo sakni')],
@@ -1138,7 +1139,7 @@ const build =
       'oauth-denied': x('Refused', 'Отклонён', 'Atteikta'),
       'oauth-interrupted': x('Not granted yet', 'Ещё не выдан', 'Vēl nav piešķirta'),
     };
-    const frame = hostFrame(locale, host.id, 'SETUP', { env: state === 'live' ? 'live' : 'test', fact: odd[state], version: SINCE_UPDATE.includes(state) ? PKG_NEXT : state === 'check-moved' || state === 'check-enabled' ? '' : undefined, menu: state === 'in-admin' ? ui.list.menu : undefined, tabs: state === 'requirements-failed' ? ['SETUP'] : undefined });
+    const frame = hostFrame(locale, host.id, 'SETUP', { env: state === 'live' ? 'live' : 'test', fact: odd[state], version: SINCE_UPDATE.includes(state) ? PKG_NEXT : state === 'check-moved' || state === 'check-enabled' ? '' : undefined, list: state === 'in-admin', tabs: state === 'requirements-failed' ? ['SETUP'] : undefined });
     // The page about the whole network names the network where every other page names one site.
     if (state === 'network' && frame.admin?.facts) frame.admin.facts = [[pick3(locale, ui.fact[0]), x(`${host.domain}, 2 sites`, `${host.domain}, 2 сайта`, `${host.domain}, 2 vietnes`)], frame.admin.facts[1]];
     return { ...spec, frame };

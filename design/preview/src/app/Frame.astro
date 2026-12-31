@@ -238,7 +238,7 @@ const navLabel = group ? c.orgNav : onPlatform ? c.platformNav : c.nav;
           ))}
         </ul>
       )}
-      {channel && <p class="sim">{ch.notes[channel]}</p>}
+      {channel && !pair.endsWith('/not-delivered') && <p class="sim">{ch.notes[channel]}</p>}
       {
         views.length > 0 && (
           <nav class="variants" aria-label={ch.views}>
@@ -259,6 +259,7 @@ const navLabel = group ? c.orgNav : onPlatform ? c.platformNav : c.nav;
       )}
       {frame.banner && <Blocks blocks={[frame.banner]} id="frame" />}
       {frame.admin ? (
+        <>
         <div class="plugin">
           <div class="plugin__bar">
             <p class="wordmark">
@@ -283,6 +284,8 @@ const navLabel = group ? c.orgNav : onPlatform ? c.platformNav : c.nav;
             <slot />
           </div>
         </div>
+        <slot name="after" />
+        </>
       ) : (
         <slot />
       )}

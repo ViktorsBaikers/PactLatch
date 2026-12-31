@@ -11,14 +11,15 @@ header:has(> .appbar) { border-bottom: var(--rule-hair) solid var(--color-rule);
 .appbar .wordmark { margin-inline-end: 0; }
 .appbar__where { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-md); margin-inline-end: auto; }
 .appbar__where .pick > ul { inset-inline: 0 auto; }
+/* The open list of workspaces moves the page down instead of lying on its title. */
+@media (min-width: 60rem) { header:has(> .appbar .appbar__where .pick[open]) { margin-block-end: calc(3 * var(--target) + 2 * var(--space-xs)); } }
 /* Every state page of the preview carries the site's stylesheet too, so a rule here names its own frame and never a class the site also uses. */
 .appbar .mast__tools { display: flex; align-items: center; gap: 0 var(--space-md); }
 
 .console { padding-block: var(--space-xl) var(--section-gap); }
 .console__main > *, .gate > *, .host > * { justify-self: stretch; }
-.console__main > :is(.acts, .steps, .notice, .crumbs, .empty, .device, .choices, .rights, .next, .form, .status), .gate > :is(.acts, .notice, .next), .host > :is(.acts, .notice, .next) { justify-self: start; }
+.console__main > :is(.acts, .steps, .crumbs, .empty, .device, .choices, .rights, .next, .form, .status), .gate > :is(.acts, .notice, .next), .host > :is(.acts, .notice, .next) { justify-self: start; }
 .console__main > .form, .gate > .form { width: min(100%, 34rem); }
-.console__main > .notice { width: min(100%, 44rem); }
 /* The sections as one closed list on a phone, so the work is the first thing on the screen. */
 .console__menu { display: none; }
 .console__menu > ul { position: static; min-width: 0; padding: 0; border: 0; border-top: var(--rule-hair) solid var(--color-rule); }
@@ -124,9 +125,9 @@ dialog.modal::backdrop { background: color-mix(in oklch, var(--color-paper) 82%,
 }
 /* The seal of the terms stands between the sentence and the decision, no wider than a hand. */
 :is(.gate, .console__main) > .terms { justify-self: center; width: min(100%, 20rem); }
-/* Values that hold on both sides stand under both heads. Dates and amounts in running cells keep the face's own figures. */
+/* A value that holds on both sides stands where it holds now, with the word that says so. Dates and amounts in running cells keep the face's own figures. */
 @media (min-width: 40.01rem) {
-  .cmp--pair td[colspan] { text-align: center; }
+  .cmp--pair td[colspan]::before { content: attr(data-label); margin-inline-end: var(--space-md); font-size: var(--text-sm); font-weight: var(--weight-body); color: var(--color-muted); }
 }
 table.cmp.cmp--pair, :is(.console__main, .gate) .history time { font-variant-numeric: normal; }
 @media (max-width: 40rem) {
@@ -185,12 +186,13 @@ table.cmp.cmp--pair, :is(.console__main, .gate) .history time { font-variant-num
   .container.channel { max-width: none; padding: 0; gap: 0; }
   .channel > .sim, .variants { display: none; }
   .leaves { gap: 0; }
-  html, body, .leaf { background: none; }
+  :root, :root body, .leaf { background: none; }
   .leaf { border: 0; break-after: page; }
 }
 
 /* The package's own page inside a host's admin. The host's menus are not drawn: its place in them is said in words, and the part that is PactLatch has an ink edge. */
 .host--admin { grid-template-columns: minmax(0, 62rem); }
+.host__after { display: grid; gap: var(--space-md); justify-items: start; }
 .host__where { font-size: var(--text-sm); color: var(--color-muted); }
 .plugin { display: grid; gap: var(--space-lg); padding: var(--space-lg); border: var(--rule-hair) solid var(--color-ink); min-width: 0; }
 .plugin__bar { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2xs) var(--space-lg); font-size: var(--text-sm); color: var(--color-muted); }
@@ -247,7 +249,7 @@ table.cmp.cmp--pair, :is(.console__main, .gate) .history time { font-variant-num
   .top--fig > .top__fig { grid-column: 1; grid-row: auto; }
 }
 .steps a { display: inline-flex; align-items: center; min-height: var(--target); color: inherit; }
-@media (max-width: 40rem) {
+@media (min-width: 22.51rem) and (max-width: 40rem) {
   .plugin .table--stack :is(tbody, tfoot) :is(th, td)[data-label]:not(:has(a)) { grid-template-columns: 7rem minmax(0, 1fr); gap: var(--space-sm); }
 }
 .console.console--bare { grid-template-columns: minmax(0, 1fr); }
@@ -292,8 +294,12 @@ table.cmp.cmp--pair, :is(.console__main, .gate) .history time { font-variant-num
 .loading__part--figure { grid-template-columns: minmax(0, 12rem) minmax(0, 1fr); gap: var(--space-xl); align-items: center; }
 .loading__ring { aspect-ratio: 1; border: var(--rule-hair) dashed var(--color-muted); border-radius: 50%; opacity: 0.5; }
 .loading__part--form .skeleton { height: var(--control); border: var(--rule-hair) dashed var(--color-muted); }
-.loading__part--table .skeleton { height: var(--target); }
+.loading__part--axes .loading__rows { grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: var(--space-lg); padding-block-end: var(--space-md); }
+.loading__row { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: var(--space-lg); padding-block-end: var(--space-sm); border-bottom: var(--rule-hair) solid var(--color-rule); }
+.loading__part--table .loading__row { grid-template-columns: 2fr repeat(3, minmax(0, 1fr)); }
 @media (max-width: 40rem) {
+  .loading__row { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+  .loading__part--table .loading__row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .loading__part--figure { grid-template-columns: minmax(0, 1fr); }
   .loading__ring { width: min(100%, 10rem); justify-self: center; }
 }

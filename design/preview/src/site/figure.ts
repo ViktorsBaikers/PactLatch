@@ -11,7 +11,7 @@ export type Figure =
   // A printed record of one thing, under the band drawn from its name. serial: a digest in groups; null: the file does not exist, so its place is left blank. mark: says that the record is a demonstration.
   | { kind: 'record'; name: string; code?: boolean; sub?: string; status?: Cell; lit?: Ring[]; serial?: string | null; serialName?: string; rows: Rows; link?: Link; mark?: string }
   // How far something was checked: each step has one ring more than the step before it.
-  | { kind: 'ladder'; said: string; steps: [name: string, says: string][] }
+  | { kind: 'ladder'; steps: [name: string, says: string][] }
   // A limit on an engraved rule, and the pairs that must be won in each series.
   | { kind: 'scale'; said: string; unit: string; max: number; marks: [name: string, at: number][]; won: { said: string; of: number; need: number; series: number }; rows: Rows }
   // Which need goes where, as a printed index.
@@ -20,7 +20,8 @@ export type Figure =
   | { kind: 'call'; line: string; head: string; said: string; answers: [code: string, text: string][] };
 
 // A page and its object. A page without one is an ordinary PageSpec.
-export type Drawn = PageSpec & { object?: Figure };
+// legend: a figure that explains the marks of a list, drawn as the last part of the page.
+export type Drawn = PageSpec & { object?: Figure; legend?: { id: string; title: string; figure: Figure } };
 export type Draw = (state: string, locale: Locale) => Drawn;
 
 function hash(text: string): number {

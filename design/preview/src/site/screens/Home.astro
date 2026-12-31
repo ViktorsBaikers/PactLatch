@@ -54,6 +54,7 @@ const catalogue = all.sections[0].blocks.flatMap((block) => (block.kind === 'tab
       {live && <Sees client:load locale={locale} first={view} />}
       {state === 'reduced-motion' && <p class="note">{h.still}</p>}
       <Fragment set:html={live ? `<noscript>${views}</noscript>` : views} />
+      {(view || !live) && <p class="note">{h.fourth}</p>}
       <p class="sim">
         {c.sim}. {h.fiction}
       </p>

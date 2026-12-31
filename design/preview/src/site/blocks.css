@@ -59,6 +59,8 @@ html:not(.js) [data-filter]:not([data-filter-paged]) { display: none; }
 @media (min-width: 30.01rem) { .code--whole { white-space: nowrap; } .code--whole wbr { display: none; } }
 .code--short { white-space: nowrap; }
 .code--short wbr { display: none; }
+/* On a phone a long identifier of a set of facts stands under its label and stays whole. */
+@media (max-width: 30rem) { .axes:has(.code--whole:not(.code--short)) { grid-template-columns: minmax(0, 1fr); } .axes .code--whole { white-space: nowrap; } .axes .code--whole wbr { display: none; } }
 /* A short link in a table is the name of a thing: it stays whole and the cell beside it gives way. */
 @media (min-width: 40.01rem) { .table a.whole { white-space: nowrap; } }
 /* The house file button: the label is the button, the chosen name stands beside it. */

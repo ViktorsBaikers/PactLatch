@@ -1,26 +1,25 @@
 // D07: two parts of the package's own page in a host's admin, drawn for all ten hosts from their descriptors.
 // LIFE: update, disable, move, uninstall, reconnect. AGENTS: the agents admitted to the site, each a separate local subject.
 // Every site, address, version, name, revision and moment is fictional. Nothing was tested and no partnership is claimed.
-import { agent, money, type Locale } from '../../system/shared/fixture';
+import { money, type Locale } from '../../system/shared/fixture';
 import { say3, type Block, type Cell, type Link } from '../../site/spec';
 import type { AppBuild, AppSpec, Entry, Three } from '../spec';
 import { at } from '../wire';
-import { noAnswer, trace, when } from './common';
-import { HOSTS, HOST_MEMBER as LOCAL, DRAFTED, HOST_UI, NEW_DOMAIN, PKG_NEXT, PKG_VERSION, REGISTERED, ROLE_CHANGED, askedObject, hostEntries, hostFrame, issuerOf, other, pick3, type Host, type HostId } from './hosts';
+import { ORG, noAnswer, trace, when } from './common';
+import { HOSTS, HOST_MEMBER as LOCAL, DRAFTED, HOST_UI, NEW_DOMAIN, PKG_NEXT, PKG_VERSION, ROLE_CHANGED, askedObject, december, hostEntries, hostFrame, issuerOf, other, ownWords, pick3, subjects, type Host, type HostId } from './hosts';
 import { proof } from './proof';
 
 // What a local role carries on a host of this kind (base), and the right a change of the role adds (more). The object comes from HOSTS.
 type Kind = 'draft' | 'shop' | 'bill' | 'issue';
 const KIND: Record<HostId, Kind> = { WP: 'draft', WOO: 'shop', DRUPAL: 'draft', JOOMLA: 'draft', WHMCS: 'bill', MAGENTO: 'shop', PRESTA: 'shop', SHOPIFY: 'shop', CMS: 'draft', PRIVATE: 'issue' };
-const VERBS: Record<Kind, { base: Three; more: Three }> = {
+const VERBS: Record<Kind, { base: Three; also?: Three; more: Three }> = {
   draft: { base: ['Prepare', 'Подготовить', 'Sagatavot'], more: ['Publish', 'Опубликовать', 'Publicēt'] },
   shop: { base: ['Place', 'Оформить', 'Veikt'], more: ['Cancel', 'Отменить', 'Atcelt'] },
-  bill: { base: ['View', 'Просмотреть', 'Skatīt'], more: ['Pay', 'Оплатить', 'Apmaksāt'] },
+  bill: { base: ['View', 'Просмотреть', 'Skatīt'], also: ['Prepare', 'Подготовить', 'Sagatavot'], more: ['Pay', 'Оплатить', 'Apmaksāt'] },
   issue: { base: ['Prepare', 'Подготовить', 'Sagatavot'], more: ['Confirm', 'Подтвердить', 'Apstiprināt'] },
 };
-// The field version 2.2.0 needs in the mapping, the revision of the revocation, and the owner's separate grant at the shop (minor units of EUR).
+// The field version 2.2.0 needs in the mapping, and the owner's separate grant at the shop (minor units of EUR).
 const FIELD = 'observed_at';
-const REVISION = 12;
 const GRANT = 5000;
 
 type Rows = [string, Cell | Cell[]][];
@@ -171,7 +170,7 @@ const buildLife =
           kind: 'facts',
           rows: [
             [t.agentsIn, { text: x('Open', 'Открыт', 'Atvērta'), tone: 'lit' }],
-            [t.subjects, '6'],
+            [t.subjects, String(subjects(host))],
             [open, x('Waits for a decision', 'Ждёт решения', 'Gaida lēmumu')],
           ],
         },
@@ -709,7 +708,7 @@ const buildLife =
                 ),
               ],
               [x('Agents', 'Агенты', 'Aģenti'), { text: x('Admitted again', 'Снова допускаются', 'Atkal tiek pielaisti'), tone: 'lit' }],
-              [t.subjects, x('The same 6: none created twice', 'Те же 6: ни один не создан дважды', 'Tie paši 6: neviens nav izveidots divreiz')],
+              [t.subjects, x(`The same ${subjects(host)}: none created twice`, `Те же ${subjects(host)}: ни один не создан дважды`, `Tie paši ${subjects(host)}: neviens nav izveidots divreiz`)],
               [x('Roles and history', 'Роли и история', 'Lomas un vēsture'), mv.came],
               [t.secret, mv.secret],
               [mv.old, [{ text: host.domain, code: true }, { text: x('No longer answers agents', 'Агентам больше не отвечает', 'Aģentiem vairs neatbild'), tone: 'over' }]],
@@ -735,7 +734,7 @@ const buildLife =
             rows: [
               [x('This page', 'Эта страница', 'Šī lapa'), served],
               [x('Earlier connection', 'Прежнее подключение', 'Iepriekšējais savienojums'), { text: x('Ended', 'Завершено', 'Beidzies'), tone: 'over' }],
-              [x('Earlier local subjects', 'Прежние местные субъекты', 'Agrākie vietējie subjekti'), x("6 found in the host's own data", '6 найдены в данных самого хоста', '6 atrasti paša resursdatora datos')],
+              [x('Earlier local subjects', 'Прежние местные субъекты', 'Agrākie vietējie subjekti'), x(`${subjects(host)} found in the host's own data`, `Найдено в данных самого хоста: ${subjects(host)}`, `${subjects(host)} atrasti paša resursdatora datos`)],
               [
                 x('One agent, one subject', 'Один агент, один субъект', 'Viens aģents, viens subjekts'),
                 x(
@@ -930,10 +929,18 @@ const buildLife =
     return (extra[host.id]?.[state] ?? common[state])?.();
   };
 
+// The pages about a registration are about an agent of somebody else, so they keep the word "owner" at the stores desk too.
+const ASKING = ['moderation', 'refuse-reason', 'approved', 'refused'];
+
 const buildAgents =
   (host: Host): AppBuild =>
   (state, locale, w) => {
-    const x = say3(locale);
+    const plain = say3(locale);
+    const x = ASKING.includes(state) ? plain : ownWords(host, plain);
+    const { agent, others } = host;
+    // A moment as its time alone.
+    const hm = (full: string) => full.slice(full.lastIndexOf(',') + 1).trim();
+    const registered = pick3(locale, agent.registered);
     const t = words(locale);
     const p = proof(locale);
     const d = when(locale);
@@ -950,6 +957,7 @@ const buildAgents =
     const verbs = VERBS[KIND[host.id]];
     const right = (verb: Three) => x(`${verb[0]} ${an(host.object.acc[0])}`, `${verb[1]} ${host.object.acc[1]}`, `${verb[2]} ${host.object.acc[2]}`);
     const base = right(verbs.base);
+    const also = verbs.also && right(verbs.also);
     const more = right(verbs.more);
     const never: Cell = { text: x('Never', 'Никогда', 'Nekad'), withheld: true };
     const title = x(`Agents at ${host.site}`, `Агенты на сайте ${host.site}`, `Aģenti vietnē ${host.site}`);
@@ -957,20 +965,19 @@ const buildAgents =
     // The account of the host that is signed in and acts on these pages.
     const staff: Cell[] = [{ text: HOST_UI[host.id].staff, code: true }, admin];
     const read = x('Read', 'Читать', 'Lasīt');
-    // The revocation of the story: sent at 12:00 on 30 December, and a site is overdue when it has not confirmed in 30 seconds. The overdue one is of another agent, a day earlier: the list of that day shows it.
+    // The revocation of this host's agent. A site is overdue when it has not confirmed in 30 seconds. The overdue one is of another agent, on the day of the story: the list of that day shows it.
     const late = state === 'revocation-overdue' || state === 'overdue-verified';
-    const gone = late ? other(host, 38) : local;
-    const asked = late ? 4 : REVISION;
+    const gone = late ? other(host, others.late.n) : local;
+    const asked = late ? others.late.revision : agent.ends.revision;
     const soon = x('29 Dec 2026, 14:11 EET', '29 декабря 2026, 14:11 EET', '2026. gada 29. decembrī, 14:11 EET');
-    const rev = late
-      ? { sent: x('29 Dec 2026, 14:08:00 EET', '29 декабря 2026, 14:08:00 EET', '2026. gada 29. decembrī, 14:08:00 EET'), received: '14:08:02 EET', applied: '14:08:03 EET', due: '14:08:30 EET', verified: soon }
-      : {
-          sent: x('30 Dec 2026, 12:00:00 EET', '30 декабря 2026, 12:00:00 EET', '2026. gada 30. decembrī, 12:00:00 EET'),
-          received: '12:00:02 EET',
-          applied: '12:00:03 EET',
-          due: '12:00:30 EET',
-          verified: x('30 Dec 2026, 12:01 EET', '30 декабря 2026, 12:01 EET', '2026. gada 30. decembrī, 12:01 EET'),
-        };
+    const minute = late ? others.late.at : agent.ends.at;
+    const rev = {
+      sent: december(locale, late ? 29 : agent.ends.day, `${minute}:00`),
+      received: `${minute}:02 EET`,
+      applied: `${minute}:03 EET`,
+      due: `${minute}:30 EET`,
+      verified: late ? soon : december(locale, agent.ends.day, agent.ends.verified),
+    };
     const revision = (n: number) => x(`Revision ${n}`, `Ревизия ${n}`, `Revīzija ${n}`);
     const point = {
       both: x('Sign-in and API', 'Вход и API', 'Pierakstīšanās un API'),
@@ -1010,8 +1017,8 @@ const buildAgents =
       acts: o.acts,
       events: o.events,
     });
-    // Another agent asks to be admitted: the agent of the story has been here since November.
-    const guest = { local: other(host, 64), name: 'Fulmar', version: '1.3', publisher: 'fulmar.example' };
+    // Another agent asks to be admitted.
+    const guest = { ...others.waits, local: other(host, others.waits.n), since: pick3(locale, others.waits.since) };
     // The queue of registrations, shown alone and under the question about a refusal.
     const queue = {
       title: x(`Registrations waiting at ${host.site}`, `Заявки на сайте ${host.site}`, `Pieteikumi vietnē ${host.site}`),
@@ -1026,7 +1033,7 @@ const buildAgents =
           kind: 'table',
           caption: x("1 registration waits for this site's decision", '1 заявка ждёт решения этого сайта', '1 pieteikums gaida šīs vietnes lēmumu'),
           head: [x('Agent', 'Агент', 'Aģents'), t.publisher, t.local, x('Role it gets', 'Будущая роль', 'Paredzētā loma'), x('Waiting since', 'Ждёт с', 'Gaida kopš')],
-          rows: [{ cells: [x(`${guest.name} ${guest.version}, as the publisher states`, `${guest.name} ${guest.version}, по данным издателя`, `${guest.name} ${guest.version}, pēc izdevēja ziņām`), { text: guest.publisher, code: true }, { text: guest.local, code: true }, role, d.earlier] }],
+          rows: [{ cells: [x(`${guest.name} ${guest.version}, as the publisher states`, `${guest.name} ${guest.version}, по данным издателя`, `${guest.name} ${guest.version}, pēc izdevēja ziņām`), { text: guest.publisher, code: true }, { text: guest.local, code: true }, role, guest.since] }],
         },
         {
           kind: 'facts',
@@ -1066,23 +1073,29 @@ const buildAgents =
     const three = x(`${L.l2.name}, ${L.l3.name} and ${L.l4.name}`, `${L.l2.name}, ${L.l3.name} и ${L.l4.name}`, `${L.l2.name}, ${L.l3.name} un ${L.l4.name}`);
     // Publishing and issuing are never a standing right: the same words on the member page and in the three values after the role changed.
     const onceOnly = KIND[host.id] === 'draft' || KIND[host.id] === 'issue';
-    const once = x("Only with the owner's one-time approval", 'Только с разовым одобрением владельца', 'Tikai ar īpašnieka vienreizēju apstiprinājumu');
+    // A curator does not decide on the agent they answer for: at the stores desk the organization approves.
+    const by: Three = agent.curator ? ["the organization's", 'организации', 'organizācijas'] : ["the owner's", 'владельца', 'īpašnieka'];
+    const once = plain(`Only with ${by[0]} one-time approval`, `Только с разовым одобрением ${by[1]}`, `Tikai ar ${by[2]} vienreizēju apstiprinājumu`);
     // Each event of the story has its own minute. The profiles were added at d.yesterday; the operation takes its moment from the deal.
     const day = {
       role: ROLE_CHANGED(locale, host.id),
       granted: x('29 Dec 2026, 13:23 EET', '29 декабря 2026, 13:23 EET', '2026. gada 29. decembrī, 13:23 EET'),
       limited: x('29 Dec 2026, 14:32 EET', '29 декабря 2026, 14:32 EET', '2026. gada 29. decembrī, 14:32 EET'),
-      signIn: x('29 Dec 2026, 13:20 EET', '29 декабря 2026, 13:20 EET', '2026. gada 29. decembrī, 13:20 EET'),
+      signIn: pick3(locale, agent.signIn),
     };
     const signed = { time: day.signIn, who: local, what: x('Signed in', 'Вход выполнен', 'Pierakstījās') };
     const acted = { time: drafted, who: local, what: did };
-    // The right the site added to the role a day earlier (K03). It is in the journal of every host but the forum, whose role changed after its last draft.
-    const widened = { time: day.role, who: HOST_UI[host.id].staff, what: x(`Added to the role ${role}: ${more}. The owner has not allowed it`, `Роли «${role}» добавлено: ${more}. Владелец этого не разрешал`, `Lomai «${role}» pievienots: ${more}. Īpašnieks to nav atļāvis`) };
+    // The day the right came, as it stands after "since": Latvian changes the case.
+    const since = day.role.slice(0, day.role.lastIndexOf(',')).replace(/brī$/, 'bra');
+    // The right the site added to the role some days earlier (K03). It is in the journal of every host but the forum, whose role changed after its last draft.
+    const widened = { time: day.role, who: HOST_UI[host.id].staff, what: onceOnly
+        ? plain(`Added to the role ${role}: ${more}. Each time still needs ${by[0]} one-time approval`, `Роли «${role}» добавлено: ${more}. Каждый раз по-прежнему нужно разовое одобрение ${by[1]}`, `Lomai «${role}» pievienots: ${more}. Katru reizi joprojām vajag ${by[2]} vienreizēju apstiprinājumu`)
+        : x(`Added to the role ${role}: ${more}. The owner has not allowed it`, `Роли «${role}» добавлено: ${more}. Владелец этого не разрешал`, `Lomai «${role}» pievienots: ${more}. Īpašnieks to nav atļāvis`) };
     // At the shop the journal is the path from the forum: the same local subject from registration to its first order.
     const journal = woo
       ? [
           {
-            time: REGISTERED(locale),
+            time: registered,
             who: HOSTS.WP.site,
             what: x(
               `Registered as ${local}, forum role ${forumRole}. ${L.l1.name} only: ${t.v(1)}`,
@@ -1104,7 +1117,7 @@ const buildAgents =
           { time: day.granted, who: t.owner, what: x(`Granted separately: order up to ${limit}`, `Отдельно разрешено: заказ до ${limit}`, `Atsevišķi atļauts: pasūtījums līdz ${limit}`) },
           acted,
         ]
-      : [{ time: REGISTERED(locale), who: host.site, what: x(`Registered as ${local}, role ${role}`, `Зарегистрирован как ${local}, роль «${role}»`, `Reģistrēts kā ${local}, loma «${role}»`) }, ...(wp ? [] : [widened]), signed, acted];
+      : [{ time: registered, who: host.site, what: x(`Registered as ${local}, role ${role}`, `Зарегистрирован как ${local}, роль «${role}»`, `Reģistrēts kā ${local}, loma «${role}»`) }, ...(wp ? [] : [widened]), signed, acted];
 
     // One sequence of connection versions: 1 is L1 only, 2 adds L2, L3 and L4 in one step when the shop opened (the shop shows it), 3 is the later limit to L2 (every other host shows it).
     const version = woo ? 2 : 3;
@@ -1181,8 +1194,10 @@ const buildAgents =
     const taken = x('No, taken out', 'Нет, убрано', 'Nē, izņemts');
     const first: Triple = [t.signIn, t.yes, t.yes, can];
     const second: Triple = [base, woo ? upTo : t.yes, t.yes, { text: woo ? upTo : t.yes, tone: 'lit' }];
-    const broader: Triple[] = [first, second, [more, onceOnly ? once : t.no, x('Yes, added', 'Да, добавлено', 'Jā, pievienots'), cannot]];
-    const narrowed: Triple[] = [first, second, [more, onceOnly ? once : t.no, taken, cannot]];
+    // An invoice is prepared by the same role that views it.
+    const third: Triple[] = also ? [[also, t.yes, t.yes, can]] : [];
+    const broader: Triple[] = [first, second, ...third, [more, onceOnly ? once : t.no, x('Yes, added', 'Да, добавлено', 'Jā, pievienots'), cannot]];
+    const narrowed: Triple[] = [first, second, ...third, [more, onceOnly ? once : t.no, taken, cannot]];
     // The forum of the story: drafting left the role, publishing came with a new local role, and the owner allowed reading and drafting.
     const drifted: Triple[] = [
       [read, t.yes, t.yes, can],
@@ -1221,13 +1236,15 @@ const buildAgents =
       [ownerSees, x('This difference, in the report of the connection', 'Это расхождение в отчёте о подключении', 'Šo atšķirību savienojuma pārskatā')],
     ];
 
-    // What waits for the staff stands above the list. own and last: the agent of the story after a decision on it.
+    // What waits for the staff stands above the list. own and last: this host's agent after a decision on it.
     const list = (o: { waits?: boolean; late?: boolean; joined?: boolean; lifted?: boolean; earlier?: string; own?: Cell; last?: string; revoke?: AppSpec['events'] }): AppSpec => {
-      const row = (n: number, name: string, is: Cell, last: string, href?: string) => ({ cells: [{ text: other(host, n), code: true, note: name, href }, role, is, { text: last, part: true }] });
+      const row = (each: { n: number; name: string }, is: Cell, last: string, href?: string) => ({ cells: [{ text: other(host, each.n), code: true, note: each.name, href }, role, is, { text: last, part: true }] });
+      const over = { text: x('Revoked, refusal verified', 'Отозван, отказ проверен', 'Atsaukts, atteikums pārbaudīts'), tone: 'over' } satisfies Cell;
+      const count = subjects(host) + (o.joined ? 1 : 0);
       const active = { text: t.active, tone: 'lit' } satisfies Cell;
       const open: Rows = [
-        ...only(!!o.late, [[x('Revocation not confirmed', 'Отзыв не подтверждён', 'Atsaukums nav apstiprināts'), { text: other(host, 38), href: w.state('revocation-overdue'), note: x('since 14:08 EET', 'с 14:08 EET', 'kopš 14:08 EET') }]]),
-        ...only(!!o.waits, [[x('Registration waits', 'Заявка ждёт решения', 'Pieteikums gaida'), { text: guest.local, href: w.state('moderation'), note: x('since 13:23 EET', 'с 13:23 EET', 'kopš 13:23 EET') }]]),
+        ...only(!!o.late, [[x('Revocation not confirmed', 'Отзыв не подтверждён', 'Atsaukums nav apstiprināts'), { text: other(host, others.late.n), href: w.state('revocation-overdue'), note: x(`since ${others.late.at} EET`, `с ${others.late.at} EET`, `kopš ${others.late.at} EET`) }]]),
+        ...only(!!o.waits, [[x('Registration waits', 'Заявка ждёт решения', 'Pieteikums gaida'), { text: guest.local, href: w.state('moderation'), note: x(`since ${hm(guest.since)}`, `с ${hm(guest.since)}`, `kopš ${hm(guest.since)}`) }]]),
       ];
       return {
         title,
@@ -1237,16 +1254,16 @@ const buildAgents =
           ...(open.length ? ([{ kind: 'facts', rows: open }] as Block[]) : []),
           {
             kind: 'table',
-            caption: o.joined ? x('7 local subjects marked as agents', '7 местных субъектов с отметкой «агент»', '7 vietējie subjekti ar atzīmi «aģents»') : x('6 local subjects marked as agents', '6 местных субъектов с отметкой «агент»', '6 vietējie subjekti ar atzīmi «aģents»'),
+            caption: x(`${count} local subjects marked as agents`, `${count} ${count < 5 ? 'местных субъекта' : 'местных субъектов'} с отметкой «агент»`, `${count} vietējie subjekti ar atzīmi «aģents»`),
             head: [t.local, t.role, t.state, t.last],
             rows: [
               { cells: [{ text: local, code: true, href: w.to('open'), note: agent.name }, role, o.own ?? active, { text: o.last ?? drafted, part: true }] },
-              ...(o.joined ? [row(64, guest.name, active, x('Not signed in yet', 'Ещё не входил', 'Vēl nav pierakstījies'))] : []),
-              row(57, 'Sandpiper', active, d.yesterday),
-              row(61, 'Juniper', { text: x('Paused by its owner', 'Приостановлен владельцем', 'Īpašnieka apturēts'), tone: 'open' }, REGISTERED(locale)),
-              row(38, 'Cormorant', o.late ? { text: x('Revoked, not confirmed here', 'Отозван, здесь не подтверждён', 'Atsaukts, šeit nav apstiprināts'), tone: 'alert' } : { text: x('Revoked, refusal verified', 'Отозван, отказ проверен', 'Atsaukts, atteikums pārbaudīts'), tone: 'over' }, x('29 Dec 2026, 13:05 EET', '29 декабря 2026, 13:05 EET', '2026. gada 29. decembrī, 13:05 EET')),
-              row(47, 'Fieldfare', o.lifted ? { ...active, note: x('block lifted 14:11 EET', 'блокировка снята в 14:11 EET', 'bloķēšana noņemta 14:11 EET') } : { text: x('Blocked at this site', 'Заблокирован на этом сайте', 'Bloķēts šajā vietnē'), tone: 'over' }, x('12 Dec 2026, 18:20 EET', '12 декабря 2026, 18:20 EET', '2026. gada 12. decembrī, 18:20 EET'), o.earlier),
-              row(29, 'Plover', { text: x('Revoked, refusal verified', 'Отозван, отказ проверен', 'Atsaukts, atteikums pārbaudīts'), tone: 'over' }, x('14 Dec 2026, 16:45 EET', '14 декабря 2026, 16:45 EET', '2026. gada 14. decembrī, 16:45 EET')),
+              ...(o.joined ? [row(guest, active, x('Not signed in yet', 'Ещё не входил', 'Vēl nav pierakstījies'))] : []),
+              ...(others.active ? [row(others.active, active, pick3(locale, others.active.last))] : []),
+              ...(others.paused ? [row(others.paused, { text: x('Paused by its owner', 'Приостановлен владельцем', 'Īpašnieka apturēts'), tone: 'open' }, pick3(locale, others.paused.last))] : []),
+              row(others.late, o.late ? { text: x('Revoked, not confirmed here', 'Отозван, здесь не подтверждён', 'Atsaukts, šeit nav apstiprināts'), tone: 'alert' } : over, pick3(locale, others.late.last)),
+              row(others.blocked, o.lifted ? { ...active, note: x('block lifted 14:11 EET', 'блокировка снята в 14:11 EET', 'bloķēšana noņemta 14:11 EET') } : { text: x('Blocked at this site', 'Заблокирован на этом сайте', 'Bloķēts šajā vietnē'), tone: 'over' }, pick3(locale, others.blocked.last), o.earlier),
+              ...(others.gone ? [row(others.gone, over, pick3(locale, others.gone.last))] : []),
             ],
           },
         ],
@@ -1280,7 +1297,7 @@ const buildAgents =
         ],
         acts: { list: toList },
       });
-    // The page of the agent of the story, which the question of a block is asked over.
+    // The page of this host's agent, which the question of a block is asked over.
     const member: AppSpec = {
       title: x(`Agent ${local}`, `Агент ${local}`, `Aģents ${local}`),
       lead: x(
@@ -1295,7 +1312,8 @@ const buildAgents =
           rows: [
             [t.state, { text: t.active, tone: 'lit' }],
             [t.role, role],
-            [x('Registered here', 'Зарегистрирован здесь', 'Reģistrēts šeit'), REGISTERED(locale)],
+            [x('Registered here', 'Зарегистрирован здесь', 'Reģistrēts šeit'), registered],
+            ...(agent.curator ? ([[plain('Answers for it', 'Отвечает за него', 'Par to atbild'), plain(`${agent.curator}, curator at ${ORG.name}`, `${agent.curator}, куратор в ${ORG.name}`, `${agent.curator}, kuratore, ${ORG.name}`)]] as Rows) : []),
             [t.last, drafted],
           ],
         },
@@ -1308,7 +1326,11 @@ const buildAgents =
             [t.publisher, { text: agent.publisher, code: true }],
             [
               x('Name and declared version', 'Название и заявленная версия', 'Nosaukums un deklarētā versija'),
-              [`${agent.name} ${agent.version}`, x('Declared by the owner, 14 Dec 2026. The publisher has not confirmed it', 'Заявил владелец 14 декабря 2026. Издатель её не подтвердил', 'Deklarēja īpašnieks 2026. gada 14. decembrī. Izdevējs to nav apstiprinājis')],
+              [`${agent.name} ${agent.version}`, agent.curator
+                ? plain('Declared by the organization, which is also its publisher', 'Заявила организация, она же издатель', 'Deklarēja organizācija, kas ir arī izdevējs')
+                : wp || woo
+                  ? x('Declared by the owner, 14 Dec 2026. The publisher has not confirmed it', 'Заявил владелец 14 декабря 2026. Издатель её не подтвердил', 'Deklarēja īpašnieks 2026. gada 14. decembrī. Izdevējs to nav apstiprinājis')
+                  : x('Declared by the owner at the registration. The publisher has not confirmed it', 'Заявил владелец при регистрации. Издатель её не подтвердил', 'Deklarēja īpašnieks reģistrējot. Izdevējs to nav apstiprinājis')],
             ],
           ],
         },
@@ -1316,7 +1338,7 @@ const buildAgents =
           kind: 'facts',
           fold: x('What this site never receives', 'Чего этот сайт никогда не получает', 'Ko šī vietne nekad nesaņem'),
           rows: [
-            [x("The owner's name", 'Имя владельца', 'Īpašnieka vārds'), never],
+            ...only(!agent.curator, [[x("The owner's name", 'Имя владельца', 'Īpašnieka vārds'), never]]),
             [x('The global identifier', 'Глобальный идентификатор', 'Globālais identifikators'), never],
             [x('Other installations', 'Другие установки', 'Citas instalācijas'), never],
             [x('Other connections', 'Другие подключения', 'Citi savienojumi'), never],
@@ -1331,9 +1353,12 @@ const buildAgents =
           items: [
             { name: t.signIn, said: t.yes },
             { name: base, said: woo ? x(`Yes, up to ${limit} by the owner's grant`, `Да, до ${limit} по поручению владельца`, `Jā, līdz ${limit} pēc īpašnieka pilnvarojuma`) : t.yes },
+            ...(also ? [{ name: also, said: t.yes }] : []),
             wp
               ? { name: more, said: once }
-              : { name: more, said: onceOnly ? x("In the role since 28 Dec 2026, only with the owner's one-time approval", 'В роли с 28 декабря 2026, только с разовым одобрением владельца', 'Lomā kopš 2026. gada 28. decembra, tikai ar īpašnieka vienreizēju apstiprinājumu') : x('In the role since 28 Dec 2026, not allowed by the owner', 'В роли с 28 декабря 2026, владелец не разрешил', 'Lomā kopš 2026. gada 28. decembra, īpašnieks nav atļāvis'), refused: !onceOnly },
+              : { name: more, said: onceOnly
+                    ? plain(`In the role since ${since}, only with ${by[0]} one-time approval`, `В роли с ${since}, только с разовым одобрением ${by[1]}`, `Lomā kopš ${since}, tikai ar ${by[2]} vienreizēju apstiprinājumu`)
+                    : x(`In the role since ${since}, not allowed by the owner`, `В роли с ${since}, владелец не разрешил`, `Lomā kopš ${since}, īpašnieks nav atļāvis`), refused: !onceOnly },
           ],
         },
         {
@@ -1357,7 +1382,7 @@ const buildAgents =
       // The older block, of another agent, is lifted.
       'list-unblocked': () => list({ waits: true, late: true, lifted: true }),
       'list-verified': () => list({ waits: true }),
-      'list-revoked': () => list({ own: { text: x('Revoked, refusal verified', 'Отозван, отказ проверен', 'Atsaukts, atteikums pārbaudīts'), tone: 'over', note: rev.verified }, last: x('30 Dec 2026, 11:52 EET', '30 декабря 2026, 11:52 EET', '2026. gada 30. decembrī, 11:52 EET') }),
+      'list-revoked': () => list({ own: { text: x('Revoked, refusal verified', 'Отозван, отказ проверен', 'Atsaukts, atteikums pārbaudīts'), tone: 'over', note: rev.verified }, last: december(locale, agent.ends.day, agent.ends.session) }),
       member: () => ({ ...member, acts: { block: { text: x('Block at this site', 'Заблокировать на этом сайте', 'Bloķēt šajā vietnē'), kind: 'quiet' } } }),
       'block-confirm': () => ({
         ...member,
@@ -1500,7 +1525,7 @@ const buildAgents =
       }),
       // A block of another agent, set before the story: it is opened from the list and lifted here.
       'blocked-earlier': () => ({
-        title: x(`${other(host, 47)} is blocked here`, `${other(host, 47)} заблокирован на этом сайте`, `${other(host, 47)} ir bloķēts šajā vietnē`),
+        title: x(`${other(host, others.blocked.n)} is blocked here`, `${other(host, others.blocked.n)} заблокирован на этом сайте`, `${other(host, others.blocked.n)} ir bloķēts šajā vietnē`),
         lead: x('The block holds at this site only, until somebody here lifts it.', 'Блокировка действует только на этом сайте, пока её здесь не снимут.', 'Bloķēšana ir spēkā tikai šajā vietnē, līdz kāds šeit to noņem.'),
         frame,
         blocks: [
@@ -1508,8 +1533,8 @@ const buildAgents =
             kind: 'facts',
             rows: [
               [t.state, { text: x('Blocked at this site', 'Заблокирован на этом сайте', 'Bloķēts šajā vietnē'), tone: 'over' }],
-              [x('Name', 'Название', 'Nosaukums'), 'Fieldfare'],
-              [x('Blocked at', 'Время блокировки', 'Bloķēšanas laiks'), x('12 Dec 2026, 18:24 EET', '12 декабря 2026, 18:24 EET', '2026. gada 12. decembrī, 18:24 EET')],
+              [x('Name', 'Название', 'Nosaukums'), others.blocked.name],
+              [x('Blocked at', 'Время блокировки', 'Bloķēšanas laiks'), pick3(locale, others.blocked.at)],
               [x('Blocked by', 'Кто заблокировал', 'Kas bloķēja'), staff],
               [x('After it is lifted', 'После снятия', 'Pēc noņemšanas'), x(`It signs in again with the role ${role}`, `Снова входит с ролью «${role}»`, `Atkal pierakstās ar lomu «${role}»`)],
             ],
@@ -1598,7 +1623,7 @@ const buildAgents =
           key: [
             [point.signIn, point.refuses],
             [point.api, { text: x('Still admits', 'Пока допускает', 'Joprojām pielaiž'), tone: 'alert' }],
-            [x('Why', 'Почему', 'Kāpēc'), x('An API session opened at 11:52 EET was not closed when the revocation was applied', 'Сеанс API, открытый в 11:52 EET, не был закрыт при применении отзыва', 'API sesija, kas atvērta 11:52 EET, netika slēgta, piemērojot atsaukumu')],
+            [x('Why', 'Почему', 'Kāpēc'), x(`An API session opened at ${agent.ends.session} EET was not closed when the revocation was applied`, `Сеанс API, открытый в ${agent.ends.session} EET, не был закрыт при применении отзыва`, `API sesija, kas atvērta ${agent.ends.session} EET, netika slēgta, piemērojot atsaukumu`)],
           ],
           rows: [
             [x('Revision applied', 'Применённая ревизия', 'Piemērotā revīzija'), revision(asked)],
@@ -1678,7 +1703,7 @@ const buildAgents =
               [x('Asked', 'Запрошено', 'Lūgts'), d.now],
               [x('Asked by', 'Кто запросил', 'Kas lūdza'), staff],
               [x('What the owner received', 'Что получил владелец', 'Ko saņēma īpašnieks'), x('The three values for each right, and who changed the role', 'Три значения по каждому праву и кто изменил роль', 'Trīs vērtības katrai tiesībai un kas mainīja lomu')],
-              [x('This site learns', 'Этот сайт узнаёт', 'Šī vietne uzzina'), x("Only the owner's decision, never the owner's name", 'Только решение владельца, имя владельца — никогда', 'Tikai īpašnieka lēmumu, īpašnieka vārdu nekad')],
+              [x('This site learns', 'Этот сайт узнаёт', 'Šī vietne uzzina'), agent.curator ? plain('The decision, and that the curator made it', 'Решение и то, что его принял куратор', 'Lēmumu un to, ka to pieņēma kurators') : x("Only the owner's decision, never the owner's name", 'Только решение владельца, имя владельца — никогда', 'Tikai īpašnieka lēmumu, īpašnieka vārdu nekad')],
               [x('Without an answer', 'Без ответа', 'Bez atbildes'), x("Nothing is widened by a timer: the owner's limit holds", 'По таймеру ничего не расширяется: действует ограничение владельца', 'Pēc taimera nekas netiek paplašināts: spēkā ir īpašnieka ierobežojums')],
               [x('You can still', 'Вы по-прежнему можете', 'Jūs joprojām varat'), x('Narrow the role yourself', 'Сузить роль сами', 'Sašaurināt lomu paši')],
             ],
@@ -1696,7 +1721,7 @@ const buildAgents =
             kind: 'facts',
             rows: [
               [x('Local subject', 'Местный субъект', 'Vietējais subjekts'), [{ text: local, code: true }, x('The same one: no second account', 'Тот же: второй учётной записи нет', 'Tas pats: otra konta nav')]],
-              [x('Registered here', 'Зарегистрирован здесь', 'Reģistrēts šeit'), REGISTERED(locale)],
+              [x('Registered here', 'Зарегистрирован здесь', 'Reģistrēts šeit'), registered],
               ...switched.rows,
               [t.history, x('Continues: nothing starts again', 'Продолжается: ничего не начинается заново', 'Turpinās: nekas nesākas no jauna')],
               [
@@ -1785,7 +1810,7 @@ const buildAgents =
                 ),
               ],
               [t.history, x('Kept by default. Erased only by your choice', 'Сохраняется по умолчанию. Стирается только по вашему выбору', 'Saglabājas pēc noklusējuma. Tiek dzēsta tikai pēc jūsu izvēles')],
-              [t.subjects, x(`6, with ${local} among them: they stay the host's own records`, `6, среди них ${local}: остаются записями самого хоста`, `6, to vidū ${local}: paliek paša resursdatora ieraksti`)],
+              [t.subjects, x(`${subjects(host)}, with ${local} among them: they stay the host's own records`, `${subjects(host)}, среди них ${local}: остаются записями самого хоста`, `${subjects(host)}, to vidū ${local}: paliek paša resursdatora ieraksti`)],
               [x("People's accounts", 'Учётные записи людей', 'Cilvēku konti'), x('Not touched', 'Не затрагиваются', 'Netiek skarti')],
               [t.receipts, x('Stay verifiable without this site', 'Остаются проверяемыми без этого сайта', 'Paliek pārbaudāmas bez šīs vietnes')],
             ],

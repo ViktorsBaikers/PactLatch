@@ -24,7 +24,7 @@ export const packetLists = (locale: Locale, charged: string, reader: 'owner' | '
     statements: [
       { name: x('Authority at that time', 'Полномочие на тот момент', 'Pilnvara tajā brīdī'), by: 'PactLatch', value: x('One-time permission on revision 2, 29 Dec 2026, 14:12 EET', 'Разовое разрешение на версию условий 2, 29 декабря 2026, 14:12 EET', 'Vienreizēja atļauja noteikumu 2. versijai, 2026. gada 29. decembrī, 14:12 EET') },
       { name: x('Revisions of the terms', 'Версии условий', 'Noteikumu versijas'), by: airline.name, value: x(`${first}, then ${agreed}`, `${first}, затем ${agreed}`, `${first}, pēc tam ${agreed}`) },
-      { name: x('Consent', 'Согласие', 'Piekrišana'), by: owner, value: x(`To ${agreed}, 29 Dec 2026, 14:12 EET`, `На ${agreed}, 29 декабря 2026, 14:12 EET`, `Par ${agreed}, 2026. gada 29. decembrī, 14:12 EET`) },
+      { name: x('Consent', 'Согласие', 'Piekrišana'), by: reader === 'recipient' ? owner : x('You', 'Вы', 'Jūs'), value: x(`To ${agreed}, 29 Dec 2026, 14:12 EET`, `На ${agreed}, 29 декабря 2026, 14:12 EET`, `Par ${agreed}, 2026. gada 29. decembrī, 14:12 EET`) },
       { name: x('Statement of the executor', 'Утверждение исполнителя', 'Izpildītāja apgalvojums'), by: airline.name, value: IDS.request, code: true },
       { name: x('Facts of the observer', 'Факты наблюдателя', 'Novērotāja fakti'), by: 'PactLatch', value: x(`The charge read back: ${charged}, 29 Dec 2026, 14:13 EET`, `Перечитанное списание: ${charged}, 29 декабря 2026, 14:13 EET`, `Nolasītais maksājums: ${charged}, 2026. gada 29. decembrī, 14:13 EET`), read: true },
       { name: x('Receipt', 'Квитанция', 'Kvīts'), by: 'PactLatch', value: IDS.receipts.mismatch, code: true },

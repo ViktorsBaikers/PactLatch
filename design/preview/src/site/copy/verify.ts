@@ -17,7 +17,7 @@ export const words = (locale: Locale) => {
     accepted: x('Accepted: a receipt in JSON or a dispute packet in ZIP, schema version 1, up to 1 MiB. Choose another file, or check a sample.', 'Принимается: квитанция в JSON или досье спора в ZIP, версия схемы 1, до 1 МиБ. Выберите другой файл или проверьте пример.', 'Tiek pieņemts: kvīts JSON formātā vai strīda pakete ZIP formātā, shēmas versija 1, līdz 1 MiB. Izvēlieties citu failu vai pārbaudiet piemēru.'),
     another: x('Check another file', 'Проверить другой файл', 'Pārbaudīt citu failu'),
     samples: {
-      quickstart: x('Receipt of the quickstart', 'Квитанция из быстрого старта', 'Ātrā sākuma kvīts'),
+      quickstart: x('Quickstart: rcp-demo-0002', 'Быстрый старт: rcp-demo-0002', 'Ātrais sākums: rcp-demo-0002'),
       valid: x('Authentic receipt', 'Подлинная квитанция', 'Autentiska kvīts'),
       refusal: x('Authentic refusal', 'Подлинный отказ', 'Autentisks atteikums'),
       'valid-archived-key': x('Signed with an archived key', 'Подписана архивным ключом', 'Parakstīta ar arhivētu atslēgu'),
@@ -89,7 +89,7 @@ export const words = (locale: Locale) => {
       incomplete: x('Incomplete', 'Неполное', 'Nepilnīgs'),
       unknown: x('Unknown', 'Неизвестен', 'Nav zināms'),
       original: x('1 original missing', 'Нет 1 оригинала', 'Trūkst 1 oriģināla'),
-      differs: x('Differs from agreed', 'Отличается от согласованного', 'Atšķiras no saskaņotā'),
+      differs: x('Differs from agreed', 'Не как согласовано', 'Atšķiras no saskaņotā'),
       recorded: x('Recorded', 'Записан', 'Ierakstīts'),
     },
     facts: {

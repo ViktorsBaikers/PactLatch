@@ -1349,7 +1349,7 @@ const approve: AppBuild = (state, locale, w) => {
           kind: 'facts',
           rows: [
             [t.offer, [mono(IDS.nextOffer), x(`shown ${day('14:45')}`, `показано ${day('14:45')}`, `parādīts ${day('14:45')}`)]],
-            [x('Earlier offer', 'Прежнее предложение', 'Iepriekšējais piedāvājums'), [mono(IDS.offer), x('closed without approval', 'закрыто без одобрения', 'slēgts bez apstiprinājuma')]],
+            [x('Earlier offer', 'Прежнее предложение', 'Iepriekšējais piedāvājums'), [mono(IDS.offer), x('closed, nothing was sent', 'закрыто, ничего не отправлено', 'slēgts, nekas nav nosūtīts')]],
             ...terms(NOW, '').slice(0, -1),
           ],
         },
@@ -1782,7 +1782,7 @@ const diff: AppBuild = (state, locale) => {
       ],
       acts: {
         decide: {
-          text: x('Decide on the flight first', 'Начать с решения по рейсу', 'Vispirms lemt par lidojumu'),
+          text: x('Decide on the flight first', 'Сначала решить рейс', 'Vispirms par lidojumu'),
           says: x('Each item has its own decision. Nothing is approved by opening this one.', 'По каждой позиции своё решение. Открытие этого ничего не одобряет.', 'Par katru pozīciju ir savs lēmums. Šī atvēršana neko neapstiprina.'),
         },
         deny: {
@@ -2176,9 +2176,9 @@ const refusal: AppBuild = (state, locale, w) => {
       title: x('The reason is saved', 'Причина сохранена', 'Iemesls ir saglabāts'),
       frame,
       lead: x(
-        `${agent.name} and ${air} receive it with your refusal. The refusal itself has not changed.`,
-        `${agent.name} и ${air} получают её вместе с вашим отказом. Сам отказ не изменился.`,
-        `${agent.name} un ${air} to saņem kopā ar jūsu atteikumu. Pats atteikums nav mainījies.`,
+        `${agent.name} and ${air} receive it as an addition to your refusal. The receipt was signed before it, so the reason is not in it.`,
+        `${agent.name} и ${air} получают её как дополнение к отказу. Квитанция подписана раньше, поэтому причины в ней нет.`,
+        `${agent.name} un ${air} to saņem kā papildinājumu atteikumam. Kvīts parakstīta agrāk, tāpēc iemesla tajā nav.`,
       ),
       blocks: [{ kind: 'facts', rows: [[x('Reason', 'Причина', 'Iemesls'), [typed, day('14:15')]], ...what] }],
       acts: { receipt, home: { text: t.home, kind: 'plain' } },
@@ -2275,7 +2275,14 @@ const request: AppBuild = (state, locale, w) => {
       lead: lead(air),
       marks: [env],
       blocks: [{ kind: 'facts', rows: [[d.c.labels.recipient, [air, mono(d.recipient.domain), ring(t.domain, 'held')]], offer, told, consent] }],
-      acts: ask(air),
+      // The page is opened from either revision, so the ways back name them.
+      acts: {
+        ...ask(air, x('Back to revision 1', 'Назад к версии 1', 'Atpakaļ pie 1. versijas')),
+        'back-revised': {
+          text: x('Back to revision 2', 'Назад к версии 2', 'Atpakaļ pie 2. versijas'),
+          says: x(`Nothing is sent. The offer of ${d.now} stays open until its deadline.`, `Ничего не отправляется. Предложение на ${d.now} остаётся открытым до своего срока.`, `Nekas netiek sūtīts. Piedāvājums par ${d.now} paliek atvērts līdz savam termiņam.`),
+        },
+      },
       events: {
         'not-sent': x('The server did not answer', 'Сервер не ответил', 'Serveris neatbildēja'),
         unavailable: x('The airline does not answer', 'Авиакомпания не отвечает', 'Aviokompānija neatbild'),
@@ -2341,7 +2348,7 @@ const request: AppBuild = (state, locale, w) => {
           kind: 'facts',
           rows: [
             waits('14:42'),
-            [x('Offer you were shown', 'Показанное вам предложение', 'Jums rādītais piedāvājums'), [mono(IDS.offer), x('closed without approval', 'закрыто без одобрения', 'slēgts bez apstiprinājuma')]],
+            [x('Offer you were shown', 'Показанное вам предложение', 'Jums rādītais piedāvājums'), [mono(IDS.offer), x('closed, nothing was sent', 'закрыто, ничего не отправлено', 'slēgts, nekas nav nosūtīts')]],
             consent,
             silence('14:57'),
             env,

@@ -4,7 +4,7 @@ import { say3, type Block, type Cell, type Link, type Row } from '../../site/spe
 import type { Locale } from '../../system/shared/fixture';
 import type { AppBuild, AppSpec, Entry, Say } from '../spec';
 import { standard as shared, trace, when } from './common';
-import { held, silent, takenBack, unsent } from './d05c';
+import { COPY, held, silent, takenBack, unsent } from './d05c';
 import { IDS, deal, mark } from './deal';
 import { OPS_IDS, ORG, POLICY, SERVICES, STAFF, UNIT, ops } from './ops';
 import { proof } from './proof';
@@ -22,6 +22,7 @@ const lost = (locale: Locale, pair: string, head: Pick<AppSpec, 'title' | 'crumb
 };
 const A = SERVICES.air;
 const H = SERVICES.hotel;
+const R = SERVICES.weather;
 // The name of the secret. Its value is never part of a page, a manifest or a log.
 const SECRET = 'stores/api-token';
 const FILE = 'stores-desk-openapi.yaml';
@@ -166,7 +167,7 @@ const actions: AppBuild = (state, locale, w) => {
           {
             kind: 'filter',
             label: x('Filter the actions', 'Фильтр действий', 'Darbību filtrs'),
-            fields: [{ name: 'service', label: t.service, options: [['', x('All services', 'Все сервисы', 'Visi pakalpojumi')], [S.id, S.name], [A.id, A.name], [H.id, H.name]] }],
+            fields: [{ name: 'service', label: t.service, options: [['', x('All services', 'Все сервисы', 'Visi pakalpojumi')], [S.id, S.name], [A.id, A.name], [H.id, H.name], [R.id, R.name]] }],
             said: x('Showing {n} of {all}', 'Показано {n} из {all}', 'Parādītas {n} no {all}'),
             clear,
             none: { title: x('No action matches', 'Подходящих действий нет', 'Neviena darbība neatbilst'), text: x('This service has published no action that you may read.', 'У этого сервиса нет опубликованных действий, которые вам можно читать.', 'Šim pakalpojumam nav publicētu darbību, kuras jums ļauts lasīt.'), action: clear },
@@ -179,7 +180,8 @@ const actions: AppBuild = (state, locale, w) => {
               row(S.action, S, '2', 'remote', x('1 unit per request', '1 единица на запрос', '1 vienība pieprasījumā'), w.to('open')),
               row('revoke_issue', S, '1', 'remote', x('Own issues only', 'Только свои выдачи', 'Tikai savi izsniegumi')),
               row(A.action, A, '3', 'remote', x('1 passenger', '1 пассажир', '1 pasažieris')),
-              row(H.action, H, '1', 'observe', x('Read only since 9 Dec', 'Только чтение с 9 декабря', 'Tikai lasīšana kopš 09.12.'), w.to('removed')),
+              row(H.action, H, '1', 'remote', x('1 room per request', '1 номер на запрос', '1 numurs pieprasījumā')),
+              row(R.action, R, '1', 'observe', x('Read only since 9 Dec', 'Только чтение с 9 декабря', 'Tikai lasīšana kopš 09.12.'), w.to('removed')),
             ],
           },
         ],
@@ -213,22 +215,22 @@ const actions: AppBuild = (state, locale, w) => {
       const declared: Cell = { text: x('Declared', 'Объявлено', 'Deklarēts'), tone: 'held' };
       const removed: Cell = { text: x('Removed', 'Убрано', 'Izņemts'), tone: 'over' };
       return {
-        title: x(`Write removed at ${H.name}`, `Запись убрана для ${H.name}`, `Rakstīšana izņemta: ${H.name}`),
+        title: x(`Write removed at ${R.name}`, `Запись убрана для ${R.name}`, `Rakstīšana izņemta: ${R.name}`),
         frame,
         lead: x(
-          `${H.name} cannot protect a repeated request and cannot say what became of a lost one. The declaration therefore offers reading only, and no agent is shown a write it cannot rely on.`,
-          `${H.name} не защищает от повторного запроса и не может сказать, чем закончился потерянный. Поэтому объявление предлагает только чтение, и ни один агент не видит запись, на которую нельзя положиться.`,
-          `${H.name} neaizsargā pret atkārtotu pieprasījumu un nevar pateikt, ar ko beidzās pazudušais. Tāpēc deklarācija piedāvā tikai lasīšanu, un neviens aģents neredz rakstīšanu, uz kuru nevar paļauties.`,
+          `${R.name} cannot protect a repeated request and cannot say what became of a lost one. The declaration therefore offers reading only, and no agent is shown a write it cannot rely on.`,
+          `${R.name} не защищает от повторного запроса и не может сказать, чем закончился потерянный. Поэтому объявление предлагает только чтение, и ни один агент не видит запись, на которую нельзя положиться.`,
+          `${R.name} neaizsargā pret atkārtotu pieprasījumu un nevar pateikt, ar ko beidzās pazudušais. Tāpēc deklarācija piedāvā tikai lasīšanu, un neviens aģents neredz rakstīšanu, uz kuru nevar paļauties.`,
         ),
         blocks: [
           {
             kind: 'table',
-            caption: x('Capabilities of the room reservation in the declaration', 'Возможности бронирования номера в объявлении', 'Numura rezervēšanas iespējas deklarācijā'),
+            caption: x('Capabilities in the declaration: forecasts and storm alerts', 'Возможности в объявлении: прогнозы и штормовые оповещения', 'Iespējas deklarācijā: prognozes un vētras brīdinājumi'),
             head: [x('Capability', 'Возможность', 'Iespēja'), x('In the declaration', 'В объявлении', 'Deklarācijā'), x('Reason', 'Причина', 'Iemesls')],
             rows: [
-              { cells: [t.code('resolve'), declared, x('Reads rooms, dates and prices', 'Читает номера, даты и цены', 'Nolasa numurus, datumus un cenas')] },
-              { cells: [t.code('readback'), declared, x('Reads a stored reservation', 'Читает сохранённую бронь', 'Nolasa saglabātu rezervāciju')] },
-              { cells: [t.code('execute'), removed, x('The source has no retry protection', 'У источника нет защиты от повторов', 'Avotam nav aizsardzības pret atkārtojumiem')] },
+              { cells: [t.code('resolve'), declared, x('Reads harbors and hours', 'Читает гавани и часы', 'Nolasa ostas un stundas')] },
+              { cells: [t.code('readback'), declared, x('Reads a published forecast', 'Читает опубликованный прогноз', 'Nolasa publicētu prognozi')] },
+              { cells: [t.code('execute'), removed, x('Setting a storm alert: the source has no retry protection', 'Установка штормового оповещения: у источника нет защиты от повторов', 'Vētras brīdinājuma iestatīšana: avotam nav aizsardzības pret atkārtojumiem')] },
               { cells: [t.code('lookup'), removed, x('The source cannot answer what became of a request', 'Источник не отвечает, чем закончился запрос', 'Avots neatbild, ar ko beidzās pieprasījums')] },
               { cells: [t.code('compensate'), removed, x('Nothing to reverse when nothing is written', 'Без записи отменять нечего', 'Bez rakstīšanas nav ko atcelt')] },
             ],
@@ -236,8 +238,8 @@ const actions: AppBuild = (state, locale, w) => {
           {
             kind: 'facts',
             rows: [
-              [x('Guarantee profile now', 'Профиль гарантий сейчас', 'Garantiju profils tagad'), [t.code('observe'), x('It checks a reservation a person already made.', 'Проверяет бронь, которую человек уже сделал.', 'Pārbauda rezervāciju, ko cilvēks jau veicis.')]],
-              [x('Removed', 'Убрано', 'Izņemts'), [t.day(9), x('by the registry, from the health report of the plugin', 'реестром, по отчёту плагина о готовности', 'to izdarīja reģistrs pēc spraudņa gatavības ziņojuma')]],
+              [x('Guarantee profile now', 'Профиль гарантий сейчас', 'Garantiju profils tagad'), [t.code('observe'), x('It reads a forecast that is already published.', 'Читает уже опубликованный прогноз.', 'Nolasa jau publicētu prognozi.')]],
+              [x('Removed', 'Убрано', 'Izņemts'), [t.day(9), x('by the registry, from the health report of the service', 'реестром, по отчёту сервиса о готовности', 'to izdarīja reģistrs pēc pakalpojuma gatavības ziņojuma')]],
               [x('Comes back when', 'Вернётся, когда', 'Atgriezīsies, kad'), x('The source offers both, the contract tests pass and the owner enables write.', 'Источник предложит оба механизма, контрактные тесты пройдут и владелец включит запись.', 'Avots piedāvās abus mehānismus, līguma testi būs izturēti un īpašnieks ieslēgs rakstīšanu.')],
             ],
           },
@@ -277,15 +279,16 @@ const services: AppBuild = (state, locale, w) => {
   const ready: Cell = { text: x('Ready', 'Готов', 'Gatavs'), tone: 'held', note: checked, part: true };
   const limited: Cell = { text: x('Limited', 'С ограничениями', 'Ar ierobežojumiem'), tone: 'alert', note: checked, part: true };
   const toList = [{ text: t.toServices, href: w.state('list'), kind: 'quiet' as const }];
-  // The three connected services. Only Stores desk opens: its manifest is the one drawn.
+  // The four connected services. Only Stores desk opens: its manifest is the one drawn.
   const table = (health: Cell, writes = t.on, href?: string): Block => ({
     kind: 'table',
-    caption: x('3 services connected in Test', '3 сервиса подключены в среде «Тест»', '3 pakalpojumi pievienoti vidē «Tests»'),
+    caption: x('4 services connected in Test', '4 сервиса подключены в среде «Тест»', '4 pakalpojumi pievienoti vidē «Tests»'),
     head: [t.service, x('Install mode', 'Способ подключения', 'Pievienošana'), t.profile, t.write, x('Health', 'Готовность', 'Gatavība')],
     rows: [
       { cells: [{ text: S.name, href, note: S.domain }, x('Schema import', 'Импорт схемы', 'Shēmas imports'), t.code('remote'), writes, health] },
       { cells: [{ text: A.name, note: A.domain }, 'SDK', t.code('remote'), t.on, ready] },
-      { cells: [{ text: H.name, note: H.domain }, x('Plugin', 'Плагин', 'Spraudnis'), t.code('observe'), t.off, ready] },
+      { cells: [{ text: H.name, note: H.domain }, x('Plugin', 'Плагин', 'Spraudnis'), t.code('remote'), t.on, ready] },
+      { cells: [{ text: R.name, note: R.domain }, x('Schema import', 'Импорт схемы', 'Shēmas imports'), t.code('observe'), t.off, ready] },
     ],
   });
   // open: where the first service leads; a page that is old opens none.
@@ -293,13 +296,16 @@ const services: AppBuild = (state, locale, w) => {
     title,
     frame,
     lead: x(
-      `Three services are connected in Test. Two may write; ${H.name} is read only.`,
-      `В среде «Тест» подключено три сервиса. Двум разрешена запись; ${H.name} только читает.`,
-      `Vidē «Tests» ir pievienoti trīs pakalpojumi. Diviem ir atļauta rakstīšana; ${H.name} tikai lasa.`,
+      `Four services are connected in Test. Three may write; ${R.name} is read only.`,
+      `В среде «Тест» подключено четыре сервиса. Трём разрешена запись; ${R.name} только читает.`,
+      `Vidē «Tests» ir pievienoti četri pakalpojumi. Trim ir atļauta rakstīšana; ${R.name} tikai lasa.`,
     ),
     actsAt: 'head',
     acts: { add: t.connect, admission: { text: x('Agent admission', 'Приём агентов', 'Aģentu uzņemšana'), kind: 'plain' } },
-    blocks: [table(ready, t.on, open)],
+    blocks: [
+      table(ready, t.on, open),
+      { kind: 'text', sim: true, text: x(`This demonstration opens ${S.name} only. The services stand in the order they were connected.`, `В этой демонстрации открывается только ${S.name}. Сервисы стоят в порядке подключения.`, `Šajā demonstrācijā atveras tikai ${S.name}. Pakalpojumi ir pievienošanas secībā.`) },
+    ],
     extra: [{ text: x('Proven combinations', 'Проверенные сочетания', 'Pārbaudītās kombinācijas'), href: w.state('compatibility'), kind: 'quiet' }],
   });
   const states: Record<string, () => AppSpec> = {
@@ -338,7 +344,7 @@ const services: AppBuild = (state, locale, w) => {
       blocks: [
         {
           kind: 'table',
-          caption: x('3 services, each with its last proven combination', '3 сервиса, у каждого последнее проверенное сочетание', '3 pakalpojumi, katram pēdējā pārbaudītā kombinācija'),
+          caption: x('4 services, each with its last proven combination', '4 сервиса, у каждого последнее проверенное сочетание', '4 pakalpojumi, katram pēdējā pārbaudītā kombinācija'),
           head: [t.service, p.labels.level, p.labels.tested, p.labels.limit],
           rows: [
             {
@@ -362,7 +368,15 @@ const services: AppBuild = (state, locale, w) => {
                 { text: H.name, note: x(`Plugin 2.1.0 on Example CMS 6.7, manifest version ${H.manifest}`, `Плагин 2.1.0 на Example CMS 6.7, манифест версии ${H.manifest}`, `Spraudnis 2.1.0 uz Example CMS 6.7, manifesta ${H.manifest}. versija`) },
                 p.levels.reference,
                 p.dates.tested,
-                [x('Run before write was removed on 9 Dec 2026. Reading only is what holds now.', 'Запуск был до того, как 9 декабря 2026 убрали запись. Сейчас подтверждено только чтение.', 'Palaists, pirms 2026. gada 9. decembrī noņēma rakstīšanu. Tagad apstiprināta tikai lasīšana.'), { text: x('No public report', 'Публичного отчёта нет', 'Publiska ziņojuma nav') }],
+                [x('Run with an example hotel, never with a real one', 'Запускалось с учебным отелем, с настоящим — никогда', 'Palaists ar mācību viesnīcu, ar īstu nekad'), { text: x('No public report', 'Публичного отчёта нет', 'Publiska ziņojuma nav') }],
+              ],
+            },
+            {
+              cells: [
+                { text: R.name, note: x(`Schema import, manifest version ${R.manifest}, ${R.action}`, `Импорт схемы, манифест версии ${R.manifest}, ${R.action}`, `Shēmas imports, manifesta ${R.manifest}. versija, ${R.action}`) },
+                p.levels.local,
+                t.day(9),
+                [x('Reading only: write was removed on that day', 'Только чтение: запись убрана в тот же день', 'Tikai lasīšana: rakstīšana izņemta tajā pašā dienā'), { text: x('No public report', 'Публичного отчёта нет', 'Publiska ziņojuma nav') }],
               ],
             },
           ],
@@ -370,7 +384,7 @@ const services: AppBuild = (state, locale, w) => {
         {
           kind: 'facts',
           rows: [
-            [p.labels.partner, [p.partner.none, x('With none of the three. The names stand for example services.', 'Ни с одним из трёх. Названия обозначают учебные сервисы.', 'Ne ar vienu no trim. Nosaukumi apzīmē mācību pakalpojumus.')]],
+            [p.labels.partner, [p.partner.none, x('With none of the four. The names stand for example services.', 'Ни с одним из четырёх. Названия обозначают учебные сервисы.', 'Ne ar vienu no četriem. Nosaukumi apzīmē mācību pakalpojumus.')]],
             [x('A version nobody ran', 'Версия, которую не запускали', 'Versija, ko neviens nav palaidis'), p.labels.never],
           ],
         },
@@ -743,10 +757,10 @@ const map: AppBuild = (state, locale, w) => {
           { cells: [t.code('409 out_of_stock'), mark(dl.action.sold_out), x('Final. Nothing is sent again.', 'Окончательно. Повторно ничего не отправляется.', 'Galīgi. Atkārtoti nekas netiek sūtīts.')] },
           { cells: [t.code('409 duplicate_request'), x('The first result', 'Первый результат', 'Pirmais rezultāts'), x('Returns the stored result of the same request', 'Возвращает сохранённый результат того же запроса', 'Atgriež tā paša pieprasījuma saglabāto rezultātu')] },
           { cells: [t.code('403 not_entitled'), mark(dl.action.denied), x('Final. A receipt of the refusal is issued.', 'Окончательно. Выдаётся квитанция об отказе.', 'Galīgi. Tiek izdota atteikuma kvīts.')] },
-          { cells: [t.code('429 rate_limited, 503 not_accepted'), { text: x('Not accepted', 'Не принято', 'Nav pieņemts'), tone: 'open' }, x('The source refused before it accepted the command, so nothing changed. Sent again with the same key after the wait the source names.', 'Источник отказал до того, как принял команду, поэтому ничего не изменилось. Отправляется снова с тем же ключом после паузы, названной источником.', 'Avots atteica, pirms pieņēma komandu, tāpēc nekas nav mainījies. Tiek sūtīts vēlreiz ar to pašu atslēgu pēc avota nosauktās pauzes.')] },
+          { cells: [t.code('429 rate_limited, 503 not_accepted'), { text: x('Not accepted', 'Не принято', 'Nav pieņemts'), tone: 'over' }, x('The source refused before it accepted the command, so nothing changed. Sent again with the same key after the wait the source names.', 'Источник отказал до того, как принял команду, поэтому ничего не изменилось. Отправляется снова с тем же ключом после паузы, названной источником.', 'Avots atteica, pirms pieņēma komandu, tāpēc nekas nav mainījies. Tiek sūtīts vēlreiz ar to pašu atslēgu pēc avota nosauktās pauzes.')] },
           { cells: [x('No answer, or any other 5xx', 'Нет ответа или любой другой 5xx', 'Nav atbildes vai jebkurš cits 5xx'), t.unknown, x('The command may have taken effect. The source is re-read through the outcome lookup, and the command is never sent again.', 'Команда могла сработать. Источник перечитывается запросом об исходе, и команда повторно не отправляется никогда.', 'Komanda varēja nostrādāt. Avots tiek nolasīts vēlreiz ar iznākuma noskaidrošanu, un komanda nekad netiek sūtīta atkārtoti.')] },
           saved
-            ? { cells: [t.code('422 unit_reserved'), { text: x('Not accepted', 'Не принято', 'Nav pieņemts'), tone: 'open' }, [x('Nothing changed at the source. Sent again with the same key after the wait it names.', 'У источника ничего не изменилось. Отправляется снова с тем же ключом после названной им паузы.', 'Avotā nekas nav mainījies. Tiek sūtīts vēlreiz ar to pašu atslēgu pēc tā nosauktās pauzes.'), { text: x('Change', 'Изменить', 'Mainīt'), href: w.to('edit') }]] }
+            ? { cells: [t.code('422 unit_reserved'), { text: x('Not accepted', 'Не принято', 'Nav pieņemts'), tone: 'over' }, [x('Nothing changed at the source. Sent again with the same key after the wait it names.', 'У источника ничего не изменилось. Отправляется снова с тем же ключом после названной им паузы.', 'Avotā nekas nav mainījies. Tiek sūtīts vēlreiz ar to pašu atslēgu pēc tā nosauktās pauzes.'), { text: x('Change', 'Изменить', 'Mainīt'), href: w.to('edit') }]] }
             : {
               cells: [
                 t.code('422 unit_reserved'),
@@ -1063,7 +1077,7 @@ const map: AppBuild = (state, locale, w) => {
             { term: t.action, both: t.code(`${S.action}: ${API.execute}`) },
             { term: x('Required facts', 'Обязательные факты', 'Obligātie fakti'), both: t.code(FACTS) },
             { term: x('Optional facts', 'Необязательные факты', 'Neobligātie fakti'), a: none, b: t.code('cost_centre'), changed: true, missing: 'a' },
-            { term: x('Answer 422 unit_reserved', 'Ответ 422 unit_reserved', 'Atbilde 422 unit_reserved'), a: t.unknown, b: { text: x('Not accepted', 'Не принято', 'Nav pieņemts'), tone: 'open' }, changed: true, why: x('Sent again with the same key, instead of being re-read', 'Отправляется снова с тем же ключом, а не перечитывается', 'Tiek sūtīts vēlreiz ar to pašu atslēgu, nevis nolasīts') },
+            { term: x('Answer 422 unit_reserved', 'Ответ 422 unit_reserved', 'Atbilde 422 unit_reserved'), a: t.unknown, b: { text: x('Not accepted', 'Не принято', 'Nav pieņemts'), tone: 'over' }, changed: true, why: x('Sent again with the same key, instead of being re-read', 'Отправляется снова с тем же ключом, а не перечитывается', 'Tiek sūtīts vēlreiz ar to pašu atslēgu, nevis nolasīts') },
             { term: x('Correlation key', 'Ключ корреляции', 'Korelācijas atslēga'), both: t.code('request_id') },
             { term: x('Consent', 'Согласие', 'Piekrišana'), both: t.each },
           ],
@@ -1475,10 +1489,11 @@ const test: AppBuild = (state, locale, w) => {
         frame: operator,
         request: x('Revoke the issue', 'Отозвать выдачу', 'Atsaukt izsniegumu'),
         by: STAFF.operator,
+        time: '14:04',
         known: [x('Issue', 'Выдача', 'Izsniegums'), x('In force, stock left 0', 'Действует, остаток 0', 'Spēkā, atlikums 0')],
         back: x('If it arrived and is not carried out yet, it is taken back. An issue already revoked stays revoked.', 'Если запрос дошёл, но ещё не выполнен, он отменяется. Уже отозванная выдача остаётся отозванной.', 'Ja tas ir saņemts, bet vēl nav izpildīts, tas tiek atcelts. Jau atsaukts izsniegums paliek atsaukts.'),
       }),
-    'revoke-withdrawn': () => ({ ...takenBack(locale, lastUnit(), false), acts: { 'revoke-issue': { text: x('Revoke the issue', 'Отозвать выдачу', 'Atsaukt izsniegumu'), kind: 'ink' } } }),
+    'revoke-withdrawn': () => ({ ...takenBack(locale, lastUnit(), false, '14:04'), acts: { 'revoke-issue': { text: x('Revoke the issue', 'Отозвать выдачу', 'Atsaukt izsniegumu'), kind: 'ink' } } }),
     'issue-revoked': () => ({
       title: x('The issue is revoked', 'Выдача отозвана', 'Izsniegums ir atsaukts'),
       crumb,
@@ -1711,7 +1726,7 @@ const manifest: AppBuild = (state, locale, w) => {
             {
               term: x('Answer 422 unit_reserved', 'Ответ 422 unit_reserved', 'Atbilde 422 unit_reserved'),
               a: t.unknown,
-              b: { text: x('Not accepted', 'Не принято', 'Nav pieņemts'), tone: 'open' },
+              b: { text: x('Not accepted', 'Не принято', 'Nav pieņemts'), tone: 'over' },
               changed: true,
               why: x('A change of meaning: the request is now sent again with the same key', 'Изменение смысла: запрос теперь отправляется снова с тем же ключом', 'Jēgas maiņa: pieprasījumu tagad sūta vēlreiz ar to pašu atslēgu'),
             },
@@ -2051,19 +2066,19 @@ const write: AppBuild = (state, locale, w) => {
       const missing: Cell = { text: x('Not offered', 'Не предлагается', 'Netiek piedāvāts'), tone: 'over' };
       return {
         title: x('Automatic write stays off', 'Автоматическая запись выключена', 'Automātiskā rakstīšana paliek izslēgta'),
-        crumb: H.name,
+        crumb: R.name,
         frame,
         lead: x(
-          `${H.name} gives no protection against a repeated request and no way to ask what became of one. Without both, a lost answer could become a second reservation.`,
-          `${H.name} не защищает от повторного запроса и не даёт спросить, чем он закончился. Без того и другого потерянный ответ мог бы стать второй бронью.`,
-          `${H.name} neaizsargā pret atkārtotu pieprasījumu un neļauj pajautāt, ar ko tas beidzās. Bez abiem pazudusi atbilde varētu kļūt par otru rezervāciju.`,
+          `${R.name} gives no protection against a repeated request and no way to ask what became of one. Without both, a lost answer could become a second storm alert.`,
+          `${R.name} не защищает от повторного запроса и не даёт спросить, чем он закончился. Без того и другого потерянный ответ мог бы стать вторым оповещением о шторме.`,
+          `${R.name} neaizsargā pret atkārtotu pieprasījumu un neļauj pajautāt, ar ko tas beidzās. Bez abiem pazudusi atbilde varētu kļūt par otru vētras brīdinājumu.`,
         ),
         marks: [[t.write, t.off]],
         blocks: [
           {
             kind: 'table',
-            caption: x(`What write needs from the source, and what ${H.name} offers`, `Что нужно для записи от источника и что предлагает ${H.name}`, `Kas rakstīšanai vajadzīgs no avota un ko piedāvā ${H.name}`),
-            head: [x('Requirement', 'Требование', 'Prasība'), x(`At ${H.name}`, `В ${H.name}`, `Pakalpojumā ${H.name}`), x('Why it matters', 'Зачем это нужно', 'Kāpēc tas ir svarīgi')],
+            caption: x(`What write needs from the source, and what ${R.name} offers`, `Что нужно для записи от источника и что предлагает ${R.name}`, `Kas rakstīšanai vajadzīgs no avota un ko piedāvā ${R.name}`),
+            head: [x('Requirement', 'Требование', 'Prasība'), x(`At ${R.name}`, `В ${R.name}`, `Pakalpojumā ${R.name}`), x('Why it matters', 'Зачем это нужно', 'Kāpēc tas ir svarīgi')],
             rows: [
               { cells: [x('Retry protection', 'Защита от повторов', 'Aizsardzība pret atkārtojumiem'), missing, x('A repeated request must return the first result', 'Повторный запрос должен возвращать первый результат', 'Atkārtotam pieprasījumam jāatgriež pirmais rezultāts')] },
               { cells: [x('Outcome lookup', 'Установление исхода', 'Iznākuma noskaidrošana'), missing, x('After a lost answer the outcome must be readable', 'После потерянного ответа исход должен читаться', 'Pēc pazudušas atbildes iznākumam jābūt nolasāmam')] },
@@ -2073,7 +2088,7 @@ const write: AppBuild = (state, locale, w) => {
           {
             kind: 'facts',
             rows: [
-              [x('Room reservation now', 'Бронирование номера сейчас', 'Numura rezervēšana tagad'),[t.code('observe'), x('It checks a reservation a person made.', 'Проверяет бронь, сделанную человеком.', 'Pārbauda cilvēka veiktu rezervāciju.')]],
+              [x('What works now', 'Что работает сейчас', 'Kas darbojas tagad'), [t.code('observe'), x('It reads a forecast that is already published.', 'Читает уже опубликованный прогноз.', 'Nolasa jau publicētu prognozi.')]],
               [x('Enabling write', 'Включение записи', 'Rakstīšanas ieslēgšana'), x('Not offered on this page. Nobody can override it, the owner included.', 'На этой странице не предлагается. Обойти это не может никто, включая владельца.', 'Šajā lapā netiek piedāvāta. To nevar apiet neviens, arī īpašnieks.')],
               [x('What would change it', 'Что это изменит', 'Kas to mainītu'), x('The source adds both, and the contract tests pass.', 'Источник добавит оба механизма, и контрактные тесты пройдут.', 'Avots pievienos abus mehānismus, un līguma testi būs izturēti.')],
             ],
@@ -2109,6 +2124,7 @@ const write: AppBuild = (state, locale, w) => {
 // What is old, what is held and what can still be done, said for each screen in its own words.
 const SAID: Record<string, NonNullable<Entry['says']>> = {
   'D05-ACTIONS': {
+    offline: COPY,
     stale: [
       'The limit is 15 minutes. Actions and their limits may have changed since; refresh before you rely on a limit shown here.',
       'Предел — 15 минут. Действия и их пределы могли с тех пор измениться; обновите страницу, прежде чем полагаться на показанный здесь предел.',
@@ -2121,6 +2137,7 @@ const SAID: Record<string, NonNullable<Entry['says']>> = {
     ],
   },
   'D05-SERVICES': {
+    offline: COPY,
     stale: [
       'The limit is 15 minutes. The health of a service may have changed since; refresh before you connect or change one.',
       'Предел — 15 минут. Готовность сервиса могла с тех пор измениться; обновите страницу, прежде чем подключать или менять сервис.',
@@ -2133,6 +2150,7 @@ const SAID: Record<string, NonNullable<Entry['says']>> = {
     ],
   },
   'D05-CONNECT': {
+    offline: COPY,
     stale: [
       'The limit is 15 minutes. The list of ready packages may have grown since; refresh before you choose a way to connect.',
       'Предел — 15 минут. Список готовых пакетов мог с тех пор пополниться; обновите страницу, прежде чем выбирать способ подключения.',
@@ -2145,6 +2163,7 @@ const SAID: Record<string, NonNullable<Entry['says']>> = {
     ],
   },
   'D05-IMPORT': {
+    offline: COPY,
     stale: [
       'The limit is 15 minutes. Another person may have imported a schema since; refresh before you upload one.',
       'Предел — 15 минут. За это время схему мог импортировать кто-то другой; обновите страницу, прежде чем загружать свою.',
@@ -2157,6 +2176,7 @@ const SAID: Record<string, NonNullable<Entry['says']>> = {
     ],
   },
   'D05-MAP': {
+    offline: COPY,
     stale: [
       'The limit is 15 minutes. Another person may have changed this mapping since; refresh before you edit it.',
       'Предел — 15 минут. За это время сопоставление мог изменить кто-то другой; обновите страницу, прежде чем его править.',
@@ -2169,6 +2189,7 @@ const SAID: Record<string, NonNullable<Entry['says']>> = {
     ],
   },
   'D05-TEST': {
+    offline: COPY,
     stale: [
       'The limit is 15 minutes. A newer run may have finished since; refresh before you rely on this result or start a run.',
       'Предел — 15 минут. За это время мог завершиться более новый запуск; обновите страницу, прежде чем полагаться на этот результат или запускать тесты.',
@@ -2181,6 +2202,7 @@ const SAID: Record<string, NonNullable<Entry['says']>> = {
     ],
   },
   'D05-MANIFEST': {
+    offline: COPY,
     stale: [
       'The limit is 15 minutes. A version may have been published or rolled back since; refresh before you publish.',
       'Предел — 15 минут. За это время версию могли опубликовать или откатить; обновите страницу перед публикацией.',
@@ -2193,6 +2215,7 @@ const SAID: Record<string, NonNullable<Entry['says']>> = {
     ],
   },
   'D05-WRITE': {
+    offline: COPY,
     stale: [
       'The limit is 15 minutes. The tests or the manifest may have changed since; refresh to see whether write is still locked.',
       'Предел — 15 минут. За это время могли измениться тесты или манифест; обновите страницу, чтобы увидеть, закрыта ли запись по-прежнему.',

@@ -4,7 +4,7 @@ import { money, type Locale } from '../../system/shared/fixture';
 import { say3, type Block, type Cell } from '../../site/spec';
 import type { AppBuild, AppSpec, Entry } from '../spec';
 import { noAnswer, trace } from './common';
-import { loadedAt } from './d06a';
+import { loadedAt, unanswered } from './d06a';
 import { deal, mark } from './deal';
 import { CLOUD_ORGS, IDS, OPS_IDS, ORG, SERVICES, STAFF, ops } from './ops';
 
@@ -80,13 +80,14 @@ const monitor: AppBuild = (state, locale, w) => {
   };
   // What the queue holds at 14:10 EET on 29 Dec 2026. The calm page is of a day before all of it.
   const doubt: [Cell, string] = [attention, x('3 outcomes are not known; 2 of them are under investigation. The queue lists each one.', 'Неизвестны 3 исхода, по 2 из них идёт расследование. Каждый есть в очереди.', 'Nav zināmi 3 iznākumi, par 2 no tiem notiek izmeklēšana. Katrs ir redzams rindā.')];
+  const twoDead: [Cell, string] = [attention, x('2 receipts to one recipient are not acknowledged, and that recipient is isolated.', 'О получении 2 квитанций одним получателем не сообщено, этот получатель изолирован.', 'Par 2 kvīšu saņemšanu viens saņēmējs nav ziņojis, un šis saņēmējs ir izolēts.')];
   type Panel = keyof typeof names;
   const calm: Record<Panel, string> = {
     service: x('Every invariant holds and requests are answered.', 'Все инварианты соблюдаются, запросы получают ответ.', 'Visi invarianti ir spēkā, un pieprasījumi saņem atbildi.'),
     hot: x('No resource is near its limit and nothing waits on a lock.', 'Ни один ресурс не близок к пределу, блокировок никто не ждёт.', 'Neviens resurss nav tuvu robežai, un neviens negaida bloķējumu.'),
     facts: x('No outcome is unknown and no investigation is open.', 'Неизвестных исходов и открытых расследований нет.', 'Nav nezināmu iznākumu un atvērtu izmeklēšanu.'),
     delivery: x('Every receipt was acknowledged with a matching digest.', 'Каждая квитанция получена: дайджест в ответе совпал.', 'Katra kvīts ir saņemta: jaucējvērtība atbildē sakrīt.'),
-    quality: x('All three services answer and their readbacks are current.', 'Все три сервиса отвечают, независимое чтение актуально.', 'Visi trīs pakalpojumi atbild, un neatkarīgā nolasīšana ir aktuāla.'),
+    quality: x('All four services answer and their readbacks are current.', 'Все четыре сервиса отвечают, независимое чтение актуально.', 'Visi četri pakalpojumi atbild, un neatkarīgā nolasīšana ir aktuāla.'),
   };
   // The five panels, each with its own ring and one sentence. A state names only the panels that differ from the calm ones.
   // only: the panels of this block, when a page draws one of them apart.
@@ -94,7 +95,7 @@ const monitor: AppBuild = (state, locale, w) => {
     kind: 'parts',
     items: only.map((id) => ({ title: names[id], status: over[id]?.[0] ?? ok, note: over[id]?.[1] ?? calm[id] })),
   });
-  const within = (en: string, ru: string, lv: string) => x(`${en}, 13:55 to 14:10 EET on 29 Dec 2026, Test`, `${ru}, 13:55–14:10 EET 29 декабря 2026, среда Тест`, `${lv}, 2026. gada 29. decembrī 13:55–14:10 EET, vide Tests`);
+  const within = (en: string, ru: string, lv: string, end = '14:10') => x(`${en}, 13:55 to ${end} EET on 29 Dec 2026, Test`, `${ru}, 13:55–${end} EET 29 декабря 2026, среда Тест`, `${lv}, 2026. gada 29. decembrī 13:55–${end} EET, vide Tests`);
   const calmDay = x('Measures, 09:55 to 10:10 EET on 27 Dec 2026, Test', 'Показатели, 09:55–10:10 EET 27 декабря 2026, среда Тест', 'Rādītāji, 2026. gada 27. decembrī 09:55–10:10 EET, vide Tests');
   const meter = (caption: string, rows: Measure[]): Block => ({ kind: 'meter', caption, head: o.meterHead, rows });
   const noLimit = x('No limit of its own', 'Своего предела нет', 'Savas robežas nav');
@@ -172,7 +173,7 @@ const monitor: AppBuild = (state, locale, w) => {
             noOrders,
           ],
         },
-        panels({ facts: doubt, delivery: [attention, x('2 receipts to one recipient are not acknowledged, and that recipient is isolated.', 'О получении 2 квитанций одним получателем не сообщено, этот получатель изолирован.', 'Par 2 kvīšu saņemšanu viens saņēmējs nav ziņojis, un šis saņēmējs ir izolēts.')] }),
+        panels({ facts: doubt, delivery: twoDead }),
         meter(within('Delivery', 'Доставка', 'Piegāde'), [row.dead('2', 2), row.unknown('3', 3)]),
         o.demo,
       ],
@@ -183,9 +184,9 @@ const monitor: AppBuild = (state, locale, w) => {
       title: x('An acknowledgment is late', 'Ответ о получении задерживается', 'Saņemšanas atbilde kavējas'),
       frame,
       lead: x(
-        'The oldest receipt has waited more than 60 seconds for its acknowledgment, and the recipient is reachable.',
-        'Самая старая квитанция ждёт ответа о получении дольше 60 секунд, хотя получатель доступен.',
-        'Vecākā kvīts gaida saņemšanas atbildi ilgāk par 60 sekundēm, lai gan saņēmējs ir sasniedzams.',
+        'At 14:09:40 EET the oldest receipt has waited more than 60 seconds for its acknowledgment, and the recipient is reachable.',
+        'На 14:09:40 EET самая старая квитанция ждёт ответа о получении дольше 60 секунд, хотя получатель доступен.',
+        'Plkst. 14:09:40 EET vecākā kvīts gaida saņemšanas atbildi ilgāk par 60 sekundēm, lai gan saņēmējs ir sasniedzams.',
       ),
       top: [
         {
@@ -210,7 +211,7 @@ const monitor: AppBuild = (state, locale, w) => {
           ],
         },
         panels({ facts: doubt, delivery: [attention, x('One receipt waits for its acknowledgment longer than the limit.', 'Одна квитанция ждёт ответа о получении дольше предела.', 'Viena kvīts gaida saņemšanas atbildi ilgāk par robežu.')] }),
-        meter(within('Delivery', 'Доставка', 'Piegāde'), [row.ack(x('95\u00a0s', '95\u00a0с', '95\u00a0s'), 1.58), row.waiting('1'), row.dead('2', 2)]),
+        meter(within('Delivery', 'Доставка', 'Piegāde', '14:09:40'), [row.ack(x('95\u00a0s', '95\u00a0с', '95\u00a0s'), 1.58), row.waiting('1'), row.dead('2', 2)]),
         o.demo,
       ],
       actsAt: 'head',
@@ -286,6 +287,7 @@ const monitor: AppBuild = (state, locale, w) => {
           ],
         },
         panels({
+          delivery: twoDead,
           facts: [attention, x('3 outcomes are not known. One of them waits for a read that Stores desk does not answer.', 'Неизвестны 3 исхода. Один из них ждёт чтения, на которое Stores desk не отвечает.', 'Nav zināmi 3 iznākumi. Viens no tiem gaida nolasīšanu, uz kuru Stores desk neatbild.')],
           quality: [attention, x('Stores desk does not answer reads. The other two services answer.', 'Stores desk не отвечает на чтение. Два других сервиса отвечают.', 'Stores desk neatbild uz nolasīšanu. Abi pārējie pakalpojumi atbild.')],
         }),
@@ -298,6 +300,7 @@ const monitor: AppBuild = (state, locale, w) => {
             basis: o.basis.fact,
           },
           row.unknown('3', 3),
+          row.dead('2', 2),
         ]),
         o.demo,
       ],
@@ -337,6 +340,7 @@ const monitor: AppBuild = (state, locale, w) => {
           ],
         },
         panels({
+          delivery: twoDead,
           facts: [attention, x('The mirror of facts has a gap, so it permits no write for Stores desk.', 'В зеркале фактов разрыв, поэтому оно не разрешает запись для Stores desk.', 'Faktu spogulī ir pārrāvums, tāpēc tas neatļauj rakstīšanu pakalpojumam Stores desk.')],
           quality: [attention, x('The change feed of Stores desk is missing events. The other two services answer and are current.', 'В потоке изменений Stores desk не хватает событий. Два других сервиса отвечают, их данные актуальны.', 'Stores desk izmaiņu plūsmā trūkst notikumu. Abi pārējie pakalpojumi atbild, un to dati ir aktuāli.')],
         }),
@@ -349,6 +353,7 @@ const monitor: AppBuild = (state, locale, w) => {
             basis: o.basis.estimate,
             note: x('Counted from the positions on both sides of the gap', 'Посчитано по позициям с обеих сторон разрыва', 'Saskaitīts pēc pozīcijām abās pārrāvuma pusēs'),
           },
+          row.dead('2', 2),
         ]),
         o.demo,
       ],
@@ -433,6 +438,7 @@ const controls: AppBuild = (state, locale, w) => {
       { cells: [scopeNames.connector, x('One connected service with all its actions', 'Один подключённый сервис со всеми его действиями', 'Viens pievienots pakalpojums ar visām tā darbībām'), on] },
     ],
   });
+  const un = unanswered(locale);
   const reason = x(`${OPS_IDS.incident}: possible loss window after the database switch`, `${OPS_IDS.incident}: окно возможной потери после переключения базы данных`, `${OPS_IDS.incident}: iespējamā zuduma logs pēc datubāzes pārslēgšanas`);
   const newWrites = x(`New writes to ${t.both}`, `Новые изменяющие действия ${t.both}`, `Jauna rakstīšana darbībām ${t.both}`);
   const pause = x('Pause writes', 'Поставить паузу записи', 'Apturēt rakstīšanu');
@@ -475,9 +481,9 @@ const controls: AppBuild = (state, locale, w) => {
   const pauseForm = (): Block => ({
     kind: 'form',
     action: w.to('review'),
-    submit: x('Review the pause', 'Проверить паузу', 'Pārskatīt apturēšanu'),
+    submit: state === 'pause-not-sent' ? x('Review and send again', 'Проверить и отправить снова', 'Pārskatīt un sūtīt vēlreiz') : x('Review the pause', 'Проверить паузу', 'Pārskatīt apturēšanu'),
     // After silence the refusing way takes the pause back: nothing here may say that writes are on.
-    note: state === 'pause-not-sent' ? x('Withdraw the pause: if it arrived, it is taken back.', 'Отозвать паузу: если запрос дошёл, пауза будет снята.', 'Atsaukt apturēšanu: ja pieprasījums pienāca, tā tiek noņemta.') : undefined,
+    note: state === 'pause-not-sent' ? x('Withdrawing is recorded and ends the pause if it has begun.', 'Отзыв записывается и снимает паузу, если она уже началась.', 'Atsaukums tiek ierakstīts un beidz apturēšanu, ja tā jau sākusies.') : undefined,
     cancel: state === 'pause-not-sent' ? w.link('withdraw', x('Withdraw the pause', 'Отозвать паузу', 'Atsaukt apturēšanu'), 'quiet') : w.link('back', x('Keep writes on', 'Не ставить паузу', 'Atstāt rakstīšanu'), 'quiet'),
     fields: [
       {
@@ -532,8 +538,7 @@ const controls: AppBuild = (state, locale, w) => {
           kind: 'facts',
           rows: [
             [x('Withdrawn by', 'Кто отозвал', 'Kas atsauca'), [STAFF.operator, t.dec(29, '12:46')]],
-            [x('If the pause had arrived', 'Если пауза успела начаться', 'Ja apturēšana bija sākusies'), x('It ended at 12:46 EET. Writes refused before that stay refused', 'Она закончилась в 12:46 EET. Отклонённое до этого остаётся отклонённым', 'Tā beidzās plkst. 12:46 EET. Pirms tam noraidītais paliek noraidīts')],
-            [x('If it arrives later', 'Если запрос придёт позже', 'Ja pieprasījums pienāks vēlāk'), x('It is refused', 'Он будет отклонён', 'Tas tiks noraidīts')],
+            [x('If the pause had begun', 'Если пауза успела начаться', 'Ja apturēšana bija sākusies'), x('It ended at 12:46 EET. Writes refused before that stay refused', 'Она закончилась в 12:46 EET. Отклонённое до этого остаётся отклонённым', 'Tā beidzās plkst. 12:46 EET. Pirms tam noraidītais paliek noraidīts')],
           ],
         },
       ],
@@ -577,11 +582,11 @@ const controls: AppBuild = (state, locale, w) => {
         {
           kind: 'notice',
           alert: true,
-          title: x('1 operation is still unknown and blocked', '1 операция всё ещё неизвестна и заблокирована', '1 operācija joprojām nav zināma un ir bloķēta'),
+          title: x('3 operations stay blocked', '3 операции остаются заблокированными', '3 operācijas paliek bloķētas'),
           text: x(
-            `The reconciliation ended on ${t.dec(29, '13:50')}: 2 of the 3 operations of the loss window are settled. The third stays blocked after writes resume and is not sent again.`,
-            `Сверка закончилась ${t.dec(29, '13:50')}: исход 2 из 3 операций окна возможной потери установлен. Третья остаётся заблокированной и после снятия паузы; повторно она не отправляется.`,
-            `Salīdzināšana beidzās ${t.dec(29, '13:50')}: 2 no 3 iespējamā zuduma loga operācijām ir noskaidrotas. Trešā paliek bloķēta arī pēc rakstīšanas atsākšanas un netiek sūtīta atkārtoti.`,
+            'At 12:50 EET the outcome of the 3 operations of the loss window is not known. Reconcile them first, then resume writes.',
+            'На 12:50 EET исход 3 операций окна возможной потери неизвестен. Сначала сверьте их, затем снимайте паузу записи.',
+            'Plkst. 12:50 EET iespējamā zuduma loga 3 operāciju iznākums nav zināms. Vispirms salīdziniet tās, tad atsāciet rakstīšanu.',
           ),
         },
       ],
@@ -591,6 +596,7 @@ const controls: AppBuild = (state, locale, w) => {
     }),
     'resume-confirm': () => ({
       ...pausedHead,
+      events: { lost: x('No answer came', 'Ответа не было', 'Atbildes nebija') },
       blocks: pausedBody,
       dialog: {
         title: x('Resume writes for 2 actions?', 'Снять паузу записи для 2 действий?', 'Atsākt rakstīšanu 2 darbībām?'),
@@ -620,6 +626,31 @@ const controls: AppBuild = (state, locale, w) => {
           says: x('Nothing changes. New writes to the two actions stay stopped.', 'Ничего не меняется. Новые изменения для двух действий остаются остановленными.', 'Nekas nemainās. Jauna rakstīšana abām darbībām paliek apturēta.'),
         },
       },
+    }),
+    'resume-not-sent': () => ({
+      title: resume,
+      frame,
+      top: [un.lost()],
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [newWrites, { text: x('Not known: admitted or still paused', 'Неизвестно: допускаются или ещё на паузе', 'Nav zināms: pielaista vai vēl apturēta'), tone: 'open' }],
+            [x('Paused', 'Поставлена пауза', 'Apturēta'), [t.dec(29, '12:44'), STAFF.operator]],
+            ...un.lostRows(w.pair),
+          ],
+        },
+      ],
+      acts: { resume: { text: resume, kind: 'ink', says: un.resays }, withdraw: { ...un.undo, kind: 'quiet' } },
+    }),
+    'resume-withdrawn': () => ({
+      ...un.undone(
+        '13:31',
+        x('The pause of 12:44 EET holds.', 'Пауза с 12:44 EET действует.', 'Apturēšana kopš 12:44 EET ir spēkā.'),
+        x('New writes were admitted until 13:31 EET. What was done in that time stays done', 'Новые изменяющие действия допускались до 13:31 EET. Выполненное за это время остаётся выполненным', 'Jauna rakstīšana tika pielaista līdz 13:31 EET. Šajā laikā izpildītais paliek izpildīts'),
+      ),
+      frame,
+      acts: { back: { text: x('Back to the pause', 'К паузе записи', 'Atpakaļ pie apturēšanas'), kind: 'quiet' } },
     }),
     optimizations: () => ({
       title: x('Optimizations', 'Оптимизации', 'Optimizācijas'),
@@ -698,6 +729,9 @@ const recovery: AppBuild = (state, locale) => {
     offsets: x('Event offsets', 'Смещения событий', 'Notikumu nobīdes'),
     unknown: x('Indeterminate operations', 'Операции с неизвестным исходом', 'Operācijas ar nezināmu iznākumu'),
   };
+  const resume = { text: x('Resume writes', 'Снять паузу записи', 'Atsākt rakstīšanu'), kind: 'ink' as const };
+  // At 13:25 EET the reconciliation has ended and the pause still holds.
+  const mayResume: [string, Cell] = [x('Writes', 'Запись', 'Rakstīšana'), { text: x('Paused since 12:44 EET, may be resumed', 'На паузе с 12:44 EET, паузу можно снять', 'Apturēta kopš 12:44 EET, var atsākt'), tone: 'open' }];
   const pausedSince: Cell = { text: x('Paused since 29 Dec 2026, 12:44 EET', 'Пауза записи с 29 декабря 2026, 12:44 EET', 'Apturēta kopš 2026. gada 29. decembra, 12:44 EET'), tone: 'open' };
   const states: Record<string, () => AppSpec> = {
     window: () => ({
@@ -778,30 +812,19 @@ const recovery: AppBuild = (state, locale) => {
       title: x('Nothing lost, nothing repeated', 'Ничего не потеряно и не повторено', 'Nekas nav zaudēts vai atkārtots'),
       frame,
       lead: x(
-        `All four comparisons matched at 13:50 EET. The last seat was allocated once; the other buyer, ${OPS_IDS.seatB} for ${money(19900, locale)}, was charged nothing.`,
-        `Все четыре сравнения совпали в 13:50 EET. Последнее место выделено один раз; со второго покупателя, ${OPS_IDS.seatB} на ${money(19900, locale)}, ничего не списано.`,
-        `Visi četri salīdzinājumi sakrita 13:50 EET. Pēdējā vieta piešķirta vienreiz; otram pircējam, ${OPS_IDS.seatB} par ${money(19900, locale)}, nekas nav iekasēts.`,
+        `All four comparisons matched at 13:25 EET. The last seat was allocated once; the other buyer, ${OPS_IDS.seatB} for ${money(19900, locale)}, was charged nothing.`,
+        `Все четыре сравнения совпали в 13:25 EET. Последнее место выделено один раз; со второго покупателя, ${OPS_IDS.seatB} на ${money(19900, locale)}, ничего не списано.`,
+        `Visi četri salīdzinājumi sakrita 13:25 EET. Pēdējā vieta piešķirta vienreiz; otram pircējam, ${OPS_IDS.seatB} par ${money(19900, locale)}, nekas nav iekasēts.`,
       ),
       marks: [
         [x('Lost changes', 'Потерянные изменения', 'Zudušas izmaiņas'), { text: x('None', 'Нет', 'Nav'), tone: 'held' }],
         [x('Repeated changes', 'Повторённые изменения', 'Atkārtotas izmaiņas'), { text: x('None', 'Нет', 'Nav'), tone: 'held' }],
-        [x('Writes', 'Пауза записи', 'Rakstīšana'), { text: x('Still paused for 2 actions', 'Ещё действует для 2 действий', 'Vēl apturēta 2 darbībām'), tone: 'open' }],
-      ],
-      top: [
-        {
-          kind: 'notice',
-          title: x('Resume writes', 'Снимите паузу записи', 'Atsāciet rakstīšanu'),
-          text: x(
-            `Writes to ${t.both} are still paused. The pause is ended in the write controls.`,
-            `Изменяющие действия ${t.both} ещё приостановлены. Пауза записи снимается в управлении записью.`,
-            `Rakstīšana darbībām ${t.both} vēl ir apturēta. Apturēšanu beidz rakstīšanas vadībā.`,
-          ),
-        },
+        mayResume,
       ],
       blocks: [
         {
           kind: 'table',
-          caption: x('3 operations reconciled on 29 Dec 2026 at 13:50 EET', '3 операции сверены 29 декабря 2026 в 13:50 EET', '3 operācijas salīdzinātas 2026. gada 29. decembrī 13:50 EET'),
+          caption: x('3 operations reconciled on 29 Dec 2026 at 13:25 EET', '3 операции сверены 29 декабря 2026 в 13:25 EET', '3 operācijas salīdzinātas 2026. gada 29. decembrī 13:25 EET'),
           head: [t.cols.operation, t.cols.action, t.cols.outcome, x('Established by', 'Как установлен', 'Kā noteikts')],
           rows: [
             { cells: [id(OPS_IDS.seatA), act(SERVICES.air), mark(d.action.committed), x('One allocation found at Linnet Air', 'У Linnet Air найдено одно выделение', 'Linnet Air atrasts viens piešķīrums')] },
@@ -831,7 +854,7 @@ const recovery: AppBuild = (state, locale) => {
         o.demo,
       ],
       actsAt: 'head',
-      acts: { controls: t.toControls },
+      acts: { controls: resume },
     }),
     // The gap in the change feed of one service: another problem than the window of the switch, with its own reading.
     'feed-gap': () => ({
@@ -860,9 +883,9 @@ const recovery: AppBuild = (state, locale) => {
       title: x('Stores desk was read again', 'Stores desk перечитан', 'Stores desk ir nolasīts vēlreiz'),
       frame,
       lead: x(
-        'The reading ended at 14:16 EET and the mirror matches the source. The gap no longer holds writes; the pause of 12:44 EET still does.',
-        'Чтение закончилось в 14:16 EET, зеркало совпадает с источником. Разрыв запись больше не держит; пауза с 12:44 EET ещё действует.',
-        'Nolasīšana beidzās 14:16 EET, un spogulis sakrīt ar avotu. Pārrāvums rakstīšanu vairs neaiztur; apturēšana kopš 12:44 EET vēl ir spēkā.',
+        'The reading ended at 14:16 EET and the mirror matches the source. The gap no longer holds writes.',
+        'Чтение закончилось в 14:16 EET, зеркало совпадает с источником. Разрыв запись больше не держит.',
+        'Nolasīšana beidzās 14:16 EET, un spogulis sakrīt ar avotu. Pārrāvums rakstīšanu vairs neaiztur.',
       ),
       blocks: [
         {
@@ -870,7 +893,7 @@ const recovery: AppBuild = (state, locale) => {
           rows: [
             [x('Mirror data', 'Данные зеркала', 'Spoguļa dati'), matched],
             [x('Missing changes', 'Недостающие изменения', 'Trūkstošās izmaiņas'), x('29 found and added', '29 найдено и добавлено', '29 atrastas un pievienotas')],
-            [x(`Writes of ${STORES}`, `Запись ${STORES}`, `${STORES} rakstīšana`), pausedSince],
+            [x(`Writes of ${STORES}`, `Запись ${STORES}`, `${STORES} rakstīšana`), { text: x('On', 'Включена', 'Ieslēgta'), tone: 'held', note: x('the pause ran 12:44 to 13:30 EET', 'пауза была с 12:44 до 13:30 EET', 'apturēšana bija 12:44–13:30 EET') }],
             [x('Sent to Stores desk', 'Отправлено в Stores desk', 'Nosūtīts Stores desk'), x('Questions only', 'Только вопросы', 'Tikai jautājumi')],
           ],
         },
@@ -934,10 +957,11 @@ const recovery: AppBuild = (state, locale) => {
       title: x('One discrepancy found', 'Найдено одно расхождение', 'Atrasta viena neatbilstība'),
       frame,
       lead: x(
-        'The comparison ended at 13:50 EET. Two operations are settled; the outcome of the third is not known yet, so it stays blocked and nothing is sent again.',
-        'Сравнение закончилось в 13:50 EET. Исход двух операций установлен; исход третьей пока неизвестен, поэтому она остаётся заблокированной, и ничего не отправляется повторно.',
-        'Salīdzināšana beidzās 13:50 EET. Divas operācijas ir noskaidrotas; trešās iznākums vēl nav zināms, tāpēc tā paliek bloķēta, un nekas netiek sūtīts atkārtoti.',
+        'The comparison ended at 13:25 EET. Two operations are settled; the outcome of the third is not known yet, so it stays blocked and nothing is sent again.',
+        'Сравнение закончилось в 13:25 EET. Исход двух операций установлен; исход третьей пока неизвестен, поэтому она остаётся заблокированной, и ничего не отправляется повторно.',
+        'Salīdzināšana beidzās 13:25 EET. Divas operācijas ir noskaidrotas; trešās iznākums vēl nav zināms, tāpēc tā paliek bloķēta, un nekas netiek sūtīts atkārtoti.',
       ),
+      marks: [mayResume],
       top: [
         {
           kind: 'notice',
@@ -961,7 +985,7 @@ const recovery: AppBuild = (state, locale) => {
                 [x('Stock at Stores desk', 'Остаток в Stores desk', 'Atlikums Stores desk'), x('One unit lower than recorded here before the window', 'На одну единицу меньше, чем записано здесь до окна', 'Par vienu vienību mazāks, nekā šeit ierakstīts pirms loga')],
                 [x('Issue for this request', 'Выдача по этому запросу', 'Izsniegšana pēc šī pieprasījuma'), x('None stored at Stores desk', 'В Stores desk не сохранена', 'Stores desk nav saglabāta')],
               ],
-              note: x('The records of Stores desk were not complete at 13:50 EET, so these two facts do not establish the outcome.', 'В 13:50 EET записи Stores desk были неполными, поэтому по этим двум фактам исход установить нельзя.', 'Plkst. 13:50 EET Stores desk ieraksti nebija pilnīgi, tāpēc pēc šiem diviem faktiem iznākumu noteikt nevar.'),
+              note: x('The records of Stores desk were not complete at 13:25 EET, so these two facts do not establish the outcome.', 'В 13:25 EET записи Stores desk были неполными, поэтому по этим двум фактам исход установить нельзя.', 'Plkst. 13:25 EET Stores desk ieraksti nebija pilnīgi, tāpēc pēc šiem diviem faktiem iznākumu noteikt nevar.'),
             },
             { title: compared.receipts, status: matched },
             { title: compared.offsets, status: matched },
@@ -981,7 +1005,7 @@ const recovery: AppBuild = (state, locale) => {
         o.demo,
       ],
       actsAt: 'head',
-      acts: { investigate: x('Open the investigation', 'Открыть расследование', 'Atvērt izmeklēšanu'), controls: { text: t.toControls, kind: 'plain' } },
+      acts: { investigate: x('Open the investigation', 'Открыть расследование', 'Atvērt izmeklēšanu'), controls: resume },
     }),
     runbook: () => ({
       title: x('Restore from a clean host', 'Восстановление с чистого хоста', 'Atjaunošana no tīra resursdatora'),
@@ -1028,7 +1052,7 @@ const recovery: AppBuild = (state, locale) => {
             },
           ],
         },
-        { kind: 'facts', rows: [[x('Drills on a clean host', 'Учения на чистом хосте', 'Mācības uz tīra resursdatora'), [o.at.restoreDrill, t.dec(31, '10:00')]]] },
+        { kind: 'facts', rows: [[x('Drills on a clean host', 'Учения на чистом хосте', 'Mācības uz tīra resursdatora'), [o.at.restoreDrill, { text: t.dec(31, '10:00'), note: x('the next one; its page is read after it', 'следующие; их страница читается уже после них', 'nākamās; to lapu lasa pēc tām') }]]] },
       ],
       acts: { drill: { text: x('The drill of 31 Dec', 'Учения 31 декабря', '31. decembra mācības'), kind: 'plain' }, back: { text: x('Back to recovery', 'К восстановлению', 'Atpakaļ uz atkopšanu'), kind: 'quiet' } },
     }),
@@ -1314,7 +1338,9 @@ const retention: AppBuild = (state, locale, w) => {
     'Каждый класс данных хранится свой срок и затем удаляется. Юридическое удержание останавливает удаление в своей области.',
     'Katra datu klase tiek glabāta savu laiku un pēc tam dzēsta. Juridiskais aizturējums aptur dzēšanu savā tvērumā.',
   );
+  const un = unanswered(locale);
   const subject = STAFF.employee;
+  const payloads = x('Delete the payloads', 'Удалить содержимое', 'Dzēst saturu');
   const termTitle = x('Change a retention term', 'Изменение срока хранения', 'Glabāšanas termiņa maiņa');
   const termReason = x('The review of an incident needs the logs of the whole month', 'Для разбора инцидента нужны логи за весь месяц', 'Incidenta izvērtēšanai vajadzīgi visa mēneša žurnāli');
   const termForm = (): Block => ({
@@ -1616,6 +1642,7 @@ const retention: AppBuild = (state, locale, w) => {
     }),
     'delete-confirm': () => ({
       title,
+      events: { lost: x('No answer came', 'Ответа не было', 'Atbildes nebija') },
       frame,
       lead,
       blocks: [policies],
@@ -1636,7 +1663,7 @@ const retention: AppBuild = (state, locale, w) => {
       },
       acts: {
         delete: {
-          text: x('Delete the payloads', 'Удалить содержимое', 'Dzēst saturu'),
+          text: payloads,
           kind: 'ink',
           says: x('The payloads leave the working database now and the backups within 30 days. The markers, the used keys and the receipts stay.', 'Содержимое удаляется из рабочей базы данных сейчас, из резервных копий в течение 30 дней. Отметки, использованные ключи и квитанции остаются.', 'Saturs tiek dzēsts no darba datubāzes tagad, no rezerves kopijām 30 dienu laikā. Atzīmes, izmantotās atslēgas un kvītis paliek.'),
         },
@@ -1646,6 +1673,32 @@ const retention: AppBuild = (state, locale, w) => {
           says: x('Nothing is removed. The data stays until its term ends.', 'Ничего не удаляется. Данные остаются до конца своего срока.', 'Nekas netiek dzēsts. Dati paliek līdz sava termiņa beigām.'),
         },
       },
+    }),
+    'delete-not-sent': () => ({
+      title: payloads,
+      frame,
+      top: [un.lost()],
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [x('Payload of 212 operations', 'Содержимое 212 операций', '212 operāciju saturs'), { text: x('Not known: the removal may have begun', 'Неизвестно: удаление могло начаться', 'Nav zināms: dzēšana var būt sākusies'), tone: 'open' }],
+            [x('Issued receipts', 'Выданные квитанции', 'Izsniegtās kvītis'), x('Stay verifiable either way', 'В любом случае остаются проверяемыми', 'Jebkurā gadījumā paliek pārbaudāmas')],
+            ...un.lostRows(w.pair),
+          ],
+        },
+      ],
+      acts: { delete: { text: payloads, kind: 'ink', says: un.resays }, withdraw: { ...un.undo, kind: 'quiet' } },
+    }),
+    'delete-withdrawn': () => ({
+      ...un.undone(
+        '14:11',
+        x('This request removes nothing more.', 'Больше по этому запросу ничего не удаляется.', 'Pēc šī pieprasījuma vairs nekas netiek dzēsts.'),
+        x('The removal had begun and stopped at 14:11 EET. What it removed by then is not restored; its cleanup report lists it', 'Удаление началось и остановилось в 14:11 EET. Удалённое до этого не восстанавливается; оно перечислено в отчёте об очистке', 'Dzēšana bija sākusies un apstājās plkst. 14:11 EET. Līdz tam dzēstais netiek atjaunots; tas ir uzskaitīts tīrīšanas pārskatā'),
+        STAFF.admin,
+      ),
+      frame,
+      acts: { back: { text: toPolicies, kind: 'quiet' } },
     }),
     deleted: () => ({
       title: x('The payload was removed', 'Содержимое удалено', 'Saturs ir dzēsts'),
@@ -1783,6 +1836,8 @@ const environment: AppBuild = (state, locale, w) => {
     `${inRegion} no ${CLOUD_ORGS.length} organizācijām, visas reģionā ${OPS_IDS.region}, abās vidēs`,
   );
   const sev1 = x(`${OPS_IDS.incident}, SEV1`, `${OPS_IDS.incident}, SEV1`, `${OPS_IDS.incident}, SEV1`);
+  const un = unanswered(locale);
+  const toStandby = x('Switch to the standby', 'Переключить на резерв', 'Pārslēgt uz rezervi');
   const rollBack = x('Roll back the version', 'Откатить версию', 'Atritināt versiju');
   const openIncident = x(`Open ${OPS_IDS.incident}`, `Открыть ${OPS_IDS.incident}`, `Atvērt ${OPS_IDS.incident}`);
   // What the cloud operator may know of one organization is words. Its console opens only for its own people or under a time-limited support grant.
@@ -1973,7 +2028,7 @@ const environment: AppBuild = (state, locale, w) => {
       blocks: statusBody,
       actsAt: 'head',
       acts: {
-        switch: { text: x('Switch to the standby', 'Переключить на резерв', 'Pārslēgt uz rezervi'), kind: 'ink' },
+        switch: { text: toStandby, kind: 'ink' },
         rollback: { text: rollBack, kind: 'ink' },
         backups: { text: x('Backups', 'Резервные копии', 'Rezerves kopijas'), kind: 'plain' },
         duty: { text: x('Duty', 'Дежурство', 'Dežūra'), kind: 'plain' },
@@ -1983,6 +2038,7 @@ const environment: AppBuild = (state, locale, w) => {
     }),
     'switch-confirm': () => ({
       ...statusHead,
+      events: { lost: x('No answer came', 'Ответа не было', 'Atbildes nebija') },
       blocks: statusBody,
       dialog: {
         title: x(`Switch to the standby in ${OPS_IDS.regionStandby}?`, `Переключить на резерв в ${OPS_IDS.regionStandby}?`, `Pārslēgt uz rezervi reģionā ${OPS_IDS.regionStandby}?`),
@@ -2017,6 +2073,33 @@ const environment: AppBuild = (state, locale, w) => {
           says: x('Nothing changes. New writes keep failing while the primary is down.', 'Ничего не меняется. Новые изменяющие действия не проходят, пока основная база недоступна.', 'Nekas nemainās. Jauna rakstīšana neizdodas, kamēr primārā datubāze nav pieejama.'),
         },
       },
+    }),
+    'switch-not-sent': () => ({
+      title: toStandby,
+      frame: cloud,
+      top: [un.lost()],
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [x('Serving region', 'Обслуживающий регион', 'Apkalpojošais reģions'), { text: x('Not known: the switch may have begun', 'Неизвестно: переключение могло начаться', 'Nav zināms: pārslēgšana var būt sākusies'), tone: 'open' }],
+            [label.affected, affected],
+            [x('Incident', 'Инцидент', 'Incidents'), sev1],
+            ...un.lostRows(w.pair),
+          ],
+        },
+      ],
+      acts: { confirm: { text: toStandby, kind: 'ink', says: un.resays }, withdraw: { ...un.undo, kind: 'quiet' } },
+    }),
+    'switch-withdrawn': () => ({
+      ...un.undone(
+        '12:44',
+        x('The environment page names the region that serves.', 'Какой регион обслуживает, видно на странице среды.', 'Kurš reģions apkalpo, redzams vides lapā.'),
+        x('A switch that has begun is not stopped halfway: it runs to its end, and the people on duty are told', 'Начатое переключение не прерывается на середине: оно доходит до конца, и дежурным об этом сообщают', 'Sākta pārslēgšana netiek pārtraukta pusceļā: tā tiek pabeigta, un dežurantiem par to paziņo'),
+        STAFF.cloud,
+      ),
+      frame: cloud,
+      acts: { back: { text: t.toEnvironment, kind: 'quiet' } },
     }),
     switched: () => ({
       title: x(`Switched to ${OPS_IDS.regionStandby}`, `Переключено на ${OPS_IDS.regionStandby}`, `Pārslēgts uz ${OPS_IDS.regionStandby}`),
@@ -2432,9 +2515,9 @@ const environment: AppBuild = (state, locale, w) => {
                 [
                   x('By the cloud', 'Облаком', 'Mākonis'),
                   x(
-                    'Sending again the 1 operation whose outcome is unknown. The other 2 were settled at 13:50 EET.',
-                    'Повторная отправка 1 операции с неизвестным исходом. Исход остальных 2 установлен в 13:50 EET.',
-                    'Atkārtota sūtīšana 1 operācijai ar nezināmu iznākumu. Pārējās 2 noskaidrotas 13:50 EET.',
+                    'Sending again the 1 operation whose outcome is unknown. The other 2 were settled at 13:25 EET.',
+                    'Повторная отправка 1 операции с неизвестным исходом. Исход остальных 2 установлен в 13:25 EET.',
+                    'Atkārtota sūtīšana 1 operācijai ar nezināmu iznākumu. Pārējās 2 noskaidrotas 13:25 EET.',
                   ),
                 ],
                 ...here.map((org): [string, Cell | Cell[]] =>
@@ -2442,7 +2525,7 @@ const environment: AppBuild = (state, locale, w) => {
                     ? [
                         org.name,
                         [
-                          { text: x(`Writes paused for ${t.both} since 12:44 EET, by its own operator`, `Пауза записи для ${t.both} с 12:44 EET, её поставил оператор организации`, `Rakstīšana darbībām ${t.both} apturēta kopš 12:44 EET, to izdarīja tās operators`), tone: 'alert' },
+                          { text: x(`Writes to ${t.both} were paused 12:44 to 13:30 EET, by its own operator`, `Запись для ${t.both} была на паузе с 12:44 до 13:30 EET, её ставил оператор организации`, `Rakstīšana darbībām ${t.both} bija apturēta 12:44–13:30 EET, to darīja tās operators`), tone: 'over' },
                           { text: x('Recovery: 2 of 3 operations settled, 1 unknown and blocked', 'Сверка: исход 2 из 3 операций установлен, 1 неизвестна и заблокирована', 'Atkopšana: 2 no 3 operācijām noskaidrotas, 1 nav zināma un ir bloķēta'), tone: 'open' },
                           noEntry,
                         ],
@@ -2483,12 +2566,13 @@ const environment: AppBuild = (state, locale, w) => {
         },
         {
           kind: 'facts',
-          fold: x('Open the log: 9 entries', 'Открыть журнал: 9 записей', 'Atvērt žurnālu: 9 ieraksti'),
+          fold: x('Open the log: 10 entries', 'Открыть журнал: 10 записей', 'Atvērt žurnālu: 10 ieraksti'),
           rows: [
             ['14:05 EET', [x('Published the third public update: 1 operation still unknown and blocked, email notices delayed.', 'Опубликовала третье публичное обновление: 1 операция всё ещё неизвестна и заблокирована, уведомления по почте задерживаются.', 'Publicēja trešo publisko atjauninājumu: 1 operācija joprojām nav zināma un ir bloķēta, e-pasta paziņojumi kavējas.'), STAFF.cloud]],
             ['13:58 EET', [x('The mail provider began deferring messages. Kept here as its own entry; each email notice is retried.', 'Почтовый провайдер начал откладывать письма. Занесено сюда отдельной строкой; каждое уведомление по почте отправляется повторно.', 'Pasta sniedzējs sāka aizkavēt vēstules. Šeit glabāts kā atsevišķs ieraksts; katrs e-pasta paziņojums tiek sūtīts atkārtoti.'), monitoring]],
-            ['13:50 EET', [x(`The reconciliation ended. Of the 3 operations sent in the window, all at ${ORG.name}, 2 are settled. 1 operation is still unknown and blocked: it is not sent again until its outcome is established.`, `Сверка закончилась. Из 3 операций, отправленных в окне (все у ${ORG.name}), исход 2 установлен. 1 операция всё ещё неизвестна и заблокирована: она не отправляется повторно, пока её исход не установлен.`, `Salīdzināšana beidzās. No 3 logā nosūtītajām operācijām (visas ${ORG.name}) 2 ir noskaidrotas. 1 operācija joprojām nav zināma un ir bloķēta: tā netiek sūtīta atkārtoti, līdz tās iznākums ir noteikts.`), monitoring]],
-            ['13:35 EET', [x('Published the second public update: the operations of the window are being reconciled and stay blocked. Next by 14:05 EET.', 'Опубликовала второе публичное обновление: операции из окна сверяются и остаются заблокированными. Следующее до 14:05 EET.', 'Publicēja otro publisko atjauninājumu: loga operācijas tiek salīdzinātas un paliek bloķētas. Nākamais līdz 14:05 EET.'), STAFF.cloud]],
+            ['13:35 EET', [x('Published the second public update: 2 of the 3 operations of the window are settled, 1 stays blocked, writes run since 13:30 EET. Next by 14:05 EET.', 'Опубликовала второе публичное обновление: исход 2 из 3 операций окна установлен, 1 остаётся заблокированной, запись включена с 13:30 EET. Следующее до 14:05 EET.', 'Publicēja otro publisko atjauninājumu: 2 no 3 loga operācijām ir noskaidrotas, 1 paliek bloķēta, rakstīšana ieslēgta kopš 13:30 EET. Nākamais līdz 14:05 EET.'), STAFF.cloud]],
+            ['13:30 EET', [x(`Resumed writes for ${t.both}. The unknown operation stays blocked.`, `Сняла паузу записи для ${t.both}. Операция с неизвестным исходом остаётся заблокированной.`, `Atsāka rakstīšanu darbībām ${t.both}. Operācija ar nezināmu iznākumu paliek bloķēta.`), x(`${STAFF.operator}, operator of ${ORG.name}`, `${STAFF.operator}, оператор ${ORG.name}`, `${STAFF.operator}, ${ORG.name} operatore`)]],
+            ['13:25 EET', [x(`The reconciliation ended. Of the 3 operations sent in the window, all at ${ORG.name}, 2 are settled. 1 operation is still unknown and blocked: it is not sent again until its outcome is established.`, `Сверка закончилась. Из 3 операций, отправленных в окне (все у ${ORG.name}), исход 2 установлен. 1 операция всё ещё неизвестна и заблокирована: она не отправляется повторно, пока её исход не установлен.`, `Salīdzināšana beidzās. No 3 logā nosūtītajām operācijām (visas ${ORG.name}) 2 ir noskaidrotas. 1 operācija joprojām nav zināma un ir bloķēta: tā netiek sūtīta atkārtoti, līdz tās iznākums ir noteikts.`), monitoring]],
             ['13:05 EET', [x('Published the first public update: the database failed at 12:40 EET, the standby serves since 12:43 EET. Next by 13:35 EET.', 'Опубликовала первое публичное обновление: база данных отказала в 12:40 EET, с 12:43 EET обслуживает резерв. Следующее до 13:35 EET.', 'Publicēja pirmo publisko atjauninājumu: datubāze atteica 12:40 EET, kopš 12:43 EET apkalpo rezerve. Nākamais līdz 13:35 EET.'), STAFF.cloud]],
             ['12:44 EET', [x(`Paused writes for ${t.both} in her organization's console.`, `Поставила паузу записи для ${t.both} в консоли своей организации.`, `Apturēja rakstīšanu darbībām ${t.both} savas organizācijas konsolē.`), x(`${STAFF.operator}, operator of ${ORG.name}`, `${STAFF.operator}, оператор ${ORG.name}`, `${STAFF.operator}, ${ORG.name} operatore`)]],
             ['12:43 EET', [x(`Switched to ${OPS_IDS.regionStandby}. Window of possible loss: ${o.lossWindow}.`, `Переключила на ${OPS_IDS.regionStandby}. Окно возможной потери: ${o.lossWindow}.`, `Pārslēdza uz ${OPS_IDS.regionStandby}. Iespējamā zuduma logs: ${o.lossWindow}.`), STAFF.cloud]],

@@ -189,6 +189,7 @@ export const standard = (locale: Locale) => {
       ask: x('Whom to ask', 'К кому обратиться', 'Kam jautāt'),
       who: {
         personal: x('Support, if this address should open', 'В поддержку, если адрес должен открываться', 'Atbalstam, ja šai adresei jāatveras'),
+        gate: x('Whoever gave you this link', 'К тому, кто дал вам эту ссылку', 'Tam, kurš jums deva šo saiti'),
         org: x('An owner or an administrator of your organization', 'К владельцу или администратору вашей организации', 'Savas organizācijas īpašniekam vai administratoram'),
         platform: x('The duty lead of this installation', 'К дежурному руководителю этой установки', 'Šīs instalācijas dežūras vadītājam'),
         host: x('An administrator of this site', 'К администратору этого сайта', 'Šīs vietnes administratoram'),

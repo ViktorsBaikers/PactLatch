@@ -13,11 +13,17 @@ const thr = (locale: Locale) => money(15000, locale);
 // The audit entries the detail pages are about, and the pseudonyms the log stores in place of names.
 const AUDIT = { entry: 'aud_8k3n5p', view: 'aud_8k3n61', actor: 'act_4q7m2d', subject: 'sub_9t1v6x', right: 'operations.read_sensitive' };
 // One event, one time (29 Dec 2026, EET). Every page of this file takes the moment of an event from here.
-const AT = { refusedDev: '11:02', draft: '12:52', simulated: '13:08', deactivated: '13:23', accepted: '13:24', asked: '13:31', refusedKey: '13:47', revokedIssue: '14:05', refusedBuy: '14:05', viewed: '14:08' };
+const AT = { refusedDev: '11:02', case: '11:20', paused: '12:44', granted: '13:00', resumed: '13:30', issued: '13:41', draft: '12:52', simulated: '13:08', deactivated: '13:23', accepted: '13:24', asked: '13:31', refusedKey: '13:47', revokedIssue: '14:05', refusedBuy: '14:05', viewed: '14:08' };
 const FILE = 'fernhill-config-2026-12-29.zip';
 // A file another installation made, of a newer format: never this installation's own export of the day.
 const OTHER_FILE = 'fernhill-staging-config-2026-12-22.zip';
 const mail = (name: string) => `${name.split(' ')[0].toLowerCase()}@${ORG.domain}`;
+// The offline page of every screen of the console says of what moment its copy is.
+export const COPY: [string, string, string] = [
+  'This is the copy read on 29 Dec 2026, 14:10 EET, before the connection was lost. Nothing is sent until the connection returns.',
+  'Это копия, прочитанная 29 декабря 2026, 14:10 EET, до потери соединения. Ничего не отправляется, пока соединение не вернётся.',
+  'Šī ir kopija, kas nolasīta 2026. gada 29. decembrī, 14:10 EET, pirms savienojuma zuduma. Nekas netiek sūtīts, līdz savienojums atgriežas.',
+];
 
 // A form that was sent and got no answer: the form as the person left it, under a message that claims no outcome, with the trace of the request. title and text: when more is known than silence.
 export const unsent = (locale: Locale, pair: string, spec: AppSpec, text?: string, title?: string): AppSpec => {
@@ -36,13 +42,15 @@ export const recall = (locale: Locale, w: Wire, spec: AppSpec, says: string): Ap
   ...spec,
   blocks: spec.blocks.map((block) => (block.kind === 'form' ? { ...block, cancel: w.link('withdraw', takeBack(locale), 'quiet'), note: says } : block)),
 });
+// time: the minute the request left, when it is not the present one; the act that follows is never earlier.
 // A final action that got no answer. The page names its object and the request, and gives what was read before it as last known. Both ways on are decisions, "again" and "withdraw", and neither says that nothing happened.
 export const silent = (
   locale: Locale,
   w: Wire,
-  s: { object: string; crumb?: string; frame?: AppSpec['frame']; request: string; by: string; more?: [string, Cell][]; known: [string, string]; back: string; kind?: 'primary' | 'ink' },
+  s: { object: string; crumb?: string; frame?: AppSpec['frame']; request: string; by: string; more?: [string, Cell][]; known: [string, string]; back: string; kind?: 'primary' | 'ink'; time?: string },
 ): AppSpec => {
   const x = say3(locale);
+  const { time = '14:10' } = s;
   return {
     title: x(`${s.object}: no answer came`, `${s.object}: ответа не было`, `${s.object}: atbildes nebija`),
     crumb: s.crumb,
@@ -53,9 +61,9 @@ export const silent = (
         kind: 'facts',
         rows: [
           [x('Request', 'Запрос', 'Pieprasījums'), s.request],
-          [x('Sent', 'Отправлен', 'Nosūtīts'), [when(locale).now, s.by]],
+          [x('Sent', 'Отправлен', 'Nosūtīts'), [when(locale).now.replace('14:10', time), s.by]],
           ...(s.more ?? []),
-          [s.known[0], { text: s.known[1], tone: 'open', note: x('as last known, 14:10 EET', 'по последним данным, 14:10 EET', 'pēc pēdējām ziņām, 14:10 EET') }],
+          [s.known[0], { text: s.known[1], tone: 'open', note: x(`as last known, ${time} EET`, `по последним данным, ${time} EET`, `pēc pēdējām ziņām, ${time} EET`) }],
           [shared(locale).error.trace, { text: trace(w.pair), code: true }],
         ],
       },
@@ -66,13 +74,14 @@ export const silent = (
     },
   };
 };
-// The page a withdrawal leads to: the object as it was read after it. undone: false when an action that was already carried out would not be reversed by the withdrawal.
-export const takenBack = (locale: Locale, spec: AppSpec, undone = true): AppSpec => {
+// The page a withdrawal leads to: the object as it was read after it. Nobody knows how far the request went, so the page never says that nothing was sent. undone: false when an action that was already carried out would not be reversed by the withdrawal.
+export const takenBack = (locale: Locale, spec: AppSpec, undone = true, time = '14:10'): AppSpec => {
   const x = say3(locale);
   const what = undone
-    ? x('If the request had arrived, it was taken back.', 'Если запрос дошёл, он отменён.', 'Ja pieprasījums bija saņemts, tas ir atcelts.')
-    : x('The request is not carried out any more.', 'Запрос больше не будет выполнен.', 'Pieprasījums vairs netiks izpildīts.');
-  const read = x('What stands below was read again on 29 Dec 2026, 14:10 EET.', 'То, что ниже, прочитано заново 29 декабря 2026, 14:10 EET.', 'Zemāk redzamais nolasīts no jauna 2026. gada 29. decembrī, 14:10 EET.');
+    ? x('If the request had arrived, it is taken back, and anyone it had reached is told.', 'Если запрос дошёл, он отменяется, и всем, до кого он дошёл, об этом сообщают.', 'Ja pieprasījums bija saņemts, tas tiek atcelts, un visiem, ko tas sasniedza, par to paziņo.')
+    : x('If the request had arrived, it is not carried out any more. What was already done stays.', 'Если запрос дошёл, он больше не выполняется. Уже сделанное остаётся.', 'Ja pieprasījums bija saņemts, tas vairs netiek pildīts. Jau izdarītais paliek.');
+  const moment = when(locale).now.replace('14:10', time);
+  const read = x(`Recorded on ${moment}; what stands below was read after it.`, `Записано ${moment}; всё ниже прочитано после этого.`, `Ierakstīts ${moment}; zemāk redzamais nolasīts pēc tam.`);
   return { ...spec, events: undefined, top: [{ kind: 'notice', title: x('The withdrawal is recorded', 'Отзыв запроса записан', 'Atsaukums ir ierakstīts'), text: `${what} ${read}` }, ...(spec.top ?? [])] };
 };
 // A page that is old or has lost its connection: the body stays as it was loaded, and what would act on it is drawn unavailable with the reason.
@@ -236,14 +245,18 @@ const members: AppBuild = (state, locale, w) => {
   const fromGroup = (group: string): Cell => ({ text: directory, note: x(`group ${group}`, `группа ${group}`, `grupa ${group}`) });
   const active: Cell = { text: x('Active', 'Активен', 'Aktīvs'), tone: 'lit' };
   const gone: Cell = { text: x('Deactivated', 'Деактивирован', 'Deaktivizēts'), tone: 'over' };
-  const people: [name: string, role: string, envs: string, last: string, source: Cell, group: string][] = [
-    [STAFF.owner, t.roles.owner, t.both, '08:55', local, ''],
-    [STAFF.admin, t.roles.admin, t.both, '09:20', invitedBy(STAFF.owner), 'pactlatch-admins'],
-    [STAFF.developer, t.roles.developer, t.test, '09:48', invitedBy(STAFF.admin), 'pactlatch-developers'],
-    [STAFF.operator, t.roles.operator, t.both, '12:38', invitedBy(STAFF.admin), 'pactlatch-operators'],
-    [STAFF.auditor, t.roles.auditor, t.both, '13:05', invitedBy(STAFF.owner), 'pactlatch-auditors'],
+  // source: one for each member on every page.
+  const people: [name: string, role: string, envs: string, last: string, source: Cell][] = [
+    [STAFF.owner, t.roles.owner, t.both, '08:55', local],
+    [STAFF.admin, t.roles.admin, t.both, '09:20', invitedBy(STAFF.owner)],
+    [STAFF.developer, t.roles.developer, t.test, '09:48', fromGroup('pl-developers')],
+    [STAFF.operator, t.roles.operator, t.both, '12:38', fromGroup('pl-operators')],
+    [STAFF.auditor, t.roles.auditor, t.both, '13:05', fromGroup('pl-auditors')],
+    [STAFF.member, t.roles.developer, t.test, '14:10', invitedBy(STAFF.owner)],
   ];
-  // What the signed-in administrator may do with a row: nothing with her own, and with the owner's only what an owner allows. off: why nothing can be done with any row now.
+  // The last of them accepted the invitation after 13:23, so an older list does not have this person.
+  const before = people.filter(([name]) => name !== STAFF.member);
+  // What the signed-in administrator may do with a row: nothing with her own, with the owner's only what an owner allows, and with a member of the directory only what the directory does. off: why nothing can be done with any row now.
   const change = (name: string, off?: string): Cell[] =>
     name === STAFF.owner
       ? [x('Only an owner changes an owner', 'Владельца меняет только владелец', 'Īpašnieku maina tikai īpašnieks'), { text: x('Only owner', 'Один владелец', 'Viens īpašnieks'), href: off ? undefined : w.to('last-owner') }]
@@ -251,22 +264,23 @@ const members: AppBuild = (state, locale, w) => {
         ? [x('Another person changes your role', 'Вашу роль меняет другой человек', 'Jūsu lomu maina cits cilvēks'), x('Another person removes you', 'Вас удаляет другой человек', 'Jūs noņem cits cilvēks')]
         : off
           ? [off, off]
-          : name === STAFF.developer
-            ? [x('Deactivated: not in force', 'Деактивирован: не действует', 'Deaktivizēts: nav spēkā'), { text: x('Remove', 'Удалить', 'Noņemt'), href: w.to('remove') }]
+          : name === STAFF.member
+            ? [
+                { text: x('Change role', 'Изменить роль', 'Mainīt lomu'), href: w.to(state === 'role-changed' ? 'change-back' : 'change-role') },
+                { text: x('Remove', 'Удалить', 'Noņemt'), href: w.to('remove') },
+              ]
             : [
-                { text: x('Change role', 'Изменить роль', 'Mainīt lomu'), href: w.to(state === 'role-changed' && name === STAFF.operator ? 'change-back' : 'change-role') },
-                x('Deactivate it first', 'Сначала деактивировать', 'Vispirms deaktivizēt'),
+                x('The directory sets it by group', 'Задаёт каталог, по группе', 'Nosaka katalogs, pēc grupas'),
+                { text: name === STAFF.developer ? x('Deactivated in the directory', 'Деактивирован в каталоге', 'Deaktivizēts katalogā') : x('Deactivate in the directory', 'Деактивировать в каталоге', 'Deaktivizēt katalogā'), href: w.to('directory') },
               ];
-  // synced: the members as the directory gave them at 13:23 EET, each with its state where the list has the last sign-in. now: the members after an act.
-  const table = ({ synced = false, acts = false, off, now = people }: { synced?: boolean; acts?: boolean; off?: string; now?: typeof people } = {}): Block => ({
+  // synced: the members as they stood after the synchronization of 13:23 EET, each with its state where the list has the last sign-in. now: the members after an act.
+  const table = ({ synced = false, acts = false, off, now = synced ? before : people }: { synced?: boolean; acts?: boolean; off?: string; now?: typeof people } = {}): Block => ({
     kind: 'table',
     caption: synced
       ? x(`5 members after the synchronization of ${AT.deactivated} EET: 4 active, 1 deactivated`, `5 участников после синхронизации в ${AT.deactivated} EET: 4 активны, 1 деактивирован`, `5 dalībnieki pēc sinhronizācijas ${AT.deactivated} EET: 4 aktīvi, 1 deaktivizēts`)
-      : now.length === people.length
-        ? x('5 members, 4 active. Sign-ins are of 29 Dec 2026', '5 участников, 4 активны. Входы за 29 декабря 2026', '5 dalībnieki, 4 aktīvi. Pierakstīšanās 2026. gada 29. decembrī')
-        : x('4 members, all active. Sign-ins are of 29 Dec 2026', '4 участника, все активны. Входы за 29 декабря 2026', '4 dalībnieki, visi aktīvi. Pierakstīšanās 2026. gada 29. decembrī'),
+      : x(`${now.length} members, ${now.length - 1} active. Sign-ins are of 29 Dec 2026`, `${now.length} участников, ${now.length - 1} активны. Входы за 29 декабря 2026`, `${now.length} dalībnieki, ${now.length - 1} aktīvi. Pierakstīšanās 2026. gada 29. decembrī`),
     head: [x('Member', 'Участник', 'Dalībnieks'), t.role, x('Environments', 'Среды', 'Vides'), synced ? x('State', 'Состояние', 'Stāvoklis') : x('Last sign-in', 'Последний вход', 'Pierakstījās'), x('Authority from', 'Полномочия от', 'Pilnvaras no'), ...(acts ? [x('Change the role', 'Смена роли', 'Lomas maiņa'), x('Removal', 'Удаление', 'Noņemšana')] : [])],
-    rows: now.map(([name, role, envs, last, source, group]): Row => ({
+    rows: now.map(([name, role, envs, last, source]): Row => ({
       cells: [
         { text: name, note: mail(name) },
         role,
@@ -278,7 +292,7 @@ const members: AppBuild = (state, locale, w) => {
           : name === STAFF.developer
             ? [{ text: `${last} EET`, part: true }, { text: x(`Deactivated ${AT.deactivated}`, `Деактивирован в ${AT.deactivated}`, `Deaktivizēts ${AT.deactivated}`), tone: 'over' }]
             : { text: `${last} EET`, part: true },
-        synced && group ? fromGroup(group) : source,
+        source,
         ...(acts ? change(name, off) : []),
       ],
     })),
@@ -292,38 +306,39 @@ const members: AppBuild = (state, locale, w) => {
   });
   const headActs = { invite: x('Invite a member', 'Пригласить участника', 'Uzaicināt dalībnieku'), roles: { text: x('Roles and rights', 'Роли и права', 'Lomas un tiesības'), kind: 'quiet' as const } };
   // The list right after an act: what was done, by whom and when, over the members as they are now.
-  const changed = (said: string, text: string, now: typeof people, more: Block[] = []): AppSpec => ({ title, frame, actsAt: 'head', acts: headActs, top: [{ kind: 'notice', title: said, text }], blocks: [table({ now, acts: true }), ...more] });
-  // The change of a role: an operator becomes the developer in Test. The way back swaps the two lists.
-  const gains = rights(locale).filter((each) => each.roles.includes('developer') && !each.roles.includes('operator'));
-  const losses = rights(locale).filter((each) => each.roles.includes('operator') && !each.roles.includes('developer'));
-  const E = STAFF.operator;
-  const lead = x(
-    `4 of the 5 members of ${ORG.name} can sign in. Each row names where that person's authority comes from.`,
-    `В ${ORG.name} могут войти 4 из 5 участников. В каждой строке указано, откуда у человека полномочия.`,
-    `Organizācijā ${ORG.name} var pierakstīties 4 no 5 dalībniekiem. Katrā rindā ir norādīts, no kurienes ir cilvēka pilnvaras.`,
+  const changed = (what: string, text: string, now: typeof people): AppSpec => ({ title, frame, actsAt: 'head', acts: headActs, top: [{ kind: 'notice', title: what, text }], blocks: [table({ now, acts: true })] });
+  // The change of a role: a developer becomes an operator in Test. The way back swaps the two lists.
+  const gains = rights(locale).filter((each) => each.roles.includes('operator') && !each.roles.includes('developer'));
+  const losses = rights(locale).filter((each) => each.roles.includes('developer') && !each.roles.includes('operator'));
+  const E = STAFF.member;
+  const said = (all: number) => x(
+    `${all - 1} of the ${all} members of ${ORG.name} can sign in. Each row names where that person's authority comes from.`,
+    `В ${ORG.name} могут войти ${all - 1} из ${all} участников. В каждой строке указано, откуда у человека полномочия.`,
+    `Organizācijā ${ORG.name} var pierakstīties ${all - 1} no ${all} dalībniekiem. Katrā rindā ir norādīts, no kurienes ir cilvēka pilnvaras.`,
   );
+  const lead = said(people.length);
   const invitation = (last: [string, Cell | Cell[]]): Block => ({
     kind: 'facts',
     rows: [[x('To', 'Кому', 'Kam'), mail(STAFF.employee)], [t.role, t.roles.operator], [t.env, t.test], last, [x('Sent by', 'Кто отправил', 'Kas nosūtīja'), STAFF.admin]],
   });
-  // back: the way back, from the developer in Test to an operator there again.
+  // back: the way back, from an operator in Test to a developer there again.
   const roleChange = (back: boolean): AppSpec => {
     const list = (label: string, said: string, all: typeof gains, refused = false): Block => ({ kind: 'rights', label, items: all.map((each) => ({ name: `${each.object}: ${each.action}`, said, refused })) });
     const [plus, minus] = back ? [losses, gains] : [gains, losses];
     return {
-      title: back ? x(`Make ${E} an operator again?`, `Снова сделать оператором: ${E}?`, `Vai ${E} atkal būs operatore?`) : x(`Make ${E} the developer?`, `Сделать разработчиком: ${E}?`, `Vai ${E} būs izstrādātāja?`),
+      title: back ? x(`Make ${E} a developer again?`, `Снова назначить разработчиком: ${E}?`, `Vai ${E} atkal būs izstrādātājs?`) : x(`Make ${E} an operator?`, `Назначить оператором: ${E}?`, `Vai ${E} būs operators?`),
       frame,
       lead: back
-        ? x('She is the developer in Test now. The change takes effect at once, in Test only.', 'Сейчас в тестовой среде она разработчик. Изменение действует сразу и только в тестовой среде.', 'Pašlaik testa vidē viņa ir izstrādātāja. Izmaiņa stājas spēkā uzreiz un tikai testa vidē.')
-        : x('She is an operator in Test and Live now. The change takes effect at once, in Test only.', 'Сейчас она оператор в тестовой и рабочей среде. Изменение действует сразу и только в тестовой среде.', 'Pašlaik viņa ir operatore testa un darba vidē. Izmaiņa stājas spēkā uzreiz un tikai testa vidē.'),
+        ? x('The role in Test is operator now. The change takes effect at once, in Test only.', 'Сейчас роль в тестовой среде — оператор. Изменение действует сразу и только в тестовой среде.', 'Pašlaik loma testa vidē ir operators. Izmaiņa stājas spēkā uzreiz un tikai testa vidē.')
+        : x('The role in Test is developer now. The change takes effect at once, in Test only.', 'Сейчас роль в тестовой среде — разработчик. Изменение действует сразу и только в тестовой среде.', 'Pašlaik loma testa vidē ir izstrādātājs. Izmaiņa stājas spēkā uzreiz un tikai testa vidē.'),
       blocks: [
         list(x(`Rights gained: ${plus.length}`, `Новые права: ${plus.length}`, `Iegūtās tiesības: ${plus.length}`), x('Gained', 'Появится', 'Iegūst'), plus),
         list(x(`Rights lost: ${minus.length}`, `Утраченные права: ${minus.length}`, `Zaudētās tiesības: ${minus.length}`), x('Lost', 'Пропадёт', 'Zaudē'), minus, true),
         {
           kind: 'facts',
           rows: [
-            [t.live, x('Unchanged: she stays an operator there', 'Без изменений: там она остаётся оператором', 'Bez izmaiņām: tur viņa paliek operatore')],
-            [x('What she did before', 'Что она сделала раньше', 'Agrāk paveiktais'), x('Stays as it is, in history under her name', 'Остаётся как есть, в истории под её именем', 'Paliek kā ir, vēsturē ar viņas vārdu')],
+            [t.live, x('Unchanged: no role there', 'Без изменений: роли там нет', 'Bez izmaiņām: tur lomas nav')],
+            [x('What was done before', 'Что сделано раньше', 'Agrāk paveiktais'), x(`Stays as it is, in history under the name ${E}`, `Остаётся как есть, в истории под именем ${E}`, `Paliek kā ir, vēsturē ar vārdu ${E}`)],
             [x('Sessions', 'Сеансы', 'Sesijas'), x('Stay open. The next request already uses the new role.', 'Остаются открытыми. Следующий запрос уже идёт с новой ролью.', 'Paliek atvērtas. Nākamais pieprasījums jau izmanto jauno lomu.')],
           ],
         },
@@ -333,20 +348,23 @@ const members: AppBuild = (state, locale, w) => {
           text: x('Change the role', 'Изменить роль', 'Mainīt lomu'),
           kind: 'primary',
           says: back
-            ? x('In Test the developer rights end and the operator rights begin. The audit log gets an entry.', 'В тестовой среде права разработчика прекращаются, права оператора начинают действовать. В журнале аудита появится запись.', 'Testa vidē izstrādātāja tiesības beidzas, operatora tiesības sāk darboties. Audita žurnālā būs ieraksts.')
-            : x('In Test the operator rights end and the developer rights begin. The audit log gets an entry.', 'В тестовой среде права оператора прекращаются, права разработчика начинают действовать. В журнале аудита появится запись.', 'Testa vidē operatora tiesības beidzas, izstrādātāja tiesības sāk darboties. Audita žurnālā būs ieraksts.'),
+            ? x('In Test the operator rights end and the developer rights begin. The audit log gets an entry.', 'В тестовой среде права оператора прекращаются, права разработчика начинают действовать. В журнале аудита появится запись.', 'Testa vidē operatora tiesības beidzas, izstrādātāja tiesības sāk darboties. Audita žurnālā būs ieraksts.')
+            : x('In Test the developer rights end and the operator rights begin. The audit log gets an entry.', 'В тестовой среде права разработчика прекращаются, права оператора начинают действовать. В журнале аудита появится запись.', 'Testa vidē izstrādātāja tiesības beidzas, operatora tiesības sāk darboties. Audita žurnālā būs ieraksts.'),
         },
         keep: {
           text: x('Keep the role', 'Оставить роль', 'Paturēt lomu'),
           kind: 'quiet',
-          says: back ? x(`Nothing changes. ${E} stays the developer in Test.`, `Ничего не меняется. ${E} остаётся разработчиком в тестовой среде.`, `Nekas nemainās. ${E} paliek izstrādātāja testa vidē.`) : x(`Nothing changes. ${E} stays an operator.`, `Ничего не меняется. ${E} остаётся оператором.`, `Nekas nemainās. ${E} paliek operatore.`),
+          says: back ? x(`Nothing changes. ${E} stays an operator in Test.`, `Ничего не меняется. ${E} остаётся оператором в тестовой среде.`, `Nekas nemainās. ${E} paliek operators testa vidē.`) : x(`Nothing changes. ${E} stays a developer in Test.`, `Ничего не меняется. ${E} остаётся разработчиком в тестовой среде.`, `Nekas nemainās. ${E} paliek izstrādātājs testa vidē.`),
         },
       },
       events: back ? undefined : t.silence,
     };
   };
   // Old or offline, no member can be changed: every row says why.
-  const heldList = (kind: 'stale' | 'offline') => held(locale, w, kind, { title, frame, lead, actsAt: 'head', acts: headActs, blocks: [table({ acts: true, off: shared(locale)[kind].off })] }, SAID['D05-MEMBERS']);
+  const heldList = (kind: 'stale' | 'offline') => {
+    const now = kind === 'stale' ? before : people;
+    return held(locale, w, kind, { title, frame, lead: said(now.length), actsAt: 'head', acts: headActs, blocks: [table({ acts: true, now, off: shared(locale)[kind].off })] }, SAID['D05-MEMBERS']);
+  };
   const states: Record<string, () => AppSpec> = {
     list: () => ({
       title,
@@ -366,24 +384,15 @@ const members: AppBuild = (state, locale, w) => {
     }),
     'role-changed': () =>
       changed(
-        x(`${E} is the developer in Test`, `${E} — разработчик в тестовой среде`, `${E} ir izstrādātāja testa vidē`),
-        x(`Changed by ${STAFF.admin} on ${d.now}. Rights gained in Test: ${gains.length}, lost: ${losses.length}. Live is unchanged. The change is in the audit log.`, `Изменено: ${STAFF.admin}, ${d.now}. Новых прав в тестовой среде: ${gains.length}, утраченных: ${losses.length}. Рабочая среда без изменений. Запись есть в журнале аудита.`, `Mainīja ${STAFF.admin}, ${d.now}. Testa vidē iegūtas tiesības: ${gains.length}, zaudētas: ${losses.length}. Darba vidē izmaiņu nav. Ieraksts ir audita žurnālā.`),
-        people.map((each): (typeof people)[number] => (each[0] === E ? [each[0], x('Developer in Test, operator in Live', 'Разработчик в тестовой среде, оператор в рабочей', 'Izstrādātāja testa vidē, operatore darba vidē'), each[2], each[3], each[4], ''] : each)),
+        x(`${E} is an operator in Test`, `${E} — оператор в тестовой среде`, `${E} ir operators testa vidē`),
+        x(`Changed by ${STAFF.admin} on ${d.now}. Rights gained in Test: ${gains.length}, lost: ${losses.length}. The change is in the audit log.`, `Изменено: ${STAFF.admin}, ${d.now}. Новых прав в тестовой среде: ${gains.length}, утраченных: ${losses.length}. Запись есть в журнале аудита.`, `Mainīja ${STAFF.admin}, ${d.now}. Testa vidē iegūtas tiesības: ${gains.length}, zaudētas: ${losses.length}. Ieraksts ir audita žurnālā.`),
+        people.map(([name, role, ...rest]): (typeof people)[number] => [name, name === E ? t.roles.operator : role, ...rest]),
       ),
     removed: () =>
       changed(
-        x(`${STAFF.developer} is no longer a member`, `${STAFF.developer} больше не участник`, `${STAFF.developer} vairs nav dalībnieks`),
-        x(`Removed by ${STAFF.admin} on ${d.now}. His role in Test is gone; his sessions had ended at ${AT.deactivated} EET. His decisions stay in history under his name.`, `Удаление: ${STAFF.admin}, ${d.now}. Роль в тестовой среде снята; сеансы завершились ещё в ${AT.deactivated} EET. Решения остаются в истории под его именем.`, `Noņēma ${STAFF.admin}, ${d.now}. Loma testa vidē ir noņemta; sesijas beidzās jau ${AT.deactivated} EET. Viņa lēmumi paliek vēsturē ar viņa vārdu.`),
-        people.filter(([name]) => name !== STAFF.developer),
-        [
-          {
-            kind: 'facts',
-            rows: [
-              [x('The agent Courier', 'Агент Courier', 'Aģents Courier'), [x(`${STAFF.admin} answers for it since ${AT.accepted} EET. The drafts and bookings he had delegated stay closed.`, `С ${AT.accepted} EET за него отвечает ${STAFF.admin}. Делегированные им черновики и бронирования остаются закрытыми.`, `Kopš ${AT.accepted} EET par to atbild ${STAFF.admin}. Viņa deleģētie melnraksti un rezervācijas paliek slēgti.`), { text: x('See the handover', 'Смотреть передачу', 'Skatīt nodošanu'), href: w.to('handover') }]],
-              [x('Credentials he made', 'Созданные им ключи доступа', 'Viņa izveidotās piekļuves atslēgas'), [x('His own laptop key was revoked on 3 Dec 2026. The keys of servers keep working.', 'Ключ его ноутбука отозван 3 декабря 2026. Ключи серверов работают.', 'Viņa klēpjdatora atslēga atsaukta 2026. gada 3. decembrī. Serveru atslēgas darbojas.'), { text: x('Open the credentials', 'Открыть ключи доступа', 'Atvērt piekļuves atslēgas'), href: w.to('credentials') }]],
-            ],
-          },
-        ],
+        x(`${E} is no longer a member`, `${E} больше не участник`, `${E} vairs nav dalībnieks`),
+        x(`Removed by ${STAFF.admin} on ${d.now}. The role in Test and every session here ended. Decisions stay in history under the same name.`, `Удаление: ${STAFF.admin}, ${d.now}. Роль в тестовой среде снята, все сеансы здесь завершены. Решения остаются в истории под тем же именем.`, `Noņēma ${STAFF.admin}, ${d.now}. Loma testa vidē ir noņemta, visas sesijas šeit beigtas. Lēmumi paliek vēsturē ar to pašu vārdu.`),
+        before,
       ),
     stale: () => heldList('stale'),
     offline: () => heldList('offline'),
@@ -449,12 +458,12 @@ const members: AppBuild = (state, locale, w) => {
           submit: x('See what changes', 'Показать, что изменится', 'Rādīt, kas mainīsies'),
           cancel: { text: t.cancel, href: w.state('list'), kind: 'quiet' },
           fields: [
-            { name: 'member', label: x('Member', 'Участник', 'Dalībnieks'), value: 'operator', options: [['operator', STAFF.operator], ['auditor', STAFF.auditor]] },
+            { name: 'member', label: x('Member', 'Участник', 'Dalībnieks'), value: E, readonly: true, hint: x('A role that a group of the directory gives is changed in the directory.', 'Роль, которую даёт группа каталога, меняют в каталоге.', 'Lomu, ko dod kataloga grupa, maina katalogā.') },
             { name: 'env', label: t.env, value: 'test', options: [['test', t.test], ['live', t.live]], hint: x('The role holds in this environment only.', 'Роль действует только в этой среде.', 'Loma darbojas tikai šajā vidē.') },
             {
               name: 'role',
               label: x('New role', 'Новая роль', 'Jaunā loma'),
-              value: 'developer',
+              value: 'operator',
               options: [['admin', t.roles.admin], ['developer', t.roles.developer], ['operator', t.roles.operator], ['auditor', t.roles.auditor]],
               hint: x(`Only the owner, ${STAFF.owner}, gives the roles of owner and approver.`, `Роли владельца и согласующего даёт только владелец, ${STAFF.owner}.`, `Īpašnieka un saskaņotāja lomu piešķir tikai īpašnieks ${STAFF.owner}.`),
             },
@@ -468,20 +477,20 @@ const members: AppBuild = (state, locale, w) => {
       silent(locale, w, {
         object: E,
         frame,
-        request: x('Make her the developer in Test', 'Сделать её разработчиком в тестовой среде', 'Iecelt viņu par izstrādātāju testa vidē'),
+        request: x('Make this member an operator in Test', 'Назначить оператором в тестовой среде', 'Iecelt par operatoru testa vidē'),
         by: STAFF.admin,
-        known: [t.role, x('Operator in Test and Live', 'Оператор в тестовой и рабочей среде', 'Operatore testa un darba vidē')],
-        back: x('If it arrived, she gets her former role back.', 'Если запрос дошёл, прежняя роль возвращается.', 'Ja tas ir saņemts, iepriekšējā loma tiek atjaunota.'),
+        known: [t.role, x('Developer in Test', 'Разработчик в тестовой среде', 'Izstrādātājs testa vidē')],
+        back: x('If it arrived, the former role comes back.', 'Если запрос дошёл, прежняя роль возвращается.', 'Ja tas ir saņemts, iepriekšējā loma tiek atjaunota.'),
         kind: 'primary',
       }),
     'remove-not-sent': () =>
       silent(locale, w, {
-        object: STAFF.developer,
+        object: E,
         frame,
-        request: x('Remove him from the members', 'Удалить его из участников', 'Noņemt viņu no dalībniekiem'),
+        request: x('Remove from the members', 'Удалить из участников', 'Noņemt no dalībniekiem'),
         by: STAFF.admin,
-        known: [x('Membership', 'Участие', 'Dalība'), x('In the list, deactivated', 'В списке, деактивирован', 'Sarakstā, deaktivizēts')],
-        back: x('If it arrived, he is in the list again, still deactivated.', 'Если запрос дошёл, он снова в списке, по-прежнему деактивирован.', 'Ja tas ir saņemts, viņš atkal ir sarakstā, joprojām deaktivizēts.'),
+        known: [x('Membership', 'Участие', 'Dalība'), x('In the list, active', 'В списке, активен', 'Sarakstā, aktīvs')],
+        back: x('If it arrived, the member is in the list again, with the role of before.', 'Если запрос дошёл, участник снова в списке, с прежней ролью.', 'Ja tas ir saņemts, dalībnieks atkal ir sarakstā, ar iepriekšējo lomu.'),
       }),
     'request-withdrawn': () => takenBack(locale, states.list()),
     'remove-confirm': () => ({
@@ -490,19 +499,18 @@ const members: AppBuild = (state, locale, w) => {
       lead,
       blocks: [table()],
       dialog: {
-        title: x(`Remove ${STAFF.developer}?`, `Удалить участника ${STAFF.developer}?`, `Noņemt dalībnieku ${STAFF.developer}?`),
+        title: x(`Remove ${E}?`, `Удалить участника ${E}?`, `Noņemt dalībnieku ${E}?`),
         text: x('This needs the right members.manage. The person can be invited again later.', 'Для этого нужно право members.manage. Позже человека можно пригласить снова.', 'Tam vajadzīgas tiesības members.manage. Vēlāk cilvēku var uzaicināt atkal.'),
         ends: [
-          [x('Role and access', 'Роль и доступ', 'Loma un piekļuve'), x(`Removed in Test. His sessions ended at ${AT.deactivated} EET.`, `Снимаются в тестовой среде. Сеансы завершены в ${AT.deactivated} EET.`, `Tiek noņemtas testa vidē. Sesijas beidzās ${AT.deactivated} EET.`)],
-          [x('The agent Courier', 'Агент Courier', 'Aģents Courier'), x(`${STAFF.admin} answers for it since ${AT.accepted} EET. Drafts and bookings he delegated stay closed.`, `С ${AT.accepted} EET за него отвечает ${STAFF.admin}. Делегированные им черновики и бронирования остаются закрытыми.`, `Kopš ${AT.accepted} EET par to atbild ${STAFF.admin}. Viņa deleģētie melnraksti un rezervācijas paliek slēgti.`)],
-          [x('Credentials he made', 'Созданные им ключи доступа', 'Viņa izveidotās piekļuves atslēgas'), x('Keep working on servers until you rotate or revoke them', 'Работают на серверах, пока вы их не смените или не отзовёте', 'Darbojas serveros, līdz jūs tās nomaināt vai atsaucat')],
+          [x('Role and sessions', 'Роль и сеансы', 'Loma un sesijas'), x('The role in Test and every session here end at once', 'Роль в тестовой среде и все сеансы здесь прекращаются сразу', 'Loma testa vidē un visas sesijas šeit beidzas uzreiz')],
+          [x('The personal workspace', 'Личный кабинет', 'Personīgais kabinets'), x(`Not touched: it and its agents do not belong to ${ORG.name}`, `Не затрагивается: он и его агенты не принадлежат ${ORG.name}`, `Netiek skarts: tas un tā aģenti nepieder ${ORG.name}`)],
           [x('Connected services', 'Подключённые сервисы', 'Pievienotie pakalpojumi'), x('Keep working', 'Работают дальше', 'Turpina darboties')],
-          [x('His decisions and changes', 'Его решения и изменения', 'Viņa lēmumi un izmaiņas'), x('Stay in history under his name', 'Остаются в истории под его именем', 'Paliek vēsturē ar viņa vārdu')],
+          [x('Decisions and changes', 'Решения и изменения', 'Lēmumi un izmaiņas'), x('Stay in history under the same name', 'Остаются в истории под тем же именем', 'Paliek vēsturē ar to pašu vārdu')],
         ],
       },
       acts: {
-        confirm: { text: x('Remove the member', 'Удалить участника', 'Noņemt dalībnieku'), kind: 'ink', says: x('He leaves the list, and his role in Test is gone. A new invitation is the only way back.', 'Он исчезает из списка, роль в тестовой среде снимается. Вернуться можно только по новому приглашению.', 'Viņš pazūd no saraksta, un loma testa vidē tiek noņemta. Atgriezties var tikai ar jaunu uzaicinājumu.') },
-        keep: { text: x('Keep the member', 'Оставить участника', 'Paturēt dalībnieku'), says: x(`Nothing changes. ${STAFF.developer} stays in the list, deactivated.`, `Ничего не меняется. ${STAFF.developer} остаётся в списке, деактивирован.`, `Nekas nemainās. ${STAFF.developer} paliek sarakstā, deaktivizēts.`), focus: true },
+        confirm: { text: x('Remove the member', 'Удалить участника', 'Noņemt dalībnieku'), kind: 'ink', says: x('Sign-in to this organization stops at once. A new invitation is the only way back.', 'Вход в эту организацию прекращается сразу. Вернуться можно только по новому приглашению.', 'Pierakstīšanās šajā organizācijā beidzas uzreiz. Atgriezties var tikai ar jaunu uzaicinājumu.') },
+        keep: { text: x('Keep the member', 'Оставить участника', 'Paturēt dalībnieku'), says: x(`Nothing changes. ${E} stays a developer in Test.`, `Ничего не меняется. ${E} остаётся разработчиком в тестовой среде.`, `Nekas nemainās. ${E} paliek izstrādātājs testa vidē.`), focus: true },
       },
       events: t.silence,
     }),
@@ -529,9 +537,9 @@ const members: AppBuild = (state, locale, w) => {
       title: x('Members from the directory', 'Участники из каталога', 'Dalībnieki no kataloga'),
       frame,
       lead: x(
-        'Members and their roles come from the company directory through SCIM. What the directory controls cannot be changed here.',
-        'Участники и их роли приходят из каталога компании по SCIM. То, чем управляет каталог, здесь изменить нельзя.',
-        'Dalībnieki un viņu lomas nāk no uzņēmuma kataloga ar SCIM. To, ko pārvalda katalogs, šeit mainīt nevar.',
+        'Three of the five members come from the company directory through SCIM, with the role of their group. What the directory controls cannot be changed here.',
+        'Трое из пяти участников приходят из каталога компании по SCIM, с ролью своей группы. То, чем управляет каталог, здесь изменить нельзя.',
+        'Trīs no pieciem dalībniekiem nāk no uzņēmuma kataloga ar SCIM, ar savas grupas lomu. To, ko pārvalda katalogs, šeit mainīt nevar.',
       ),
       actsAt: 'head',
       acts: { directory: x('Open directory settings', 'Настройки каталога', 'Kataloga iestatījumi'), agents: { text: x('Service agents and curators', 'Служебные агенты и кураторы', 'Dienesta aģenti un kuratori'), kind: 'quiet' } },
@@ -546,8 +554,8 @@ const members: AppBuild = (state, locale, w) => {
         {
           kind: 'facts',
           rows: [
-            [x('Set in the directory', 'Задаётся в каталоге', 'Nosaka katalogs'), x('Who is a member, the role of each (by group), deactivation', 'Кто участник, роль каждого (по группе), деактивация', 'Kas ir dalībnieks, katra loma (pēc grupas), deaktivizēšana')],
-            [x('Set here', 'Задаётся здесь', 'Nosaka šeit'), x('The local account of the owner, which works when the directory does not answer', 'Локальная учётная запись владельца: она работает, когда каталог не отвечает', 'Īpašnieka vietējais konts, kas darbojas, kad katalogs neatbild')],
+            [x('Set in the directory', 'Задаётся в каталоге', 'Nosaka katalogs'), x('Who is in a group, the role each group gives, deactivation', 'Кто входит в группу, роль каждой группы, деактивация', 'Kas ir grupā, katras grupas loma, deaktivizēšana')],
+            [x('Set here', 'Задаётся здесь', 'Nosaka šeit'), x('Members who came by invitation, and the local account of the owner, which works when the directory does not answer', 'Участники по приглашению и локальная учётная запись владельца: она работает, когда каталог не отвечает', 'Dalībnieki ar uzaicinājumu un īpašnieka vietējais konts, kas darbojas, kad katalogs neatbild')],
             [x('Last synchronization', 'Последняя синхронизация', 'Pēdējā sinhronizācija'), [t.day(AT.deactivated), x('47 min ago', '47 мин назад', 'pirms 47 min')]],
             [x('What it changed', 'Что она изменила', 'Ko tā mainīja'), x(`Deactivated ${STAFF.developer}. His sessions ended and his role is not in force.`, `Деактивирован ${STAFF.developer}. Его сеансы завершены, роль не действует.`, `Deaktivizēts ${STAFF.developer}. Viņa sesijas ir beigtas, un loma nav spēkā.`)],
           ],
@@ -696,6 +704,12 @@ const roles: AppBuild = (state, locale, w) => {
               { cells: [x('Administrator and approver in one environment', 'Администратор и согласующий в одной среде', 'Administrators un saskaņotājs vienā vidē'), x('Who sets the policy does not decide purchases under it.', 'Кто задаёт политику, не решает о покупках по ней.', 'Kas nosaka politiku, nelemj par pirkumiem saskaņā ar to.')] },
               { cells: [x('Auditor and administrator, developer or operator', 'Аудитор и администратор, разработчик или оператор', 'Auditors un administrators, izstrādātājs vai operators'), x('Who checks the log does not change what it records.', 'Кто проверяет журнал, не меняет то, что в него попадает.', 'Kas pārbauda žurnālu, nemaina to, ko tas ieraksta.')] },
               { cells: [x('Service principal and any role of a person', 'Служебная учётная запись и любая роль человека', 'Pakalpojuma konts un jebkura cilvēka loma'), x('A program is never counted as a person who decides.', 'Программа никогда не считается человеком, который решает.', 'Programma nekad netiek uzskatīta par cilvēku, kurš lemj.')] },
+            ],
+          },
+          {
+            kind: 'facts',
+            rows: [
+              [x('Not roles of an organization', 'Не роли организации', 'Nav organizācijas lomas'), x('Moderating registrations and appeals belongs to the site, handling support cases to PactLatch cloud.', 'Регистрации и апелляции модерирует сам сайт, обращения в поддержку ведёт облако PactLatch.', 'Reģistrācijas un apelācijas moderē pati vietne, atbalsta pieteikumus vada PactLatch mākonis.')],
             ],
           },
         ],
@@ -1114,8 +1128,8 @@ const policySim: AppBuild = (state, locale, w) => {
         {
           kind: 'facts',
           rows: [
-            [x('Proposed', 'Предлагается', 'Piedāvātā'), [t.version(POLICY.draft), t.draft]],
-            [x('Compared with', 'Сравнивается с', 'Salīdzina ar'), [t.version(POLICY.published), t.inForce]],
+            [x('Proposed', 'Предлагается', 'Piedāvātā'), x(`Version ${POLICY.draft}, a draft`, `Версия ${POLICY.draft}, черновик`, `${POLICY.draft}. versija, melnraksts`)],
+            [x('Compared with', 'Сравнивается с', 'Salīdzina ar'), x(`Version ${POLICY.published}, in force`, `Версия ${POLICY.published}, действует`, `${POLICY.published}. versija, spēkā`)],
             [x('Sample', 'Выборка', 'Izlase'), [sample, made]],
             [x('Written', 'Записывается', 'Tiek rakstīts'), t.nothing],
           ],
@@ -1430,10 +1444,11 @@ const policyPublish: AppBuild = (state, locale, w) => {
         frame: second,
         request: x('Roll back to the content of version 6', 'Откат к содержанию версии 6', 'Atritināšana uz 6. versijas saturu'),
         by: STAFF.owner,
+        time: '14:19',
         known: [t.inForce, t.version(POLICY.draft)],
         back: x('If it arrived, version 7 is in force again.', 'Если запрос дошёл, снова действует версия 7.', 'Ja tas ir saņemts, atkal spēkā ir 7. versija.'),
       }),
-    'rollback-withdrawn': () => takenBack(locale, states.published()),
+    'rollback-withdrawn': () => takenBack(locale, states.published(), true, '14:19'),
     'rolled-back': () => ({
       title: x(`Rolled back as version ${next}`, `Откат выполнен: версия ${next}`, `Atritināts kā ${next}. versija`),
       crumb,
@@ -1661,6 +1676,7 @@ const transfer: AppBuild = (state, locale, w) => {
     [STAFF.admin, t.roles.admin, t.both],
     [STAFF.operator, t.roles.operator, t.both],
     [STAFF.auditor, t.roles.auditor, t.both],
+    [STAFF.member, t.roles.developer, t.test],
   ];
   const states: Record<string, () => AppSpec> = {
     export: () => ({
@@ -1678,9 +1694,9 @@ const transfer: AppBuild = (state, locale, w) => {
             {
               title: x('In the file', 'В файле', 'Failā'),
               rows: [
-                [x('Services', 'Сервисы', 'Pakalpojumi'), x('3, with mappings and every manifest version', '3, с сопоставлениями и всеми версиями манифестов', '3, ar kartējumiem un visām manifestu versijām')],
+                [x('Services', 'Сервисы', 'Pakalpojumi'), x('4, with mappings and every manifest version', '4, с сопоставлениями и всеми версиями манифестов', '4, ar kartējumiem un visām manifestu versijām')],
                 [x('Policies', 'Политики', 'Politikas'), x('Every version with its author', 'Все версии с авторами', 'Visas versijas ar autoriem')],
-                [x('Members and roles', 'Участники и роли', 'Dalībnieki un lomas'), x('5 members, 1 of them deactivated', '5 участников, 1 из них деактивирован', '5 dalībnieki, 1 no tiem deaktivizēts')],
+                [x('Members and roles', 'Участники и роли', 'Dalībnieki un lomas'), x('6 members, 1 of them deactivated', '6 участников, 1 из них деактивирован', '6 dalībnieki, 1 no tiem deaktivizēts')],
                 [x('History', 'История', 'Vēsture'), x('Receipts, with identifiers and signatures', 'Квитанции с идентификаторами и подписями', 'Kvītis ar identifikatoriem un parakstiem')],
               ],
             },
@@ -1735,10 +1751,10 @@ const transfer: AppBuild = (state, locale, w) => {
           caption: x('What the file holds', 'Что в файле', 'Kas ir failā'),
           head: [x('Part', 'Часть', 'Daļa'), x('Contents', 'Содержимое', 'Saturs')],
           rows: [
-            { cells: [x('Services', 'Сервисы', 'Pakalpojumi'), `${SERVICES.stores.name}, ${SERVICES.air.name}, ${SERVICES.hotel.name}`] },
-            { cells: [x('Manifests', 'Манифесты', 'Manifesti'), x('Every version: up to 4, 7 and 2', 'Все версии: до 4, 7 и 2', 'Visas versijas: līdz 4., 7. un 2.')] },
+            { cells: [x('Services', 'Сервисы', 'Pakalpojumi'), `${SERVICES.stores.name}, ${SERVICES.air.name}, ${SERVICES.hotel.name}, ${SERVICES.weather.name}`] },
+            { cells: [x('Manifests', 'Манифесты', 'Manifesti'), x('Every version: up to 4, 7, 2 and 1', 'Все версии: до 4, 7, 2 и 1', 'Visas versijas: līdz 4., 7., 2. un 1.')] },
             { cells: [x('Policies', 'Политики', 'Politikas'), x(`${t.policy}: versions 1 to 6 and draft 7`, `${t.policy}: версии с 1 по 6 и черновик 7`, `${t.policy}: 1.–6. versija un 7. melnraksts`)] },
-            { cells: [x('Members and roles', 'Участники и роли', 'Dalībnieki un lomas'), x('5 members, 7 roles', '5 участников, 7 ролей', '5 dalībnieki, 7 lomas')] },
+            { cells: [x('Members and roles', 'Участники и роли', 'Dalībnieki un lomas'), x('6 members, 7 roles', '6 участников, 7 ролей', '6 dalībnieki, 7 lomas')] },
             { cells: [x('History', 'История', 'Vēsture'), x('Receipts with their signatures', 'Квитанции с подписями', 'Kvītis ar parakstiem')] },
             { cells: [x('Audit log', 'Журнал аудита', 'Audita žurnāls'), { text: x('Not in this file: the owner or the auditor exports it', 'В этом файле нет: его выгружает владелец или аудитор', 'Šajā failā nav: to eksportē īpašnieks vai auditors'), withheld: true }] },
             { cells: [x('Secrets', 'Секреты', 'Noslēpumi'), { text: x('None', 'Нет', 'Nav'), withheld: true }] },
@@ -1816,9 +1832,9 @@ const transfer: AppBuild = (state, locale, w) => {
         title: x('Apply this import?', 'Применить этот импорт?', 'Piemērot šo importu?'),
         text: x('This needs the right config.transfer. The way back from a finished import is another import.', 'Для этого нужно право config.transfer. Обратный путь после завершённого импорта — ещё один импорт.', 'Tam vajadzīgas tiesības config.transfer. Atpakaļceļš no pabeigta importa ir vēl viens imports.'),
         ends: [
-          [x('Services and manifests', 'Сервисы и манифесты', 'Pakalpojumi un manifesti'), x('3 services are added with every manifest version', 'Добавляются 3 сервиса со всеми версиями манифестов', 'Tiek pievienoti 3 pakalpojumi ar visām manifestu versijām')],
+          [x('Services and manifests', 'Сервисы и манифесты', 'Pakalpojumi un manifesti'), x('4 services are added with every manifest version', 'Добавляются 4 сервиса со всеми версиями манифестов', 'Tiek pievienoti 4 pakalpojumi ar visām manifestu versijām')],
           [x('Policies', 'Политики', 'Politikas'), x(`Versions 1 to 6 and draft 7 of ${t.policy} replace the empty set here`, `Версии с 1 по 6 и черновик 7 политики ${t.policy} заменяют пустой набор этой установки`, `Politikas ${t.policy} 1.–6. versija un 7. melnraksts aizstāj šeit esošo tukšo kopu`)],
-          [x('Members and roles', 'Участники и роли', 'Dalībnieki un lomas'), x(`3 members are added without access and sign in only after you approve them. ${STAFF.developer} stays deactivated.`, `3 участника добавляются без доступа и войдут только после вашего одобрения. ${STAFF.developer} остаётся деактивированным.`, `3 dalībnieki tiek pievienoti bez piekļuves un varēs pierakstīties tikai pēc jūsu apstiprinājuma. ${STAFF.developer} paliek deaktivizēts.`)],
+          [x('Members and roles', 'Участники и роли', 'Dalībnieki un lomas'), x(`4 members are added without access and sign in only after you approve them. ${STAFF.developer} stays deactivated.`, `4 участника добавляются без доступа и войдут только после вашего одобрения. ${STAFF.developer} остаётся деактивированным.`, `4 dalībnieki tiek pievienoti bez piekļuves un varēs pierakstīties tikai pēc jūsu apstiprinājuma. ${STAFF.developer} paliek deaktivizēts.`)],
           [x('The owner here', 'Владелец этой установки', 'Šīs instalācijas īpašnieks'), x('Merged with the owner in the file. The local sign-in stays.', 'Объединяется с владельцем из файла. Локальный вход остаётся.', 'Tiek apvienots ar failā esošo īpašnieku. Vietējā pierakstīšanās paliek.')],
           [x('Event recipient', 'Получатель событий', 'Notikumu saņēmējs'), x('The local one stays, the imported one is skipped', 'Локальный остаётся, импортируемый пропускается', 'Vietējais paliek, importētais tiek izlaists')],
           [x('Secrets', 'Секреты', 'Noslēpumi'), x('None is imported. You set them in the next step.', 'Ни один не импортируется. Вы зададите их на следующем шаге.', 'Neviens netiek importēts. Tos iestatīsiet nākamajā solī.')],
@@ -1881,7 +1897,21 @@ const transfer: AppBuild = (state, locale, w) => {
           ],
         },
       ],
+      events: t.silence,
     }),
+    'secret-not-sent': () =>
+      recall(
+        locale,
+        w,
+        unsent(
+          locale,
+          w.pair,
+          states['secret-edit'](),
+          x('It is not known whether the value was stored. A page never keeps a secret, so enter it again: the same reference is set once, not twice.', 'Неизвестно, сохранено ли значение. Страница секрет не хранит, поэтому введите его снова: одна и та же ссылка задаётся один раз, не дважды.', 'Nav zināms, vai vērtība ir saglabāta. Lapa noslēpumu neglabā, tāpēc ievadiet to vēlreiz: viena un tā pati atsauce tiek iestatīta vienreiz, nevis divreiz.'),
+        ),
+        x('Withdraw: if the value was stored, it is deleted.', 'Отзыв: если значение сохранено, оно удаляется.', 'Atsaukšana: ja vērtība ir saglabāta, tā tiek dzēsta.'),
+      ),
+    'secret-withdrawn': () => takenBack(locale, states['secrets-required']()),
     'secret-saved': () => ({
       title: x('1 secret is set, 4 to go', '1 секрет задан, осталось 4', '1 noslēpums iestatīts, palikuši 4'),
       crumb: own,
@@ -1911,7 +1941,7 @@ const transfer: AppBuild = (state, locale, w) => {
         [x('Configuration', 'Конфигурация', 'Konfigurācija'), { text: x('Imported', 'Импортирована', 'Importēta'), tone: 'held' }],
         [x('Identifiers and evidence', 'Идентификаторы и доказательства', 'Identifikatori un pierādījumi'), { text: x('Preserved', 'Сохранены', 'Saglabāti'), tone: 'held' }],
         [x('Secrets', 'Секреты', 'Noslēpumi'), { text: x('Set here', 'Заданы здесь', 'Iestatīti šeit'), tone: 'held' }],
-        [x('Members', 'Участники', 'Dalībnieki'), { text: x('3 wait for your approval', '3 ждут вашего одобрения', '3 gaida jūsu apstiprinājumu'), tone: 'open' }],
+        [x('Members', 'Участники', 'Dalībnieki'), { text: x('4 wait for your approval', '4 ждут вашего одобрения', '4 gaida jūsu apstiprinājumu'), tone: 'open' }],
       ],
       blocks: [
         {
@@ -1927,15 +1957,15 @@ const transfer: AppBuild = (state, locale, w) => {
       acts: { members: x('See who waits', 'Посмотреть, кто ждёт', 'Skatīt, kas gaida'), services: { text: x('Open services', 'Открыть сервисы', 'Atvērt pakalpojumus'), kind: 'quiet' } },
     }),
     'members-waiting': () => ({
-      title: x('Let these three members in?', 'Впустить этих трёх участников?', 'Ielaist šos trīs dalībniekus?'),
+      title: x('Let these four members in?', 'Впустить этих четырёх участников?', 'Ielaist šos četrus dalībniekus?'),
       crumb: own,
       frame: here,
       lead: x('They came with the file and cannot sign in here yet. Each gets the role named below, and nothing more. The deactivated member is not among them.', 'Они пришли вместе с файлом и пока не могут здесь войти. Каждый получает указанную ниже роль и ничего больше. Деактивированного участника среди них нет.', 'Viņi atnāca kopā ar failu un šeit vēl nevar pierakstīties. Katrs saņem zemāk norādīto lomu un neko vairāk. Deaktivizētā dalībnieka viņu vidū nav.'),
-      blocks: [{ kind: 'table', caption: x('3 members from the file', '3 участника из файла', '3 dalībnieki no faila'), head: [x('Member', 'Участник', 'Dalībnieks'), t.role, x('Environments', 'Среды', 'Vides')], rows: waiting.map(([name, role, envs]): Row => ({ cells: [{ text: name, note: mail(name) }, role, envs] })) }],
-      acts: { approve: x('Let the three in', 'Впустить всех троих', 'Ielaist visus trīs'), back: { text: x('Not now', 'Не сейчас', 'Ne tagad'), kind: 'quiet' } },
+      blocks: [{ kind: 'table', caption: x('4 members from the file', '4 участника из файла', '4 dalībnieki no faila'), head: [x('Member', 'Участник', 'Dalībnieks'), t.role, x('Environments', 'Среды', 'Vides')], rows: waiting.map(([name, role, envs]): Row => ({ cells: [{ text: name, note: mail(name) }, role, envs] })) }],
+      acts: { approve: x('Let the four in', 'Впустить всех четверых', 'Ielaist visus četrus'), back: { text: x('Not now', 'Не сейчас', 'Ne tagad'), kind: 'quiet' } },
     }),
     'members-approved': () => ({
-      title: x('The three members can sign in', 'Три участника могут войти', 'Trīs dalībnieki var pierakstīties'),
+      title: x('The four members can sign in', 'Четыре участника могут войти', 'Četri dalībnieki var pierakstīties'),
       crumb: own,
       frame: here,
       lead: x('Each keeps the role of the file. The move is complete except for the audit log.', 'У каждого роль из файла. Перенос завершён, кроме журнала аудита.', 'Katram paliek loma no faila. Pārnešana ir pabeigta, izņemot audita žurnālu.'),
@@ -1994,11 +2024,12 @@ const production: AppBuild = (state, locale, w) => {
         title: x('Contract tests', 'Контрактные тесты', 'Līguma testi'),
         status: links
           ? { text: x('1 not passed', '1 не пройден', '1 nav izturēts'), tone: 'alert' }
-          : { text: x('2 passed, 1 has nothing to check', '2 пройдены, 1 проверять нечего', '2 izturēti, 1 nav ko pārbaudīt'), tone: 'held' },
+          : { text: x('3 passed, 1 has nothing to check', '3 пройдены, 1 проверять нечего', '3 izturēti, 1 nav ko pārbaudīt'), tone: 'held' },
         rows: [
           [SERVICES.stores.name, manifest(SERVICES.stores.manifest, links ? x('no passed test', 'нет пройденного теста', 'nav izturēta testa') : passed)],
           [SERVICES.air.name, manifest(SERVICES.air.manifest, passed)],
-          [SERVICES.hotel.name, x('Read only: write is not enabled, nothing to test', 'Только чтение: запись не включена, проверять нечего', 'Tikai lasīšana: rakstīšana nav ieslēgta, nav ko testēt')],
+          [SERVICES.hotel.name, manifest(SERVICES.hotel.manifest, passed)],
+          [SERVICES.weather.name, x('Read only: write is not enabled, nothing to test', 'Только чтение: запись не включена, проверять нечего', 'Tikai lasīšana: rakstīšana nav ieslēgta, nav ko testēt')],
           ...(links ? [[x('To put it right', 'Как исправить', 'Kā to labot'), { text: x('Open the tests', 'Открыть тесты', 'Atvērt testus'), href: links.tests }] as [string, Cell]] : []),
         ],
       },
@@ -2221,13 +2252,15 @@ const audit: AppBuild = (state, locale, w) => {
   );
   const revoked = x(`Revoked issue ${UNIT.issue}`, `Отозвана выдача ${UNIT.issue}`, `Atsaukta izsniegšana ${UNIT.issue}`);
   const contract = x(`Contract ${SERVICES.stores.action}, manifest version ${SERVICES.stores.manifest}`, `Контракт ${SERVICES.stores.action}, манифест версии ${SERVICES.stores.manifest}`, `Līgums ${SERVICES.stores.action}, manifesta ${SERVICES.stores.manifest}. versija`);
-  // A page read at 13:23 cannot have the entries made after it: its last five are the ones up to the deactivation.
+  // A page read at 13:23 cannot have the entries made after it: it starts with the deactivation.
   const old = state === 'stale';
+  const writes: Cell[] = [{ text: SERVICES.air.action, code: true }, { text: SERVICES.stores.action, code: true }];
   // One row: the moment, who, what, on what basis, and the object with its revision after it. keys: what a filter matches.
   const rows = (href?: string): Row[] => {
     // The names are kept apart from the log, so they are the part of this page that can fail to load.
     const row = (time: string, who: Cell, what: string, basis: string, object: Cell | Cell[], actor: string, kind: string, type: string): Row => ({
-      cells: [{ text: time, href }, typeof who === 'string' ? { text: who, part: true } : { ...who, part: true }, what, basis, object],
+      // The entry page is about the revoked issue, so only its row leads there.
+      cells: [{ text: time, href: what === revoked ? href : undefined }, typeof who === 'string' ? { text: who, part: true } : { ...who, part: true }, what, basis, object],
       keys: { actor, object: kind, type, period: 'today' },
     });
     const all = [
@@ -2235,14 +2268,19 @@ const audit: AppBuild = (state, locale, w) => {
       row(AT.revokedIssue, STAFF.operator, revoked, contract, x('Issue, rev. 2', 'Выдача, рев. 2', 'Izsniegšana, 2. rev.'), 'elin', 'operation', 'change'),
       row(AT.refusedBuy, STAFF.admin, x('Refused: approve a purchase', 'Отказ: одобрение покупки', 'Atteikts: pirkuma apstiprināšana'), x('No right self.decide', 'Нет права self.decide', 'Nav tiesību self.decide'), { text: IDS.offer, code: true }, 'mara', 'offer', 'refused'),
       row(AT.refusedKey, { text: OPS_IDS.credentialOld, code: true }, unreachable, noSuch, notKept, 'service', 'none', 'refused'),
+      row(AT.issued, STAFF.admin, x(`Issued ${UNIT.issue} in a contract test`, `Выдача ${UNIT.issue} в контрактном тесте`, `Izsniegšana ${UNIT.issue} līguma testā`), contract, x('Issue, rev. 1', 'Выдача, рев. 1', 'Izsniegšana, 1. rev.'), 'mara', 'operation', 'change'),
       row(AT.asked, STAFF.admin, x('Asked to publish version 7', 'Запрошена публикация версии 7', 'Lūgta 7. versijas publicēšana'), right('policies.publish'), draft7, 'mara', 'policy', 'change'),
+      row(AT.resumed, STAFF.operator, x('Ended the pause of writes', 'Снята пауза записи', 'Izbeigta rakstīšanas pauze'), right('writes.pause'), writes, 'elin', 'service', 'change'),
+      row(AT.accepted, STAFF.admin, x('Became the curator of Courier', 'Принята роль куратора Courier', 'Kļuva par Courier kuratori'), right('org_agents.manage'), x('Agent Courier', 'Агент Courier', 'Aģents Courier'), 'mara', 'agent', 'change'),
       row(AT.deactivated, directory, x('Deactivated a member', 'Деактивация участника', 'Deaktivizēts dalībnieks'), x('SCIM synchronization', 'Синхронизация SCIM', 'SCIM sinhronizācija'), [x('Member, rev. 4', 'Участник, рев. 4', 'Dalībnieks, 4. rev.'), { text: STAFF.developer, part: true }], 'directory', 'member', 'change'),
       row(AT.simulated, STAFF.admin, x('Ran a simulation of version 7', 'Запущена симуляция версии 7', 'Palaista 7. versijas simulācija'), right('policies.edit'), draft7, 'mara', 'policy', 'read'),
+      row(AT.granted, STAFF.admin, x('Let support in for 24 hours', 'Поддержка впущена на 24 часа', 'Atbalsts ielaists uz 24 stundām'), right('support_access.grant'), { text: OPS_IDS.case, code: true }, 'mara', 'support', 'change'),
       row(AT.draft, STAFF.admin, x('Saved the policy draft', 'Сохранён черновик политики', 'Saglabāts politikas melnraksts'), right('policies.edit'), draft7, 'mara', 'policy', 'change'),
+      row(AT.paused, STAFF.operator, x('Paused writes in Test', 'Пауза записи в тестовой среде', 'Apturēta rakstīšana testa vidē'), right('writes.pause'), writes, 'elin', 'service', 'change'),
+      row(AT.case, STAFF.admin, x('Opened a support case', 'Открыто обращение в поддержку', 'Atvērts atbalsta pieteikums'), x('Role of administrator', 'Роль администратора', 'Administratora loma'), { text: OPS_IDS.case, code: true }, 'mara', 'support', 'change'),
       row(AT.refusedDev, STAFF.developer, unreachable, noSuch, notKept, 'tomas', 'none', 'refused'),
-      row('10:40', STAFF.operator, x('Resent a receipt', 'Повторная отправка квитанции', 'Atkārtoti nosūtīta kvīts'), right('deliveries.redeliver'), { text: OPS_IDS.delivery, code: true }, 'elin', 'operation', 'change'),
     ];
-    return old ? all.slice(-5) : all;
+    return old ? all.slice(8, 13) : all;
   };
   const caption = x('Entries of 29 Dec 2026, newest first. Times are EET', 'Записи за 29 декабря 2026, сначала новые. Время EET', '2026. gada 29. decembra ieraksti, jaunākie vispirms. Laiks ir EET');
   // found: how many entries of the whole log the filter left; without it the page is the first of the whole log.
@@ -2260,9 +2298,9 @@ const audit: AppBuild = (state, locale, w) => {
               old
                 ? x(`The newest 5 entries as of ${AT.deactivated} EET`, `5 последних записей на ${AT.deactivated} EET`, `5 jaunākie ieraksti uz ${AT.deactivated} EET`)
                 : found === undefined
-                ? x('Rows 1 to 10 of 1,284, page 1 of 129', 'Строки 1–10 из 1 284, страница 1 из 129', 'Rindas 1.–10. no 1 284, 1. lapa no 129')
+                ? x('Rows 1 to 15 of 1,284, page 1 of 86', 'Строки 1–15 из 1 284, страница 1 из 86', 'Rindas 1.–15. no 1 284, 1. lapa no 86')
                 : x(`${found} found in 1,284, all on this page`, `Найдено ${found} из 1 284, все на этой странице`, `Atrasti ${found} no 1 284, visi šajā lapā`),
-            ...(found === undefined && !old ? { next: { text: x('Next 10', 'Следующие 10', 'Nākamās 10'), href: w.state('list') }, pages: 129, page: 1, to: w.state('list') } : {}),
+            ...(found === undefined && !old ? { next: { text: x('Next 15', 'Следующие 15', 'Nākamās 15'), href: w.state('list') }, pages: 86, page: 1, to: w.state('list') } : {}),
           },
         }),
   });
@@ -2288,6 +2326,9 @@ const audit: AppBuild = (state, locale, w) => {
           ['member', x('Member', 'Участник', 'Dalībnieks')],
           ['offer', x('Offer', 'Предложение', 'Piedāvājums')],
           ['operation', x('Operation', 'Операция', 'Operācija')],
+          ['service', x('Writes of a service', 'Запись сервиса', 'Pakalpojuma rakstīšana')],
+          ['agent', x('Agent', 'Агент', 'Aģents')],
+          ['support', x('Support', 'Поддержка', 'Atbalsts')],
           ['audit', title],
         ],
         value: chosen.object,
@@ -2327,9 +2368,9 @@ const audit: AppBuild = (state, locale, w) => {
         filter: { text: x('Saved view: policy', 'Сохранённый вид: политика', 'Saglabāts skats: politika'), kind: 'quiet' },
         export: { text: x('Export the log', 'Выгрузить журнал', 'Eksportēt žurnālu'), kind: 'quiet' },
       },
-      blocks: [filter({}, { text: clearText, href: w.state('list') }, whole), table(state === 'list' ? w.to('open') : undefined), o.demo],
+      blocks: [filter({}, { text: clearText, href: w.state('list') }, whole), table(state === 'list' ? w.to('open') : undefined), { kind: 'text', sim: true, text: x(`This demonstration opens the entry of ${AT.revokedIssue} on the revoked issue only.`, `В этой демонстрации открывается только запись ${AT.revokedIssue} об отозванной выдаче.`, `Šajā demonstrācijā atveras tikai ${AT.revokedIssue} ieraksts par atsaukto izsniegšanu.`) }, o.demo],
     }),
-    filtered: () => ({ title, frame, lead: shared, actsAt: 'head', blocks: [filter({ object: 'policy', period: 'today' }, w.link('clear', clearText)), table(w.to('open'), 3)], acts: { export: { text: x('Export the log', 'Выгрузить журнал', 'Eksportēt žurnālu'), kind: 'quiet' } } }),
+    filtered: () => ({ title, frame, lead: shared, actsAt: 'head', blocks: [filter({ object: 'policy', period: 'today' }, w.link('clear', clearText)), table(undefined, 3)], acts: { export: { text: x('Export the log', 'Выгрузить журнал', 'Eksportēt žurnālu'), kind: 'quiet' } } }),
     'filtered-empty': () => ({ title, frame, lead: shared, blocks: [filter({ actor: 'elin', type: 'read', period: 'today' }, w.link('clear', clearText)), table(undefined, 0)] }),
     event: () => ({
       title: x('Audit entry', 'Запись аудита', 'Audita ieraksts'),
@@ -2479,6 +2520,7 @@ const audit: AppBuild = (state, locale, w) => {
 // What is old, what is held and what can still be done, said for each screen in its own words.
 const SAID: Record<string, NonNullable<Entry['says']>> = {
   'D05-MEMBERS': {
+    offline: COPY,
     stale: [
       'The limit is 15 minutes. A member may have been invited, changed or removed since; refresh before you change a role.',
       'Предел — 15 минут. За это время участника могли пригласить, изменить или удалить; обновите страницу, прежде чем менять роль.',
@@ -2491,6 +2533,7 @@ const SAID: Record<string, NonNullable<Entry['says']>> = {
     ],
   },
   'D05-ROLES': {
+    offline: COPY,
     stale: [
       'The limit is 15 minutes. Refresh before you rely on this table to decide who may act.',
       'Предел — 15 минут. Обновите страницу, прежде чем решать по этой таблице, кому что разрешено.',
@@ -2503,6 +2546,7 @@ const SAID: Record<string, NonNullable<Entry['says']>> = {
     ],
   },
   'D05-POLICIES': {
+    offline: COPY,
     stale: [
       'The limit is 15 minutes. A policy may have been published or rolled back since; refresh before you open one to edit.',
       'Предел — 15 минут. За это время политику могли опубликовать или откатить; обновите страницу, прежде чем открывать её для правки.',
@@ -2515,6 +2559,7 @@ const SAID: Record<string, NonNullable<Entry['says']>> = {
     ],
   },
   'D05-POLICY-EDIT': {
+    offline: COPY,
     stale: [
       'The limit is 15 minutes. Another person may have saved this draft since; refresh before you edit, or your change may meet theirs.',
       'Предел — 15 минут. За это время черновик мог сохранить кто-то другой; обновите страницу перед правкой, иначе ваша правка может столкнуться с чужой.',
@@ -2527,6 +2572,7 @@ const SAID: Record<string, NonNullable<Entry['says']>> = {
     ],
   },
   'D05-POLICY-SIM': {
+    offline: COPY,
     stale: [
       'The limit is 15 minutes. The draft or the synthetic requests may have changed since; refresh before you rely on a result of the simulation.',
       'Предел — 15 минут. За это время могли измениться черновик или синтетические обращения; обновите страницу, прежде чем полагаться на результат симуляции.',
@@ -2539,6 +2585,7 @@ const SAID: Record<string, NonNullable<Entry['says']>> = {
     ],
   },
   'D05-POLICY-PUBLISH': {
+    offline: COPY,
     stale: [
       'The limit is 15 minutes. The draft may have been changed or published since; refresh before you publish.',
       'Предел — 15 минут. За это время черновик могли изменить или опубликовать; обновите страницу перед публикацией.',
@@ -2551,6 +2598,7 @@ const SAID: Record<string, NonNullable<Entry['says']>> = {
     ],
   },
   'D05-CONFIG-TRANSFER': {
+    offline: COPY,
     stale: [
       'The limit is 15 minutes. The configuration may have changed since; refresh before you create an export, so that the file matches it.',
       'Предел — 15 минут. За это время конфигурация могла измениться; обновите страницу перед выгрузкой, чтобы файл ей соответствовал.',
@@ -2563,6 +2611,7 @@ const SAID: Record<string, NonNullable<Entry['says']>> = {
     ],
   },
   'D05-PRODUCTION': {
+    offline: COPY,
     stale: [
       'The limit is 15 minutes. A step of the checklist may have changed since; refresh before you enable Live.',
       'Предел — 15 минут. За это время мог измениться один из шагов списка; обновите страницу, прежде чем включать рабочую среду.',
@@ -2575,6 +2624,7 @@ const SAID: Record<string, NonNullable<Entry['says']>> = {
     ],
   },
   'D05-AUDIT': {
+    offline: COPY,
     stale: [
       'The limit is 15 minutes. Newer entries are not shown; refresh to see them. The entries listed here never change.',
       'Предел — 15 минут. Более новые записи не показаны; обновите страницу, чтобы их увидеть. Записи, которые здесь есть, не меняются никогда.',

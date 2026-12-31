@@ -55,8 +55,8 @@ const RECORD: Record<Id, { operation?: string; receipt?: string; seen: string }>
   COMMERCE: { operation: 'op_7c2a5e8f', receipt: 'rcp_2x7j4f6b', seen: 'rcp_3k1d6y5m' },
   UNKNOWN: { seen: 'rcp_4z9x2f3g' },
 };
-// Operations that end on their own page and carry their receipt there.
-const ENDED = { refund: ['op_6f4d9a3c', 'rcp_1m5v8c2g'], ticket: ['op_8b6f1d4e', 'rcp_3r9g5w8n'], reply: ['op_9e3c7b5a', 'rcp_4b1k6t3y'] } as const;
+// The operations beside the main one of a service, each with its own receipt.
+const BESIDE = { refund: ['op_6f4d9a3c', 'rcp_1m5v8c2g'], ticket: ['op_8b6f1d4e', 'rcp_3r9g5w8n'], reply: ['op_9e3c7b5a', 'rcp_4b1k6t3y'], public: ['op_3b6d1f8c', 'rcp_8m1w5t3n'], late: [IDS.operation, 'rcp_7y4b2k8s'] } as const;
 const DISPUTE = 'dsp_6w4t9b';
 const ADDRESS = { was: 'Fernhill Labs, 12 Quay Street, Riga', next: 'Fernhill Labs, 4 Linden Row, Riga' };
 // The plan paid through Paywell in test mode, in minor units of EUR.
@@ -68,6 +68,8 @@ const kit = (locale: Locale, id: Id) => {
   const p = proof(locale);
   const s = PARTY[id];
   const name = s.name;
+  // The stores of Fernhill Labs work with the service agent of the organization. Every other service here knows the personal agent of the story.
+  const who = id === 'UNKNOWN' ? HOSTS.PRIVATE.agent.name : agent.name;
   const m = (minor: number) => money(minor, locale);
   const mono = (text: string): Cell => ({ text, code: true });
   // A moment of the day of the story.
@@ -125,7 +127,7 @@ const kit = (locale: Locale, id: Id) => {
   const readOnly: Marks = [[t.write, ring(t.off, 'over')], [d.axes.check, mark(d.check.match)]];
   // Every page belongs to the approval surface, names the service the person leaves for, and says that its evidence level is an example.
   // next: the person has not left yet, so the frame says where the next step is.
-  const page = (spec: AppSpec, next?: boolean): AppSpec => ({ ...spec, frame: { signed: true, party: { name, domain: s.domain, status: evidence, next } }, blocks: [...spec.blocks, p.demo] });
+  const page = (spec: AppSpec, next?: boolean): AppSpec => ({ ...spec, frame: { signed: true, ...(id === 'UNKNOWN' ? { user: HOSTS.PRIVATE.agent.curator } : {}), party: { name, domain: s.domain, status: evidence, next } }, blocks: [...spec.blocks, p.demo] });
   // The identifiers of an operation whose receipt is part of this page.
   const signed = ([operation, receipt]: readonly [string, string]): Rows => [[t.operation, mono(operation)], [t.receipt, [mono(receipt), mark(d.signature.signed)]]];
   const stages = (items: Stage[]): Block => ({ kind: 'parts', ordered: true, items });
@@ -154,7 +156,7 @@ const kit = (locale: Locale, id: Id) => {
         rows: now === 'published' ? publication : undefined,
       },
     ]);
-  return { locale, x, d, p, s, name, m, mono, day, evidence, signed, ring, waits, t, pending, running, done, readOnly, page, stages, compare, media };
+  return { locale, x, d, p, s, name, who, m, mono, day, evidence, signed, ring, waits, t, pending, running, done, readOnly, page, stages, compare, media };
 };
 type Kit = ReturnType<typeof kit>;
 type Wire = Parameters<AppBuild>[2];
@@ -367,7 +369,7 @@ const TOLD: Record<Id, (k: Kit) => Told> = {
       [x('Item version', 'Версия записи', 'Ieraksta versija'), '1'],
       [x('Item ID', 'Идентификатор записи', 'Ieraksta ID'), mono('itm_7c1p5d')],
     ],
-    error: ['409 item_version_conflict', x('The item was changed in another window. Reload it.', 'Запись изменена в другом окне. Загрузите её заново.', 'Ieraksts mainīts citā logā. Ielādējiet to vēlreiz.')],
+    error: ['403 item_not_shared', x('This item is not shared for reading.', 'Доступ к чтению этой записи не открыт.', 'Šis ieraksts nav koplietots lasīšanai.')],
   }),
   BILLING: ({ x, p, t, m, name, mono }) => ({
     profile: x('Subscriptions, billing and payments', 'Подписки, биллинг и платежи', 'Abonementi, norēķini un maksājumi'),
@@ -537,7 +539,7 @@ const EXTRA: Record<Id, (k: Kit, o: Told, w: Wire) => Record<string, () => AppSp
         ],
       }),
   }),
-  CARRIER: ({ x, d, t, name, mono, day, ring, waits, running, done, page, stages }, o, w) => {
+  CARRIER: ({ x, d, t, name, mono, day, signed, ring, waits, running, done, page, stages }, o, w) => {
     const held: Stage = { title: d.stages.booking, status: mark(d.stages.held), by: d.stages.record.booking, rows: [o.ref, [t.observed, d.at.observed]] };
     const paid: Stage = {
       title: d.stages.payment,
@@ -650,7 +652,7 @@ const EXTRA: Record<Id, (k: Kit, o: Told, w: Wire) => Record<string, () => AppSp
           marks: done,
           blocks: [
             stages([held, paid, { title: d.stages.ticket, status: mark(d.stages.issued), by: d.stages.record.ticket, rows: [o.ref, [x('Issued', 'Выпущен', 'Izdota'), day('14:29')], [t.observed, day('14:30')]] }]),
-            { kind: 'facts', rows: [[t.receipt, x('Signed after this reading', 'Подписана после этого чтения', 'Parakstīta pēc šīs nolasīšanas')]] },
+            { kind: 'facts', rows: signed(BESIDE.late) },
           ],
         }),
       dispute: () =>
@@ -739,7 +741,7 @@ const EXTRA: Record<Id, (k: Kit, o: Told, w: Wire) => Record<string, () => AppSp
         }),
     };
   },
-  META: ({ x, d, t, name, mono, day, running, done, page, compare, media }, o) => {
+  META: ({ x, d, t, name, mono, day, signed, running, done, page, compare, media }, o) => {
     const upload: Rows = [
       [x('Media hash', 'Хеш медиа', 'Medija jaucējvērtība'), mono(HASH.image)],
       [t.observed, d.at.observed],
@@ -819,6 +821,25 @@ const EXTRA: Record<Id, (k: Kit, o: Told, w: Wire) => Record<string, () => AppSp
           },
         }),
       // The approval is a record and not a post: nothing is public before the hour of the schedule.
+      'published-public': () =>
+        page({
+          title: x('Post published for anyone', 'Запись опубликована для всех', 'Ieraksts publicēts visiem'),
+          lead: x(
+            `${name} shows the post to anyone, without signing in, as you approved at 14:20 EET. Later posts stay for followers.`,
+            `${name} показывает запись любому, без входа, как вы одобрили в 14:20 EET. Следующие записи остаются для подписчиков.`,
+            `${name} rāda ierakstu ikvienam, bez pierakstīšanās, kā apstiprinājāt 14:20 EET. Nākamie ieraksti paliek sekotājiem.`,
+          ),
+          marks: done,
+          blocks: [
+            media('published', upload, [
+              o.ref,
+              [t.visibility, [t.public, { text: x('As approved', 'Как одобрено', 'Kā apstiprināts'), tone: 'held' }]],
+              [t.published, due],
+              [t.readBack, day('15:01')],
+            ]),
+            { kind: 'facts', rows: signed(BESIDE.public) },
+          ],
+        }),
       approved: () =>
         page({
           title: x('Approved, not published yet', 'Одобрено, ещё не опубликовано', 'Apstiprināts, vēl nav publicēts'),
@@ -837,6 +858,7 @@ const EXTRA: Record<Id, (k: Kit, o: Told, w: Wire) => Record<string, () => AppSp
                 [t.visibility, t.public],
                 [x('Approved', 'Одобрено', 'Apstiprināts'), [PEOPLE.owner, day('14:20')]],
                 [x('Schedule', 'Расписание', 'Grafiks'), due],
+                [t.operation, mono(BESIDE.public[0])],
                 [x('Published so far', 'Опубликовано к этому моменту', 'Līdz šim publicēts'), t.nothing],
               ],
             },
@@ -1071,7 +1093,7 @@ const EXTRA: Record<Id, (k: Kit, o: Told, w: Wire) => Record<string, () => AppSp
             `${amt} atmaksai ir savs ID, un tā ir saistīta ar iekasēto maksājumu. Iekasēšana paliek vēsturē tāda, kāda notika.`,
           ),
           marks: done,
-          blocks: [pay(3), { kind: 'facts', rows: signed(ENDED.refund) }],
+          blocks: [pay(3), { kind: 'facts', rows: signed(BESIDE.refund) }],
         }),
       'plan-change': () =>
         page({
@@ -1171,7 +1193,7 @@ const EXTRA: Record<Id, (k: Kit, o: Told, w: Wire) => Record<string, () => AppSp
                 },
               ],
             },
-            { kind: 'facts', rows: [[t.role, [x('Buyer', 'Покупатель', 'Pircējs'), mono(s.local)]], [t.once, x('Opens no second ticket', 'Второе обращение не создаёт', 'Otru pieteikumu neizveido')], ...signed(ENDED.ticket)] },
+            { kind: 'facts', rows: [[t.role, [x('Buyer', 'Покупатель', 'Pircējs'), mono(s.local)]], [t.once, x('Opens no second ticket', 'Второе обращение не создаёт', 'Otru pieteikumu neizveido')], ...signed(BESIDE.ticket)] },
           ],
         }),
       'reply-approved': () =>
@@ -1196,7 +1218,7 @@ const EXTRA: Record<Id, (k: Kit, o: Told, w: Wire) => Record<string, () => AppSp
                 [x('Delivery to the customer', 'Доставка клиенту', 'Piegāde klientam'), x('Accepted by the mail service. Whether it was read is not known', 'Принято почтовой службой. Прочитан ли ответ, неизвестно', 'Pieņēma pasta pakalpojums. Vai atbilde izlasīta, nav zināms')],
                 [t.role, x('Drafts replies. A person of the desk approves', 'Готовит ответы. Одобряет сотрудник отдела', 'Sagatavo atbildes. Apstiprina daļas darbinieks')],
                 [t.readBack, d.at.observed],
-                ...signed(ENDED.reply),
+                ...signed(BESIDE.reply),
               ],
             },
           ],
@@ -1238,7 +1260,7 @@ const boundary =
   (id: Id): AppBuild =>
   (state, locale, w) => {
     const k = kit(locale, id);
-    const { x, d, p, s, name, m, mono, day, evidence, ring, waits, t, pending, done, readOnly, page } = k;
+    const { x, d, p, s, name, who, m, mono, day, evidence, ring, waits, t, pending, done, readOnly, page } = k;
     const o = TOLD[id](k);
     // The guarantee mode in a sentence: what PactLatch does there, and so what it can answer for.
     const modes: Record<Mode, string> = {
@@ -1264,23 +1286,70 @@ const boundary =
     // Where a state of a profile leads when its own page names no step: the receipt of a confirmed fact, the next reading of one that is still running.
     const onward: Partial<Record<Id, Record<string, Pick<AppSpec, 'acts' | 'events'>>>> = {
       BOOKING: { 'hotel-timezone': { acts: toBoundary } },
-      CARRIER: { reserved: { acts: again }, ticketed: { acts: receipt } },
-      META: { uploaded: { acts: again }, processing: { events: processed }, published: { acts: receipt } },
+      CARRIER: { reserved: { acts: again }, ticketed: { acts: receipt }, 'ticketed-late': { acts: receipt } },
+      META: { uploaded: { acts: again }, processing: { events: processed }, published: { acts: receipt }, approved: { acts: again }, 'published-public': { acts: receipt } },
       GOOGLE: { 'event-created': { acts: receipt }, 'time-zone': { acts: receipt } },
       YOUTUBE: { processing: { events: processed }, published: { acts: receipt } },
       YANDEX: { confirmed: { acts: toBoundary } },
-      BILLING: { 'hosted-form': { acts: { continue: x(id === 'UNKNOWN' ? 'Continue to the stores' : `Continue to ${name}`, `Перейти в ${name}`, `Pāriet uz ${name}`) } }, authorised: { acts: again }, captured: { acts: receipt } },
-      COMMERCE: { 'address-before-ship': { acts: receipt } },
+      BILLING: { 'hosted-form': { acts: { continue: x(id === 'UNKNOWN' ? 'Continue to the stores' : `Continue to ${name}`, `Перейти в ${name}`, `Pāriet uz ${name}`) } }, authorised: { acts: again }, captured: { acts: receipt }, refunded: { acts: receipt } },
+      COMMERCE: { 'address-before-ship': { acts: receipt }, 'ticket-created': { acts: receipt }, 'reply-approved': { acts: receipt } },
     };
-    // What the receipt of each class says: the object as it was read back, when it was decided and when it was read.
-    const facts: Partial<Record<Id, { rows: Rows; decided: string; read: string }>> = {
-      META: { rows: [o.object[0], o.object[1], o.object[3], o.ref], decided: d.at.decided, read: day('15:01') },
-      GOOGLE: { rows: [...o.object.slice(0, 4), o.ref], decided: d.at.decided, read: d.at.observed },
-      YOUTUBE: { rows: [o.object[0], o.object[1], [t.visibility, t.public], o.ref], decided: day('14:20'), read: day('14:21') },
-      BILLING: { rows: [o.object[0], [t.charged, m(PLAN.year)], o.object[4], o.ref], decided: d.at.decided, read: d.at.observed },
-      COMMERCE: { rows: [o.ref, o.object[0], [x('Delivery address', 'Адрес доставки', 'Piegādes adrese'), ADDRESS.next], [x('Shipping', 'Отправка', 'Nosūtīšana'), x('Not shipped', 'Не отправлен', 'Nav nosūtīts')]], decided: d.at.decided, read: d.at.observed },
+    // What each receipt says: the object as it was read back, who decided it and when, and when it was read. The key is the state that shows it.
+    interface Fact {
+      ids: readonly [operation: string, receipt: string];
+      title: string;
+      rows: Rows;
+      by?: Cell;
+      decided: string;
+      read: string;
+    }
+    const own = (rows: Rows, decided: string, read: string): Fact => ({ ids: [RECORD[id].operation!, RECORD[id].receipt!], title: x(`${name}: the receipt`, `${name}: квитанция`, `${name}: kvīts`), rows, decided, read });
+    const ticket: Rows[number] = [x('Ticket', 'Обращение', 'Atbalsta pieteikums'), mono(REF.ticket)];
+    const facts: Partial<Record<Id, Record<string, Fact>>> = {
+      META: {
+        receipt: own([o.object[0], o.object[1], o.object[3], o.ref], d.at.decided, day('15:01')),
+        'receipt-public': { ids: BESIDE.public, title: x(`${name}: receipt of the public post`, `${name}: квитанция публичной записи`, `${name}: publiskā ieraksta kvīts`), rows: [o.object[0], o.object[1], [t.visibility, t.public], o.ref], decided: day('14:20'), read: day('15:01') },
+      },
+      CARRIER: {
+        'receipt-late': {
+          ids: BESIDE.late,
+          title: x(`${name}: receipt of the late ticket`, `${name}: квитанция позднего билета`, `${name}: vēlās biļetes kvīts`),
+          rows: [o.object[0], [t.charged, [d.now, d.at.sent]], o.ref, [x('Ticket issued', 'Билет выпущен', 'Biļete izdota'), day('14:29')]],
+          decided: d.at.decided,
+          read: day('14:30'),
+        },
+      },
+      GOOGLE: { receipt: own([...o.object.slice(0, 4), o.ref], d.at.decided, d.at.observed) },
+      YOUTUBE: { receipt: own([o.object[0], o.object[1], [t.visibility, t.public], o.ref], day('14:20'), day('14:21')) },
+      BILLING: {
+        receipt: own([o.object[0], [t.charged, m(PLAN.year)], o.object[4], o.ref], d.at.decided, d.at.observed),
+        'refund-receipt': {
+          ids: BESIDE.refund,
+          title: x(`${name}: receipt of the refund`, `${name}: квитанция о возврате`, `${name}: atmaksas kvīts`),
+          rows: [[x('Returned', 'Возвращено', 'Atmaksāts'), m(PLAN.year)], o.object[4], [x('Refund ID', 'Идентификатор возврата', 'Atmaksas ID'), mono(REF.refund)], [x('Of the payment', 'По платежу', 'Par maksājumu'), mono(REF.payment)]],
+          decided: day('15:08'),
+          read: day('15:09'),
+        },
+      },
+      COMMERCE: {
+        receipt: own([o.ref, o.object[0], [x('Delivery address', 'Адрес доставки', 'Piegādes adrese'), ADDRESS.next], [x('Shipping', 'Отправка', 'Nosūtīšana'), x('Not shipped', 'Не отправлен', 'Nav nosūtīts')]], d.at.decided, d.at.observed),
+        'ticket-receipt': {
+          ids: BESIDE.ticket,
+          title: x(`${name}: receipt of the ticket`, `${name}: квитанция обращения`, `${name}: pieteikuma kvīts`),
+          rows: [ticket, [x('Subject', 'Тема', 'Temats'), x(`Delivery date of order ${REF.order}`, `Срок доставки заказа ${REF.order}`, `Pasūtījuma ${REF.order} piegādes datums`)], [x('Assignee', 'Исполнитель', 'Izpildītājs'), x('Orders desk', 'Отдел заказов', 'Pasūtījumu daļa')]],
+          decided: d.at.decided,
+          read: d.at.observed,
+        },
+        'reply-receipt': {
+          ids: BESIDE.reply,
+          title: x(`${name}: receipt of the reply`, `${name}: квитанция ответа`, `${name}: atbildes kvīts`),
+          rows: [ticket, [x('Sent text', 'Отправленный текст', 'Nosūtītais teksts'), mono(HASH.reply)], [t.sent, d.at.sent]],
+          by: { text: 'desk-02', code: true },
+          decided: d.at.decided,
+          read: d.at.observed,
+        },
+      },
     };
-    const fact = facts[id];
     // A refusal on the page of the service: what was asked, and what stays as it is.
     const refusals: Partial<Record<Id, { what: string; stays: string; at: string }>> = {
       META: { what: x('The post for anyone', 'Записи для всех', 'Ieraksts visiem'), stays: x('Nothing is published. The terms for followers are closed too', 'Ничего не опубликовано. Условия для подписчиков тоже закрыты', 'Nekas nav publicēts. Arī noteikumi sekotājiem ir slēgti'), at: day('14:20') },
@@ -1293,10 +1362,10 @@ const boundary =
       { kind: 'facts', rows: o.object },
     ];
     // The way out of an error of the service follows from the error: the same terms would meet the same refusal, or something can be put right on their page.
-    const blind = id === 'GOOGLE';
+    const blind = id === 'GOOGLE' || id === 'YANDEX';
     const fixes: Partial<Record<Id, string>> = {
       GOOGLE: x('On their page you can allow this calendar. Opening it sends nothing by itself.', 'На их странице можно разрешить этот календарь. Само открытие ничего не отправляет.', 'Viņu lapā varat atļaut šo kalendāru. Pati atvēršana neko nenosūta.'),
-      YANDEX: x('Their page shows the current version of the item. PactLatch reads it again after you return.', 'Их страница показывает текущую версию записи. После вашего возврата PactLatch прочитает её снова.', 'Viņu lapa rāda ieraksta pašreizējo versiju. Pēc jūsu atgriešanās PactLatch to nolasīs vēlreiz.'),
+      YANDEX: x('On their page you can share this item for reading. PactLatch still writes nothing there.', 'На их странице можно открыть эту запись для чтения. PactLatch по-прежнему ничего туда не пишет.', 'Viņu lapā varat koplietot šo ierakstu lasīšanai. PactLatch tur joprojām neko neraksta.'),
       BILLING: x('On their page you can use another card. Opening it reserves nothing by itself.', 'На их странице можно указать другую карту. Само открытие ничего не резервирует.', 'Viņu lapā varat norādīt citu karti. Pati atvēršana neko nerezervē.'),
       UNKNOWN: x('Issues open again when the count is over. Until then the saved terms wait.', 'Выдача откроется после инвентаризации. До тех пор сохранённые условия ждут.', 'Izsniegšana atsāksies pēc inventarizācijas. Līdz tam saglabātie noteikumi gaida.'),
     };
@@ -1349,10 +1418,16 @@ const boundary =
             {
               kind: 'facts',
               rows: [
-                [x(`${name} knows ${agent.name} as`, `${name} знает ${agent.name} как`, `${name} pazīst ${agent.name} kā`), mono(s.local)],
+                [x(`${name} knows ${who} as`, `${name} знает ${who} как`, `${name} pazīst ${who} kā`), mono(s.local)],
                 [
                   x('Never sent there', 'Туда никогда не передаётся', 'Turp nekad netiek sūtīts'),
-                  { text: x(`The identifier ${agent.id}, your other services`, `Идентификатор ${agent.id}, ваши другие сервисы`, `Identifikators ${agent.id}, jūsu citi pakalpojumi`), withheld: true },
+                  {
+                    text:
+                      id === 'UNKNOWN'
+                        ? x('Its identifier in PactLatch, the other services of the organization', 'Его идентификатор в PactLatch, другие сервисы организации', 'Tā identifikators PactLatch, citi organizācijas pakalpojumi')
+                        : x(`The identifier ${agent.id}, your other services`, `Идентификатор ${agent.id}, ваши другие сервисы`, `Identifikators ${agent.id}, jūsu citi pakalpojumi`),
+                    withheld: true,
+                  },
                 ],
               ],
             },
@@ -1455,7 +1530,7 @@ const boundary =
                 [t.saved, x('Closed: they are not used again', 'Закрыты: повторно не используются', 'Slēgti: atkārtoti netiek izmantoti')],
                 [x('To do it after all', 'Чтобы всё же выполнить', 'Lai tomēr izpildītu'), stuck
                     ? x('Ask for new terms: the step starts from the beginning', 'Запросите новые условия: шаг начнётся сначала', 'Lūdziet jaunus noteikumus: solis sāksies no sākuma')
-                    : x(`Ask ${agent.name} again: the step starts from the beginning`, `Поручите ${agent.name} заново: шаг начнётся сначала`, `Uzdodiet ${agent.name} vēlreiz: solis sāksies no sākuma`)],
+                    : x(`Ask ${who} again: the step starts from the beginning`, `Поручите ${who} заново: шаг начнётся сначала`, `Uzdodiet ${who} vēlreiz: solis sāksies no sākuma`)],
               ],
             },
           ],
@@ -1466,9 +1541,9 @@ const boundary =
           title: x(`${name} reported an error`, `${name} сообщает об ошибке`, `${name} ziņo par kļūdu`),
           lead: blind
             ? x(
-                'The error is theirs and is shown in their words. PactLatch has no access to this calendar, so it could not check what is there.',
-                'Ошибка на их стороне, и она показана их словами. Доступа к этому календарю у PactLatch нет, поэтому проверить, что там записано, он не смог.',
-                'Kļūda ir viņu pusē un rādīta viņu vārdiem. PactLatch šim kalendāram piekļuves nav, tāpēc pārbaudīt, kas tur ir, tas nevarēja.',
+                `The error is theirs and is shown in their words. PactLatch has no access to this ${id === 'YANDEX' ? 'item' : 'calendar'}, so it could not check what is there.`,
+                `Ошибка на их стороне, и она показана их словами. Доступа к ${id === 'YANDEX' ? 'этой записи' : 'этому календарю'} у PactLatch нет, поэтому проверить, что там хранится, он не смог.`,
+                `Kļūda ir viņu pusē un rādīta viņu vārdiem. PactLatch ${id === 'YANDEX' ? 'šim ierakstam' : 'šim kalendāram'} piekļuves nav, tāpēc pārbaudīt, kas tur ir, tas nevarēja.`,
               )
             : x(
             'The error is theirs and is shown in their words. PactLatch read their side afterwards and found nothing written.',
@@ -1490,7 +1565,7 @@ const boundary =
                 {
                   title: x('PactLatch knows', 'PactLatch знает', 'PactLatch zina'),
                   rows: [
-                    [x('Written there', 'Записано там', 'Tur ierakstīts'), blind ? ring(x('Not known: it could not be read', 'Неизвестно: прочитать не удалось', 'Nav zināms: nolasīt neizdevās'), 'open') : x('Nothing, as far as PactLatch can read', 'Ничего, насколько PactLatch может прочитать', 'Nekas, ciktāl PactLatch var nolasīt')],
+                    [id === 'YANDEX' ? x('Stored there', 'Что там хранится', 'Kas tur glabājas') : x('Written there', 'Записано там', 'Tur ierakstīts'), blind ? ring(x('Not known: it could not be read', 'Неизвестно: прочитать не удалось', 'Nav zināms: nolasīt neizdevās'), 'open') : x('Nothing, as far as PactLatch can read', 'Ничего, насколько PactLatch может прочитать', 'Nekas, ciktāl PactLatch var nolasīt')],
                     ...(blind ? [] : ([[t.through, o.channel], [x('Read', 'Прочитано', 'Nolasīts'), at.observed]] as Rows)),
                     [t.saved, t.kept],
                   ],
@@ -1537,9 +1612,9 @@ const boundary =
         page({
           title: x('New terms asked for', 'Новые условия запрошены', 'Jaunie noteikumi pieprasīti'),
           lead: x(
-            `${agent.name} was told to bring new terms for ${name}. Nothing is sent there until you decide on them.`,
-            `${agent.name} получил поручение принести новые условия для ${name}. Пока вы по ним не решите, туда ничего не отправляется.`,
-            `${agent.name} saņēma uzdevumu atnest jaunus noteikumus pakalpojumam ${name}. Kamēr par tiem neizlemjat, turp nekas netiek sūtīts.`,
+            `${who} was told to bring new terms for ${name}. Nothing is sent there until you decide on them.`,
+            `${who} получил поручение принести новые условия для ${name}. Пока вы по ним не решите, туда ничего не отправляется.`,
+            `${who} saņēma uzdevumu atnest jaunus noteikumus pakalpojumam ${name}. Kamēr par tiem neizlemjat, turp nekas netiek sūtīts.`,
           ),
           marks: [[d.axes.action, ring(x('Waiting for new terms', 'Ждёт новых условий', 'Gaida jaunus noteikumus'), 'open')]],
           blocks: [
@@ -1556,24 +1631,24 @@ const boundary =
           acts: home(x),
         }),
     };
-    if (fact)
-      common.receipt = () =>
+    for (const [key, fact] of Object.entries(facts[id] ?? {}))
+      common[key] = () =>
         page({
-          title: x(`${name}: the receipt`, `${name}: квитанция`, `${name}: kvīts`),
+          title: fact.title,
           lead: x(
-            `What you approved and what PactLatch read back at ${name}. It says nothing about later changes.`,
-            `Что вы одобрили и что PactLatch перечитал в ${name}. О более поздних изменениях она не говорит.`,
-            `Ko jūs apstiprinājāt un ko PactLatch nolasīja pakalpojumā ${name}. Par vēlākām izmaiņām tā neko nesaka.`,
+            `What was approved and what PactLatch read back at ${name}. It says nothing about later changes.`,
+            `Что было одобрено и что PactLatch перечитал в ${name}. О более поздних изменениях она не говорит.`,
+            `Kas tika apstiprināts un ko PactLatch nolasīja pakalpojumā ${name}. Par vēlākām izmaiņām tā neko nesaka.`,
           ),
           marks: done,
           blocks: [
             {
               kind: 'facts',
               rows: [
-                [t.receipt, mono(RECORD[id].receipt!)],
-                [t.operation, mono(RECORD[id].operation!)],
+                [t.receipt, mono(fact.ids[1])],
+                [t.operation, mono(fact.ids[0])],
                 ...fact.rows,
-                [x('Approved', 'Одобрено', 'Apstiprināts'), [PEOPLE.owner, fact.decided]],
+                [x('Approved', 'Одобрено', 'Apstiprināts'), [fact.by ?? PEOPLE.owner, fact.decided]],
                 [t.readBack, fact.read],
                 [d.axes.signature, mark(d.signature.signed)],
                 [d.axes.delivery, mark(d.delivery.acknowledged)],
@@ -1587,9 +1662,9 @@ const boundary =
         page({
           title: x(`${name}: you refused`, `${name}: вы отказались`, `${name}: jūs atteicāties`),
           lead: x(
-            `Nothing was changed at ${name}. ${agent.name} is told, and this request cannot be approved later.`,
-            `В ${name} ничего не изменено. ${agent.name} узнает об отказе, одобрить этот запрос позже нельзя.`,
-            `Pakalpojumā ${name} nekas nav mainīts. ${agent.name} par to uzzina, un šo pieprasījumu vēlāk apstiprināt nevar.`,
+            `Nothing was changed at ${name}. ${who} is told, and this request cannot be approved later.`,
+            `В ${name} ничего не изменено. ${who} узнает об отказе, одобрить этот запрос позже нельзя.`,
+            `Pakalpojumā ${name} nekas nav mainīts. ${who} par to uzzina, un šo pieprasījumu vēlāk apstiprināt nevar.`,
           ),
           marks: [[d.axes.action, mark(d.action.denied)]],
           blocks: [

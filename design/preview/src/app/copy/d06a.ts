@@ -21,7 +21,7 @@ const X = {
   stay: 'op_3f8b6d17',
   relinked: 'op_6c4f2b91',
   // The hotel of the trip, item 2 of the group of the flight.
-  trip: 'op_4e9b2c7f',
+  trip: 'op_6j3t9p2v',
   airEvents: 'https://linnetair.example/pactlatch/events',
   lateItem: 'Monitor 27-inch',
   lateRequest: 'req_st_5530',
@@ -68,6 +68,48 @@ interface Op {
   about?: string;
 }
 
+// An act that nobody answered, and its withdrawal. A withdrawal says its own time and, only as a condition, what became of the first request:
+// PactLatch may already have passed it on, so nothing here may say that it was never sent.
+export const unanswered = (locale: Locale) => {
+  const x = say3(locale);
+  const silence = noAnswer(locale);
+  return {
+    // With a form on the page what was typed is kept; without one there is nothing to keep.
+    lost: (form = false): Block => ({
+      kind: 'notice',
+      alert: true,
+      title: silence.title,
+      text: form
+        ? silence.text
+        : x(
+            'It is not known whether PactLatch received this. Send it again: the same request is never carried out twice.',
+            'Неизвестно, получил ли это PactLatch. Отправьте ещё раз: один и тот же запрос дважды не выполняется.',
+            'Nav zināms, vai PactLatch to saņēma. Nosūtiet vēlreiz: viens un tas pats pieprasījums divreiz netiek izpildīts.',
+          ),
+    }),
+    lostRows: (pair: string): Rows => [[x('Trace ID', 'Идентификатор запроса', 'Pieprasījuma ID'), { text: trace(pair), code: true }]],
+    resays: x('The same request goes out again and is never carried out twice.', 'Тот же запрос уходит снова и дважды не выполняется.', 'Tas pats pieprasījums tiek sūtīts vēlreiz un divreiz netiek izpildīts.'),
+    undo: {
+      text: x('Withdraw the request', 'Отозвать запрос', 'Atsaukt pieprasījumu'),
+      says: x('The withdrawal is recorded. Whoever already has the request is told.', 'Отзыв записывается. Тем, у кого запрос уже есть, об этом сообщат.', 'Atsaukums tiek ierakstīts. Tiem, kam pieprasījums jau ir, par to paziņo.'),
+    },
+    // now: what holds after the withdrawal. ahead: what is so if the first request had already gone further.
+    undone: (hm: string, now: string, ahead: string, who: string = STAFF.operator): Pick<AppSpec, 'title' | 'lead' | 'blocks'> => ({
+      title: x('The request is withdrawn', 'Запрос отозван', 'Pieprasījums ir atsaukts'),
+      lead: x(`PactLatch recorded the withdrawal at ${hm} EET. ${now}`, `PactLatch записал отзыв запроса в ${hm} EET. ${now}`, `PactLatch ierakstīja atsaukumu plkst. ${hm} EET. ${now}`),
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [x('Withdrawn by', 'Кто отозвал', 'Kas atsauca'), [who, x(`29 Dec 2026, ${hm} EET`, `29 декабря 2026, ${hm} EET`, `2026. gada 29. decembrī, ${hm} EET`)]],
+            [x('If it had already gone further', 'Если запрос уже ушёл дальше', 'Ja tas jau bija nodots tālāk'), ahead],
+          ],
+        },
+      ],
+    }),
+  };
+};
+
 const kit = (locale: Locale) => {
   const x = say3(locale);
   const o = ops(locale);
@@ -93,38 +135,7 @@ const kit = (locale: Locale) => {
   const inMin = (n: number) => x(`in ${n} min`, `через ${n} мин`, `pēc ${n} min`);
   const hidden: Cell = { text: x('Masked', 'Скрыто', 'Maskēts'), withheld: true };
   const held = d.now;
-  const silence = noAnswer(locale);
-  // A command that got no answer. With a form on the page what was typed is kept; without one there is nothing to keep.
-  const lost = (form = false): Block => ({
-    kind: 'notice',
-    alert: true,
-    title: silence.title,
-    text: form
-      ? silence.text
-      : x(
-          'It is not known whether PactLatch received this. Send it again: the same request is never carried out twice.',
-          'Неизвестно, получил ли это PactLatch. Отправьте ещё раз: один и тот же запрос дважды не выполняется.',
-          'Nav zināms, vai PactLatch to saņēma. Nosūtiet vēlreiz: viens un tas pats pieprasījums divreiz netiek izpildīts.',
-        ),
-  });
-  // After silence the refusing way takes the act back. PactLatch records it, so what is in force afterwards is known, whatever became of the first request.
-  const undo = { text: x('Withdraw the request', 'Отозвать запрос', 'Atsaukt pieprasījumu'), says: x('If it arrived, it is taken back.', 'Если он дошёл, он будет отменён.', 'Ja tas pienāca, tas tiek atcelts.') };
-  const resays = x('The same request goes out again and is never carried out twice.', 'Тот же запрос уходит снова и дважды не выполняется.', 'Tas pats pieprasījums tiek sūtīts vēlreiz un divreiz netiek izpildīts.');
-  const undone = (hm: string, now: string): Pick<AppSpec, 'title' | 'lead' | 'blocks'> => ({
-    title: x('The request is withdrawn', 'Запрос отозван', 'Pieprasījums ir atsaukts'),
-    lead: x(`PactLatch recorded the withdrawal at ${hm} EET. ${now}`, `PactLatch записал отзыв запроса в ${hm} EET. ${now}`, `PactLatch ierakstīja atsaukumu plkst. ${hm} EET. ${now}`),
-    blocks: [
-      {
-        kind: 'facts',
-        rows: [
-          [x('Withdrawn by', 'Кто отозвал', 'Kas atsauca'), [STAFF.operator, day(hm)]],
-          [x('If the first request arrived', 'Если первый запрос дошёл', 'Ja pirmais pieprasījums pienāca'), x('It is taken back', 'Он отменён', 'Tas ir atcelts')],
-          [x('If it arrives later', 'Если он придёт позже', 'Ja tas pienāks vēlāk'), x('It is refused', 'Он будет отклонён', 'Tas tiks noraidīts')],
-        ],
-      },
-    ],
-  });
-  const lostRows = (pair: string): Rows => [[x('Trace ID', 'Идентификатор запроса', 'Pieprasījuma ID'), id(trace(pair))]];
+  const { lost, lostRows, undo, undone, resays } = unanswered(locale);
   return {
     x,
     d,
@@ -258,13 +269,14 @@ const book = (locale: Locale, part = false) => {
   ];
   const head = [L.operation, d.axes.action, d.axes.check, d.axes.delivery, d.axes.group];
   // here: the row the operator opened before coming back, said in the row itself.
-  const row = (op: Op, href?: string, here?: string): Row => ({
+  // recipient: who holds the receipt, on the list where the row opens that recipient and not the operation.
+  const row = (op: Op, href?: string, here?: string, recipient?: Exclude<Cell, string>): Row => ({
     cells: [
       { text: op.id, href, note: [`${SERVICES[op.svc].name}, ${age(op.min)}`, op.about, here].filter(Boolean).join('; ') },
       // A flag is what waits on the operator: it carries the alert ring itself where the state beside it does not.
       op.flag && op.action.tone !== 'alert' ? [{ text: op.action.text, tone: op.action.tone }, { text: op.flag, tone: 'alert' }] : { text: op.action.text, tone: op.action.tone, note: op.flag },
       mark(op.check),
-      part ? { text: op.delivery.text, tone: op.delivery.tone, part: true } : mark(op.delivery),
+      recipient ? [mark(op.delivery), recipient] : part ? { text: op.delivery.text, tone: op.delivery.tone, part: true } : mark(op.delivery),
       op.group.code === d.group.none.code ? L.none : mark(op.group),
     ],
     keys: { service: op.svc, action: op.action.code, delivery: op.delivery.code, group: op.group.code },
@@ -331,6 +343,7 @@ const queue: AppBuild = (state, locale, w) => {
     blocks: [{ kind: 'table', caption, head: b.head, rows }, o.demo],
     extra: [{ text: x('All operations', 'Все операции', 'Visas operācijas'), href: w.state('all'), kind: 'quiet' }],
   });
+  const erp = { text: 'erp.fernhill.example', href: state === 'dead-letter' ? w.to('recipient') : undefined };
   const states: Record<string, () => AppSpec> = {
     all: () => ({
       title,
@@ -401,7 +414,7 @@ const queue: AppBuild = (state, locale, w) => {
           'Эти операции входят в одну группу, где одна позиция выполнена, а другая нет. Нерешённая позиция открывается из своей строки: выполненная позиция остаётся выполненной, и группа целиком повторно не запускается.',
           'Šīs operācijas ietilpst vienā grupā, kurā viena pozīcija ir izpildīta, bet otra nav. Neatrisināto pozīciju atver no tās rindas: izpildītā pozīcija paliek izpildīta, un grupa kopumā nekad netiek palaista atkārtoti.',
         ),
-        [b.row(b.by(OPS_IDS.flightBefore)), b.row(b.by(OPS_IDS.hotelReview), w.to('open'))],
+        [b.row({ ...b.by(OPS_IDS.flightBefore), about: x('done: nothing to decide here', 'выполнена: решать здесь нечего', 'izpildīta: šeit nav ko lemt') }), b.row(b.by(OPS_IDS.hotelReview), w.to('open'))],
         x(`1 group, ${OPS_IDS.groupBefore}: 2 operations`, `1 группа, ${OPS_IDS.groupBefore}: 2 операции`, `1 grupa, ${OPS_IDS.groupBefore}: 2 operācijas`),
       ),
     investigating: () => ({
@@ -421,24 +434,24 @@ const queue: AppBuild = (state, locale, w) => {
       view(
         names.dead,
         x(
-          'These operations are done; a recipient has not acknowledged their receipts. The first waits for Linnet Air and opens its delivery. The other two wait for erp.fernhill.example, which is isolated.',
-          'Эти операции выполнены; получатель не сообщил о получении их квитанций. Первая ждёт Linnet Air и открывает свою доставку. Две другие ждут erp.fernhill.example, этот получатель изолирован.',
-          'Šīs operācijas ir izpildītas; saņēmējs nav ziņojis par to kvīšu saņemšanu. Pirmā gaida Linnet Air un atver savu piegādi. Abas pārējās gaida erp.fernhill.example, kas ir izolēts.',
+          'These operations are done; a recipient has not acknowledged their receipts. The first waits for Linnet Air and opens its delivery. The other two wait for erp.fernhill.example, which is isolated; their rows open it.',
+          'Эти операции выполнены; получатель не сообщил о получении их квитанций. Первая ждёт Linnet Air и открывает свою доставку. Две другие ждут erp.fernhill.example: он изолирован, их строки открывают его.',
+          'Šīs operācijas ir izpildītas; saņēmējs nav ziņojis par to kvīšu saņemšanu. Pirmā gaida Linnet Air un atver savu piegādi. Abas pārējās gaida erp.fernhill.example, kas ir izolēts; to atver šo kvīšu rindas.',
         ),
-        [b.row(b.by(IDS.operation), w.to('open')), b.row(b.by(X.erp)), b.row(b.by(OPS_IDS.flightBefore))],
+        [b.row(b.by(IDS.operation), w.to('open')), b.row(b.by(X.erp), undefined, undefined, erp), b.row(b.by(OPS_IDS.flightBefore), undefined, undefined, erp)],
         x('3 receipts a recipient has not acknowledged, at 14:22 EET', '3 квитанции без ответа получателя о получении, на 14:22 EET', '3 kvītis bez saņēmēja atbildes par saņemšanu, plkst. 14:22 EET'),
       ),
-    // The one receipt the monitor counts at 14:10 EET: sent, and its acknowledgment is late.
+    // The one receipt the monitor counts at 14:09:40 EET: sent at 14:08:05, acknowledged later in the minute of 14:09.
     'waiting-ack': () => ({
       title: x('Waiting for an acknowledgment', 'Ждут ответа о получении', 'Gaida saņemšanas atbildi'),
       frame,
       lead: x(
-        'At 14:10 EET one receipt had waited 95 seconds for its acknowledgment. It is sent again by itself with the same event ID; the stay is booked and is not booked again.',
-        'На 14:10 EET одна квитанция ждала ответа о получении 95 секунд. Она отправится снова сама с тем же ID события; проживание забронировано и второй раз не бронируется.',
-        'Plkst. 14:10 EET viena kvīts bija gaidījusi saņemšanas atbildi 95 sekundes. Tā tiks nosūtīta vēlreiz pati ar to pašu notikuma ID; uzturēšanās ir rezervēta un netiek rezervēta vēlreiz.',
+        'At 14:09:40 EET one receipt had waited 95 seconds for its acknowledgment. It is sent again by itself with the same event ID; the stay is booked and is not booked again.',
+        'На 14:09:40 EET одна квитанция ждала ответа о получении 95 секунд. Она отправится снова сама с тем же ID события; проживание забронировано и второй раз не бронируется.',
+        'Plkst. 14:09:40 EET viena kvīts bija gaidījusi saņemšanas atbildi 95 sekundes. Tā tiks nosūtīta vēlreiz pati ar to pašu notikuma ID; uzturēšanās ir rezervēta un netiek rezervēta vēlreiz.',
       ),
       blocks: [
-        { kind: 'table', caption: x('1 receipt, at 14:10 EET', '1 квитанция, на 14:10 EET', '1 kvīts, plkst. 14:10 EET'), head: b.head, rows: [b.row({ ...b.by(X.trip), min: 2, delivery: d.delivery.sent_unconfirmed, group: d.group.partial })] },
+        { kind: 'table', caption: x('1 receipt, at 14:09:40 EET', '1 квитанция, на 14:09:40 EET', '1 kvīts, plkst. 14:09:40 EET'), head: b.head, rows: [b.row({ ...b.by(X.trip), min: 1, about: x('nothing to open: it is sent again by itself', 'открывать нечего: отправится снова сама', 'nav ko atvērt: tiks nosūtīta vēlreiz pati'), delivery: d.delivery.sent_unconfirmed, group: d.group.partial })] },
         { kind: 'facts', rows: [[x('Recipient', 'Получатель', 'Saņēmējs'), { text: OPS_IDS.recipientOk, code: true }]] },
         o.demo,
       ],
@@ -637,6 +650,7 @@ const operation: AppBuild = (state, locale, w) => {
         rows: [
           [L.booking, [id(IDS.booking), day('14:20')]],
           [d.c.terms.total, d.now],
+          [d.stages.ticket, [mark(d.stages.issued), d.stages.record.ticket, day('14:20')]],
           [x('Passenger name', 'Имя пассажира', 'Pasažiera vārds'), show ? PEOPLE.owner : hidden],
           [x('Payment card', 'Платёжная карта', 'Maksājumu karte'), show ? x(`Card ending in ${X.card}`, `Карта с окончанием ${X.card}`, `Karte, kas beidzas ar ${X.card}`) : hidden],
         ],
@@ -761,6 +775,7 @@ const operation: AppBuild = (state, locale, w) => {
           kind: 'facts',
           rows: [
             [L.booking, id(IDS.booking)],
+            [d.stages.ticket, [mark(d.stages.issued), d.stages.record.ticket, day('14:20')]],
             [L.request, id(IDS.request)],
             [x('Mode', 'Режим', 'Režīms'), x('Partial: items may complete apart', 'Частичный: позиции могут завершаться по отдельности', 'Daļējs: pozīcijas var pabeigt atsevišķi')],
             [x('The whole group', 'Вся группа', 'Visa grupa'), x('Is never run again', 'Никогда не выполняется повторно', 'Nekad netiek izpildīta atkārtoti')],
@@ -1292,7 +1307,8 @@ const reconcile: AppBuild = (state, locale, w) => {
             kind: 'facts',
             rows: [
               [L.booking, [id(IDS.booking), day('14:20')]],
-              [x('Read from', 'Откуда читаем', 'No kurienes lasa'), [both.booking, both.payment]],
+              [d.stages.ticket, [mark(d.stages.issued), d.stages.record.ticket, day('14:20')]],
+              [x('Read from', 'Откуда читаем', 'No kurienes lasa'), [both.booking, both.payment, both.ticket]],
               [x('If the source is silent', 'Если источник промолчит', 'Ja avots klusēs'), x('The facts of 14:20 EET stay as they are', 'Факты от 14:20 EET остаются как есть', 'Plkst. 14:20 EET fakti paliek, kā ir')],
               [x('Sent to Linnet Air', 'Отправляется в Linnet Air', 'Tiek sūtīts uz Linnet Air'), x('A question only: no order, no payment', 'Только вопрос: ни заказа, ни оплаты', 'Tikai jautājums: ne pasūtījums, ne maksājums')],
               [L.right, id(RIGHT.reconcile)],
@@ -1305,9 +1321,9 @@ const reconcile: AppBuild = (state, locale, w) => {
       page({
         title: x('Nothing changed at the source', 'У источника ничего не изменилось', 'Avotā nekas nav mainījies'),
         lead: x(
-          `The reading of 14:24 EET shows the same booking and the same charge as at 14:20 EET. The operation stays done.`,
-          `Чтение в 14:24 EET показало ту же бронь и то же списание, что и в 14:20 EET. Операция остаётся выполненной.`,
-          `Nolasījums plkst. 14:24 EET rāda to pašu rezervāciju un to pašu maksājumu, ko plkst. 14:20 EET. Operācija paliek izpildīta.`,
+          `The reading of 14:24 EET shows the same booking, charge and ticket as at 14:20 EET. The operation stays done.`,
+          `Чтение в 14:24 EET показало ту же бронь, то же списание и тот же билет, что и в 14:20 EET. Операция остаётся выполненной.`,
+          `Nolasījums plkst. 14:24 EET rāda to pašu rezervāciju, maksājumu un biļeti, ko plkst. 14:20 EET. Operācija paliek izpildīta.`,
         ),
         marks: axes(d, { action: d.action.committed, check: d.check.match, delivery: some, group: d.group.completed }),
         blocks: [
@@ -1316,6 +1332,7 @@ const reconcile: AppBuild = (state, locale, w) => {
             rows: [
               [L.booking, [id(IDS.booking), both.booking, day('14:24')]],
               [x('Charge', 'Списание', 'Maksājums'), [d.now, both.payment, day('14:24')]],
+              [d.stages.ticket, [mark(d.stages.issued), d.stages.record.ticket, day('14:24')]],
               [L.again, L.nothing],
             ],
           },
@@ -1375,6 +1392,7 @@ const reconcile: AppBuild = (state, locale, w) => {
             kind: 'facts',
             rows: [
               [L.booking, [id(IDS.booking), source, day('14:20')]],
+              [d.stages.ticket, [mark(d.stages.issued), d.stages.record.ticket, day('14:20')]],
               [x('Found', 'Найдено', 'Atrasts'), x('One booking for one request', 'Одна бронь на один запрос', 'Viena rezervācija vienam pieprasījumam')],
               [L.reserve, x(`${held} spent; the reserve is closed`, `${held} списаны; резерв закрыт`, `${held} iztērēti; rezerve ir slēgta`)],
               [L.receipt, [id(IDS.receipt), x('one for one operation; its delivery follows', 'одна на одну операцию; доставка идёт следом', 'viena vienai operācijai; piegāde seko'), day('14:21')]],
@@ -1401,7 +1419,7 @@ const reconcile: AppBuild = (state, locale, w) => {
           head: [x('Request', 'Запрос', 'Pieprasījums'), d.axes.action, d.axes.check, x('Found at the source', 'Найдено у источника', 'Atrasts avotā')],
           rows: [
             { cells: [id(UNIT.request), mark(d.action.committed), mark(d.check.match), id(UNIT.issue)] },
-            { cells: [id(UNIT.competing), mark(d.action.sold_out), mark(d.check.none), x('No issue', 'Выдачи нет', 'Izsnieguma nav')] },
+            { cells: [{ text: UNIT.competing, code: true, note: x('another employee; refused at once, so the queue has no operation for it', 'другой сотрудник; отказ сразу, поэтому операции в очереди нет', 'cits darbinieks; atteikts uzreiz, tāpēc rindā operācijas nav') }, mark(d.action.sold_out), mark(d.check.none), x('No issue', 'Выдачи нет', 'Izsnieguma nav')] },
           ],
         },
         {
@@ -1903,7 +1921,7 @@ const investigate: AppBuild = (state, locale, w) => {
         status: asked ? st(x('Waiting for an answer', 'Ждём ответа', 'Gaida atbildi'), 'open') : st(x('Only the source', 'Только источник', 'Tikai avots'), 'open'),
         rows: [
           [x('The source', 'Источник', 'Avots'), x(`Read 3 times, the last ${day('13:10')}: no answer`, `Прочитан 3 раза, последний — ${day('13:10')}: ответа нет`, `Nolasīts 3 reizes, pēdējo reizi ${day('13:10')}: atbildes nav`)],
-          [x('Comparison', 'Сверка', 'Salīdzināšana'), [day('13:50'), x('the records were not complete, so it proves nothing', 'записи были неполными, поэтому она ничего не доказывает', 'ieraksti nebija pilnīgi, tāpēc tā neko nepierāda')]],
+          [x('Comparison', 'Сверка', 'Salīdzināšana'), [day('13:25'), x('the records were not complete, so it proves nothing', 'записи были неполными, поэтому она ничего не доказывает', 'ieraksti nebija pilnīgi, tāpēc tā neko nepierāda')]],
           [
             x('Service owner', 'Владелец сервиса', 'Pakalpojuma īpašnieks'),
             asked ? [STAFF.admin, x('asked in text', 'запрос отправлен текстом', 'jautāts tekstā'), day('14:24')] : [STAFF.admin, x('not asked yet', 'ещё не спрашивали', 'vēl nav jautāts')],
@@ -1946,7 +1964,11 @@ const investigate: AppBuild = (state, locale, w) => {
       }),
     'request-withdrawn': () =>
       page({
-        ...undone('14:26', x('No question to the service owner is open.', 'Открытых вопросов к владельцу сервиса нет.', 'Atvērtu jautājumu pakalpojuma īpašniekam nav.')),
+        ...undone(
+          '14:26',
+          x('The operation stays under investigation.', 'Операция остаётся в расследовании.', 'Operācija paliek izmeklēšanā.'),
+          x(`${STAFF.admin} has the question and is told that it is withdrawn`, `Вопрос есть у ${STAFF.admin}; ей сообщают, что он отозван`, `Jautājums ir pie ${STAFF.admin}; viņai paziņo, ka tas ir atsaukts`),
+        ),
         marks: axes(d, open),
         acts: { back: { text: A.toInvestigation, kind: 'quiet' } },
       }),
@@ -2130,7 +2152,11 @@ const compensate: AppBuild = (state, locale, w) => {
       acts: { request: { text: A.refund, says: resays }, withdraw: { text: undo.text, kind: 'quiet', says: undo.says } },
     }),
     'request-withdrawn': () => ({
-      ...undone('14:47', x('No refund is requested, and none was sent to Linnet Air.', 'Возврат не запрошен, в Linnet Air ничего не отправлено.', 'Atmaksa nav pieprasīta, un Linnet Air nekas nav nosūtīts.')),
+      ...undone(
+        '14:47',
+        x(`The difference of ${over} stays open.`, `Разница ${over} остаётся открытой.`, `Starpība ${over} paliek atvērta.`),
+        x('The owner of the operation has it and is told that it is withdrawn. Linnet Air is asked for a refund only after the owner decides, and the owner had not decided', 'Запрос есть у владельца операции; ему сообщают, что он отозван. Linnet Air просят о возврате только после решения владельца, а он ещё не решил', 'Pieprasījums ir operācijas īpašniekam; viņam paziņo, ka tas ir atsaukts. Linnet Air atmaksu lūdz tikai pēc īpašnieka lēmuma, un viņš vēl nebija izlēmis'),
+      ),
       crumb: IDS.operation,
       frame,
       marks: axes(d, { ...disputed, group: d.group.needs_attention }),
@@ -2294,6 +2320,7 @@ const dispute: AppBuild = (state, locale, w) => {
   const S = {
     label: x('Dispute', 'Спор', 'Strīds'),
     open: st(x('Open', 'Открыт', 'Atvērts'), 'alert'),
+    unsure: st(x('Open', 'Открыт', 'Atvērts'), 'alert', x('not known whether the question left', 'неизвестно, ушёл ли вопрос', 'nav zināms, vai jautājums ir nosūtīts')),
     awaiting: st(x('Waiting for the source', 'Ждёт источника', 'Gaida avotu'), 'open'),
     escalated: st(x('With the service owner', 'У владельца сервиса', 'Pie pakalpojuma īpašnieka'), 'alert'),
     resolved: st(x('Resolved', 'Решён', 'Atrisināts'), 'held'),
@@ -2558,7 +2585,7 @@ const dispute: AppBuild = (state, locale, w) => {
     'not-sent': () =>
       page(IDS.dispute, {
         title: x('File the dispute with Linnet Air', 'Подать спор в Linnet Air', 'Iesniegt strīdu Linnet Air'),
-        marks: marks(S.open),
+        marks: marks(S.unsure),
         top: [lost(true)],
         blocks: [
           claim(L.sendAgain, true),
@@ -2567,8 +2594,12 @@ const dispute: AppBuild = (state, locale, w) => {
       }),
     'filing-withdrawn': () =>
       page(IDS.dispute, {
-        ...undone('15:12', x(`The dispute is open and is not filed with Linnet Air. It can be filed until ${fileBy}.`, `Спор открыт и в Linnet Air не подан. Подать его можно до ${fileBy}.`, `Strīds ir atvērts un Linnet Air nav iesniegts. To var iesniegt līdz ${fileBy}.`)),
-        marks: marks(S.open),
+        ...undone(
+          '15:12',
+          x(`The dispute stays open. It can be filed until ${fileBy}.`, `Спор остаётся открытым. Подать его можно до ${fileBy}.`, `Strīds paliek atvērts. To var iesniegt līdz ${fileBy}.`),
+          x('Linnet Air has the question and the four facts, and is told that the question is withdrawn', 'У Linnet Air есть вопрос и четыре факта; ей сообщают, что вопрос отозван', 'Linnet Air ir jautājums un četri fakti; tai paziņo, ka jautājums ir atsaukts'),
+        ),
+        marks: marks(S.unsure),
         acts: { back: { text: toDispute, kind: 'quiet' } },
       }),
     filed: () =>

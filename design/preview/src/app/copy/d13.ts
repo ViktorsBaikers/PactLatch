@@ -35,6 +35,8 @@ const REFS = {
   order: { grant: 'grt_7q2n5s', decision: 'dec_8m3k6w' },
   // Before the grant of 29 December each action at the hotel was decided once.
   search: 'dec_2r6y9p',
+  // The guidebook of the trip: its operation and its receipt are those of D01-RESULT/book-match. It stands on the consent of 14:04, not on the grant at the shop.
+  book: { decision: 'dec_9c4f7n', operation: 'op_3k8w5r1b', receipt: 'rcp_2j6v9n4e', sum: 1850 },
   // The last seat went to another buyer: approved once, not carried out, nothing charged.
   seat: { decision: 'dec_4v8b1x', receipt: 'rcp_4d9h2s6a' },
 };
@@ -46,6 +48,13 @@ const ALONE: Record<SiteId, { at: string; done: string; id: string }> = {
   hotel: { at: '10:00', done: '10:06', id: 'rev_5j8w1t' },
   shop: { at: '11:00', done: '11:14', id: 'rev_7q4z9b' },
 };
+// After the move to another issuer the forum is stopped at a moment of its own.
+const MOVED = { at: '09:20', done: '09:21', id: 'rev_4t8y2c' };
+// Every grant ended with the connections kept, and all access ended with the agent kept: two more branches of 30 December. The request of 11:58 had left before the second one.
+const EVERY = { at: '08:00', forum: '08:01', hotel: '08:06', shop: '08:14', id: 'rev_9k2h6d' };
+const WHOLE = { at: '11:59', forum: '12:00', hotel: '12:05', shop: '12:13', id: 'rev_3b7x5m' };
+// The session at the forum, open since the sign-in of the day.
+const SESSION = { since: '13:20', at: '14:15', done: '14:16' };
 // The request that had left for the hotel two minutes before its connection alone was ended.
 const HOLD = { operation: 'op_4n9s2x7h', at: '09:58' };
 // The four services Atlas is connected to. Three of them hold an account of the agent and must confirm its end; Linnet Air holds none.
@@ -127,14 +136,16 @@ const connections: AppBuild = (state, locale, w) => {
   const lit: Cell = ring(t.active, 'lit');
   const upTo = (minor: number) => x(`up to ${eur(minor)}`, `до ${eur(minor)}`, `līdz ${eur(minor)}`);
   const consent = (date: string, ru: string, lv: string) => x(`Your consent of ${date}`, `Ваше согласие от ${ru}`, `Jūsu piekrišana, ${lv}`);
+  const threads: Cell = { text: x('Read, draft', 'Чтение, черновики', 'Lasīšana, melnraksti'), note: x('not granted: publish', 'не выдано: публикация', 'nav piešķirts: publicēšana') };
   // One connection: the role the site gave, the rights you granted, the last action, the term and the decision it rests on.
-  const facts: Record<Place, { role: string; rights: Cell; last: Cell; term: string; basis: string; keys: Record<string, string> }> = {
+  const facts: Record<Place, { role: string; rights: Cell | Cell[]; last: Cell; term: string; basis: string; keys: Record<string, string> }> = {
     forum: {
       role: x('Agent member', 'Участник-агент', 'Dalībnieks aģents'),
-      rights: { text: x('Read, draft', 'Чтение, черновики', 'Lasīšana, melnraksti'), note: x('not granted: publish', 'не выдано: публикация', 'nav piešķirts: publicēšana') },
+      // Two grants stand on this connection: the threads, and orders in the shop of the forum.
+      rights: [threads, { text: x(`Orders ${upTo(SHOP_ORDER.limit)}`, `Заказы ${upTo(SHOP_ORDER.limit)}`, `Pasūtījumi ${upTo(SHOP_ORDER.limit)}`), note: x('in the shop of the forum, in total', 'в магазине форума, всего', 'foruma veikalā, kopā') }],
       last: { text: day('13:23'), note: x('draft saved, Laptop', 'сохранён черновик, Ноутбук', 'saglabāts melnraksts, Klēpjdators') },
       term: x('until you revoke', 'до отзыва', 'līdz atsaukšanai'),
-      basis: consent('3 Nov 2026', '3 ноября 2026', '2026. gada 3. novembrī'),
+      basis: x('Your consents of 3 Nov and 29 Dec 2026', 'Ваши согласия от 3 ноября и 29 декабря 2026', 'Jūsu piekrišanas, 2026. gada 3. novembrī un 29. decembrī'),
       keys: { agent: 'atlas', instance: 'laptop', service: 'forum', env: 'test', last: 'today', expiry: 'none', status: 'active' },
     },
     hotel: {
@@ -148,15 +159,15 @@ const connections: AppBuild = (state, locale, w) => {
     shop: {
       role: x("Buyer's agent", 'Агент покупателя', 'Pircēja aģents'),
       rights: { text: x('Browse, order', 'Просмотр, заказы', 'Pārlūkošana, pasūtīšana'), note: x(`${upTo(5000)} in total`, `всего ${upTo(5000)}`, `kopā ${upTo(5000)}`) },
-      last: { text: day('16:05', 27), note: x('order placed, Laptop', 'оформлен заказ, Ноутбук', 'veikts pasūtījums, Klēpjdators') },
+      last: { text: day('14:05'), note: x('guidebook ordered, Laptop', 'заказан путеводитель, Ноутбук', 'pasūtīts ceļvedis, Klēpjdators') },
       term: x('until 5 Jan 2027, 14:10 EET', 'до 5 января 2027, 14:10 EET', 'līdz 2027. gada 5. janvārim, 14:10 EET'),
       basis: consent('20 Dec 2026', '20 декабря 2026', '2026. gada 20. decembrī'),
-      keys: { agent: 'atlas', instance: 'laptop', service: 'shop', env: 'test', last: 'week', expiry: 'soon', status: 'active' },
+      keys: { agent: 'atlas', instance: 'laptop', service: 'shop', env: 'test', last: 'today', expiry: 'soon', status: 'active' },
     },
     air: {
       role: x('no account there', 'аккаунта там нет', 'konta tur nav'),
       rights: { text: x('Book flights', 'Бронирование рейсов', 'Lidojumu rezervēšana'), note: x(`${upTo(airline.limit)} in total`, `всего ${upTo(airline.limit)}`, `kopā ${upTo(airline.limit)}`) },
-      last: { text: day('13:50'), note: x('flight not booked, Laptop', 'рейс не забронирован, Ноутбук', 'lidojums nav rezervēts, Klēpjdators') },
+      last: { text: day('13:25'), note: x('flight not booked, Laptop', 'рейс не забронирован, Ноутбук', 'lidojums nav rezervēts, Klēpjdators') },
       term: x('until 28 Feb 2027, 23:59 EET', 'до 28 февраля 2027, 23:59 EET', 'līdz 2027. gada 28. februārim, 23:59 EET'),
       basis: consent('29 Dec 2026', '29 декабря 2026', '2026. gada 29. decembrī'),
       keys: { agent: 'atlas', instance: 'laptop', service: 'air', env: 'test', last: 'today', expiry: 'later', status: 'active' },
@@ -166,7 +177,7 @@ const connections: AppBuild = (state, locale, w) => {
   const role = (id: Place): Cell[] => [mono(PLACES[id].link), { text: '', note: facts[id].role }];
   const head = [t.service, t.role, t.rights, t.last, t.term, t.basis];
   // over: what one row says instead of its usual values. open: where each row leads, the grant behind the connection as a rule; this is also the table whose last actions may fail to load.
-  type Over = Partial<Record<Place, { state?: Cell; last?: Cell; rights?: Cell; basis?: string }>>;
+  type Over = Partial<Record<Place, { state?: Cell; last?: Cell; rights?: Cell | Cell[]; basis?: string }>>;
   const table = (caption: string, over: Over = {}, open?: Partial<Record<Place, string>>): Block => ({
     kind: 'table',
     caption,
@@ -213,7 +224,7 @@ const connections: AppBuild = (state, locale, w) => {
               ...(id === 'hotel' ? { last: { text: day(HOLD.at, 30), note: x('room requested, Laptop', 'запрошен номер, Ноутбук', 'pieprasīts numurs, Klēpjdators') } } : {}),
             },
           },
-          { [id]: w.to('status'), ...(id === 'hotel' ? opens('shop', 'air') : opens('hotel', 'air')) },
+          { forum: w.to('open-grant'), [id]: w.to('status'), ...(id === 'hotel' ? opens('shop', 'air') : opens('hotel', 'air')) },
         ),
       ],
       acts: { status: { text: x(`Follow ${site}`, `Следить: ${site}`, `Sekot: ${site}`), kind: 'primary' } },
@@ -234,7 +245,7 @@ const connections: AppBuild = (state, locale, w) => {
     ],
     blocks: [
       table(declined ? x('2 connections active, 1 ended, 1 without a grant', '2 подключения активны, 1 прекращено, 1 без поручения', '2 savienojumi aktīvi, 1 izbeigts, 1 bez pilnvarojuma') : x('3 connections active, 1 without a grant', '3 подключения активны, 1 без поручения', '3 savienojumi aktīvi, 1 bez pilnvarojuma'), {
-        forum: { ...next.forum, state: { ...lit, note: x('version 3, since 29 Dec 2026, 14:24 EET', 'версия 3, с 29 декабря 2026, 14:24 EET', 'versija 3, kopš 2026. gada 29. decembra, 14:24 EET') }, basis: again(today) },
+        forum: { ...next.forum, rights: threads, state: { ...lit, note: x('version 3, since 29 Dec 2026, 14:24 EET', 'версия 3, с 29 декабря 2026, 14:24 EET', 'versija 3, kopš 2026. gada 29. decembra, 14:24 EET') }, basis: again(today) },
         hotel: { basis: again(today) },
         shop: declined
           ? { rights: t.none, state: ring(t.ended, 'over', x('30 Dec 2026, 09:07 EET, the shop declined', '30 декабря 2026, 09:07 EET, магазин отказался', '2026. gada 30. decembrī, 09:07 EET, veikals atteicās')), basis: x('None under the new issuer', 'У нового эмитента нет', 'Pie jaunā emitenta nav') }
@@ -245,7 +256,7 @@ const connections: AppBuild = (state, locale, w) => {
     ],
     acts: { activity: { text: x('History at Quay Forum', 'История на Quay Forum', 'Vēsture Quay Forum'), kind: 'quiet' }, revoke: { text: t.stop, kind: 'ink' } },
   });
-  const all = x('4 connections of Atlas', '4 подключения Atlas', '4 Atlas savienojumi');
+  const all = x('4 connections and 5 grants of Atlas', '4 подключения и 5 поручений Atlas', '4 Atlas savienojumi un 5 pilnvarojumi');
   const lead = x(
     'Atlas is connected to four services. Each knows it under its own name and is told nothing of the others.',
     'Atlas подключён к четырём сервисам. Каждый знает его под своим именем, о других ему не сообщается.',
@@ -274,7 +285,7 @@ const connections: AppBuild = (state, locale, w) => {
       lead,
       actsAt: 'head',
       blocks: [
-        table(all, {}, { forum: w.to('open-grant'), hotel: w.to('open-hotel'), shop: w.to('open-shop'), air: w.to('open-air') }),
+        table(all, { forum: { rights: [threads, { ...(facts.forum.rights as Cell[])[1] as { text: string }, href: w.to('open-orders') }] } }, { forum: w.to('open-grant'), hotel: w.to('open-hotel'), shop: w.to('open-shop'), air: w.to('open-air') }),
       ],
       acts: {
         'by-site': { text: x('Show by site', 'Показать по сайтам', 'Rādīt pēc vietnēm'), kind: 'quiet' },
@@ -426,14 +437,15 @@ const connections: AppBuild = (state, locale, w) => {
       ),
       blocks: [
         table(x('4 connections, 1 differs from its grant', '4 подключения, 1 расходится с поручением', '4 savienojumi, 1 atšķiras no pilnvarojuma'), {
-          forum: { state: ring(x('Differs from the grant', 'Расходится с поручением', 'Atšķiras no pilnvarojuma'), 'alert', x('only reading is in effect', 'действует только чтение', 'spēkā ir tikai lasīšana')) },
+          forum: { state: ring(x('Differs from the grant', 'Расходится с поручением', 'Atšķiras no pilnvarojuma'), 'alert', x('in the threads only reading is in effect', 'в темах действует только чтение', 'tēmās spēkā ir tikai lasīšana')) },
         }, { forum: w.to('open'), ...opens('hotel', 'shop', 'air') }),
         {
           kind: 'facts',
           rows: [
-            [x('You granted', 'Вы разрешили', 'Jūs atļāvāt'), x('Read, draft', 'Чтение, черновики', 'Lasīšana, melnraksti')],
+            [x('You granted for the threads', 'Вы разрешили для тем', 'Jūs atļāvāt tēmām'), x('Read, draft', 'Чтение, черновики', 'Lasīšana, melnraksti')],
             [x('Quay Forum allows now', 'Quay Forum позволяет сейчас', 'Quay Forum pašlaik atļauj'), x('Read, publish', 'Чтение, публикация', 'Lasīšana, publicēšana')],
-            [x('Atlas can do now', 'Atlas может сейчас', 'Atlas pašlaik var'), ring(x('Read only', 'Только чтение', 'Tikai lasīt'), 'lit')],
+            [x('Atlas can do there now', 'Atlas может там сейчас', 'Atlas tur pašlaik var'), ring(x('Read only', 'Только чтение', 'Tikai lasīt'), 'lit')],
+            [x('Orders in the shop', 'Заказы в магазине', 'Pasūtījumi veikalā'), x(`As granted: ${upTo(SHOP_ORDER.limit)} in total`, `Как выдано: всего ${upTo(SHOP_ORDER.limit)}`, `Kā piešķirts: kopā ${upTo(SHOP_ORDER.limit)}`)],
           ],
         },
       ],
@@ -446,9 +458,9 @@ const connections: AppBuild = (state, locale, w) => {
     'site-blocked': () => ({
       title: x('Quay Forum blocked Atlas', 'Quay Forum заблокировал Atlas', 'Quay Forum bloķēja Atlas'),
       lead: x(
-        'The forum refuses member-42 since 14:10 EET. You did not revoke anything: the connection and your grant stay, without effect there.',
-        'Форум отказывает member-42 с 14:10 EET. Вы ничего не отзывали: подключение и поручение остаются, но там не действуют.',
-        'Forums atsaka member-42 kopš 14:10 EET. Jūs neko neatsaucāt: savienojums un pilnvarojums paliek, bet tur nedarbojas.',
+        'The forum refuses member-42 since 14:10 EET. You did not revoke anything: the connection and both your grants stay, without effect there.',
+        'Форум отказывает member-42 с 14:10 EET. Вы ничего не отзывали: подключение и оба поручения остаются, но там не действуют.',
+        'Forums atsaka member-42 kopš 14:10 EET. Jūs neko neatsaucāt: savienojums un abi pilnvarojumi paliek, bet tur nedarbojas.',
       ),
       blocks: [
         table(x('4 connections, 1 blocked by its site', '4 подключения, 1 заблокировано сайтом', '4 savienojumi, 1 bloķējusi vietne'), {
@@ -572,7 +584,7 @@ const activity: AppBuild = (state, locale, w) => {
         part(open ? { text: SHOP_ORDER.receipt, href: open } : { text: SHOP_ORDER.receipt, code: true }),
       ],
     }),
-    room: (basis?: string): Row => ({
+    room: (basis?: string, open?: string): Row => ({
       keys: { agent: 'atlas', site: 'hotel', role: 'guest', version: '2.1', env: 'test', date: 'today', result: 'done' },
       cells: [
         day('14:08'),
@@ -580,14 +592,25 @@ const activity: AppBuild = (state, locale, w) => {
         mono(REFS.hotel.con),
         basisOf(decision, once, REFS.room.decision, basis),
         [mono(REFS.room.operation), { text: '', note: x(`room reserved, ${eur(29900)}`, `забронирован номер, ${eur(29900)}`, `rezervēts numurs, ${eur(29900)}`) }],
-        part(mono(REFS.room.receipt) as { text: string }),
+        part(open ? { text: REFS.room.receipt, href: open } : { text: REFS.room.receipt, code: true }),
+      ],
+    }),
+    book: (open?: string, proof?: string): Row => ({
+      keys: { agent: 'atlas', site: 'shop', role: 'buyer', version: '2.1', env: 'test', date: 'today', result: 'done' },
+      cells: [
+        day('14:05'),
+        on(t.laptop, SITES.shop.name, SITES.shop.link),
+        mono(REFS.shop.con),
+        basisOf(decision, once, REFS.book.decision),
+        [open ? { text: REFS.book.operation, href: open } : mono(REFS.book.operation), { text: '', note: x(`guidebook ordered, ${eur(REFS.book.sum)}`, `заказан путеводитель, ${eur(REFS.book.sum)}`, `pasūtīts ceļvedis, ${eur(REFS.book.sum)}`) }],
+        part(proof ? { text: REFS.book.receipt, href: proof } : { text: REFS.book.receipt, code: true }),
       ],
     }),
     // Approved and not carried out: no seat was left. The receipt states that nothing was done.
     seat: (open?: string, proof?: string): Row => ({
       keys: { agent: 'atlas', site: 'air', role: 'traveler', version: '2.1', env: 'test', date: 'today', result: 'none' },
       cells: [
-        day('13:50'),
+        day('13:25'),
         on(t.laptop, airline.name, airline.link),
         mono(REFS.air.con),
         basisOf(decision, once, REFS.seat.decision),
@@ -652,7 +675,7 @@ const activity: AppBuild = (state, locale, w) => {
     signin: (open?: string): Row => ({
       keys: { agent: 'atlas', site: 'forum', role: 'member', version: '2.1', env: 'test', date: 'today', result: 'signed-in' },
       cells: [
-        day('13:21'),
+        day(SESSION.since),
         on(t.laptop, SITES.forum.name, SITES.forum.link),
         mono(REFS.forum.con),
         x('The connection: a sign-in needs no grant', 'Подключение: для входа поручение не нужно', 'Savienojums: pierakstīšanās pilnvarojumu neprasa'),
@@ -691,14 +714,14 @@ const activity: AppBuild = (state, locale, w) => {
   // The chain behind one receipt, link by link.
   const step = (titleOf: string, status: Cell, rowsOf: Rows, by?: string) => ({ title: titleOf, status, rows: rowsOf, by });
   const id = x('Reference', 'Ссылка', 'Atsauce');
-  const counted = x('9 actions, 27 to 29 Dec 2026', '9 действий, 27–29 декабря 2026', '9 darbības, 2026. gada 27.–29. decembris');
+  const counted = x('10 actions, 27 to 29 Dec 2026', '10 действий, 27–29 декабря 2026', '10 darbības, 2026. gada 27.–29. decembris');
   const agreedTerms = x('Terms you agreed to', 'Согласованные условия', 'Saskaņotie noteikumi');
   const firstTerms = x('Revision 1', 'Версия условий 1', '1. noteikumu versija');
   // What stands behind one receipt, from the installation to the acknowledgment. Every reference is of that operation alone.
-  const chain = (of: { place: { name: string; domain: string; link: string }; con: string; decision: string; decided: string; grant: Cell[]; version: string; terms: Rows; operation: string; fact: string; read: string; receipt: string; acked: string; acts: AppSpec['acts'] }): AppSpec => ({
+  const chain = (of: { place: { name: string; domain: string; link: string }; con: string; decision: string; decided: string; grant: Cell[]; version: string; terms: Rows; operation: string; fact: string; read: string; receipt: string; acked: string; why?: string; acts: AppSpec['acts'] }): AppSpec => ({
     title: x('What stands behind this receipt', 'Что стоит за этой квитанцией', 'Kas stāv aiz šīs kvīts'),
     crumb: of.receipt,
-    lead: x(
+    lead: of.why ?? x(
       `Your one-time decision at ${of.decided} EET allowed this, not the standing grant.`,
       `Это разрешило ваше разовое решение в ${of.decided} EET, а не постоянное поручение.`,
       `To atļāva jūsu vienreizējais lēmums ${of.decided} EET, nevis pastāvīgais pilnvarojums.`,
@@ -773,7 +796,8 @@ const activity: AppBuild = (state, locale, w) => {
           rows: [
             rows.flight(w.to('open-basis'), w.to('open-receipt')),
             rows.first(w.to('first-basis'), w.to('open-order-receipt')),
-            rows.room(w.to('room-basis')),
+            rows.room(w.to('room-basis'), w.to('open-room-receipt')),
+            rows.book(w.to('open-book'), w.to('open-book-receipt')),
             rows.seat(w.to('open-lost'), w.to('open-lost-receipt')),
             rows.draft(w.to('draft-basis')),
             rows.signin(w.to('sign-in')),
@@ -800,9 +824,9 @@ const activity: AppBuild = (state, locale, w) => {
       blocks: [
         {
           kind: 'table',
-          caption: x('11 entries, 27 to 30 Dec 2026', '11 записей, 27–30 декабря 2026', '11 ieraksti, 2026. gada 27.–30. decembris'),
+          caption: x('12 entries, 27 to 30 Dec 2026', '12 записей, 27–30 декабря 2026', '12 ieraksti, 2026. gada 27.–30. decembris'),
           head,
-          rows: [rows.revoked(), rows.hold(), rows.flight(), rows.first(), rows.room(), rows.seat(), rows.draft(), rows.signin(), rows.fare(), rows.search(), rows.order()],
+          rows: [rows.revoked(), rows.hold(), rows.flight(), rows.first(), rows.room(), rows.book(), rows.seat(), rows.draft(), rows.signin(), rows.fare(), rows.search(), rows.order()],
         },
       ],
       acts: { revocation: { text: x('Open the revocation', 'Открыть отзыв', 'Atvērt atsaukšanu'), kind: 'quiet' } },
@@ -859,7 +883,7 @@ const activity: AppBuild = (state, locale, w) => {
         con: REFS.forum.con,
         decision: REFS.order.decision,
         decided: '14:12',
-        grant: [mono(REFS.order.grant), shopOrder.grant, x('Not used: the shop wants the owner to confirm the first order', 'Не использовано: первый заказ должен подтвердить владелец', 'Nav izmantots: pirmo pasūtījumu jāapstiprina īpašniekam')],
+        grant: [mono(REFS.order.grant), shopOrder.grant, x(`${shopOrder.total} used, ${eur(SHOP_ORDER.limit - SHOP_ORDER.price - SHOP_ORDER.shipping)} left. The shop wants the owner to confirm the first order`, `Использовано ${shopOrder.total}, осталось ${eur(SHOP_ORDER.limit - SHOP_ORDER.price - SHOP_ORDER.shipping)}. Первый заказ магазин просит подтвердить владельца`, `Izmantoti ${shopOrder.total}, atlikuši ${eur(SHOP_ORDER.limit - SHOP_ORDER.price - SHOP_ORDER.shipping)}. Pirmo pasūtījumu veikals lūdz apstiprināt īpašniekam`)],
         version: x('The terms as asked', 'Условия без изменений', 'Noteikumi, kā prasīts'),
         terms: [
           [x('Item', 'Товар', 'Prece'), shopOrder.item],
@@ -869,7 +893,12 @@ const activity: AppBuild = (state, locale, w) => {
         fact: `${shopOrder.number}, ${shopOrder.paid}`,
         read: '14:13',
         receipt: SHOP_ORDER.receipt,
-        acked: '14:13',
+        acked: '14:15',
+        why: x(
+          'Your decision at 14:12 EET allowed this. The order counts in the grant for the shop of the forum.',
+          'Это разрешило ваше решение в 14:12 EET. Заказ засчитан в поручение для магазина форума.',
+          'To atļāva jūsu lēmums 14:12 EET. Pasūtījums ieskaitīts foruma veikala pilnvarojumā.',
+        ),
         acts: {
           back: { text: x('Back to the receipt', 'Назад к квитанции', 'Atpakaļ pie kvīts'), kind: 'quiet' },
           grant: { text: x('The order right', 'Право заказывать', 'Tiesības pasūtīt'), kind: 'quiet' },
@@ -895,7 +924,7 @@ const activity: AppBuild = (state, locale, w) => {
             { cells: [d.stages.ticket, mark(d.stages.ticket_unknown), d.stages.record.ticket, x('asked 14:13 EET', 'запрос в 14:13 EET', 'jautāts 14:13 EET')] },
           ],
         },
-        { kind: 'table', caption: counted, head, rows: [rows.unticketed(w.to('stages')), rows.first(), rows.room(), rows.seat(), rows.draft(), rows.signin(), rows.fare(), rows.search(), rows.order()] },
+        { kind: 'table', caption: counted, head, rows: [rows.unticketed(w.to('stages')), rows.first(), rows.room(), rows.book(), rows.seat(), rows.draft(), rows.signin(), rows.fare(), rows.search(), rows.order()] },
       ],
       events: { operator: x('The operator opens the flight', 'Рейс открывает оператор', 'Lidojumu atver operators'), ticketed: x('Ticketing confirms the ticket', 'Билет подтверждён', 'Biļete ir apstiprināta') },
     }),
@@ -914,7 +943,7 @@ const activity: AppBuild = (state, locale, w) => {
             { time: REGISTERED(locale), who: SITES.forum.name, what: x('Registered member-42. L1 only: sign-in. Connection version 1.', 'Зарегистрировал member-42. Только L1: вход. Версия подключения 1.', 'Reģistrēja member-42. Tikai L1: pierakstīšanās. Savienojuma versija 1.') },
             { time: day('09:40', 28), who: SITES.forum.name, what: x('Added L2, L3 and L4 for its shop. Connection version 2. No right came with them.', 'Добавил L2, L3 и L4 для магазина. Версия подключения 2. Прав это не дало.', 'Pievienoja L2, L3 un L4 savam veikalam. Savienojuma versija 2. Tiesības tas nedeva.') },
             { time: day('13:23'), who: PEOPLE.owner, what: x(`Gave the right to order up to ${eur(SHOP_ORDER.limit)}, separately.`, `Отдельно выдал право заказывать до ${eur(SHOP_ORDER.limit)}.`, `Atsevišķi deva tiesības pasūtīt līdz ${eur(SHOP_ORDER.limit)}.`) },
-            { time: day('14:32'), who: SITES.forum.name, what: x('Limited the connection to L2. Connection version 3. New orders are refused.', 'Ограничил подключение до L2. Версия подключения 3. Новые заказы отклоняются.', 'Ierobežoja savienojumu līdz L2. Savienojuma versija 3. Jauni pasūtījumi tiek noraidīti.') },
+            { time: day('14:32'), who: SITES.forum.name, what: x('Limited the connection to L2. Connection version 4. New orders are refused.', 'Ограничил подключение до L2. Версия подключения 4. Новые заказы отклоняются.', 'Ierobežoja savienojumu līdz L2. Savienojuma versija 4. Jauni pasūtījumi tiek noraidīti.') },
           ],
         },
         {
@@ -942,7 +971,7 @@ const activity: AppBuild = (state, locale, w) => {
           ordered: true,
           items: [
             step(t.instance, ring(t.active, 'lit'), [[x('Which', 'Какой', 'Kurš'), `${agent.name}, ${t.laptop}`]]),
-            step(connection, ring(x('Signed in', 'Вход выполнен', 'Pierakstījies'), 'held'), [[x('Name there', 'Имя там', 'Vārds tur'), mono(SITES.forum.link)], [id, mono(REFS.forum.con)], [when, day('13:21')]]),
+            step(connection, ring(x('Signed in', 'Вход выполнен', 'Pierakstījies'), 'held'), [[x('Name there', 'Имя там', 'Vārds tur'), mono(SITES.forum.link)], [id, mono(REFS.forum.con)], [when, day(SESSION.since)]]),
             step(grant, ring(x('Not used', 'Не использовано', 'Nav izmantots'), 'over'), [[x('Why', 'Почему', 'Kāpēc'), x('Signing in is a right of the connection, not of a grant', 'Вход — право подключения, а не поручения', 'Pierakstīšanās ir savienojuma, nevis pilnvarojuma tiesība')]]),
             step(operation, ring(t.none, 'over'), [[x('Why', 'Почему', 'Kāpēc'), x('Nothing was asked of Quay Forum', 'У Quay Forum ничего не запрошено', 'Quay Forum nekas netika lūgts')]]),
             step(receipt, ring(t.none, 'over'), [[x('Why', 'Почему', 'Kāpēc'), x('A receipt records an operation. There was none.', 'Квитанция фиксирует операцию. Её не было.', 'Kvīts fiksē operāciju. Tās nebija.')]]),
@@ -985,7 +1014,7 @@ const activity: AppBuild = (state, locale, w) => {
     }),
     'ended-forum': () => over('forum', x('4 entries at Quay Forum, 29 to 30 Dec 2026', '4 записи на Quay Forum, 29–30 декабря 2026', '4 ieraksti Quay Forum, 2026. gada 29.–30. decembris'), [rows.first(), rows.draft(), rows.signin()]),
     'ended-hotel': () => over('hotel', x('4 entries at Hotel Linden, 28 to 30 Dec 2026', '4 записи в Hotel Linden, 28–30 декабря 2026', '4 ieraksti Hotel Linden, 2026. gada 28.–30. decembris'), [rows.hold(HOLD.operation, HOLD.at), rows.room(), rows.search()]),
-    'ended-shop': () => over('shop', x('2 entries at Paper Lantern, 27 to 30 Dec 2026', '2 записи в Paper Lantern, 27–30 декабря 2026', '2 ieraksti Paper Lantern, 2026. gada 27.–30. decembris'), [rows.order()]),
+    'ended-shop': () => over('shop', x('3 entries at Paper Lantern, 27 to 30 Dec 2026', '3 записи в Paper Lantern, 27–30 декабря 2026', '3 ieraksti Paper Lantern, 2026. gada 27.–30. decembris'), [rows.book(), rows.order()]),
     moved: () => ({
       title: x('One member, two issuers', 'Один участник, два эмитента', 'Viens dalībnieks, divi emitenti'),
       crumb: SITES.forum.name,
@@ -1039,10 +1068,10 @@ const activity: AppBuild = (state, locale, w) => {
           w.to('clear'),
           {
             title: x('No action matches', 'Ни одно действие не подходит', 'Neviena darbība neatbilst'),
-            text: x('Clear the filters to see all 9 actions.', 'Сбросьте фильтры, чтобы увидеть все 9 действий.', 'Notīriet filtrus, lai redzētu visas 9 darbības.'),
+            text: x('Clear the filters to see all 10 actions.', 'Сбросьте фильтры, чтобы увидеть все 10 действий.', 'Notīriet filtrus, lai redzētu visas 10 darbības.'),
           },
         ),
-        { kind: 'table', caption: title, head, rows: [rows.flight(), rows.first(), rows.room(), rows.seat(), rows.draft(), rows.signin(), rows.fare(), rows.search(), rows.order()] },
+        { kind: 'table', caption: title, head, rows: [rows.flight(), rows.first(), rows.room(), rows.book(), rows.seat(), rows.draft(), rows.signin(), rows.fare(), rows.search(), rows.order()] },
       ],
     }),
     empty: () => ({
@@ -1067,6 +1096,8 @@ const activity: AppBuild = (state, locale, w) => {
 const revoke: AppBuild = (state, locale, w) => {
   const { x, day, eur, t } = kit(locale);
   const crumb = agent.name;
+  const shopOrder = deal(locale).shopOrder;
+  const ordersLeft = eur(SHOP_ORDER.limit - SHOP_ORDER.price - SHOP_ORDER.shipping);
   const left = eur(airline.limit - SPENT);
   const limit = eur(airline.limit);
   const forGood = (id: SiteId) => x(`Access of ${SITES[id].link} ends for good`, `Доступ ${SITES[id].link} прекращается навсегда`, `${SITES[id].link} piekļuve beidzas uz visiem laikiem`);
@@ -1074,6 +1105,18 @@ const revoke: AppBuild = (state, locale, w) => {
   const sentLabel = x('Already sent', 'Уже отправлено', 'Jau nosūtīts');
   const notCanceled = x('Not canceled: the hotel decides', 'Не отменяется: решает отель', 'Netiek atcelta: lemj viesnīca');
   const airEnds = x('Its grant ends at PactLatch at once. It holds no account of Atlas and has nothing to confirm.', 'Поручение прекращается в PactLatch сразу. Аккаунта Atlas там нет, подтверждать нечего.', 'Pilnvarojums beidzas PactLatch uzreiz. Atlas konta tur nav, nav ko apstiprināt.');
+  const noneOpen = x('Nothing: no request is open', 'Ничего: открытых запросов нет', 'Nekas: atvērtu pieprasījumu nav');
+  const notYet = (note?: string): Cell => ring(x('Not confirmed yet', 'Пока не подтверждено', 'Vēl nav apstiprināts'), 'open', note);
+  const verified = (time: string): Cell => ring(x('Verified', 'Проверено', 'Pārbaudīts'), 'held', x(`check at the site, ${time} EET`, `проверка на сайте, ${time} EET`, `pārbaude vietnē, ${time} EET`));
+  // What Atlas may do at each service, in the words every list of this screen uses. The forum holds two grants: the threads, and orders in its shop.
+  const may = {
+    threads: x('Read threads, write drafts', 'Читать темы, писать черновики', 'Lasīt tēmas, rakstīt melnrakstus'),
+    orders: x(`Order up to ${eur(SHOP_ORDER.limit)} in total`, `Заказывать всего до ${eur(SHOP_ORDER.limit)}`, `Pasūtīt kopā līdz ${eur(SHOP_ORDER.limit)}`),
+    hotel: x(`Search rooms, reserve a stay up to ${eur(30000)} in total`, `Искать номера, бронировать проживание всего до ${eur(30000)}`, `Meklēt numurus, rezervēt uzturēšanos kopā līdz ${eur(30000)}`),
+    shop: x(`Browse the catalog, order up to ${eur(5000)} in total`, `Смотреть каталог, заказывать всего до ${eur(5000)}`, `Skatīt katalogu, pasūtīt kopā līdz ${eur(5000)}`),
+    air: x(`Book flights up to ${limit} in total`, `Бронировать рейсы всего до ${limit}`, `Rezervēt lidojumus kopā līdz ${limit}`),
+  };
+  const inForum = x(`${may.threads}. In its shop: order up to ${eur(SHOP_ORDER.limit)} in total`, `${may.threads}. В его магазине: заказывать всего до ${eur(SHOP_ORDER.limit)}`, `${may.threads}. Tā veikalā: pasūtīt kopā līdz ${eur(SHOP_ORDER.limit)}`);
   // What revoking the agent touches: the services, what was sent and cannot be recalled, what stays.
   const touched = (finished?: string): Block[] => [
     {
@@ -1085,7 +1128,7 @@ const revoke: AppBuild = (state, locale, w) => {
           cells: [
             { text: SITES[id].name, note: SITES[id].domain },
             mono(SITES[id].link),
-            x('Sign-in and every granted right', 'Вход и все выданные права', 'Pierakstīšanās un visas piešķirtās tiesības'),
+            { text: x('Sign-in and every right:', 'Вход и все права:', 'Pierakstīšanās un visas tiesības:'), note: id === 'forum' ? inForum : may[id] },
             x('Its own, after a notice from PactLatch', 'Своё, после уведомления от PactLatch', 'Savs, pēc PactLatch paziņojuma'),
           ],
         })),
@@ -1096,27 +1139,24 @@ const revoke: AppBuild = (state, locale, w) => {
       kind: 'facts',
       rows: [
         [sentLabel, [t.hold, { text: day('11:58', 30), note: x('its outcome is not known yet', 'исход пока неизвестен', 'iznākums vēl nav zināms') }, ring(notCanceled, 'open')]],
-        [x('Finished', 'Завершено', 'Pabeigts'), [x('8 operations since 27 Dec 2026: results and receipts stay', '8 операций с 27 декабря 2026: результаты и квитанции остаются', '8 operācijas kopš 2026. gada 27. decembra: rezultāti un kvītis paliek'), ...(finished ? [{ text: x('Open the history', 'Открыть историю', 'Atvērt vēsturi'), href: finished }] : [])]],
+        [x('Finished', 'Завершено', 'Pabeigts'), [x('9 operations since 27 Dec 2026: results and receipts stay', '9 операций с 27 декабря 2026: результаты и квитанции остаются', '9 operācijas kopš 2026. gada 27. decembra: rezultāti un kvītis paliek'), ...(finished ? [{ text: x('Open the history', 'Открыть историю', 'Atvērt vēsturi'), href: finished }] : [])]],
         [x('Also ends', 'Также прекращается', 'Beidzas arī'), x('The keys of Laptop and Server', 'Ключи установок «Ноутбук» и «Сервер»', 'Instalāciju «Klēpjdators» un «Serveris» atslēgas')],
         [x('Your own accounts', 'Ваши собственные аккаунты', 'Jūsu paša konti'), x('Not touched', 'Не затронуты', 'Nav skarti')],
       ],
     },
   ];
   // Stopping Atlas at one service: the same steps for each of the three, with the moments of that service alone.
-  const cut = (id: SiteId) => {
+  // moved: the forum after the move to another issuer, where the order right was not given again and the list of the others may be shorter.
+  const cut = (id: SiteId, moved = false) => {
     const { name, link } = SITES[id];
-    const { at, done } = ALONE[id];
+    const { at, done, id: record } = moved ? MOVED : ALONE[id];
     const hotel = id === 'hotel';
     const inside = id === 'forum' ? 'на' : 'в';
-    const does = {
-      forum: x('Read threads, write drafts', 'Читать темы, писать черновики', 'Lasīt tēmas, rakstīt melnrakstus'),
-      hotel: x(`Search rooms, reserve a stay up to ${eur(30000)} in total`, `Искать номера, бронировать проживание всего до ${eur(30000)}`, `Meklēt numurus, rezervēt uzturēšanos kopā līdz ${eur(30000)}`),
-      shop: x(`Browse the catalog, order up to ${eur(5000)} in total`, `Смотреть каталог, заказывать всего до ${eur(5000)}`, `Skatīt katalogu, pasūtīt kopā līdz ${eur(5000)}`),
-    }[id];
+    const does = id === 'forum' ? (moved ? may.threads : inForum) : may[id];
     const keep = x('Keep the connection', 'Оставить подключение', 'Paturēt savienojumu');
     const revokeIt = x(`Revoke at ${name}`, `Отозвать ${inside} ${name}`, `Atsaukt pie ${name}`);
     const nothingSent = x('Nothing: no request is open there', 'Ничего: открытых запросов там нет', 'Nekas: atvērtu pieprasījumu tur nav');
-    const others = PLACE_IDS.filter((each) => each !== id).map((each) => PLACES[each].name).join(', ');
+    const others = moved ? x('Every other connection of Atlas', 'Все другие подключения Atlas', 'Visi citi Atlas savienojumi') : PLACE_IDS.filter((each) => each !== id).map((each) => PLACES[each].name).join(', ');
     const history = { text: x('History of this connection', 'История этого подключения', 'Šī savienojuma vēsture'), kind: 'quiet' as const };
     const title = x(`Atlas at ${name}`, `Atlas ${inside} ${name}`, `Atlas pakalpojumā ${name}`);
     const back = x(`Back to ${name}`, `Назад к ${name}`, `Atpakaļ pie ${name}`);
@@ -1154,7 +1194,9 @@ const revoke: AppBuild = (state, locale, w) => {
       ],
     });
     // What the end of the grant alone takes away, where a grant lets Atlas spend.
-    const leftNow = hotel ? x(`One booking up to ${eur(30000)}`, `Одна бронь до ${eur(30000)}`, `Viena rezervācija līdz ${eur(30000)}`) : x(`${eur(3150)} of ${eur(5000)}`, `${eur(3150)} из ${eur(5000)}`, `${eur(3150)} no ${eur(5000)}`);
+    const leftNow = id === 'forum' ? x(`${ordersLeft} of ${eur(SHOP_ORDER.limit)}`, `${ordersLeft} из ${eur(SHOP_ORDER.limit)}`, `${ordersLeft} no ${eur(SHOP_ORDER.limit)}`) : hotel ? x(`One booking up to ${eur(30000)}`, `Одна бронь до ${eur(30000)}`, `Viena rezervācija līdz ${eur(30000)}`) : x(`${eur(3150)} of ${eur(5000)}`, `${eur(3150)} из ${eur(5000)}`, `${eur(3150)} no ${eur(5000)}`);
+    // The grant that can be ended alone: at the forum it is the order right in its shop, and reading and drafts stay.
+    const g = id === 'forum' ? { name: shopOrder.name, does: may.orders, ref: REFS.order.grant, inside: 'в', stays: x('Reading and drafts at the forum stay.', 'Чтение и черновики на форуме остаются.', 'Lasīšana un melnraksti forumā paliek.') } : { name, does, ref: REFS[id].grant, inside, stays: x('Atlas stays connected.', 'Atlas остаётся подключённым.', 'Atlas paliek savienots.') };
     return {
       scope: (): AppSpec => ({
         title: x(`What do you want to stop at ${name}?`, `Что остановить ${inside} ${name}?`, `Ko apturēt pakalpojumā ${name}?`),
@@ -1174,9 +1216,9 @@ const revoke: AppBuild = (state, locale, w) => {
           },
         ],
         acts: {
-          continue: { text: x('The connection', 'Подключение', 'Savienojums'), kind: 'quiet', says: x('Atlas leaves this service. The three others stay.', 'Atlas уходит из этого сервиса. Три других остаются.', 'Atlas aiziet no šī pakalpojuma. Pārējie trīs paliek.') },
+          continue: { text: x('The connection', 'Подключение', 'Savienojums'), kind: 'quiet', says: x(`${does}. All of it ends.`, `${does}. Всё это прекращается.`, `${does}. Tas viss beidzas.`) },
           ...(id === 'forum'
-            ? { session: { text: x('The session', 'Сеанс', 'Sesija'), kind: 'quiet' as const, says: x('Atlas can sign in there again.', 'Atlas сможет войти там снова.', 'Atlas tur varēs pierakstīties vēlreiz.') } }
+            ? { session: { text: x('The session', 'Сеанс', 'Sesija'), kind: 'quiet' as const, says: x('Atlas can sign in there again.', 'Atlas сможет войти там снова.', 'Atlas tur varēs pierakstīties vēlreiz.') }, orders: { text: x('The order right', 'Право заказывать', 'Tiesības pasūtīt'), kind: 'quiet' as const, says: x(`Only orders in the shop of the forum, ${ordersLeft} left. Reading and drafts stay.`, `Только заказы в магазине форума, осталось ${ordersLeft}. Чтение и черновики остаются.`, `Tikai pasūtījumi foruma veikalā, atlikuši ${ordersLeft}. Lasīšana un melnraksti paliek.`) } }
             : { grant: { text: x('The grant', 'Поручение', 'Pilnvarojums'), kind: 'quiet' as const, says: x('The connection stays; each action there then needs your decision.', 'Подключение остаётся; каждое действие там требует вашего решения.', 'Savienojums paliek; katrai darbībai tur vajadzīgs jūsu lēmums.') } }),
           cancel: { text: x('Stop nothing', 'Ничего не останавливать', 'Neko neapturēt'), kind: 'plain', says: t.unchanged },
         },
@@ -1185,9 +1227,9 @@ const revoke: AppBuild = (state, locale, w) => {
         title: x(`What ends for Atlas at ${name}`, `Что прекращается у Atlas ${inside} ${name}`, `Kas Atlas beidzas pakalpojumā ${name}`),
         crumb,
         lead: x(
-          `Atlas leaves ${name} and stays at the three other services.`,
-          `Atlas уходит из ${name} и остаётся в трёх других сервисах.`,
-          `Atlas aiziet no ${name} un paliek trīs pārējos pakalpojumos.`,
+          `Atlas leaves ${name} and stays at its other services.`,
+          `Atlas уходит из ${name} и остаётся в других своих сервисах.`,
+          `Atlas aiziet no ${name} un paliek savos citos pakalpojumos.`,
         ),
         blocks: touches,
         acts: { confirm: { text: revokeIt, kind: 'ink' }, cancel: { text: keep, kind: 'quiet' } },
@@ -1276,22 +1318,22 @@ const revoke: AppBuild = (state, locale, w) => {
             kind: 'facts',
             rows: [
               [name, ring(x('Verified', 'Проверено', 'Pārbaudīts'), 'held', x(`check at the site, ${done} EET`, `проверка на сайте, ${done} EET`, `pārbaude vietnē, ${done} EET`))],
-              [x('Revoked by you', 'Отозвано вами', 'Jūsu atsaukts'), [day(at, 30), mono(ALONE[id].id)]],
+              [x('Revoked by you', 'Отозвано вами', 'Jūsu atsaukts'), [day(at, 30), mono(record)]],
               [sentLabel, hotel ? [t.hold, ring(x('Not carried out', 'Не выполнен', 'Nav izpildīts'), 'held', x(`read ${done} EET`, `прочитано в ${done} EET`, `nolasīts ${done} EET`))] : nothingSent],
               [x('Still connected', 'Остаются подключены', 'Joprojām savienoti'), others],
               [t.history, t.kept],
             ],
           },
         ],
-        acts: { activity: history, ...(id === 'forum' ? { connections: { text: t.toConnections, kind: 'plain' as const } } : {}) },
+        acts: { activity: history, ...(id === 'forum' && !moved ? { connections: { text: t.toConnections, kind: 'plain' as const } } : {}) },
       }),
       grantAsked: (): AppSpec => ({
         title,
         crumb,
-        blocks: [{ kind: 'facts', rows: [[x('Grant', 'Поручение', 'Pilnvarojums'), [does, mono(REFS[id].grant)]], [x('Left', 'Осталось', 'Atlicis'), leftNow], sentRow] }],
+        blocks: [{ kind: 'facts', rows: [[x('Grant', 'Поручение', 'Pilnvarojums'), [g.name, g.does, mono(g.ref)]], [x('Left', 'Осталось', 'Atlicis'), leftNow], sentRow] }],
         dialog: {
-          title: x(`End only the grant at ${name}?`, `Прекратить только поручение ${inside} ${name}?`, `Izbeigt tikai pilnvarojumu pie ${name}?`),
-          text: x(`Atlas stays connected as ${link}. PactLatch then sends nothing there without your decision.`, `Atlas остаётся подключённым как ${link}. Без вашего решения PactLatch больше ничего туда не отправит.`, `Atlas paliek savienots kā ${link}. Bez jūsu lēmuma PactLatch turp vairs neko nesūtīs.`),
+          title: x(`End only the grant at ${g.name}?`, `Прекратить только поручение ${g.inside} ${g.name}?`, `Izbeigt tikai pilnvarojumu pie ${g.name}?`),
+          text: x(`${g.stays} PactLatch then sends nothing under this grant without your decision.`, `${g.stays} Без вашего решения PactLatch больше ничего не отправит по этому поручению.`, `${g.stays} Bez jūsu lēmuma PactLatch ar šo pilnvarojumu vairs neko nesūtīs.`),
           ends: [
             [leftNow, x('No longer available', 'Больше не доступно', 'Vairs nav pieejams')],
             [sentLabel, hotel ? notRecalled : nothingSent],
@@ -1299,41 +1341,53 @@ const revoke: AppBuild = (state, locale, w) => {
           ],
         },
         acts: {
-          revoke: { text: x('End the grant', 'Прекратить поручение', 'Izbeigt pilnvarojumu'), kind: 'ink', says: x('The grant ends now. To give it again, you decide on a new request.', 'Поручение прекращается сейчас. Чтобы выдать его снова, вы решаете по новому запросу.', 'Pilnvarojums beidzas tagad. Lai to piešķirtu vēlreiz, jūs lemjat par jaunu pieprasījumu.') },
+          revoke: { text: x('End the grant', 'Прекратить поручение', 'Izbeigt pilnvarojumu'), kind: 'ink', says: x(`The grant ends at PactLatch now. ${g.name} then confirms on its own.`, `Поручение прекращается в PactLatch сейчас. Затем ${g.name} подтверждает сам.`, `Pilnvarojums PactLatch beidzas tagad. Pēc tam ${g.name} apstiprina pats.`) },
           cancel: { text: x('Keep the grant', 'Оставить поручение', 'Paturēt pilnvarojumu'), says: t.unchanged, focus: true },
         },
+        events: { 'not-sent': silence(locale) },
       }),
-      grantEnded: (): AppSpec => ({
-        title: x(`The grant at ${name} is ended`, `Поручение ${inside} ${name} прекращено`, `Pilnvarojums pie ${name} ir izbeigts`),
+      // The grant ended at PactLatch at its moment; whether the service ended it too is its own word, or not known yet.
+      grantEnded: (confirmed = false): AppSpec => ({
+        title: confirmed ? x(`The grant at ${g.name} is ended`, `Поручение ${g.inside} ${g.name} прекращено`, `Pilnvarojums pie ${g.name} ir izbeigts`) : x(`PactLatch ended the grant at ${g.name}`, `PactLatch прекратил поручение ${g.inside} ${g.name}`, `PactLatch izbeidza pilnvarojumu pie ${g.name}`),
         crumb,
-        lead: x('Atlas stays connected. Each action there now needs your decision.', 'Atlas остаётся подключённым. Каждое действие там теперь требует вашего решения.', 'Atlas paliek savienots. Katrai darbībai tur tagad vajadzīgs jūsu lēmums.'),
+        lead: confirmed
+          ? x(`${g.stays} Anything under this grant now needs your decision.`, `${g.stays} Всё, что шло по этому поручению, теперь требует вашего решения.`, `${g.stays} Visam, ko aptvēra šis pilnvarojums, tagad vajadzīgs jūsu lēmums.`)
+          : x(`${g.stays} ${g.name} has not confirmed the end of the grant yet.`, `${g.stays} ${g.name} пока не подтвердил прекращение поручения.`, `${g.stays} ${g.name} vēl nav apstiprinājis pilnvarojuma beigas.`),
         blocks: [
           {
             kind: 'facts',
             rows: [
               ['PactLatch', ring(x('Grant ended', 'Поручение прекращено', 'Pilnvarojums izbeigts'), 'held', day(at, 30))],
-              [name, x('Keeps the connection. PactLatch checks the grant before it sends anything, so nothing is left to confirm.', 'Сохраняет подключение. PactLatch проверяет поручение до отправки, поэтому подтверждать нечего.', 'Patur savienojumu. PactLatch pārbauda pilnvarojumu pirms sūtīšanas, tāpēc nav ko apstiprināt.')],
-              [sentLabel, hotel ? [t.hold, ring(t.unknown, 'open', x(`sent ${HOLD.at} EET`, `отправлено в ${HOLD.at} EET`, `nosūtīts ${HOLD.at} EET`))] : nothingSent],
+              [g.name, confirmed ? verified(done) : notYet(x(`told at ${at} EET`, `уведомлён в ${at} EET`, `paziņots ${at} EET`))],
+              [x('What it allowed', 'Что оно разрешало', 'Ko tas atļāva'), [g.does, mono(g.ref)]],
+              [sentLabel, hotel ? [t.hold, confirmed ? ring(x('Not carried out', 'Не выполнен', 'Nav izpildīts'), 'held', x(`read ${done} EET`, `прочитано в ${done} EET`, `nolasīts ${done} EET`)) : ring(t.unknown, 'open', x(`sent ${HOLD.at} EET`, `отправлено в ${HOLD.at} EET`, `nosūtīts ${HOLD.at} EET`))] : nothingSent],
               [t.history, t.kept],
             ],
           },
         ],
-        acts: hotel ? { reconcile: { text: x("Read the hotel's record", 'Прочитать запись отеля', 'Nolasīt viesnīcas ierakstu'), kind: 'primary' } } : undefined,
+        acts: hotel && !confirmed ? { reconcile: { text: x("Read the hotel's record", 'Прочитать запись отеля', 'Nolasīt viesnīcas ierakstu'), kind: 'primary' } } : undefined,
+        events: hotel || confirmed ? undefined : { verified: x('The shop was checked', 'Магазин проверен', 'Veikals pārbaudīts') },
       }),
-      lost: () => silent(x(`Atlas at ${name}, ${link}`, `Atlas ${inside} ${name}, ${link}`, `Atlas pakalpojumā ${name}, ${link}`)),
+      grantLost: () => silent(x(`Only the grant at ${g.name}, ${leftNow}`, `Только поручение ${g.inside} ${g.name}, ${leftNow}`, `Tikai pilnvarojums pie ${g.name}, ${leftNow}`)),
+      lost: () => silent(x(`Atlas at ${name}, ${link}`, `Atlas ${inside} ${name}, ${link}`, `Atlas pakalpojumā ${name}, ${link}`), moved),
     };
   };
   // The one session that is open: at the forum, from Laptop.
-  const session = (status: Cell): Block => ({
+  const session = (status: Cell, more: Rows = []): Block => ({
     kind: 'facts',
     rows: [
       [t.service, SITES.forum.name],
       [x('Signed in from', 'Вход выполнен с', 'Pierakstījies no'), t.laptop],
       [x('Session', 'Сеанс', 'Sesija'), status],
+      ...more,
     ],
   });
+  const afterSession = (): AppSpec['acts'] => ({
+    connection: { text: x('End the connection too', 'Прекратить подключение', 'Izbeigt arī savienojumu'), kind: 'quiet' },
+    connections: { text: t.toConnections, kind: 'plain' },
+  });
   // A revocation that got no answer. Whether it was recorded is not known, so nothing here says that access stopped.
-  const silent = (what: string): AppSpec => ({
+  const silent = (what: string, moved = false): AppSpec => ({
     title: x('Was the revocation recorded?', 'Записан ли отзыв?', 'Vai atsaukums ir ierakstīts?'),
     crumb,
     top: [
@@ -1348,12 +1402,83 @@ const revoke: AppBuild = (state, locale, w) => {
         ),
       },
     ],
-    blocks: [{ kind: 'facts', rows: [[x('To be revoked', 'Отозвать', 'Atsaukt'), what], [standard(locale).error.trace, { text: trace(w.pair), code: true }]] }],
+    blocks: [{ kind: 'facts', rows: [[x('What you asked to end', 'Что вы просили прекратить', 'Ko lūdzāt izbeigt'), what], [standard(locale).error.trace, { text: trace(w.pair), code: true }]] }],
     acts: {
       revoke: { text: x('Send the revocation again', 'Отправить отзыв ещё раз', 'Nosūtīt atsaukumu vēlreiz'), kind: 'ink' },
-      connections: { text: x('Check the connections', 'Проверить подключения', 'Pārbaudīt savienojumus'), kind: 'quiet' },
+      ...(moved ? { activity: { text: x('Open its history', 'Открыть историю', 'Atvērt vēsturi'), kind: 'quiet' as const } } : { connections: { text: x('Check the connections', 'Проверить подключения', 'Pārbaudīt savienojumus'), kind: 'quiet' as const } }),
     },
   });
+  // Recording what was chosen: the page names that and nothing else.
+  const recording = (what: Cell[], events: Record<string, string>): AppSpec => ({
+    title: x('Recording the revocation', 'Записываем отзыв', 'Ieraksta atsaukšanu'),
+    crumb,
+    lead: x(
+      'You can close this page: the revocation goes on, and its result stays under Connections.',
+      'Страницу можно закрыть: отзыв продолжится, а его результат останется в разделе «Подключения».',
+      'Lapu var aizvērt: atsaukšana turpināsies, un tās rezultāts paliks sadaļā «Savienojumi».',
+    ),
+    blocks: [
+      { kind: 'busy', text: x('Writing the revision.', 'Записываем ревизию.', 'Ieraksta revīziju.'), rows: 0 },
+      {
+        kind: 'facts',
+        rows: [
+          [x('Being revoked', 'Отзывается', 'Tiek atsaukts'), what],
+          [x('Recorded', 'Записано', 'Ierakstīts'), ring(x('Not yet', 'Ещё нет', 'Vēl nav'), 'open')],
+        ],
+      },
+    ],
+    acts: { connections: { text: t.toConnections, kind: 'plain' } },
+    events,
+  });
+  // The five grants of Atlas, by the service that holds them: the four connections, and the shop of the forum.
+  const five: [name: string, allows: string, sum: string | undefined, site: Place][] = [
+    [SITES.forum.name, x('Read, draft', 'Чтение, черновики', 'Lasīšana, melnraksti'), undefined, 'forum'],
+    [shopOrder.name, x('Order', 'Заказы', 'Pasūtīšana'), eur(SHOP_ORDER.limit), 'forum'],
+    [SITES.hotel.name, x('Search, reserve', 'Поиск, бронирование', 'Meklēšana, rezervēšana'), eur(30000), 'hotel'],
+    [SITES.shop.name, x('Browse, order', 'Просмотр, заказы', 'Pārlūkošana, pasūtīšana'), eur(5000), 'shop'],
+    [airline.name, x('Book flights', 'Бронировать рейсы', 'Rezervēt lidojumus'), limit, 'air'],
+  ];
+  const fiveNames = five.map(([name]) => name).join(', ');
+  // The result of the two widest choices that keep the agent: every grant (the connections stay), or all access (only the registration stays). Each service confirms on its own.
+  const everything = (all: boolean, done: boolean): AppSpec => {
+    const end = all ? WHOLE : EVERY;
+    const said = (id: Place): Cell => (id === 'air' ? ring(x('Nothing to confirm', 'Подтверждать нечего', 'Nav ko apstiprināt'), 'held', x('no account there', 'аккаунта там нет', 'konta tur nav')) : done || id === 'forum' ? verified(end[id]) : notYet());
+    const n = done ? 3 : 1;
+    return {
+      title: all
+        ? done ? x('All access of Atlas is ended', 'Весь доступ Atlas прекращён', 'Visa Atlas piekļuve ir izbeigta') : x('PactLatch ended all access of Atlas', 'PactLatch прекратил весь доступ Atlas', 'PactLatch izbeidza visu Atlas piekļuvi')
+        : done ? x('Every grant of Atlas is ended', 'Все поручения Atlas прекращены', 'Visi Atlas pilnvarojumi ir izbeigti') : x('PactLatch ended every grant of Atlas', 'PactLatch прекратил все поручения Atlas', 'PactLatch izbeidza visus Atlas pilnvarojumus'),
+      crumb,
+      lead: all
+        ? x('Atlas stays registered, with both installations, and is connected nowhere. A new connection needs a new decision of yours.', 'Atlas остаётся зарегистрированным, с обеими установками, и никуда не подключён. Для нового подключения нужно ваше новое решение.', 'Atlas paliek reģistrēts ar abām instalācijām un nekur nav savienots. Jaunam savienojumam vajadzīgs jūsu jauns lēmums.')
+        : x('Atlas stays connected and can sign in. Everything more now needs your decision.', 'Atlas остаётся подключённым и может входить. Всё остальное теперь требует вашего решения.', 'Atlas paliek savienots un var pierakstīties. Visam pārējam tagad vajadzīgs jūsu lēmums.'),
+      marks: [
+        ['PactLatch', ring(all ? x('Access stopped', 'Доступ остановлен', 'Piekļuve apturēta') : x('5 grants ended', '5 поручений прекращено', '5 pilnvarojumi izbeigti'), 'held', day(end.at, 30))],
+        [x('Confirmed by the services', 'Подтверждено сервисами', 'Apstiprinājuši pakalpojumi'), ring(x(`${n} of 3`, `${n} из 3`, `${n} no 3`), done ? 'held' : 'open')],
+        all ? [x('Registration', 'Регистрация', 'Reģistrācija'), ring(x('Stays', 'Остаётся', 'Paliek'), 'lit')] : [x('4 connections', '4 подключения', '4 savienojumi'), ring(x('Stay', 'Остаются', 'Paliek'), 'lit')],
+      ],
+      blocks: [
+        {
+          kind: 'table',
+          caption: all ? x('4 connections and 5 grants ended', 'Прекращено: 4 подключения и 5 поручений', 'Izbeigti 4 savienojumi un 5 pilnvarojumi') : x('5 grants ended', '5 поручений прекращено', '5 pilnvarojumi izbeigti'),
+          head: [t.service, x('What ended at PactLatch', 'Что прекращено в PactLatch', 'Kas izbeigts PactLatch'), x('At the service', 'На стороне сервиса', 'Pakalpojumā')],
+          rows: all
+            ? PLACE_IDS.map((id): Row => ({ cells: [{ text: PLACES[id].name, note: PLACES[id].link }, { text: id === 'forum' ? x('Connection, 2 grants', 'Подключение, 2 поручения', 'Savienojums, 2 pilnvarojumi') : x('Connection, 1 grant', 'Подключение, 1 поручение', 'Savienojums, 1 pilnvarojums'), note: id === 'forum' ? inForum : may[id] }, said(id)] }))
+            : five.map(([name, allows, sum, id]): Row => ({ cells: [name, { text: allows, note: sum && x(`up to ${sum} in total`, `всего до ${sum}`, `kopā līdz ${sum}`) }, said(id)] })),
+        },
+        {
+          kind: 'facts',
+          rows: [
+            [sentLabel, all ? [t.hold, mono(OPS_IDS.hotel), done ? ring(x('Not carried out', 'Не выполнен', 'Nav izpildīts'), 'held', x(`read ${WHOLE.hotel} EET`, `прочитано в ${WHOLE.hotel} EET`, `nolasīts ${WHOLE.hotel} EET`)) : ring(t.unknown, 'open', x('sent 11:58 EET; ending access does not cancel it', 'отправлен в 11:58 EET; прекращение доступа его не отменяет', 'nosūtīts 11:58 EET; piekļuves izbeigšana to neatceļ'))] : noneOpen],
+            [x('Record', 'Запись', 'Ieraksts'), mono(end.id)],
+            [t.history, t.kept],
+          ],
+        },
+      ],
+      acts: { activity: { text: x('What Atlas did before', 'Что Atlas делал раньше', 'Ko Atlas darīja iepriekš'), kind: 'quiet' } },
+      events: done ? undefined : { confirmed: x('The two others confirm', 'Два других подтверждают', 'Abi pārējie apstiprina') },
+    };
+  };
   const waitingFlight = x(`Flight Riga to Tallinn, ${eur(WAITING.sum)}`, `Рейс Рига — Таллин, ${eur(WAITING.sum)}`, `Lidojums Rīga–Tallina, ${eur(WAITING.sum)}`);
   // The flights grant, behind the question that ends it.
   const flights = (): Block => ({
@@ -1368,32 +1493,106 @@ const revoke: AppBuild = (state, locale, w) => {
   });
   // Every reach leads to the page of its own: what it touches, or the question that ends it. Nothing here stands for something wider.
   const reach = (text: string, says: string) => ({ text, kind: 'quiet' as const, says });
-  const leaves = x('The connection and its rights end there. The three others stay.', 'Подключение и права там прекращаются. Три других остаются.', 'Savienojums un tiesības tur beidzas. Pārējie trīs paliek.');
+  // The present installations of Atlas, above the choices.
+  const now: Block = { kind: 'facts', rows: [[t.agent, [agent.name, x('Laptop active, Server paused', '«Ноутбук» активен, «Сервер» приостановлен', '«Klēpjdators» aktīvs, «Serveris» apturēts')]]] };
+  // The choices in three groups, from the narrowest to the widest. Each line says what that choice alone takes away.
+  const groups: [string, [id: string, text: string, says: string][]][] = [
+    [
+      x('One session or one grant', 'Один сеанс или одно поручение', 'Viena sesija vai viens pilnvarojums'),
+      [
+        ['session', x('The open session', 'Открытый сеанс', 'Atvērtā sesija'), x('Quay Forum, Laptop. Atlas can sign in there again.', 'Quay Forum, «Ноутбук». Atlas сможет войти там снова.', 'Quay Forum, «Klēpjdators». Atlas tur varēs pierakstīties vēlreiz.')],
+        ['orders', x('The order right', 'Право заказывать', 'Tiesības pasūtīt'), x(`${shopOrder.name}, ${ordersLeft} left. Reading and drafts stay.`, `${shopOrder.name}, осталось ${ordersLeft}. Чтение и черновики остаются.`, `${shopOrder.name}, atlikuši ${ordersLeft}. Lasīšana un melnraksti paliek.`)],
+        ['flights', x('The flights grant', 'Поручение на рейсы', 'Lidojumu pilnvarojums'), x(`${airline.name}, ${left} left. Every booking then needs your decision.`, `${airline.name}, осталось ${left}. Каждая бронь потребует вашего решения.`, `${airline.name}, atlikuši ${left}. Katrai rezervācijai vajadzēs jūsu lēmumu.`)],
+      ],
+    ],
+    [
+      x('Atlas at one service', 'Atlas в одном сервисе', 'Atlas vienā pakalpojumā'),
+      [
+        ['at-forum', x('Atlas at Quay Forum', 'Atlas на Quay Forum', 'Atlas vietnē Quay Forum'), x(`Sign-in, reading, drafts, and orders up to ${eur(SHOP_ORDER.limit)}.`, `Вход, чтение, черновики и заказы до ${eur(SHOP_ORDER.limit)}.`, `Pierakstīšanās, lasīšana, melnraksti un pasūtījumi līdz ${eur(SHOP_ORDER.limit)}.`)],
+        ['at-hotel', x('Atlas at Hotel Linden', 'Atlas в Hotel Linden', 'Atlas pie Hotel Linden'), x(`Sign-in, search, and a stay up to ${eur(30000)}.`, `Вход, поиск и проживание до ${eur(30000)}.`, `Pierakstīšanās, meklēšana un uzturēšanās līdz ${eur(30000)}.`)],
+        ['at-shop', x('Atlas at Paper Lantern', 'Atlas в Paper Lantern', 'Atlas pie Paper Lantern'), x(`Sign-in, the catalog, and orders up to ${eur(5000)}.`, `Вход, каталог и заказы до ${eur(5000)}.`, `Pierakstīšanās, katalogs un pasūtījumi līdz ${eur(5000)}.`)],
+      ],
+    ],
+    [
+      x('Atlas everywhere', 'Atlas везде', 'Atlas visur'),
+      [
+        ['instance', x('The installation Laptop', 'Установка «Ноутбук»', 'Instalācija «Klēpjdators»'), x('Its key is revoked at every service. Server stays paused.', 'Её ключ отзывается во всех сервисах. «Сервер» остаётся приостановленным.', 'Tās atslēga tiek atsaukta visos pakalpojumos. «Serveris» paliek apturēts.')],
+        ['grants', x('Every grant of Atlas', 'Все поручения Atlas', 'Visi Atlas pilnvarojumi'), x('5 grants. Atlas stays connected and can only sign in.', '5 поручений. Atlas остаётся подключённым и может только входить.', '5 pilnvarojumi. Atlas paliek savienots un var tikai pierakstīties.')],
+        ['all', x('All access', 'Весь доступ', 'Visa piekļuve'), x('4 connections and 5 grants, for every agent of yours: today Atlas alone. It stays registered.', '4 подключения и 5 поручений, у всех ваших агентов: сейчас это только Atlas. Он остаётся зарегистрированным.', '4 savienojumi un 5 pilnvarojumi visiem jūsu aģentiem: pašlaik tas ir tikai Atlas. Tas paliek reģistrēts.')],
+        ['continue', x('The agent Atlas', 'Агент Atlas', 'Aģents Atlas'), x('Both installations, every connection and the registration, for good.', 'Обе установки, все подключения и регистрация, навсегда.', 'Abas instalācijas, visi savienojumi un reģistrācija, uz visiem laikiem.')],
+      ],
+    ],
+  ];
+  const askedTitle = x('What do you want to stop?', 'Что вы хотите остановить?', 'Ko vēlaties apturēt?');
+  const askedLead = x(
+    'Nothing is revoked on this page. The next step shows what your choice touches.',
+    'На этой странице ничего не отзывается. Следующий шаг покажет, что затронет ваш выбор.',
+    'Šajā lapā nekas netiek atsaukts. Nākamais solis parādīs, ko skars jūsu izvēle.',
+  );
+  const stopNothing = { text: x('Stop nothing', 'Ничего не останавливать', 'Neko neapturēt'), kind: 'plain' as const, says: t.unchanged };
   const scope = (top?: Block[]): AppSpec => ({
-    title: x('What do you want to stop?', 'Что вы хотите остановить?', 'Ko vēlaties apturēt?'),
+    title: askedTitle,
     crumb,
-    lead: x(
-      'Nothing is revoked on this page. The next step shows what your choice touches.',
-      'На этой странице ничего не отзывается. Следующий шаг покажет, что затронет ваш выбор.',
-      'Šajā lapā nekas netiek atsaukts. Nākamais solis parādīs, ko skars jūsu izvēle.',
-    ),
+    lead: askedLead,
     top,
-    blocks: [{ kind: 'facts', rows: [[t.agent, [agent.name, x('Laptop active, Server paused', '«Ноутбук» активен, «Сервер» приостановлен', '«Klēpjdators» aktīvs, «Serveris» apturēts')]]] }],
+    blocks: [
+      now,
+      ...groups.flatMap(([text, items]): Block[] => [
+        { kind: 'head', text },
+        { kind: 'choices', items: items.map(([id, label, says]) => ({ link: w.link(id, label, 'quiet'), says })) },
+      ]),
+    ],
+    acts: { cancel: stopNothing },
+  });
+  // After the move to another issuer: no flights grant and no order right, so neither is offered.
+  const scopeMoved = (declined: boolean): AppSpec => ({
+    title: askedTitle,
+    crumb,
+    lead: askedLead,
+    blocks: [
+      {
+        kind: 'facts',
+        rows: [
+          [x('Nothing to stop', 'Останавливать нечего', 'Nav ko apturēt'), x('The flights grant and the order right in the shop of the forum: neither was moved to the new issuer', 'Поручение на рейсы и право заказывать в магазине форума: к новому эмитенту они не перенесены', 'Lidojumu pilnvarojums un tiesības pasūtīt foruma veikalā: pie jaunā emitenta tie nav pārcelti')],
+          ...(declined ? [[SITES.shop.name, x('Declined the move. Atlas has no access there.', 'Отказался от переноса. Доступа там у Atlas нет.', 'Atteicās no pārcelšanas. Atlas tur nav piekļuves.')] as Rows[number]] : []),
+        ],
+      },
+    ],
     acts: {
-      session: reach(x('The open session', 'Открытый сеанс', 'Atvērtā sesija'), x('Quay Forum, Laptop. Atlas can sign in there again.', 'Quay Forum, «Ноутбук». Atlas сможет войти там снова.', 'Quay Forum, «Klēpjdators». Atlas tur varēs pierakstīties vēlreiz.')),
-      'at-forum': reach(x('Atlas at Quay Forum', 'Atlas на Quay Forum', 'Atlas vietnē Quay Forum'), leaves),
-      'at-hotel': reach(x('Atlas at Hotel Linden', 'Atlas в Hotel Linden', 'Atlas pie Hotel Linden'), leaves),
-      'at-shop': reach(x('Atlas at Paper Lantern', 'Atlas в Paper Lantern', 'Atlas pie Paper Lantern'), leaves),
-      flights: reach(x('The flights grant', 'Поручение на рейсы', 'Lidojumu pilnvarojums'), x(`${airline.name}. Every booking there then needs your decision.`, `${airline.name}. Каждая бронь там требует вашего решения.`, `${airline.name}. Katrai rezervācijai tur vajadzīgs jūsu lēmums.`)),
-      instance: reach(x('The installation Laptop', 'Установка «Ноутбук»', 'Instalācija «Klēpjdators»'), x('Its key is revoked at every service. Server stays paused.', 'Её ключ отзывается во всех сервисах. «Сервер» остаётся приостановленным.', 'Tās atslēga tiek atsaukta visos pakalpojumos. «Serveris» paliek apturēts.')),
-      grants: reach(x('Every grant of Atlas', 'Все поручения Atlas', 'Visi Atlas pilnvarojumi'), x('Atlas stays connected and can only sign in.', 'Atlas остаётся подключённым и может только входить.', 'Atlas paliek savienots un var tikai pierakstīties.')),
-      continue: reach(x('The agent Atlas', 'Агент Atlas', 'Aģents Atlas'), x('Both installations and all 4 connections, for good.', 'Обе установки и все 4 подключения, навсегда.', 'Abas instalācijas un visi 4 savienojumi, uz visiem laikiem.')),
-      all: reach(x('Every agent of mine', 'Все мои агенты', 'Visi mani aģenti'), x('Today that is Atlas alone.', 'Сейчас это только Atlas.', 'Pašlaik tas ir tikai Atlas.')),
-      cancel: { text: x('Stop nothing', 'Ничего не останавливать', 'Neko neapturēt'), kind: 'plain', says: t.unchanged },
+      'at-forum': reach(x('Atlas at Quay Forum', 'Atlas на Quay Forum', 'Atlas vietnē Quay Forum'), x('Sign-in, reading and drafts.', 'Вход, чтение и черновики.', 'Pierakstīšanās, lasīšana un melnraksti.')),
+      'at-hotel': reach(x('Atlas at Hotel Linden', 'Atlas в Hotel Linden', 'Atlas pie Hotel Linden'), x(`Sign-in, search, and a stay up to ${eur(30000)}.`, `Вход, поиск и проживание до ${eur(30000)}.`, `Pierakstīšanās, meklēšana un uzturēšanās līdz ${eur(30000)}.`)),
+      ...(declined ? {} : { 'at-shop': reach(x('Atlas at Paper Lantern', 'Atlas в Paper Lantern', 'Atlas pie Paper Lantern'), x(`Sign-in, the catalog, and orders up to ${eur(5000)}.`, `Вход, каталог и заказы до ${eur(5000)}.`, `Pierakstīšanās, katalogs un pasūtījumi līdz ${eur(5000)}.`)) }),
+      agent: reach(x('The agent Atlas', 'Агент Atlas', 'Aģents Atlas'), x('Its own page opens: pause or revoke it there.', 'Откроется его страница: там его можно приостановить или отозвать.', 'Atvērsies tā lapa: tur to var apturēt vai atsaukt.')),
+      cancel: stopNothing,
     },
   });
   const states: Record<string, () => AppSpec> = {
     scope: () => scope(),
+    'scope-moved': () => scopeMoved(false),
+    'scope-moved-declined': () => scopeMoved(true),
+    // The choices stay readable and none of them can be made: nothing is sent without a connection.
+    offline: () => {
+      const { offline, acts } = standard(locale);
+      return {
+        title: askedTitle,
+        crumb,
+        lead: askedLead,
+        top: [
+          {
+            kind: 'notice',
+            title: offline.title,
+            text: x(
+              'A revocation cannot be recorded without a connection, and nothing is sent until it returns.',
+              'Без соединения отзыв записать нельзя, и до его возвращения ничего не отправляется.',
+              'Bez savienojuma atsaukšanu ierakstīt nevar, un līdz tā atgriešanai nekas netiek sūtīts.',
+            ),
+            action: { text: acts.retry, href: w.state('scope'), kind: 'quiet' },
+            button: true,
+          },
+        ],
+        blocks: [now, { kind: 'acts', links: groups.flatMap(([, items]) => items.map(([, label]) => ({ text: label, href: '' }))), off: offline.off }],
+      };
+    },
     // The list this page leads to is read again at the next step, so its age never blocks stopping access.
     stale: () => ({
       ...scope(
@@ -1461,14 +1660,22 @@ const revoke: AppBuild = (state, locale, w) => {
     }),
     'not-sent': () => silent(x('Atlas, for good: 2 installations and 4 connections', 'Atlas, навсегда: 2 установки и 4 подключения', 'Atlas, uz visiem laikiem: 2 instalācijas un 4 savienojumi')),
     'grant-not-sent': () => silent(x(`The flights grant at ${airline.name}, ${left} left`, `Поручение на рейсы в ${airline.name}, осталось ${left}`, `Lidojumu pilnvarojums pie ${airline.name}, atlicis ${left}`)),
-    'grants-not-sent': () => silent(x('Every grant of Atlas: 4 grants. The connections stay.', 'Все поручения Atlas: 4 поручения. Подключения остаются.', 'Visi Atlas pilnvarojumi: 4 pilnvarojumi. Savienojumi paliek.')),
-    'all-not-sent': () => silent(x('All access: every agent of yours, today Atlas alone', 'Весь доступ: все ваши агенты, сейчас только Atlas', 'Visa piekļuve: visi jūsu aģenti, pašlaik tikai Atlas')),
+    'grants-not-sent': () => silent(x(`Every grant of Atlas, 5 in all: ${fiveNames}. The connections stay.`, `Все поручения Atlas, всего 5: ${fiveNames}. Подключения остаются.`, `Visi Atlas pilnvarojumi, kopā 5: ${fiveNames}. Savienojumi paliek.`)),
+    'all-not-sent': () => silent(x('All access of Atlas, your only agent: 4 connections and 5 grants. It stays registered.', 'Весь доступ Atlas, вашего единственного агента: 4 подключения и 5 поручений. Он остаётся зарегистрированным.', 'Visa Atlas, jūsu vienīgā aģenta, piekļuve: 4 savienojumi un 5 pilnvarojumi. Tas paliek reģistrēts.')),
     'scope-forum': () => cut('forum').scope(),
     'preview-forum': () => cut('forum').preview(),
     'confirm-forum': () => cut('forum').confirm(),
     'not-sent-forum': () => cut('forum').lost(),
     'confirmed-forum': () => cut('forum').confirmed(),
     'ended-forum': () => cut('forum').ended(),
+    'confirm-forum-moved': () => cut('forum', true).confirm(),
+    'not-sent-forum-moved': () => cut('forum', true).lost(),
+    'confirmed-forum-moved': () => cut('forum', true).confirmed(),
+    'ended-forum-moved': () => cut('forum', true).ended(),
+    'grant-orders': () => cut('forum').grantAsked(),
+    'grant-not-sent-orders': () => cut('forum').grantLost(),
+    'grant-ended-orders': () => cut('forum').grantEnded(),
+    'grant-confirmed-orders': () => cut('forum').grantEnded(true),
     'scope-hotel': () => cut('hotel').scope(),
     'preview-hotel': () => cut('hotel').preview(),
     'confirm-hotel': () => cut('hotel').confirm(),
@@ -1479,6 +1686,8 @@ const revoke: AppBuild = (state, locale, w) => {
     'ended-hotel': () => cut('hotel').ended(),
     'grant-hotel': () => cut('hotel').grantAsked(),
     'grant-ended-hotel': () => cut('hotel').grantEnded(),
+    'grant-not-sent-hotel': () => cut('hotel').grantLost(),
+    'grant-confirmed-hotel': () => cut('hotel').grantEnded(true),
     'scope-shop': () => cut('shop').scope(),
     'preview-shop': () => cut('shop').preview(),
     'confirm-shop': () => cut('shop').confirm(),
@@ -1489,15 +1698,17 @@ const revoke: AppBuild = (state, locale, w) => {
     'ended-shop': () => cut('shop').ended(),
     'grant-shop': () => cut('shop').grantAsked(),
     'grant-ended-shop': () => cut('shop').grantEnded(),
+    'grant-not-sent-shop': () => cut('shop').grantLost(),
+    'grant-confirmed-shop': () => cut('shop').grantEnded(true),
     'confirm-session': () => ({
       title: x('Atlas at Quay Forum', 'Atlas на Quay Forum', 'Atlas vietnē Quay Forum'),
       crumb,
-      blocks: [session(ring(x('Open', 'Открыт', 'Atvērta'), 'lit', x('since 13:21 EET', 'с 13:21 EET', 'kopš 13:21 EET')))],
+      blocks: [session(ring(x('Open', 'Открыт', 'Atvērta'), 'lit', x(`since ${SESSION.since} EET`, `с ${SESSION.since} EET`, `kopš ${SESSION.since} EET`)))],
       dialog: {
         title: x('End the open session?', 'Завершить открытый сеанс?', 'Beigt atvērto sesiju?'),
         text: x('This stops what Atlas is doing at Quay Forum now. It does not keep Atlas out.', 'Это прервёт то, что Atlas делает на Quay Forum сейчас. Вход для него останется.', 'Tas pārtrauks to, ko Atlas pašlaik dara Quay Forum. Pierakstīties tas joprojām varēs.'),
         ends: [
-          [x('The session', 'Сеанс', 'Sesija'), x('Ends at once', 'Завершается сразу', 'Beidzas uzreiz')],
+          [x('The session', 'Сеанс', 'Sesija'), x('PactLatch stops it at once; the forum confirms on its own', 'PactLatch останавливает его сразу; форум подтверждает сам', 'PactLatch to aptur uzreiz; forums apstiprina pats')],
           [x('The connection and the rights', 'Подключение и права', 'Savienojums un tiesības'), x('Stay as they are', 'Остаются как есть', 'Paliek kā ir')],
           [x('Saved drafts', 'Сохранённые черновики', 'Saglabātie melnraksti'), x('Stay at Quay Forum', 'Остаются на Quay Forum', 'Paliek Quay Forum')],
         ],
@@ -1506,17 +1717,33 @@ const revoke: AppBuild = (state, locale, w) => {
         revoke: { text: x('End the session', 'Завершить сеанс', 'Beigt sesiju'), kind: 'ink', says: x('Atlas has to sign in again before it can act there.', 'Чтобы действовать там, Atlas должен войти снова.', 'Lai tur rīkotos, Atlas jāpierakstās vēlreiz.') },
         cancel: { text: x('Keep the session', 'Оставить сеанс', 'Paturēt sesiju'), says: t.unchanged, focus: true },
       },
+      events: { 'not-sent': silence(locale) },
     }),
     'ended-session': () => ({
+      title: x('PactLatch stopped the session', 'PactLatch остановил сеанс', 'PactLatch apturēja sesiju'),
+      crumb,
+      lead: x('Quay Forum has not confirmed the end of the session yet. Atlas is still connected and can sign in again.', 'Quay Forum пока не подтвердил конец сеанса. Atlas по-прежнему подключён и может войти снова.', 'Quay Forum vēl nav apstiprinājis sesijas beigas. Atlas joprojām ir savienots un var pierakstīties vēlreiz.'),
+      blocks: [
+        {
+          kind: 'parts',
+          items: [
+            { title: x('Stopped by PactLatch', 'Остановлено в PactLatch', 'Apturējis PactLatch'), status: ring(x('Done', 'Выполнено', 'Izpildīts'), 'held', day(SESSION.at)), by: x('PactLatch accepts nothing more from this session.', 'PactLatch больше ничего не принимает от этого сеанса.', 'PactLatch no šīs sesijas vairs neko nepieņem.') },
+            { title: x('Confirmed by Quay Forum', 'Подтверждено: Quay Forum', 'Apstiprinājis Quay Forum'), status: ring(x('Not yet', 'Ещё нет', 'Vēl nav'), 'open'), by: x('The notice is on its way. Until the forum confirms, the session may still work there.', 'Уведомление в пути. Пока форум не подтвердит, сеанс там ещё может работать.', 'Paziņojums ir ceļā. Kamēr forums neapstiprina, sesija tur vēl var darboties.') },
+            { title: sentLabel, status: ring(t.nothing, 'held'), by: x('No request is open there.', 'Открытых запросов там нет.', 'Atvērtu pieprasījumu tur nav.') },
+          ],
+        },
+      ],
+      acts: afterSession(),
+      events: { verified: x('Quay Forum was checked', 'Quay Forum: проверка пройдена', 'Quay Forum: pārbaude izturēta') },
+    }),
+    'session-confirmed': () => ({
       title: x('The session is ended', 'Сеанс завершён', 'Sesija ir beigusies'),
       crumb,
-      lead: x('Atlas is signed out of Quay Forum. It is still connected and can sign in again.', 'Atlas вышел из Quay Forum. Он по-прежнему подключён и может войти снова.', 'Atlas ir izrakstīts no Quay Forum. Tas joprojām ir savienots un var pierakstīties vēlreiz.'),
-      blocks: [session(ring(x('Ended', 'Завершён', 'Beigusies'), 'over', day('14:15')))],
-      acts: {
-        connection: { text: x('End the connection too', 'Прекратить подключение', 'Izbeigt arī savienojumu'), kind: 'quiet' },
-        connections: { text: t.toConnections, kind: 'plain' },
-      },
+      lead: x('PactLatch checked Quay Forum, and it refused the old session. Atlas is still connected and can sign in again.', 'PactLatch проверил Quay Forum, и он отказал старому сеансу. Atlas по-прежнему подключён и может войти снова.', 'PactLatch pārbaudīja Quay Forum, un tas atteica vecajai sesijai. Atlas joprojām ir savienots un var pierakstīties vēlreiz.'),
+      blocks: [session(ring(x('Ended', 'Завершён', 'Beigusies'), 'over', x(`stopped by PactLatch ${day(SESSION.at)}`, `остановлен в PactLatch ${day(SESSION.at)}`, `PactLatch apturēja ${day(SESSION.at)}`)), [[x('Confirmed by the forum', 'Подтверждено форумом', 'Apstiprinājis forums'), verified(SESSION.done)]])],
+      acts: afterSession(),
     }),
+    'session-not-sent': () => silent(x(`The open session at Quay Forum, from Laptop since ${SESSION.since} EET`, `Открытый сеанс на Quay Forum, с «Ноутбука» с ${SESSION.since} EET`, `Atvērtā sesija vietnē Quay Forum, no «Klēpjdatora» kopš ${SESSION.since} EET`)),
     // The request that had left before the connection of the hotel, or its grant, was ended alone.
     'sent-hotel': () => ({
       title: x('One request was already sent', 'Один запрос уже отправлен', 'Viens pieprasījums jau ir nosūtīts'),
@@ -1553,6 +1780,7 @@ const revoke: AppBuild = (state, locale, w) => {
           ],
         },
       ],
+      acts: { status: { text: x('What the hotel confirmed', 'Что подтвердил отель', 'Ko viesnīca apstiprināja'), kind: 'quiet' } },
     }),
     confirmed: () => ({
       title: x('New access is stopped', 'Новый доступ остановлен', 'Jauna piekļuve ir apturēta'),
@@ -1676,14 +1904,9 @@ const revoke: AppBuild = (state, locale, w) => {
       blocks: [
         {
           kind: 'table',
-          caption: x('4 grants in force', '4 действующих поручения', '4 spēkā esoši pilnvarojumi'),
+          caption: x('5 grants in force', '5 действующих поручений', '5 spēkā esoši pilnvarojumi'),
           head: [t.service, x('Allowed', 'Разрешено', 'Atļauts'), x('Limit', 'Лимит', 'Limits')],
-          rows: [
-            { cells: [SITES.forum.name, x('Read, draft', 'Чтение, черновики', 'Lasīšana, melnraksti'), x('No payments', 'Без платежей', 'Bez maksājumiem')] },
-            { cells: [SITES.hotel.name, x('Search, reserve', 'Поиск, бронирование', 'Meklēšana, rezervēšana'), x(`${eur(30000)} in total`, `${eur(30000)} всего`, `${eur(30000)} kopā`)] },
-            { cells: [SITES.shop.name, x('Browse, order', 'Просмотр, заказы', 'Pārlūkošana, pasūtīšana'), x(`${eur(5000)} in total`, `${eur(5000)} всего`, `${eur(5000)} kopā`)] },
-            { cells: [airline.name, x('Book flights', 'Бронировать рейсы', 'Rezervēt lidojumus'), x(`${limit} in total`, `${limit} всего`, `${limit} kopā`)] },
-          ],
+          rows: five.map(([name, allows, sum]) => ({ cells: [name, allows, sum ? x(`${sum} in total`, `${sum} всего`, `${sum} kopā`) : x('No payments', 'Без платежей', 'Bez maksājumiem')] })),
         },
       ],
       dialog: {
@@ -1694,17 +1917,17 @@ const revoke: AppBuild = (state, locale, w) => {
           'Atlas paliek reģistrēts un savienots. Tas var pierakstīties, bet bez jūsu lēmuma neko vairāk nevar.',
         ),
         ends: [
-          [x('4 grants', '4 поручения', '4 pilnvarojumi'), x('Stop now at PactLatch; each site confirms on its own', 'Прекращаются в PactLatch сейчас; каждый сайт подтверждает сам', 'Beidzas PactLatch tagad; katra vietne apstiprina pati')],
+          [x(`5 grants: ${fiveNames}`, `5 поручений: ${fiveNames}`, `5 pilnvarojumi: ${fiveNames}`), x('End now at PactLatch; each service confirms on its own', 'Прекращаются в PactLatch сейчас; каждый сервис подтверждает сам', 'Beidzas PactLatch tagad; katrs pakalpojums apstiprina pats')],
           [airline.name, airEnds],
           [x('Sign-in of Atlas', 'Вход Atlas', 'Atlas pierakstīšanās'), x('Stays: a grant is not the connection', 'Остаётся: поручение — это не подключение', 'Paliek: pilnvarojums nav savienojums')],
-          [x('Commands already sent', 'Уже отправленные команды', 'Jau nosūtītās komandas'), x('Not canceled: each outcome is established', 'Не отменяются: исход каждой выясняется', 'Netiek atceltas: katras iznākums tiek noskaidrots')],
+          [sentLabel, noneOpen],
           [t.history, t.kept],
         ],
       },
-      events: { 'not-sent': silence(locale) },
+      events: { 'not-sent': silence(locale), 'flights-left': x('Only the flights grant is left', 'Осталось только поручение на рейсы', 'Palicis tikai lidojumu pilnvarojums') },
       acts: {
         revoke: {
-          text: x('Revoke 4 grants', 'Отозвать 4 поручения', 'Atsaukt 4 pilnvarojumus'),
+          text: x('Revoke 5 grants', 'Отозвать 5 поручений', 'Atsaukt 5 pilnvarojumus'),
           kind: 'ink',
           says: x(
             'Atlas can act nowhere without your decision. You see each confirmation next.',
@@ -1723,7 +1946,7 @@ const revoke: AppBuild = (state, locale, w) => {
           rows: [
             [x('Agents you own', 'Ваши агенты', 'Jūsu aģenti'), x('1: Atlas, with Laptop and Server', '1: Atlas, с установками «Ноутбук» и «Сервер»', '1: Atlas ar instalācijām «Klēpjdators» un «Serveris»')],
             [t.connections, `4: ${PLACE_IDS.map((id) => PLACES[id].name).join(', ')}`],
-            [x('Grants', 'Поручения', 'Pilnvarojumi'), x('4, one at each service', '4, по одному в каждом сервисе', '4, pa vienam katrā pakalpojumā')],
+            [x('Grants', 'Поручения', 'Pilnvarojumi'), x('5: two at Quay Forum, one at each other service', '5: два на Quay Forum, по одному в остальных сервисах', '5: divi vietnē Quay Forum, pa vienam pārējos pakalpojumos')],
             [x('Your own sign-in', 'Ваш собственный вход', 'Jūsu paša pierakstīšanās'), ring(x('Not part of this', 'Сюда не входит', 'Šeit neietilpst'), 'held')],
           ],
         },
@@ -1731,20 +1954,20 @@ const revoke: AppBuild = (state, locale, w) => {
       dialog: {
         title: x('Revoke all access?', 'Отозвать весь доступ?', 'Atsaukt visu piekļuvi?'),
         text: x(
-          'Every agent you own loses every connection and every grant, for good. Today that is Atlas alone.',
-          'Каждый ваш агент навсегда теряет все подключения и все поручения. Сейчас это только Atlas.',
-          'Katrs jūsu aģents uz visiem laikiem zaudē visus savienojumus un visus pilnvarojumus. Pašlaik tas ir tikai Atlas.',
+          'Every agent you own loses every connection and every grant. Today that is Atlas alone. It stays registered.',
+          'Каждый ваш агент теряет все подключения и все поручения. Сейчас это только Atlas. Он остаётся зарегистрированным.',
+          'Katrs jūsu aģents zaudē visus savienojumus un visus pilnvarojumus. Pašlaik tas ir tikai Atlas. Tas paliek reģistrēts.',
         ),
         ends: [
-          [agent.name, x('Revoked for good, with both installations', 'Отозван навсегда, вместе с обеими установками', 'Atsaukts uz visiem laikiem, kopā ar abām instalācijām')],
-          [x('4 connections, every grant', '4 подключения, все поручения', '4 savienojumi, visi pilnvarojumi'), x('Stop now at PactLatch; each site confirms on its own', 'Прекращаются в PactLatch сейчас; каждый сайт подтверждает сам', 'Beidzas PactLatch tagad; katra vietne apstiprina pati')],
+          [agent.name, x('Stays registered, with both installations. A new connection needs a new decision.', 'Остаётся зарегистрированным, с обеими установками. Новое подключение требует нового решения.', 'Paliek reģistrēts ar abām instalācijām. Jaunam savienojumam vajadzīgs jauns lēmums.')],
+          [x('4 connections, 5 grants', '4 подключения, 5 поручений', '4 savienojumi, 5 pilnvarojumi'), x('End now at PactLatch; each service confirms on its own', 'Прекращаются в PactLatch сейчас; каждый сервис подтверждает сам', 'Beidzas PactLatch tagad; katrs pakalpojums apstiprina pats')],
           [airline.name, airEnds],
           [x('A service that is offline', 'Сервис, который не в сети', 'Pakalpojums, kas nav tiešsaistē'), x('Stays listed as not confirmed until it answers', 'Остаётся в списке как неподтверждённый, пока не ответит', 'Paliek sarakstā kā neapstiprināts, līdz atbild')],
-          [x('Commands already sent', 'Уже отправленные команды', 'Jau nosūtītās komandas'), x('Not canceled', 'Не отменяются', 'Netiek atceltas')],
+          [t.hold, notRecalled],
           [x('Your own accounts', 'Ваши собственные аккаунты', 'Jūsu paša konti'), x('Not touched', 'Не затронуты', 'Nav skarti')],
         ],
       },
-      events: { 'not-sent': silence(locale) },
+      events: { 'not-sent': silence(locale), 'flights-left': x('Only the flights grant is left', 'Осталось только поручение на рейсы', 'Palicis tikai lidojumu pilnvarojums') },
       acts: {
         revoke: {
           text: x('Revoke all access', 'Отозвать весь доступ', 'Atsaukt visu piekļuvi'),
@@ -1758,32 +1981,26 @@ const revoke: AppBuild = (state, locale, w) => {
         cancel: { text: x('Keep all access', 'Оставить доступ', 'Paturēt piekļuvi'), says: t.unchanged, focus: true },
       },
     }),
-    revoking: () => ({
-      title: x('Recording the revocation', 'Записываем отзыв', 'Ieraksta atsaukšanu'),
-      crumb,
-      lead: x(
-        'You can close this page: the revocation goes on, and its result stays under Connections.',
-        'Страницу можно закрыть: отзыв продолжится, а его результат останется в разделе «Подключения».',
-        'Lapu var aizvērt: atsaukšana turpināsies, un tās rezultāts paliks sadaļā «Savienojumi».',
-      ),
-      blocks: [
-        { kind: 'busy', text: x('Writing the revision.', 'Записываем ревизию.', 'Ieraksta revīziju.'), rows: 1 },
-        {
-          kind: 'facts',
-          rows: [
-            [x('Being revoked', 'Отзывается', 'Tiek atsaukts'), [x(`The flights grant at ${airline.name}`, `Поручение на рейсы в ${airline.name}`, `Lidojumu pilnvarojums pie ${airline.name}`), { text: '', note: x('and the other grants or connections, if you chose them too', 'и другие поручения или подключения, если вы выбрали и их', 'un citi pilnvarojumi vai savienojumi, ja izvēlējāties arī tos') }]],
-            [x('Recorded', 'Записано', 'Ierakstīts'), ring(x('Not yet', 'Ещё нет', 'Vēl nav'), 'open')],
-          ],
-        },
-      ],
-      acts: { connections: { text: t.toConnections, kind: 'plain' } },
-      events: {
+    revoking: () =>
+      recording([x(`The flights grant at ${airline.name}`, `Поручение на рейсы в ${airline.name}`, `Lidojumu pilnvarojums pie ${airline.name}`)], {
         done: x('The flights grant is revoked', 'Поручение на рейсы отозвано', 'Lidojumu pilnvarojums atsaukts'),
         unknown: x('One booking has no outcome yet', 'У одной брони пока нет исхода', 'Vienai rezervācijai nav iznākuma'),
-        'reaches-sites': x('All access: the sites are told', 'Весь доступ: сайты уведомлены', 'Visa piekļuve: vietnes paziņotas'),
-        'not-sent': x('The flights grant: no answer', 'Поручение на рейсы: нет ответа', 'Lidojumu pilnvarojums: nav atbildes'),
-      },
-    }),
+        'not-sent': silence(locale),
+      }),
+    'revoking-grants': () =>
+      recording([x('Every grant of Atlas, 5 in all', 'Все поручения Atlas, всего 5', 'Visi Atlas pilnvarojumi, kopā 5'), { text: '', note: fiveNames }], {
+        done: x('The 5 grants are ended', '5 поручений прекращено', '5 pilnvarojumi ir izbeigti'),
+        'not-sent': silence(locale),
+      }),
+    'grants-revoked': () => everything(false, false),
+    'grants-confirmed': () => everything(false, true),
+    'revoking-all': () =>
+      recording([x('All access of Atlas', 'Весь доступ Atlas', 'Visa Atlas piekļuve'), { text: '', note: x('4 connections and 5 grants; Atlas stays registered', '4 подключения и 5 поручений; Atlas остаётся зарегистрированным', '4 savienojumi un 5 pilnvarojumi; Atlas paliek reģistrēts') }], {
+        done: x('All access is ended', 'Весь доступ прекращён', 'Visa piekļuve ir izbeigta'),
+        'not-sent': silence(locale),
+      }),
+    'all-revoked': () => everything(true, false),
+    'all-confirmed': () => everything(true, true),
     result: () => ({
       title: x('The flights grant is revoked', 'Поручение на рейсы отозвано', 'Lidojumu pilnvarojums ir atsaukts'),
       crumb,
@@ -1870,7 +2087,7 @@ const revocation: AppBuild = (state, locale, w) => {
     queued: ring(x('Queued', 'В очереди', 'Rindā'), 'open', x('not delivered yet', 'ещё не доставлено', 'vēl nav piegādāts')),
     offline: ring(x('Not reachable', 'Недоступен', 'Nav sasniedzams'), 'open', x('the notice was not delivered', 'уведомление не доставлено', 'paziņojums nav piegādāts')),
     back: ring(x('Answers again', 'Снова отвечает', 'Atkal atbild'), 'open', x('notice sent again 12:08 EET, not confirmed', 'уведомление отправлено снова в 12:08 EET, не подтверждено', 'paziņojums nosūtīts vēlreiz 12:08 EET, nav apstiprināts')),
-    late: ring(x('Overdue', 'Просрочено', 'Kavēts'), 'alert', x('since 12:00:30 EET', 'с 12:00:30 EET', 'kopš 12:00:30 EET')),
+    late: ring(x('Overdue', 'Просрочено', 'Nokavēts'), 'alert', x('since 12:00:30 EET', 'с 12:00:30 EET', 'kopš 12:00:30 EET')),
     unsupported: ring(x('Stored, cannot be checked', 'Сохранено, проверка невозможна', 'Saglabāts, pārbaudīt nevar'), 'open'),
     conflict: ring(x('Conflict: not a confirmation', 'Конфликт: это не подтверждение', 'Konflikts: tas nav apstiprinājums'), 'alert'),
   };
@@ -1898,7 +2115,7 @@ const revocation: AppBuild = (state, locale, w) => {
           x('Sent before 12:00 EET', 'Отправлено до 12:00 EET', 'Nosūtīts pirms 12:00 EET'),
           [t.hold, known ? ring(x('Not carried out', 'Не выполнен', 'Nav izpildīts'), 'held', x('read 12:06 EET', 'прочитано в 12:06 EET', 'nolasīts 12:06 EET')) : ring(t.unknown, 'open'), ...(href ? [{ text: x('Open it', 'Открыть', 'Atvērt'), href }] : [])],
         ],
-        [x('Finished before 12:00 EET', 'Завершено до 12:00 EET', 'Pabeigts pirms 12:00 EET'), x('8 operations: results and receipts stay', '8 операций: результаты и квитанции остаются', '8 operācijas: rezultāti un kvītis paliek')],
+        [x('Finished before 12:00 EET', 'Завершено до 12:00 EET', 'Pabeigts pirms 12:00 EET'), x('9 operations: results and receipts stay', '9 операций: результаты и квитанции остаются', '9 operācijas: rezultāti un kvītis paliek')],
       ],
     });
   // The fourth connection is not one of the three sites: nothing there has to confirm.
@@ -2203,7 +2420,7 @@ const revocation: AppBuild = (state, locale, w) => {
           shopWaits({
             rows: [
               [f.rev, x(`${REV} asked; delivered: none`, `Целевая ${REV}; доставленная: нет`, `Mērķa ${REV}; piegādātā: nav`)],
-              [f.seen, x('27 Dec 2026, 16:05 EET: buyer-08 placed an order. Kept as it is.', '27 декабря 2026, 16:05 EET: buyer-08 оформил заказ. Сохраняется как есть.', '2026. gada 27. decembrī, 16:05 EET: buyer-08 veica pasūtījumu. Saglabāts, kā ir.')],
+              [f.seen, x('29 Dec 2026, 14:05 EET: buyer-08 ordered a guidebook. Kept as it is.', '29 декабря 2026, 14:05 EET: buyer-08 заказал путеводитель. Сохраняется как есть.', '2026. gada 29. decembrī, 14:05 EET: buyer-08 pasūtīja ceļvedi. Saglabāts, kā ir.')],
               [f.time, x('4 attempts, the last at 12:05 EET; the next at 12:08 EET', '4 попытки, последняя в 12:05 EET; следующая в 12:08 EET', '4 mēģinājumi, pēdējais 12:05 EET; nākamais 12:08 EET')],
               [f.next, x('Deliver, then check. Nobody can switch off a site that is offline.', 'Доставить, затем проверить. Сайт, который не в сети, не может отключить никто.', 'Piegādāt, pēc tam pārbaudīt. Vietni, kas nav tiešsaistē, neviens nevar atslēgt.')],
             ],
@@ -2263,17 +2480,13 @@ const revocation: AppBuild = (state, locale, w) => {
           hotelWaits(s.conflict, {
             rows: [
               [f.rev, x(`${REV} asked; reported for sign-in and search, nothing for reserve`, `Целевая ${REV}; сообщена для входа и поиска, для бронирования — нет`, `Mērķa ${REV}; ziņota pierakstīšanās un meklēšanas punktam, rezervēšanas punktam nav`)],
-              [f.method, x('Rights check without a write: refused, reason "account locked", not "revoked"', 'Проверка права без записи: отказ, причина «аккаунт заблокирован», а не «отозвано»', 'Tiesību pārbaude bez rakstīšanas: atteikums, iemesls «konts bloķēts», nevis «atsaukts»')],
+              [f.method, x('Rights check: refused, reason "account locked", not "revoked"', 'Проверка права: отказ, причина «аккаунт заблокирован», а не «отозвано»', 'Tiesību pārbaude: atteikums, iemesls «konts bloķēts», nevis «atsaukts»')],
               [f.time, x('Checked 12:06 EET', 'Проверено в 12:06 EET', 'Pārbaudīts 12:06 EET')],
-              [f.next, x('Check again once the hotel reports the third decision point', 'Проверить снова, когда отель сообщит о третьей точке решения', 'Pārbaudīt vēlreiz, kad viesnīca ziņos par trešo lēmuma punktu')],
+              [f.next, x('Check again when it reports for reserve', 'Проверить снова, когда он сообщит о бронировании', 'Pārbaudīt vēlreiz, kad tā ziņos par rezervēšanu')],
             ],
           }),
           shopWaits(),
         ]),
-        {
-          kind: 'facts',
-          rows: [[x('A new grant for Atlas', 'Новое поручение для Atlas', 'Jauns pilnvarojums aģentam Atlas'), x('Starts from nothing. It never revives this connection.', 'Начинается с нуля. Это подключение он не оживляет.', 'Sākas no nulles. Šo savienojumu tas neatjauno.')]],
-        },
       ],
       acts: {
         verify: { text: x('Check again', 'Проверить снова', 'Pārbaudīt vēlreiz'), kind: 'primary' },
@@ -2431,11 +2644,6 @@ export const d13: Record<string, Entry> = {
     noun: ['what you can stop', 'что можно остановить', 'ko var apturēt'],
     part: ['The list of services it touches', 'список затронутых сервисов', 'skarto pakalpojumu saraksts'],
     says: {
-      offline: [
-        'A revocation cannot be recorded without a connection, and nothing is sent until it returns. What you choose here stays on this page.',
-        'Без соединения отзыв записать нельзя, и до его возвращения ничего не отправляется. То, что вы здесь выберете, останется на этой странице.',
-        'Bez savienojuma atsaukšanu ierakstīt nevar, un līdz tā atgriešanai nekas netiek sūtīts. Šeit izvēlētais paliek šajā lapā.',
-      ],
       reopen: [
         'You signed in again and came back to this step. Nothing was revoked while you were away: a revocation is recorded only when you confirm it.',
         'Вы снова вошли и вернулись к этому шагу. Пока вас не было, ничего не отозвано: отзыв записывается, только когда вы его подтверждаете.',

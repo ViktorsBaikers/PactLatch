@@ -814,14 +814,14 @@ const profiles: AppBuild = (state, locale, w) => {
       ),
       blocks: [
         t.levels('on', 'on', 'off', 'off', 'none', { l3: { text: x('Will be switched off', 'Будет выключен', 'Tiks izslēgts'), tone: 'open' }, l4: { text: x('Will be switched off', 'Будет выключен', 'Tiks izslēgts'), tone: 'open' } }),
-        { kind: 'facts', rows: [[connection, step(2, 3)]] },
+        { kind: 'facts', rows: [[connection, [step(3, 4), x(`3 since the change of issuer, ${clock(locale, '14:24')}`, `3 с момента смены эмитента, ${clock(locale, '14:24')}`, `3 kopš emitenta maiņas, ${clock(locale, '14:24')}`)]]] },
         {
           kind: 'table',
           caption: x('What changes and what stays', 'Что меняется и что остаётся', 'Kas mainās un kas paliek'),
           head: [x('Function', 'Функция', 'Funkcija'), x('After the change', 'После изменения', 'Pēc izmaiņas')],
           rows: [
             { cells: [x('New calls to L3 and L4', 'Новые вызовы L3 и L4', 'Jauni L3 un L4 izsaukumi'), { text: x('Stop: each is refused with the reason', 'Прекращаются: отклоняются с причиной', 'Apstājas: tiek noraidīti ar iemeslu'), tone: 'over' }] },
-            { cells: [right, { text: x('Stays given, cannot be used while L3 is off', 'Остаётся выданным, но не действует, пока L3 выключен', 'Paliek piešķirtas, bet nav lietojamas, kamēr L3 ir izslēgts'), tone: 'open' }] },
+            { cells: [right, { text: x('Cannot be used while L3 is off', 'Не действует, пока L3 выключен', 'Nav lietojamas, kamēr L3 ir izslēgts'), tone: 'open' }] },
             { cells: [x('An order approved but not sent', 'Заказ одобрен, но не отправлен', 'Pasūtījums apstiprināts, bet nav nosūtīts'), { text: x('Not sent: its approval ends, nothing is charged', 'Не отправляется: одобрение прекращается, ничего не списывается', 'Netiek nosūtīts: apstiprinājums beidzas, nekas netiek iekasēts'), tone: 'over' }] },
             { cells: [x('Results and receipts', 'Результаты и квитанции', 'Rezultāti un kvītis'), { text: x('Stay readable', 'Остаются для чтения', 'Paliek lasāmi'), tone: 'held' }] },
             { cells: [x('Deliveries already started', 'Уже начатые доставки', 'Jau iesāktās piegādes'), { text: x('Finish: none is started again', 'Завершаются: ни одна не начинается заново', 'Tiek pabeigtas: neviena netiek sākta no jauna'), tone: 'lit' }] },
@@ -848,11 +848,11 @@ const profiles: AppBuild = (state, locale, w) => {
         {
           kind: 'facts',
           rows: [
-            [connection, [version(3), limited, x('29 Dec 2026, 14:32 EET', '29 декабря 2026, 14:32 EET', '2026. gada 29. decembrī, 14:32 EET')]],
+            [connection, [version(4), limited, x('29 Dec 2026, 14:32 EET', '29 декабря 2026, 14:32 EET', '2026. gada 29. decembrī, 14:32 EET')]],
             [t.subject, [subject, { text: x('Kept', 'Сохранён', 'Saglabāts'), tone: 'held' }]],
             [x('Announced in discovery', 'Объявлено при обнаружении', 'Izziņots atklāšanā'), { text: '"profiles": ["L1", "L2"]', code: true }],
             [order, { text: x('Readable, receipt kept', 'Доступен для чтения, квитанция сохранена', 'Lasāms, kvīts saglabāta'), tone: 'held' }],
-            [right, { text: x('Given, not usable while L3 is off', 'Выдано, но не действует, пока L3 выключен', 'Piešķirtas, bet nav lietojamas, kamēr L3 ir izslēgts'), tone: 'open' }],
+            [right, { text: x('Not usable while L3 is off', 'Не действует, пока L3 выключен', 'Nav lietojamas, kamēr L3 ir izslēgts'), tone: 'open' }],
             [x('An order approved but not sent', 'Заказ одобрен, но не отправлен', 'Pasūtījums apstiprināts, bet nav nosūtīts'), x('There was none', 'Такого не было', 'Tāda nebija')],
             [x('A new order', 'Новый заказ', 'Jauns pasūtījums'), { text: x('Refused: L3 is off', 'Отклоняется: L3 выключен', 'Tiek noraidīts: L3 ir izslēgts'), tone: 'over' }],
             [t.people, same],

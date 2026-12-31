@@ -4,7 +4,7 @@ import { proof } from '../../app/copy/proof';
 import type { Locale } from '../../system/shared/fixture';
 import { to } from '../routes';
 import type { Draw, Drawn } from '../figure';
-import { CMS } from './catalog';
+import { ready } from './catalog';
 import { facts, say3, type Cell, type Link, type Section } from '../spec';
 
 type Say = ReturnType<typeof say3>;
@@ -163,12 +163,9 @@ export const login: Draw = (state, locale) => {
             p.demo,
             {
               kind: 'table',
-              caption: x('Ready plugins and their limits', 'Готовые плагины и их ограничения', 'Gatavie spraudņi un to ierobežojumi'),
-              head: [x('Plugin', 'Плагин', 'Spraudnis'), x('Level', 'Уровень', 'Līmenis'), x('Limit', 'Ограничение', 'Ierobežojums')],
-              rows: [
-                { cells: [{ text: CMS, href: to(locale, 'D03-INTEGRATION/verified-local') }, 'L1', x('Sign-in only: no transactions', 'Только вход: без транзакций', 'Tikai pierakstīšanās: bez transakcijām')] },
-                { cells: [{ text: 'Example Shop', href: to(locale, 'D03-INTEGRATION/partial-operations') }, 'L3', x('Orders and refunds. No direct change of stock', 'Заказы и возвраты. Без прямой правки остатков', 'Pasūtījumi un atmaksas. Bez tiešas atlikumu maiņas')] },
-              ],
+              caption: x('Ready plugins, from the registry', 'Готовые плагины, по данным реестра', 'Gatavie spraudņi, pēc reģistra datiem'),
+              head: [x('Plugin', 'Плагин', 'Spraudnis'), x('Level', 'Уровень', 'Līmenis'), x('What was proven', 'Что доказано', 'Kas pierādīts')],
+              rows: ready(locale).map(({ name, href, level, limit }) => ({ cells: [{ text: name, href }, level, limit] })),
             },
             {
               kind: 'facts',

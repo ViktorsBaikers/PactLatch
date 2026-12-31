@@ -4,13 +4,13 @@ import type { Locale } from '../../system/shared/fixture';
 import { say3, type Block, type Cell, type Row } from '../../site/spec';
 import type { AppBuild, AppSpec, Entry } from '../spec';
 import { when } from './common';
-import { held, recall, silent, takenBack, unsent } from './d05c';
+import { COPY, held, recall, silent, takenBack, unsent } from './d05c';
 import { deal, mark } from './deal';
 import { IDS, OPS_IDS, ORG, SERVICES, STAFF, ops } from './ops';
 
 const APPS = {
-  desk: { name: 'Atlas desktop', id: 'app_atlas_desk' },
-  service: { name: 'Atlas service', id: 'app_atlas_svc' },
+  desk: { name: 'Ledger desktop', id: 'app_ledger_desk' },
+  service: { name: 'Ledger service', id: 'app_ledger_svc' },
   script: { name: 'Stock check script', id: 'app_stock_check' },
   fresh: { name: 'Report builder', id: 'app_report_builder' },
 };
@@ -450,6 +450,7 @@ const credentials: AppBuild = (state, locale, w) => {
         head: [n.credential, n.scope, n.created, x('Last used', 'Использован', 'Izmantota'), t.state],
         rows,
       },
+      { kind: 'text', sim: true, text: x(`This demonstration rotates and revokes ${name} only. ERP sync has the same two actions; a revoked key has none.`, `В этой демонстрации меняется и отзывается только ${name}. У ERP sync те же два действия, у отозванного ключа их нет.`, `Šajā demonstrācijā nomaina un atsauc tikai ${name}. ERP sync ir tās pašas divas darbības, atsauktai atslēgai to nav.`) },
     ];
   };
   const states: Record<string, () => AppSpec> = {
@@ -1049,6 +1050,8 @@ const recipients: AppBuild = (state, locale, w) => {
   const resume = x('Resume delivery', 'Возобновить доставку', 'Atsākt piegādi');
   const fields = x('The event ID, the digest of what was stored and the version', 'Идентификатор события, хеш сохранённого и версия', 'Notikuma ID, saglabātā jaucējvērtība un versija');
   const lastAck = t.today(state === 'stale' ? '13:08 EET' : '14:08 EET');
+  // The event the last acknowledgment above is of: later than the one ERP and Team chat stopped at.
+  const reached = state === 'stale' ? 'evt_4b6w1k' : 'evt_4c8r2w';
   const both = x('Receipts, revocations', 'Квитанции, отзывы', 'Kvītis, atsaukumi');
   const all = x('Receipts, revocations, incidents', 'Квитанции, отзывы, инциденты', 'Kvītis, atsaukumi, incidenti');
   const halted: Cell = { text: x('Paused', 'Приостановлен', 'Apturēts'), tone: 'open', note: d.now };
@@ -1070,7 +1073,7 @@ const recipients: AppBuild = (state, locale, w) => {
         head: [n.recipient, n.events, n.cursor, n.lastAck, t.state],
         rows: [
           ...more,
-          ...(gone ? [] : [{ cells: [{ text: HOOK.ok, href: to.ok, note: bare(OPS_IDS.recipientOk) }, as.events ?? both, { text: OPS_IDS.event, code: true }, { text: lastAck, part: true }, as.ok ?? receives] }]),
+          ...(gone ? [] : [{ cells: [{ text: HOOK.ok, href: to.ok, note: bare(OPS_IDS.recipientOk) }, as.events ?? both, { text: reached, code: true }, { text: lastAck, part: true }, as.ok ?? receives] }]),
           { cells: [{ text: HOOK.bad, href: to.bad, note: bare(OPS_IDS.recipientBad) }, x('Receipts', 'Квитанции', 'Kvītis'), { text: EVENTS.bad, code: true, note: as.bad ? x('Goes on from here', 'Продолжает отсюда', 'Turpina no šejienes') : x('Stopped here', 'Остановлен здесь', 'Apstājies šeit') }, { text: x('Never', 'Не было', 'Nav bijis'), part: true }, as.bad ?? isolated] },
           { cells: [{ text: HOOK.chat, href: to.chat, note: bare(CHAT_URL) }, x('Incidents', 'Инциденты', 'Incidenti'), { text: EVENTS.chat, code: true }, { text: notDue, part: true }, unacked] },
         ],
@@ -1112,7 +1115,7 @@ const recipients: AppBuild = (state, locale, w) => {
           [n.address, { text: OPS_IDS.recipientOk, code: true }],
           [n.events, changed ? { text: all, now: true, note: x(`changed ${d.now}`, `изменено ${d.now}`, `mainīts ${d.now}`) } : both],
           [n.contract, x('With the ACK contract', 'С контрактом ACK', 'Ar ACK līgumu')],
-          [n.cursor, { text: OPS_IDS.event, code: true }],
+          [n.cursor, { text: reached, code: true }],
           [n.lastAck, lastAck],
         ],
       },
@@ -1389,8 +1392,8 @@ const recipients: AppBuild = (state, locale, w) => {
           kind: 'facts',
           rows: [
             [
-              x('After 24 hours without an ACK', 'Через 24 часа без ACK', 'Pēc 24 stundām bez ACK'),
-              x('A receipt leaves this queue for the undelivered receipts, and a person resends it from there.', 'Квитанция уходит из этой очереди в недоставленные, и оттуда её отправляет человек.', 'Kvīts no šīs rindas pāriet uz nepiegādātajām, un no turienes to nosūta cilvēks.'),
+              x('When the attempts run out', 'Когда попытки исчерпаны', 'Kad mēģinājumi ir izsmelti'),
+              x('Or after 24 hours at the latest, a receipt leaves this queue for the undelivered receipts, and a person resends it from there.', 'Или самое позднее через 24 часа квитанция уходит из этой очереди в недоставленные, и оттуда её отправляет человек.', 'Vai vēlākais pēc 24 stundām kvīts no šīs rindas pāriet uz nepiegādātajām, un no turienes to nosūta cilvēks.'),
             ],
             [x('The results themselves', 'Сами результаты', 'Paši rezultāti'), x('Not changed: delivery never changes what happened.', 'Не меняются: доставка никогда не меняет то, что произошло.', 'Nemainās: piegāde nekad nemaina to, kas notika.')],
           ],
@@ -1825,6 +1828,7 @@ const quotas: AppBuild = (state, locale, w) => {
 // What is old, what is held and what can still be done, said for each screen in its own words.
 const SAID: Record<string, NonNullable<Entry['says']>> = {
   'D05-AGENT-APPS': {
+    offline: COPY,
     stale: [
       'The limit is 15 minutes. An application may have been added or revoked since; refresh before you change one.',
       'Предел — 15 минут. За это время приложение могли добавить или отозвать; обновите страницу, прежде чем что-то менять.',
@@ -1837,6 +1841,7 @@ const SAID: Record<string, NonNullable<Entry['says']>> = {
     ],
   },
   'D05-CREDENTIALS': {
+    offline: COPY,
     stale: [
       'The limit is 15 minutes. A credential may have been rotated or revoked since; refresh before you rotate or revoke one.',
       'Предел — 15 минут. За это время учётные данные могли сменить или отозвать; обновите страницу, прежде чем менять или отзывать их.',
@@ -1849,6 +1854,7 @@ const SAID: Record<string, NonNullable<Entry['says']>> = {
     ],
   },
   'D05-SIGNING-KEYS': {
+    offline: COPY,
     stale: [
       'The limit is 15 minutes. A key may have been rotated or archived since; refresh before you start a rotation.',
       'Предел — 15 минут. За это время ключ могли сменить или отправить в архив; обновите страницу, прежде чем начинать смену.',
@@ -1861,6 +1867,7 @@ const SAID: Record<string, NonNullable<Entry['says']>> = {
     ],
   },
   'D05-SUBSCRIPTIONS': {
+    offline: COPY,
     stale: [
       'The limit is 15 minutes. A delivery may have been acknowledged or have failed since; refresh before you change a recipient.',
       'Предел — 15 минут. За это время доставку могли подтвердить, или она могла не удаться; обновите страницу, прежде чем менять получателя.',
@@ -1873,6 +1880,7 @@ const SAID: Record<string, NonNullable<Entry['says']>> = {
     ],
   },
   'D05-NOTIFY': {
+    offline: COPY,
     stale: [
       'The limit is 15 minutes. Another person may have changed a rule since; refresh before you edit one.',
       'Предел — 15 минут. За это время правило мог изменить кто-то другой; обновите страницу, прежде чем его править.',
@@ -1885,6 +1893,7 @@ const SAID: Record<string, NonNullable<Entry['says']>> = {
     ],
   },
   'D05-QUOTAS': {
+    offline: COPY,
     stale: [
       'The limit is 15 minutes. Usage is counted by the minute, so these numbers are not the present load; refresh to see it.',
       'Предел — 15 минут. Расход считается по минутам, поэтому эти числа не показывают нынешнюю нагрузку; обновите страницу, чтобы её увидеть.',

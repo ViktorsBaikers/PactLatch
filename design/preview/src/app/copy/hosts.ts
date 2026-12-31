@@ -18,6 +18,8 @@ export interface Host {
   // The fictional site and its address.
   site: string;
   domain: string;
+  agent: HostAgent;
+  others: Others;
   // What the package is called on this host, in lower case and as a tab's name.
   pkg: Three;
   pkgCap: Three;
@@ -40,6 +42,46 @@ export interface Host {
   limit: Three;
 }
 
+// Another agent of the list: the number this host gave it, its name, and when it last acted.
+interface Peer {
+  n: number;
+  name: string;
+  last: Three;
+}
+// The agent this host's story is about. Every host has its own: Atlas is only at the forum and its shop.
+export interface HostAgent {
+  name: string;
+  version: string;
+  publisher: string;
+  // A service agent has a curator and an organization, no owner.
+  curator?: string;
+  registered: Three;
+  signIn: Three;
+  // When its local role changed (K03).
+  role: Three;
+  // Its revocation: the day of December, the minute it was sent, the minute the refusal was verified, the API session that was open then, the revision.
+  ends: { day: number; at: string; verified: string; session: string; revision: number };
+}
+export interface Others {
+  // A registration that waits, a revocation this host has not confirmed (at: the minute it was sent), and an older block still in force.
+  waits: { n: number; name: string; version: string; publisher: string; since: Three };
+  late: Peer & { at: string; revision: number };
+  blocked: Peer & { at: Three };
+  // Not at every host. block: one that was set and lifted. gone: revoked, with the refusal verified.
+  active?: Peer & { block?: { set: Three; lifted: Three } };
+  paused?: Peer;
+  gone?: Peer & { at: Three };
+}
+
+const MONTHS: Record<9 | 11 | 12, Three> = { 9: ['Sep', 'сентября', 'septembrī'], 11: ['Nov', 'ноября', 'novembrī'], 12: ['Dec', 'декабря', 'decembrī'] };
+// A moment of 2026 in the three languages.
+const stamp = (day: number, month: 9 | 11 | 12, time: string, zone = 'EET'): Three => [
+  `${day} ${MONTHS[month][0]} 2026, ${time} ${zone}`,
+  `${day} ${MONTHS[month][1]} 2026, ${time} ${zone}`,
+  `2026. gada ${day}. ${MONTHS[month][2]}, ${time} ${zone}`,
+];
+export const december = (locale: Locale, day: number, time: string) => pick3(locale, stamp(day, 12, time));
+
 export const PKG_VERSION = '2.1.0';
 export const PKG_NEXT = '2.2.0';
 
@@ -51,6 +93,15 @@ export const HOSTS: Record<HostId, Host> = {
     newer: '6.8',
     site: 'Quay Forum',
     domain: 'quayforum.example',
+    agent: { name: 'Atlas', version: '2.1', publisher: 'fernhill.example', registered: stamp(3, 11, '14:11'), signIn: stamp(29, 12, '13:20'), role: stamp(29, 12, '13:50'), ends: { day: 30, at: '12:00', verified: '12:01', session: '11:52', revision: 12 } },
+    others: {
+      waits: { n: 64, name: 'Fulmar', version: '1.3', publisher: 'fulmar.example', since: stamp(29, 12, '13:23') },
+      late: { n: 38, name: 'Whimbrel', last: stamp(29, 12, '13:05'), at: '14:08', revision: 4 },
+      blocked: { n: 47, name: 'Lapwing', last: stamp(12, 12, '18:20'), at: stamp(12, 12, '18:24') },
+      active: { n: 57, name: 'Knot', last: stamp(28, 12, '09:40'), block: { set: stamp(21, 12, '17:40'), lifted: stamp(22, 12, '10:05') } },
+      paused: { n: 61, name: 'Wagtail', last: stamp(3, 12, '20:14') },
+      gone: { n: 29, name: 'Siskin', last: stamp(14, 12, '16:45'), at: stamp(15, 12, '12:00') },
+    },
     pkg: ['plugin', 'плагин', 'spraudnis'],
     pkgCap: ['Plugin', 'Плагин', 'Spraudnis'],
     where: ['Settings, then PactLatch', 'Настройки, затем PactLatch', 'Iestatījumi, tad PactLatch'],
@@ -72,6 +123,12 @@ export const HOSTS: Record<HostId, Host> = {
     newer: '9.5',
     site: 'Quay Forum shop',
     domain: 'quayforum.example',
+    agent: { name: 'Atlas', version: '2.1', publisher: 'fernhill.example', registered: stamp(3, 11, '14:11'), signIn: stamp(29, 12, '13:20'), role: stamp(28, 12, '16:30'), ends: { day: 30, at: '12:00', verified: '12:01', session: '11:52', revision: 12 } },
+    others: {
+      waits: { n: 71, name: 'Guillemot', version: '2.0', publisher: 'guillemot.example', since: stamp(29, 12, '13:41') },
+      late: { n: 66, name: 'Brambling', last: stamp(29, 12, '12:48'), at: '14:06', revision: 3 },
+      blocked: { n: 52, name: 'Dipper', last: stamp(19, 12, '11:07'), at: stamp(19, 12, '11:30') },
+    },
     pkg: ['extension', 'расширение', 'paplašinājums'],
     pkgCap: ['Extension', 'Расширение', 'Paplašinājums'],
     where: ['WooCommerce, then PactLatch', 'WooCommerce, затем PactLatch', 'WooCommerce, tad PactLatch'],
@@ -93,6 +150,13 @@ export const HOSTS: Record<HostId, Host> = {
     newer: '11.2',
     site: 'Marlow Library',
     domain: 'marlowlibrary.example',
+    agent: { name: 'Sandpiper', version: '1.4', publisher: 'sandpiper.example', registered: stamp(17, 11, '09:26'), signIn: stamp(29, 12, '14:00'), role: stamp(23, 12, '15:12'), ends: { day: 30, at: '10:15', verified: '10:16', session: '10:02', revision: 6 } },
+    others: {
+      waits: { n: 26, name: 'Garganey', version: '0.8', publisher: 'garganey.example', since: stamp(29, 12, '11:58') },
+      late: { n: 11, name: 'Merlin', last: stamp(29, 12, '12:31'), at: '14:04', revision: 2 },
+      blocked: { n: 14, name: 'Turnstone', last: stamp(8, 12, '14:52'), at: stamp(9, 12, '09:03') },
+      active: { n: 22, name: 'Curlew', last: stamp(28, 12, '19:17') },
+    },
     pkg: ['module', 'модуль', 'modulis'],
     pkgCap: ['Module', 'Модуль', 'Modulis'],
     where: ['Configuration, Web services, then PactLatch', 'Конфигурация, Веб-сервисы, затем PactLatch', 'Konfigurācija, Tīmekļa pakalpojumi, tad PactLatch'],
@@ -114,6 +178,13 @@ export const HOSTS: Record<HostId, Host> = {
     newer: '5.3',
     site: 'Brindle Sailing Club',
     domain: 'brindleclub.example',
+    agent: { name: 'Juniper', version: '3.0', publisher: 'juniper.example', registered: stamp(24, 11, '16:48'), signIn: stamp(29, 12, '14:01'), role: stamp(27, 12, '10:20'), ends: { day: 31, at: '09:40', verified: '09:41', session: '09:33', revision: 5 } },
+    others: {
+      waits: { n: 31, name: 'Bittern', version: '1.1', publisher: 'bittern.example', since: stamp(29, 12, '12:36') },
+      late: { n: 17, name: 'Pochard', last: stamp(29, 12, '10:22'), at: '14:07', revision: 3 },
+      blocked: { n: 15, name: 'Smew', last: stamp(2, 12, '21:09'), at: stamp(3, 12, '08:15') },
+      gone: { n: 12, name: 'Wigeon', last: stamp(17, 12, '13:28'), at: stamp(18, 12, '10:41') },
+    },
     pkg: ['extension', 'расширение', 'paplašinājums'],
     pkgCap: ['Extension', 'Расширение', 'Paplašinājums'],
     where: ['Components, then PactLatch', 'Компоненты, затем PactLatch', 'Komponentes, tad PactLatch'],
@@ -135,6 +206,12 @@ export const HOSTS: Record<HostId, Host> = {
     newer: '8.12',
     site: 'Northgate Hosting',
     domain: 'northgatehosting.example',
+    agent: { name: 'Cormorant', version: '2.2', publisher: 'cormorant.example', registered: stamp(9, 12, '10:17'), signIn: stamp(29, 12, '14:00'), role: stamp(24, 12, '11:45'), ends: { day: 30, at: '16:20', verified: '16:21', session: '16:06', revision: 3 } },
+    others: {
+      waits: { n: 18, name: 'Kestrel', version: '1.0', publisher: 'kestrel.example', since: stamp(29, 12, '13:12') },
+      late: { n: 12, name: 'Hobby', last: stamp(29, 12, '09:54'), at: '14:05', revision: 2 },
+      blocked: { n: 15, name: 'Goshawk', last: stamp(20, 12, '23:31'), at: stamp(21, 12, '08:50') },
+    },
     pkg: ['addon module', 'модуль-дополнение', 'papildmodulis'],
     pkgCap: ['Module', 'Модуль', 'Modulis'],
     where: ['Addons, then PactLatch', 'Дополнения, затем PactLatch', 'Papildinājumi, tad PactLatch'],
@@ -156,6 +233,14 @@ export const HOSTS: Record<HostId, Host> = {
     newer: '2.4.8',
     site: 'Saltmarsh Outfitters',
     domain: 'saltmarsh.example',
+    agent: { name: 'Fieldfare', version: '1.8', publisher: 'fieldfare.example', registered: stamp(12, 11, '11:35'), signIn: stamp(29, 12, '13:59'), role: stamp(26, 12, '14:02'), ends: { day: 31, at: '13:30', verified: '13:31', session: '13:18', revision: 8 } },
+    others: {
+      waits: { n: 44, name: 'Twite', version: '0.6', publisher: 'twite.example', since: stamp(29, 12, '12:07') },
+      late: { n: 27, name: 'Dunnock', last: stamp(29, 12, '13:36'), at: '14:03', revision: 5 },
+      blocked: { n: 36, name: 'Crossbill', last: stamp(27, 11, '17:55'), at: stamp(27, 11, '18:10') },
+      active: { n: 40, name: 'Goldcrest', last: stamp(27, 12, '20:33'), block: { set: stamp(10, 12, '16:22'), lifted: stamp(11, 12, '09:18') } },
+      gone: { n: 22, name: 'Nuthatch', last: stamp(1, 12, '12:14'), at: stamp(2, 12, '09:05') },
+    },
     pkg: ['module', 'модуль', 'modulis'],
     pkgCap: ['Module', 'Модуль', 'Modulis'],
     where: ['Stores, Configuration, then PactLatch', 'Магазины, Конфигурация, затем PactLatch', 'Veikali, Konfigurācija, tad PactLatch'],
@@ -177,6 +262,13 @@ export const HOSTS: Record<HostId, Host> = {
     newer: '9.0',
     site: 'Atelier Rowan',
     domain: 'atelierrowan.example',
+    agent: { name: 'Plover', version: '0.9', publisher: 'plover.example', registered: stamp(2, 12, '15:02'), signIn: stamp(29, 12, '14:01'), role: stamp(27, 12, '17:38'), ends: { day: 30, at: '11:10', verified: '11:11', session: '10:57', revision: 2 } },
+    others: {
+      waits: { n: 19, name: 'Shelduck', version: '1.2', publisher: 'shelduck.example', since: stamp(29, 12, '13:34') },
+      late: { n: 16, name: 'Gadwall', last: stamp(29, 12, '11:19'), at: '14:09', revision: 3 },
+      blocked: { n: 10, name: 'Teal', last: stamp(16, 12, '10:44'), at: stamp(16, 12, '12:02') },
+      active: { n: 14, name: 'Scaup', last: stamp(24, 12, '08:26') },
+    },
     pkg: ['module', 'модуль', 'modulis'],
     pkgCap: ['Module', 'Модуль', 'Modulis'],
     where: ['Modules, Module Manager, then PactLatch', 'Модули, Менеджер модулей, затем PactLatch', 'Moduļi, Moduļu pārvaldnieks, tad PactLatch'],
@@ -198,6 +290,14 @@ export const HOSTS: Record<HostId, Host> = {
     newer: 'Admin API 2027-01',
     site: 'Tern and Tide',
     domain: 'ternandtide.example',
+    agent: { name: 'Dunlin', version: '1.2', publisher: 'dunlin.example', registered: stamp(4, 12, '13:19'), signIn: stamp(29, 12, '14:00'), role: stamp(28, 12, '12:08'), ends: { day: 31, at: '15:45', verified: '15:46', session: '15:32', revision: 4 } },
+    others: {
+      waits: { n: 63, name: 'Razorbill', version: '2.4', publisher: 'razorbill.example', since: stamp(29, 12, '12:52') },
+      late: { n: 58, name: 'Kittiwake', last: stamp(29, 12, '13:27'), at: '14:05', revision: 2 },
+      blocked: { n: 49, name: 'Gannet', last: stamp(13, 12, '19:48'), at: stamp(14, 12, '09:26') },
+      active: { n: 60, name: 'Skua', last: stamp(28, 12, '21:03') },
+      paused: { n: 51, name: 'Petrel', last: stamp(18, 12, '15:37') },
+    },
     pkg: ['app', 'приложение', 'lietotne'],
     pkgCap: ['App', 'Приложение', 'Lietotne'],
     where: ['Apps, then PactLatch', 'Приложения, затем PactLatch', 'Lietotnes, tad PactLatch'],
@@ -219,6 +319,12 @@ export const HOSTS: Record<HostId, Host> = {
     newer: '4.3',
     site: 'Oakham Parish News',
     domain: 'oakhamnews.example',
+    agent: { name: 'Redshank', version: '1.0', publisher: 'redshank.example', registered: stamp(20, 11, '12:44'), signIn: stamp(29, 12, '13:59'), role: stamp(23, 12, '09:32'), ends: { day: 30, at: '14:50', verified: '14:51', session: '14:41', revision: 2 } },
+    others: {
+      waits: { n: 11, name: 'Treecreeper', version: '0.5', publisher: 'treecreeper.example', since: stamp(29, 12, '10:39') },
+      late: { n: 12, name: 'Firecrest', last: stamp(29, 12, '09:16'), at: '14:06', revision: 2 },
+      blocked: { n: 10, name: 'Yellowhammer', last: stamp(6, 12, '11:21'), at: stamp(6, 12, '11:58') },
+    },
     pkg: ['connector', 'коннектор', 'savienotājs'],
     pkgCap: ['Connector', 'Коннектор', 'Savienotājs'],
     where: ['Site settings, Integrations, then PactLatch', 'Настройки сайта, Интеграции, затем PactLatch', 'Vietnes iestatījumi, Integrācijas, tad PactLatch'],
@@ -239,6 +345,13 @@ export const HOSTS: Record<HostId, Host> = {
     newer: '3.5',
     site: 'Fernhill Labs stores',
     domain: 'stores.fernhill.example',
+    agent: { name: 'Ledger', version: '0.4', publisher: 'fernhill.example', curator: 'Elin Sato', registered: stamp(28, 9, '09:12', 'EEST'), signIn: stamp(29, 12, '14:01'), role: stamp(28, 12, '08:40'), ends: { day: 31, at: '10:30', verified: '10:31', session: '10:19', revision: 7 } },
+    others: {
+      waits: { n: 21, name: 'Stonechat', version: '1.1', publisher: 'stonechat.example', since: stamp(29, 12, '11:26') },
+      late: { n: 14, name: 'Ouzel', last: stamp(29, 12, '08:47'), at: '14:04', revision: 6 },
+      blocked: { n: 17, name: 'Chough', last: stamp(10, 12, '15:09'), at: stamp(10, 12, '15:20') },
+      active: { n: 12, name: 'Dotterel', last: stamp(29, 12, '07:55') },
+    },
     pkg: ['local runtime', 'локальная среда выполнения', 'lokālā izpildvide'],
     pkgCap: ['Runtime', 'Среда выполнения', 'Izpildvide'],
     where: ['Administration, then PactLatch', 'Администрирование, затем PactLatch', 'Administrēšana, tad PactLatch'],
@@ -371,7 +484,7 @@ export const HOST_UI: Record<HostId, HostUi> = {
     staff: 'owner@ternandtide.example',
     keeps: ['The app, not the store: the store holds only the grant', 'Приложение, а не магазин: в магазине хранится только разрешение', 'Lietotne, nevis veikals: veikalā glabājas tikai atļauja'],
     list: { page: ['Apps', 'Приложения', 'Lietotnes'], head: [['App', 'Приложение', 'Lietotne'], ['Status', 'Состояние', 'Statuss'], ['Access', 'Доступ', 'Piekļuve']], ops: [['As approved by the store owner', 'Как одобрил владелец магазина', 'Kā apstiprināja veikala īpašnieks']], byName: true, mid: ['Installed', 'Установлено', 'Instalēta'], other: ['Parcel labels', 'Этикетки посылок', 'Sūtījumu uzlīmes'] },
-    fact: [['Access', 'Доступ', 'Piekļuve'], ['OAuth, 3 scopes', 'OAuth, 3 области', 'OAuth, 3 tvērumi'], ['The app has only the access scopes the store owner granted through OAuth. The owner can take them back in the admin at any time.', 'У приложения есть только те области доступа, которые владелец магазина выдал через OAuth. Владелец может отозвать их в панели управления в любой момент.', 'Lietotnei ir tikai tie piekļuves tvērumi, ko veikala īpašnieks piešķīris ar OAuth. Īpašnieks tos var atsaukt administrācijā jebkurā brīdī.']],
+    fact: [['Access', 'Доступ', 'Piekļuve'], ['OAuth, 4 scopes', 'OAuth, 4 области', 'OAuth, 4 tvērumi'], ['The app has only the access scopes the store owner granted through OAuth. The owner can take them back in the admin at any time.', 'У приложения есть только те области доступа, которые владелец магазина выдал через OAuth. Владелец может отозвать их в панели управления в любой момент.', 'Lietotnei ir tikai tie piekļuves tvērumi, ko veikala īpašnieks piešķīris ar OAuth. Īpašnieks tos var atsaukt administrācijā jebkurā brīdī.']],
   },
   CMS: {
     menu: {
@@ -401,7 +514,7 @@ export const HOST_UI: Record<HostId, HostUi> = {
   },
 };
 
-// The only identifier each site has for the agent of the story.
+// The only identifier each site has for its agent (host.agent).
 export const HOST_MEMBER: Record<HostId, string> = {
   WP: 'member-42',
   WOO: 'member-42',
@@ -445,19 +558,36 @@ export function testObject({ object }: Host): Three {
 export const askedObject = (host: Host): Three => ASKED[host.id] ?? testObject(host);
 // A sum of the story is a test payment: no money moved.
 export const testSum = (locale: Locale, sum: string) => pick3(locale, [`${sum}, test payment`, `${sum}, тестовый платёж`, `${sum}, testa maksājums`]);
-// When the agent of the story registered at its first site, in full.
+// When Atlas registered at its first site, in full. Every other host has a date of its own: host.agent.registered.
 export const REGISTERED = (locale: Locale) => pick3(locale, ['3 Nov 2026, 14:11 EET', '3 ноября 2026, 14:11 EET', '2026. gada 3. novembrī, 14:11 EET']);
 // The last draft of the agent of the story. At the forum it is the one its owner sees too; elsewhere it is the draft of the test operation.
 export const DRAFTED = (locale: Locale, id: HostId) => pick3(locale, id === 'WP' ? ['29 Dec 2026, 13:23 EET', '29 декабря 2026, 13:23 EET', '2026. gada 29. decembrī, 13:23 EET'] : ['29 Dec 2026, 14:02 EET', '29 декабря 2026, 14:02 EET', '2026. gada 29. decembrī, 14:02 EET']);
 // When the local role changed (K03). At the forum the owner's page names the same minute: the role lost drafting and publishing came with the role "Author". Elsewhere a right was added.
-export const ROLE_CHANGED = (locale: Locale, id: HostId) => pick3(locale, id === 'WP' ? ['29 Dec 2026, 13:50 EET', '29 декабря 2026, 13:50 EET', '2026. gada 29. decembrī, 13:50 EET'] : ['28 Dec 2026, 16:30 EET', '28 декабря 2026, 16:30 EET', '2026. gada 28. decembrī, 16:30 EET']);
+export const ROLE_CHANGED = (locale: Locale, id: HostId) => pick3(locale, HOSTS[id].agent.role);
 // The site's own PactLatch installation and issuer. The stores desk uses the issuer of its organization.
 export const issuerOf = (host: Host) => `https://id.${host.id === 'PRIVATE' ? 'fernhill.example' : host.domain}`;
-// Personal agents, the agent of the story among them, carry a passport of this issuer. Every site trusts it beside its own; at the stores desk its own is for the service agents of the organization.
+// Personal agents, the agent of the story among them, carry a passport of this issuer. Every site trusts it beside its own; at the stores desk its own vouches for the agents of the organization and of its members.
 export const PERSONAL_ISSUER = 'https://pactlatch.example';
 export const trustedBy = (host: Host) => [PERSONAL_ISSUER, issuerOf(host)];
-// Beside the agent of the story each site has a few others: how the site names them, never whose they are.
+// The local name of another agent of the list (host.others): how the site names it, never whose it is.
 export const other = (host: Host, n: number) => `${HOST_MEMBER[host.id].split('-')[0]}-${n}`;
+// How many local subjects the list of agents holds: the host's own agent and the others that are admitted, blocked or revoked.
+export const subjects = ({ others }: Host) => 3 + [others.active, others.paused, others.gone].filter(Boolean).length;
+// At the stores desk the agent is a service agent: its curator answers for it, and nobody owns it. The two words take the same endings in Russian and in Latvian.
+type Say = (en: string, ru: string, lv: string) => string;
+export const ownWords = (host: Host, say: Say): Say =>
+  !host.agent.curator
+    ? say
+    : (en, ru, lv) =>
+        say(en, ru, lv)
+          .replace(/\ban owner/g, 'a curator')
+          .replace(/\bowner/g, 'curator')
+          .replace(/\bOwner/g, 'Curator')
+          .replace(/ладельцем/g, 'ладельцом')
+          .replace(/владел(?:ец|ьц)/g, 'куратор')
+          .replace(/Владел(?:ец|ьц)/g, 'Куратор')
+          .replace(/īpašniek/g, 'kurator')
+          .replace(/Īpašniek/g, 'Kurator');
 
 const AT = { en: 0, ru: 1, lv: 2 } as const;
 // One of three, by language.
@@ -475,8 +605,8 @@ const QUERY: Record<HostPart, string> = { SETUP: 'setup', AGENTS: 'agents', OP: 
 export const hostPath = (host: Host, part: HostPart) => `${host.address}${host.address.includes('?') ? '&' : '?'}tab=${QUERY[part]}`;
 
 // What stands around every screen of the package: the host's site, the package's place in the host's menu, its five tabs, the site in scope and the environment.
-// o: what the state of the page makes different, so the head never contradicts the body: the environment, the installed version (an empty one names none), the host's own fact, the tabs that exist.
-export function hostFrame(locale: Locale, id: HostId, part: HostPart, o: { env?: 'test' | 'live'; version?: string; fact?: string; tabs?: HostPart[]; menu?: number } = {}): Frame {
+// o: what the state of the page makes different, so the head never contradicts the body: the environment, the installed version (an empty one names none), the host's own fact, the tabs that exist. list: the page is the host's own list of packages, not the package's page.
+export function hostFrame(locale: Locale, id: HostId, part: HostPart, o: { env?: 'test' | 'live'; version?: string; fact?: string; tabs?: HostPart[]; list?: boolean } = {}): Frame {
   const host = HOSTS[id];
   const ui = HOST_UI[id];
   const p = (three: Three) => pick3(locale, three);
@@ -486,7 +616,7 @@ export function hostFrame(locale: Locale, id: HostId, part: HostPart, o: { env?:
   return {
     host: host.site,
     admin: {
-      where: `${p([`${host.platform} admin`, `Панель управления ${host.platform}`, `${host.platform} administrācija`])}: ${p(host.where)}`,
+      where: `${p([`${host.platform} admin`, `Панель управления ${host.platform}`, `${host.platform} administrācija`])}: ${p(o.list ? ui.list.page : host.where)}`,
       pkg: `${p(host.pkgCap)} ${o.version ?? PKG_VERSION}`.trim(),
       label: p(['Sections of PactLatch', 'Разделы PactLatch', 'PactLatch sadaļas']),
       tabs: (o.tabs ?? (['SETUP', 'AGENTS', 'OP', 'LOG', 'LIFE'] as const)).map(tab),
@@ -495,7 +625,7 @@ export function hostFrame(locale: Locale, id: HostId, part: HostPart, o: { env?:
         [p(['Environment', 'Среда', 'Vide']), o.env !== 'live' ? p(['Test', 'Тест', 'Tests']) : p(['Live', 'Рабочая среда', 'Darba vide'])],
         [p(ui.fact[0]), o.fact ?? p(ui.fact[1])],
       ],
-      menu: { place: ui.menu.place, items: ui.menu.items.map(p), current: o.menu ?? ui.menu.current },
+      menu: { place: ui.menu.place, items: ui.menu.items.map(p), current: (o.list && ui.list.menu) || ui.menu.current },
     },
   };
 }

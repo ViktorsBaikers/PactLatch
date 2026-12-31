@@ -17,6 +17,8 @@ const PRICE = 1800;
 const SHIPPING = 450;
 const SHIPPING_NOW = 600;
 const LIMIT = 5000;
+// The dispute the owner opens. The one the shop opens about the same order has a reference of its own.
+const OWNER_DISPUTE = 'dsp_9k5c3w';
 
 // Test order #1042 of the story, and the words the three shop screens share. The shop is in Test: its order and its payment say so. Before the decision there is no order yet, so a request has no number.
 const story = (locale: Locale) => {
@@ -583,7 +585,7 @@ const receipt: AppBuild = (state, locale, w) => {
         {
           kind: 'facts',
           rows: [
-            [x('Reference', 'Номер спора', 'Strīda numurs'), { text: RECORD.WOO.dispute, code: true }],
+            [x('Reference', 'Номер спора', 'Strīda numurs'), { text: OWNER_DISPUTE, code: true }],
             [x('State', 'Состояние', 'Stāvoklis'), { text: x('Open, no answer yet', 'Открыт, ответа пока нет', 'Atvērts, atbildes vēl nav'), tone: 'open' }],
             [x('Opened', 'Открыт', 'Atvērts'), [PEOPLE.owner, x('29 Dec 2026, 14:20 EET', '29 декабря 2026, 14:20 EET', '2026. gada 29. decembrī, 14:20 EET')]],
             [x('Disputed', 'Оспаривается', 'Tiek apstrīdēts'), x(`The charge: ${s.paidNow}, agreed ${s.total}`, `Списание: ${s.paidNow}, согласовано ${s.total}`, `Maksājums: ${s.paidNow}, saskaņots ${s.total}`)],

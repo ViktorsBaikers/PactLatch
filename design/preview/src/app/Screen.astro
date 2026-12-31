@@ -2,7 +2,9 @@
 // One state of one work screen. Every file under src/states for a work screen is this component with two names.
 import type { Locale } from '../system/shared/fixture';
 import { frame as words } from './copy/common';
+import Blocks from '../site/Blocks.astro';
 import Frame from './Frame.astro';
+import Next from './Next.astro';
 import { draw } from './screens';
 import View from './View.astro';
 import { SECTIONS, at } from './wire';
@@ -20,11 +22,24 @@ const [line, strip] = drawn.spec.top ?? [];
 const lifted = line?.kind === 'text' && line.sim === true && strip?.kind === 'steps' && strip.label === line.text;
 const story = lifted ? [line, strip] : [];
 const spec = lifted ? { ...drawn.spec, top: drawn.spec.top!.slice(2) } : drawn.spec;
+// What the preview says about the demonstration is no part of the plugin: in the admin of a host it stands under the marked box.
+const admin = Boolean(spec.frame?.admin);
+const sim = (block: (typeof spec.blocks)[number]) => admin && block.kind === 'text' && block.sim === true;
+const about = spec.blocks.filter(sim);
+const body = about.length > 0 ? { ...spec, blocks: spec.blocks.filter((block) => !sim(block)) } : spec;
 const kind = spec.surface ?? entry.frame;
 const nav = spec.nav ?? entry.nav;
 const section = kind === 'console' && nav ? { text: words(locale).items[nav], href: at(locale, SECTIONS[nav]) } : undefined;
 ---
 
 <Frame kind={kind} locale={locale} pair={`${screen}/${state}`} nav={nav} frame={spec.frame} channel={entry.channel} story={story}>
-  <View spec={spec} links={links} locale={locale} section={section} />
+  <View spec={body} links={admin ? { ...links, events: [] } : links} locale={locale} section={section} />
+  {
+    admin && (about.length > 0 || links.events.length > 0) && (
+      <div slot="after" class="host__after">
+        <Blocks blocks={about} id="about" locale={locale} />
+        <Next links={links} locale={locale} />
+      </div>
+    )
+  }
 </Frame>

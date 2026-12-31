@@ -192,7 +192,7 @@ const english = pair === 'D02-SHELL/language-missing' ? 'D02-SHELL/header' : pai
 <dialog class="sheet" id="menu" aria-labelledby="menu-title" open={open === 'menu'}>
   <div class="container">
     <div class="sheet__top">
-      <h2 id="menu-title">{c.allPages}</h2>
+      <h2 id="menu-title" tabindex="-1" autofocus>{c.allPages}</h2>
       <a class="btn btn--compact" href="#main" data-close>{c.close}</a>
     </div>
     <div class="themes" role="group" aria-label={c.themeLabel}>
@@ -223,7 +223,7 @@ const english = pair === 'D02-SHELL/language-missing' ? 'D02-SHELL/header' : pai
 <dialog class="sheet" id="search" aria-labelledby="search-title" open={open === 'search'}>
   <div class="container">
     <div class="sheet__top">
-      <h2 id="search-title">{c.search}</h2>
+      <h2 id="search-title" tabindex={broken ? -1 : undefined} autofocus={broken}>{c.search}</h2>
       <a class="btn btn--compact" href="#main" data-close>{c.close}</a>
     </div>
     <div class="sheet__body search">
@@ -309,6 +309,8 @@ const english = pair === 'D02-SHELL/language-missing' ? 'D02-SHELL/header' : pai
           sheet.close();
           sheet.showModal();
         }
+        // A form that came back with errors opens on its first wrong field.
+        document.querySelector('main [aria-invalid="true"]')?.focus();
         document.addEventListener('click', async (event) => {
           const at = event.target.closest('[data-theme-set], [data-open], [data-close], [data-copy], [data-consent], [data-dismiss], [data-query]');
           if (!at) return;

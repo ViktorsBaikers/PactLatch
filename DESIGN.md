@@ -140,11 +140,11 @@ The container is 1440 px at most and centred. Past it only the margins grow: at 
 
 | Surface | What it is | Rules |
 |---|---|---|
-| Public page | Home and the pages that explain the product | One idea per screen, about 80 words on any one screen, one head in `--text-display`, the seal as the picture |
+| Public page | Home and the pages that explain the product | One idea per screen, about 80 words on any one screen, one head in `--text-display`, the seal as the picture on the home page and one drawn object beside the head on every other |
 | Work screen | Cabinet and console: agents, connections, activity, policies, settings | `.console`: side navigation, a path, a head in `--text-name`, then tables and documents. Dense, not decorated. The environment is always named |
 | Document | Passport, receipt, grant, evidence | A square sheet with a head and facts under hairlines. It prints as it reads |
 | Decision | Approval, consent, revocation | The comparison first, the consequence of each choice in a sentence beside its button, the refusal as easy to reach as the approval |
-| Embedded | Buttons and a status line on somebody else's page | `.pl-embed`: its own paper, ink and face; it takes nothing from the host and gives the host nothing but a local name, a role and a status |
+| Embedded | Buttons and a status line on somebody else's page | `.pl-embed`: its own paper, ink and face; it takes nothing from the host and gives the host nothing but a local name, a role and a status. The approval is an ink button and the refusal an outline button: the accent belongs to the host |
 | Channels without a screen | Terminal, plain text, email, an agent's message | The same words in the same order as the screen; state is carried by words alone, since there is no ring or colour |
 
 There is one level of surface. A sheet does not sit on another sheet; a group inside a document is separated by a rule and a head, not by a box.
@@ -166,7 +166,7 @@ The status ring is not an icon set but one figure with five lines:
 | `held` | whole, ink | The fact holds | Owner confirmed, Applied and verified |
 | `lit` | whole, accent | In force now | Active, Access on |
 | `open` | dashed, muted | Waited for, or not known | Notice stored, Offline, Version not verified |
-| `over` | dotted, muted | Ended | Expired, Revoked |
+| `over` | dotted, ink | Ended | Expired, Revoked |
 | `alert` | accent, with a centre | Someone has to act | Conflict, needs you |
 
 ## 9. Motion
@@ -213,7 +213,10 @@ Rules of behaviour:
 - A request that failed names what was asked for, the reason and its own trace identifier, and its one button tries again. A form that was not sent keeps what the person wrote.
 - A page a person has no access to says whom to ask and gives its address without the identifier in it.
 - A file is chosen with the house button, which names the chosen file in the language of the page.
-- An identifier of 20 characters or fewer is never split across lines; its column takes its width. A code block never wraps: it scrolls sideways inside its own focusable region.
+- An identifier of 20 characters or fewer is never split across lines; its column takes its width. A longer one breaks only after a dot, a slash, a hyphen or an underscore; in a stacked record at 360 px and below it stands under its label. A code block never wraps: it scrolls sideways inside its own focusable region.
+- A request that got no answer says that its result is not known, never that nothing happened. It can be sent again under the same number or withdrawn, and the page after a withdrawal says what stays done.
+- The end of a story says it is the end and leaves one way on; it is never a page without an action.
+- In a dialog longer than its window the title and the actions stay in view.
 - A value that changed, was withheld or was not granted is named beside the one that holds ("Agreed", "Now"), the one that holds being heavier. Nothing is struck through.
 
 ## 11. Accessibility

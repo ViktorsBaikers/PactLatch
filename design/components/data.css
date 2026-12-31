@@ -16,7 +16,7 @@
 .status__ring { flex: none; width: 0.875em; height: 0.875em; fill: none; stroke: currentColor; stroke-width: 1.75; }
 .status__dot { display: none; fill: currentColor; stroke: none; }
 .status[data-tone="lit"] .status__ring { stroke: var(--color-accent); }
-.status:is([data-tone="open"], [data-tone="over"]) { color: var(--color-muted); font-weight: var(--weight-body); }
+.status[data-tone="open"] { color: var(--color-muted); font-weight: var(--weight-body); }
 .status[data-tone="open"] .status__ring { stroke-dasharray: 2.2 2.12; }
 .status[data-tone="over"] .status__ring { stroke-dasharray: 0.9 3.42; }
 .status[data-tone="alert"] { color: var(--color-accent); }
@@ -124,6 +124,11 @@ th[aria-sort="descending"] .table__sort .icon { transform: rotate(180deg); }
   .table--stack :is(tbody, tfoot) :is(th, td)[data-label]:has(a) { grid-template-columns: minmax(0, 1fr); gap: 0; justify-items: start; }
   .table--stack :is(tbody, tfoot) :is(th, td)[data-label]:has(a) > * { grid-column: 1; }
   .cmp th, .cmp td { padding-inline-start: var(--space-2xs); }
+}
+/* At the narrowest width every label stands above its value: a date or an identifier needs the whole line. */
+@media (max-width: 22.5rem) {
+  .table--stack :is(tbody, tfoot) :is(th, td)[data-label] { grid-template-columns: minmax(0, 1fr); gap: 0; justify-items: start; }
+  .table--stack :is(tbody, tfoot) :is(th, td)[data-label] > * { grid-column: 1; }
 }
 @media (max-width: 56rem) {
   .links li { grid-template-columns: minmax(0, 1fr) auto; }

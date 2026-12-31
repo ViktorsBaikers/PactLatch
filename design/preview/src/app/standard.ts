@@ -60,8 +60,7 @@ export function standard(kind: Standard, base: AppSpec, links: Resolved, entry: 
   const drawn = new Set(Object.keys(acts).map(label));
   const waiting = [...links.acts, ...links.choices.map((choice) => choice.link)].filter((link) => link.kind !== 'plain' && !drawn.has(link.text)).map((link) => ({ ...link, focus: undefined }));
   const wait = (off: string): Block[] => (waiting.length ? [{ kind: 'acts', links: waiting, off }] : []);
-  const part = tokens.part[0].toUpperCase() + tokens.part.slice(1);
-  if (kind === 'loading') return { ...unread, blocks: [{ kind: 'busy', text: fill(t.loading, tokens), rows: 5, shape: [...(base.marks?.length ? [['lines', 2] as Shape[number]] : []), ...shape(base.blocks)] }], acts };
+  if (kind === 'loading') return { ...unread, blocks: [{ kind: 'busy', text: fill(t.loading, tokens), rows: 5, shape: [...(base.marks?.length ? [['axes', base.marks.length] as Shape[number]] : []), ...shape(base.blocks)] }], acts };
   if (kind === 'partial') {
     // The part that did not load is marked where it stands: its cells say so, its block gives way to the message. Nothing of it is drawn as current.
     let marked = 0;
@@ -71,7 +70,7 @@ export function standard(kind: Standard, base: AppSpec, links: Resolved, entry: 
       const each = value as Record<string, unknown>;
       if (each.part === true) {
         marked += 1;
-        return 'kind' in each ? { kind: 'notice', alert: true, title: part, text: t.partial.missing } : { text: t.partial.missing, tone: 'open' };
+        return 'kind' in each ? { kind: 'text', text: t.partial.missing } : { text: t.partial.missing, tone: 'open' };
       }
       return Object.fromEntries(Object.entries(each).map(([key, inner]) => [key, mark(inner)]));
     };
@@ -94,7 +93,7 @@ export function standard(kind: Standard, base: AppSpec, links: Resolved, entry: 
     return { ...head, lead: base.lead, marks: base.marks, bare: base.bare, top: [said(t.stale.title, says ?? (acted ? t.stale.text : t.stale.read), true, t.acts.refresh)], blocks: [...held(t.stale.off), ...wait(t.stale.off)], acts: rest };
   }
   if (kind === 'forbidden') {
-    const where = entry.frame === 'host' ? 'host' : base.frame?.platform || (entry.nav && entry.nav in PLATFORM_NAV) ? 'platform' : base.frame?.org || Object.values(ORG_NAV).some((group) => entry.nav && entry.nav in group) ? 'org' : 'personal';
+    const where = entry.frame === 'host' ? 'host' : base.frame?.platform || (entry.nav && entry.nav in PLATFORM_NAV) ? 'platform' : base.frame?.org || Object.values(ORG_NAV).some((group) => entry.nav && entry.nav in group) ? 'org' : entry.frame === 'gate' ? 'gate' : 'personal';
     // The address is given without the identifier in it: the page does not say whether the object exists.
     const address = entry.path ? entry.path.replace(/\/[^/?]*\d[^/?]*/g, '/…') : w.route.replace(/\{[^}]+\}/g, '…');
     return {

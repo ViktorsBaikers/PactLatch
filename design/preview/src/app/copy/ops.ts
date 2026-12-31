@@ -9,23 +9,27 @@ import { ORG, PEOPLE } from './common';
 export { IDS, ORG };
 // Who does what at Fernhill Labs, and who works for the managed cloud.
 export const STAFF = {
-  // The owner of the organization. PEOPLE.owner owns the agent and is not a member of the organization.
+  // The owner of the organization. PEOPLE.owner is the owner of Atlas and, once D04-INVITE is accepted, a developer here: see member.
   owner: PEOPLE.admin,
   admin: PEOPLE.curator,
   developer: 'Tomas Reiniks',
   operator: 'Elin Sato',
   auditor: 'Priya Nair',
+  // The one member whose role is set here: invited by the owner, never in the company directory.
+  member: PEOPLE.owner,
   employee: PEOPLE.receiver,
   // People of the managed cloud, never members of the organization.
   support: 'Jonas Weber',
   cloud: 'Sofia Marin',
   dutyBackup: 'Daniel Okafor',
 };
-// The three services the organization connected. writes: whether automatic write is on in Test.
+// The four services the organization connected. writes: whether automatic write is on in Test.
 export const SERVICES = {
   stores: { id: 'stores-desk', name: 'Stores desk', domain: 'stores.fernhill.example', mode: 'import', action: 'issue_equipment', manifest: 4, writes: true },
   air: { id: 'linnet-air', name: 'Linnet Air', domain: 'linnetair.example', mode: 'sdk', action: 'book_flight', manifest: 7, writes: true },
-  hotel: { id: 'hotel-linden', name: 'Hotel Linden', domain: 'hotellinden.example', mode: 'plugin', action: 'reserve_room', manifest: 2, writes: false },
+  hotel: { id: 'hotel-linden', name: 'Hotel Linden', domain: 'hotellinden.example', mode: 'plugin', action: 'reserve_room', manifest: 2, writes: true },
+  // The read-only example: it takes no booking and no money.
+  weather: { id: 'harbor-weather', name: 'Harbor Weather', domain: 'weather.harbor.example', mode: 'import', action: 'read_forecast', manifest: 1, writes: false },
 } as const;
 // The private-service example: the last unit is issued once.
 export const UNIT = { item: 'Laptop 14-inch', sku: 'FH-LT-14', serial: 'FH-LT-0112', request: 'req_st_5521', competing: 'req_st_5522', issue: 'iss_7c41' };
@@ -95,7 +99,7 @@ export const ops = (locale: Locale) => {
       failed: at('29 Dec 2026, 12:40 EET', '29 декабря 2026, 12:40 EET', '2026. gada 29. decembrī, 12:40 EET'),
       switched: at('29 Dec 2026, 12:43 EET', '29 декабря 2026, 12:43 EET', '2026. gada 29. decembrī, 12:43 EET'),
       firstNotice: at('29 Dec 2026, 13:05 EET', '29 декабря 2026, 13:05 EET', '2026. gada 29. decembrī, 13:05 EET'),
-      reconciled: at('29 Dec 2026, 13:50 EET', '29 декабря 2026, 13:50 EET', '2026. gada 29. decembrī, 13:50 EET'),
+      reconciled: at('29 Dec 2026, 13:25 EET', '29 декабря 2026, 13:25 EET', '2026. gada 29. decembrī, 13:25 EET'),
       now: at('29 Dec 2026, 14:10 EET', '29 декабря 2026, 14:10 EET', '2026. gada 29. decembrī, 14:10 EET'),
       handover: at('30 Dec 2026, 09:00 EET', '30 декабря 2026, 09:00 EET', '2026. gada 30. decembrī, 09:00 EET'),
       caseOpened: at('29 Dec 2026, 11:20 EET', '29 декабря 2026, 11:20 EET', '2026. gada 29. decembrī, 11:20 EET'),

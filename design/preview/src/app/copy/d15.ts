@@ -163,7 +163,7 @@ const orgAgents: AppBuild = (state, locale, w) => {
         directory: { text: x('Company directory', 'Каталог компании', 'Uzņēmuma katalogs'), kind: 'quiet' },
       },
     }),
-    // After an import: the new records stand beside the working agents, in Live, and none of them can act.
+    // After an import: the new records stand beside the working agents, in Test, and none of them can act.
     imported: () => ({
       title,
       frame: { org: ORG.name, user: HEIR },
@@ -171,7 +171,7 @@ const orgAgents: AppBuild = (state, locale, w) => {
       blocks: [
         agentTable(
           undefined,
-          ['Tally', 'Pilot', 'Beacon'].map((name) => ({ cells: [name, { text: x('No role yet', 'Роли пока нет', 'Lomas vēl nav'), tone: 'open' }, t.live, HEIR, { text: x('Waits for proof of its key', 'Ждёт подтверждения ключа', 'Gaida atslēgas pierādījumu'), tone: 'open' }] })),
+          ['Tally', 'Pilot', 'Beacon'].map((name) => ({ cells: [name, { text: x('No role yet', 'Роли пока нет', 'Lomas vēl nav'), tone: 'open' }, t.test, HEIR, { text: x('Waits for proof of its key', 'Ждёт подтверждения ключа', 'Gaida atslēgas pierādījumu'), tone: 'open' }] })),
         ),
       ],
       acts: { recertify: { text: x('Re-attestation: 1 overdue', 'Переаттестация: 1 просрочена', 'Atestācija: 1 kavēta'), kind: 'quiet' }, decision: toDecision },
@@ -518,7 +518,7 @@ const issuers: AppBuild = (state, locale, w) => {
           fields: [
             { name: 'issuer', label: x('Issuer, exactly as it names itself', 'Эмитент, в точности как он себя называет', 'Emitents, tieši kā tas sevi nosauc'), value: `https://${ADDED}`, code: true, required: true },
             { name: 'metadata', label: x('Address of its metadata', 'Адрес его метаданных', 'Tā metadatu adrese'), value: `https://${ADDED}/issuer/metadata.json`, code: true, required: true, hint: x('The exact address. No address is guessed or searched for.', 'Точный адрес. Адреса не угадываются и не ищутся.', 'Precīza adrese. Adreses netiek minētas un netiek meklētas.') },
-            { name: 'purpose', label: x('Trusted for', 'Для чего доверять', 'Kam uzticēties'), value: 'service', options: [['service', x('Service agents of that organization', 'Служебные агенты той организации', 'Tās organizācijas dienesta aģenti')], ['personal', x('Personal agents', 'Личные агенты', 'Personīgie aģenti')]] },
+            { name: 'purpose', label: x('Trusted for', 'Для чего доверять', 'Kam uzticēties'), value: 'service', options: [['service', x('Its service agents', 'Его служебные агенты', 'Tā dienesta aģenti')], ['personal', x('Personal agents', 'Личные агенты', 'Personīgie aģenti')]] },
             { name: 'claims', label: x('Permitted claims', 'Разрешённые утверждения', 'Atļautie apgalvojumi'), value: 'role', choices: [['role', x('Service role and environment', 'Служебная роль и среда', 'Dienesta loma un vide'), x('The smallest set for a service agent.', 'Наименьший набор для служебного агента.', 'Mazākā kopa dienesta aģentam.')], ['publisher', x('Also the publisher', 'Ещё и издатель', 'Arī izdevējs'), x('Only when your rules read it.', 'Только если его читают ваши правила.', 'Tikai tad, ja to lasa jūsu noteikumi.')]] },
             { name: 'fresh', label: x('Freshness limit', 'Предел свежести', 'Aktualitātes robeža'), value: '24', options: [['24', x('24 hours', '24 часа', '24 stundas')], ['1', x('1 hour', '1 час', '1 stunda')]] },
           ],
@@ -568,7 +568,32 @@ const issuers: AppBuild = (state, locale, w) => {
           ],
         },
       ],
-      acts: { save: { text: x('Send it again', 'Отправить ещё раз', 'Nosūtīt vēlreiz'), kind: 'primary' } },
+      acts: { save: { text: x('Send it again', 'Отправить ещё раз', 'Nosūtīt vēlreiz'), kind: 'primary' }, withdraw: { text: x('Withdraw the trust', 'Отозвать доверие', 'Atsaukt uzticēšanos'), kind: 'quiet' } },
+    }),
+    'trust-withdrawn': () => ({
+      title: x('Your withdrawal is recorded', 'Отзыв доверия записан', 'Uzticēšanās atsaukums ir ierakstīts'),
+      frame,
+      lead: x(
+        `${ADDED} is not trusted. If the trust had arrived, this issuer is told that it is withdrawn.`,
+        `${ADDED} не входит в число доверенных. Если доверие было записано, эмитенту сообщают, что оно отозвано.`,
+        `${ADDED} nav uzticams. Ja uzticēšanās bija ierakstīta, emitentam paziņo, ka tā atsaukta.`,
+      ),
+      marks: [
+        [x('Trust', 'Доверие', 'Uzticēšanās'), ring(x('Withdrawn', 'Отозвано', 'Atsaukta'), 'over')],
+        [x('Recorded at', 'Записано', 'Ierakstīts'), on(29, 'dec', 2026, '14:13')],
+        [x('Withdrawn by', 'Кто отозвал', 'Kas atsauca'), PEOPLE.admin],
+      ],
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [x('Its agents from now', 'Его агенты с этого момента', 'Tā aģenti no šī brīža'), ring(x('Refused', 'Отклоняются', 'Tiek noraidīti'), 'over')],
+            [x('Admitted in between', 'Допущенные за это время', 'Pa šo laiku pielaistie'), x('Checked at their next request, and refused', 'Проверяются при следующем запросе и отклоняются', 'Tiek pārbaudīti nākamajā pieprasījumā un noraidīti')],
+            [x('To trust it later', 'Чтобы доверять позже', 'Lai uzticētos vēlāk'), x('Add it and check it again', 'Добавьте и проверьте его заново', 'Pievienojiet un pārbaudiet to no jauna')],
+          ],
+        },
+      ],
+      acts: { back: { ...backList, kind: 'primary' as const } },
     }),
     added: () => ({
       title,
@@ -651,9 +676,9 @@ const issuers: AppBuild = (state, locale, w) => {
       title: x('An unknown issuer was refused', 'Неизвестному эмитенту отказано', 'Nezināms emitents ir noraidīts'),
       frame,
       lead: x(
-        `An agent came to ${SERVICES.stores.name} with an identity from ${STRANGER}, which is not on your list. It was refused, and nothing was trusted from the address it brought.`,
-        `Агент пришёл в ${SERVICES.stores.name} с идентичностью от ${STRANGER}, которого нет в вашем списке. Ему отказано, и адресу, который он принёс, не поверили.`,
-        `Aģents ieradās ${SERVICES.stores.name} ar identitāti no ${STRANGER}, kura jūsu sarakstā nav. Tas ir noraidīts, un adresei, ko tas atnesa, nav uzticēts.`,
+        `Harbor, not an agent of ${ORG.name}, came to ${SERVICES.stores.name} with an identity from ${STRANGER}, which is not on your list. It was refused, and nothing was trusted from the address it brought.`,
+        `Harbor, не агент ${ORG.name}, пришёл в ${SERVICES.stores.name} с идентичностью от ${STRANGER}, которого нет в вашем списке. Ему отказано, и адресу, который он принёс, не поверили.`,
+        `Harbor, nav ${ORG.name} aģents, ieradās ${SERVICES.stores.name} ar identitāti no ${STRANGER}, kura jūsu sarakstā nav. Tas ir noraidīts, un adresei, ko tas atnesa, nav uzticēts.`,
       ),
       marks: [
         [x('Admission', 'Допуск', 'Pielaide'), { text: x('Refused', 'Отказано', 'Atteikts'), tone: 'over', note: 'issuer_untrusted' }],
@@ -665,7 +690,7 @@ const issuers: AppBuild = (state, locale, w) => {
           kind: 'facts',
           rows: [
             [t.issuer, id(STRANGER)],
-            [x('The agent was told', 'Агенту сообщено', 'Aģentam paziņots'), x('That its issuer is not trusted here. Not who is.', 'Что его эмитенту здесь не доверяют. Кому доверяют — не сообщено.', 'Ka tā emitentam šeit neuzticas. Kam uzticas, nav paziņots.')],
+            [x('Harbor was told', 'Сообщено Harbor', 'Harbor paziņots'), x('That its issuer is not trusted here. Not who is.', 'Что его эмитенту здесь не доверяют. Кому доверяют — не сообщено.', 'Ka tā emitentam šeit neuzticas. Kam uzticas, nav paziņots.')],
             [x('Other trusted issuers', 'Другие доверенные эмитенты', 'Citi uzticamie emitenti'), x('None of them vouches for it: trust does not pass on', 'Ни один за него не ручается: доверие не передаётся', 'Neviens par to negalvo: uzticēšanās netiek nodota tālāk')],
             [x('To admit its agents', 'Чтобы допускать его агентов', 'Lai pielaistu tā aģentus'), x('An administrator checks the issuer and adds it by name', 'Администратор проверяет эмитента и добавляет его по имени', 'Administrators pārbauda emitentu un pievieno to pēc nosaukuma')],
           ],
@@ -728,6 +753,28 @@ const issuers: AppBuild = (state, locale, w) => {
         confirm: { text: x('End trust in this issuer', 'Прекратить доверие', 'Izbeigt uzticēšanos'), kind: 'ink', says: x('New sensitive actions of its agents are refused from now.', 'С этого момента новые чувствительные действия его агентов отклоняются.', 'No šī brīža jaunas sensitīvas tā aģentu darbības tiek noraidītas.') },
         cancel: { text: x('Keep trusting it', 'Сохранить доверие', 'Turpināt uzticēties'), says: x('Nothing changes.', 'Ничего не меняется.', 'Nekas nemainās.'), focus: true },
       },
+      events: { 'not-sent': x('No answer comes', 'Ответа не приходит', 'Atbilde nepienāk') },
+    }),
+    'suspend-not-sent': () => ({
+      title: x('Has the trust ended?', 'Прекращено ли доверие?', 'Vai uzticēšanās ir izbeigta?'),
+      frame,
+      lead: x(
+        `Until it is confirmed, count on agents of ${HOME} still being admitted.`,
+        `Пока это не подтверждено, считайте, что агентов ${HOME} ещё допускают.`,
+        `Kamēr tas nav apstiprināts, rēķinieties, ka ${HOME} aģentus vēl pielaiž.`,
+      ),
+      top: unanswered(locale, w.pair),
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [t.issuer, id(HOME)],
+            [x('Trust now', 'Доверие сейчас', 'Uzticēšanās tagad'), { text: x('Not known', 'Неизвестно', 'Nav zināms'), tone: 'open', now: true }],
+            [x('If it has ended', 'Если прекращено', 'Ja ir izbeigta'), x('It returns only by a new decision and a fresh check', 'Вернуть его можно только новым решением и проверкой', 'To atgriež tikai jauns lēmums un jauna pārbaude')],
+          ],
+        },
+      ],
+      acts: { confirm: { text: x('Send it again', 'Отправить ещё раз', 'Nosūtīt vēlreiz'), kind: 'ink' } },
     }),
     suspended: () => ({
       title: x(`Trust in ${HOME} has ended`, `Доверие к ${HOME} прекращено`, `Uzticēšanās ${HOME} ir izbeigta`),
@@ -759,7 +806,7 @@ const issuers: AppBuild = (state, locale, w) => {
           rows: [
             [x(`Agents of ${OWN}`, `Агенты ${OWN}`, `${OWN} aģenti`), ring(x('Not affected', 'Не затронуты', 'Nav skarti'), 'held')],
             [x('Each agent was told', 'Каждому агенту сообщено', 'Katram aģentam paziņots'), { text: x('That its issuer is not trusted here', 'Что его эмитенту здесь не доверяют', 'Ka tā emitentam šeit neuzticas'), note: 'issuer_untrusted' }],
-            [x('To trust it again', 'Чтобы доверять снова', 'Lai uzticētos atkal'), x('Add it again by name. Nothing returns by itself.', 'Добавьте его заново по имени. Само ничего не возвращается.', 'Pievienojiet to no jauna pēc nosaukuma. Pats nekas neatgriežas.')],
+            [x('To trust it again', 'Чтобы доверять снова', 'Lai uzticētos atkal'), x('Check it again, then decide anew. Nothing returns by itself.', 'Проверьте его заново и решите снова. Само ничего не возвращается.', 'Pārbaudiet to no jauna un izlemiet vēlreiz. Pats nekas neatgriežas.')],
           ],
         },
       ],
@@ -827,7 +874,7 @@ const migration: AppBuild = (state, locale) => {
   const done = (link: string, time: string, extra: Rows = []) => ({ status: ring(x('Moved', 'Перенесено', 'Pārcelts'), 'held'), ring: 'on' as Seal, rows: [[decidedAt, { text: time, part: true }], [nameThere, kept(link)], [oldLink, x('Ended', 'Завершено', 'Beidzies')], ...extra] as Rows });
   const forumDone = (extra?: Rows) => done(forum.link, on(29, 'dec', 2026, '14:24'), extra);
   const hotelDone = (extra?: Rows) => done(hotel.link, on(29, 'dec', 2026, '14:27'), extra);
-  const notCopied: Rows[number] = [x('Not copied', 'Не копируется', 'Netiek kopēts'), { text: x('Secrets, permissions, rating', 'Секреты, разрешения, рейтинг', 'Noslēpumi, atļaujas, vērtējums'), withheld: true }];
+  const notCopied: Rows[number] = [x('Not copied', 'Не копируется', 'Netiek kopēts'), { text: x('Secrets, grants, rating', 'Секреты, поручения, рейтинг', 'Noslēpumi, pilnvarojumi, vērtējums'), withheld: true }];
   const ends: Marks = [
     [x('From', 'Откуда', 'No'), id(HOME)],
     [x('To', 'Куда', 'Uz'), id(OWN)],
@@ -846,7 +893,7 @@ const migration: AppBuild = (state, locale) => {
   const server: Rows[number] = [x('Server', '«Сервер»', '«Serveris»'), x('Still paused. It proves its key when it resumes.', 'По-прежнему приостановлен. Подтвердит ключ при возобновлении.', 'Joprojām apturēts. Atslēgu pierādīs, kad atsāks darbu.')];
   // What the move left for a new decision.
   const open: Rows = [
-    [forum.name, x('Reading and drafts are kept. The right to order needs a new decision.', 'Чтение и черновики сохранены. Право заказывать требует нового решения.', 'Lasīšana un melnraksti saglabāti. Tiesībām pasūtīt vajadzīgs jauns lēmums.')],
+    [forum.name, x('The forum keeps its own permissions: reading and drafts. The right to order needs a new decision.', 'Форум сохраняет свои разрешения: чтение и черновики. Право заказывать требует нового решения.', 'Forums saglabā savas atļaujas: lasīšanu un melnrakstus. Tiesībām pasūtīt vajadzīgs jauns lēmums.')],
     [SERVICES.air.name, x('The grant for flights was not copied. Atlas cannot book until you decide on it again.', 'Поручение на рейсы не скопировано. Atlas не может бронировать, пока вы не решите о нём заново.', 'Lidojumu pilnvarojums nav kopēts. Atlas nevar rezervēt, līdz par to izlemjat no jauna.')],
   ];
   const decideAir = { text: x(`Decide on ${SERVICES.air.name} again`, `Решить о ${SERVICES.air.name} заново`, `Lemt par ${SERVICES.air.name} no jauna`), kind: 'primary' as const };
@@ -1136,47 +1183,45 @@ const privacy: AppBuild = (state, locale, w) => {
       dialog: {
         title: x('Close your profile for good?', 'Закрыть профиль навсегда?', 'Slēgt profilu uz visiem laikiem?'),
         text: x(
-          'This cannot be undone. Your rights end at once; deletion follows, except for what is kept for a stated reason and term.',
-          'Это нельзя отменить. Ваши права прекращаются сразу; затем идёт удаление — кроме того, что хранится по названной причине и на названный срок.',
-          'To nevar atcelt. Jūsu tiesības beidzas uzreiz; seko dzēšana, izņemot to, kas tiek glabāts ar nosauktu iemeslu un termiņu.',
+          'This cannot be undone. Copies already downloaded and operations already sent stay as they are.',
+          'Это нельзя отменить. Скачанные копии и уже отправленные операции остаются как есть.',
+          'To nevar atcelt. Lejupielādētās kopijas un jau nosūtītās operācijas paliek, kā ir.',
         ),
         ends: [
           [x('Atlas and its 2 installations', 'Atlas и 2 его установки', 'Atlas un tā 2 instalācijas'), x('Revoked for good', 'Отзываются навсегда', 'Tiek atsaukti uz visiem laikiem')],
-          [x('4 connections', '4 подключения', '4 savienojumi'), x('Access ends; three services confirm on their own', 'Доступ прекращается; три сервиса подтверждают сами', 'Piekļuve beidzas; trīs pakalpojumi apstiprina paši')],
-          [x('Profile, contacts, consents, grants, public card', 'Профиль, контакты, согласия, поручения, публичная карточка', 'Profils, kontakti, piekrišanas, pilnvarojumi, publiskā kartīte'), x('Deleted. Your email goes last, after our final message.', 'Удаляются. Ваша почта — последней, после заключительного письма.', 'Tiek dzēsti. Jūsu e-pasts pēdējais, pēc mūsu noslēguma ziņas.')],
-          [x('Receipts of 4 operations, masked', 'Квитанции 4 операций, маскированные', '4 operāciju kvītis, maskētas'), x('Kept 5 years, as accounting records', 'Хранятся 5 лет как учётные записи', 'Glabājas 5 gadus kā grāmatvedības ieraksti')],
-          [x('Security entries of the audit log', 'Записи безопасности в журнале аудита', 'Drošības ieraksti audita žurnālā'), x('Kept 1 year, to investigate misuse', 'Хранятся 1 год для расследования злоупотреблений', 'Glabājas 1 gadu ļaunprātīgas izmantošanas izmeklēšanai')],
-          [x('The record of this deletion', 'Запись об этом удалении', 'Ieraksts par šo dzēšanu'), x('Kept 35 days, so that a restored backup deletes the same data', 'Хранится 35 дней, чтобы восстановленная копия удалила те же данные', 'Glabājas 35 dienas, lai atjaunota kopija dzēstu tos pašus datus')],
-          [x('Copies already downloaded', 'Уже скачанные копии', 'Jau lejupielādētās kopijas'), x('Stay with whoever has them', 'Остаются у того, кто их скачал', 'Paliek pie tā, kam tās ir')],
-          [x('Operations already sent', 'Уже отправленные операции', 'Jau nosūtītās operācijas'), x('Not canceled', 'Не отменяются', 'Netiek atceltas')],
+          [x('4 connections, 5 grants', '4 подключения, 5 поручений', '4 savienojumi, 5 pilnvarojumi'), x('Stopped by PactLatch at once', 'PactLatch останавливает сразу', 'PactLatch aptur uzreiz')],
+          [x('Profile, consents, public card', 'Профиль, согласия, карточка', 'Profils, piekrišanas, kartīte'), x('Deleted, your email last', 'Удаляются, почта последней', 'Tiek dzēsti, e-pasts pēdējais')],
+          [x('Receipts of 4 operations', 'Квитанции 4 операций', '4 operāciju kvītis'), x('Kept 5 years, masked', 'Хранятся 5 лет, маскированы', 'Glabājas 5 gadus, maskētas')],
+          [x('Security entries', 'Записи безопасности', 'Drošības ieraksti'), x('Kept 1 year', 'Хранятся 1 год', 'Glabājas 1 gadu')],
+          [x('The record of this deletion', 'Запись об этом удалении', 'Ieraksts par šo dzēšanu'), x('Kept 35 days', 'Хранится 35 дней', 'Glabājas 35 dienas')],
         ],
         field: { label: x(`Write “${PEOPLE.owner}” to confirm`, `Напишите «${PEOPLE.owner}» для подтверждения`, `Lai apstiprinātu, ierakstiet «${PEOPLE.owner}»`) },
       },
       acts: {
-        confirm: { text: x('Close and delete my data', 'Закрыть и удалить данные', 'Slēgt un dzēst manus datus'), kind: 'ink', says: x('Your rights end now. The next page lists what was deleted and what is kept.', 'Ваши права прекращаются сейчас. На следующей странице — что удалено и что хранится.', 'Jūsu tiesības beidzas tagad. Nākamajā lapā redzams, kas dzēsts un kas tiek glabāts.') },
-        export: { text: x('Export my data first', 'Сначала выгрузить данные', 'Vispirms eksportēt datus'), says: x('Nothing is closed. An export is prepared.', 'Ничего не закрывается. Готовится выгрузка.', 'Nekas netiek slēgts. Tiek gatavots eksports.') },
-        cancel: { text: x('Keep my profile', 'Оставить профиль', 'Paturēt profilu'), says: x('Nothing changes.', 'Ничего не меняется.', 'Nekas nemainās.'), focus: true },
+        confirm: { text: x('Close and delete my data', 'Закрыть и удалить данные', 'Slēgt un dzēst manus datus'), kind: 'ink' },
+        export: { text: x('Export my data first', 'Сначала выгрузить данные', 'Vispirms eksportēt datus'), kind: 'quiet' },
+        cancel: { text: x('Keep my profile', 'Оставить профиль', 'Paturēt profilu'), kind: 'quiet', focus: true },
       },
       events: { 'not-sent': x('No answer comes', 'Ответа не приходит', 'Atbilde nepienāk') },
     }),
     'not-sent': () => ({
       title: x('Closing the profile', 'Закрытие профиля', 'Profila slēgšana'),
       lead: x(
-        'If the request arrived, your rights have ended and the deletion has begun. If not, the profile is still open.',
-        'Если запрос дошёл, ваши права прекращены и удаление началось. Если нет, профиль ещё открыт.',
-        'Ja pieprasījums pienāca, jūsu tiesības ir beigušās un dzēšana sākusies. Ja nē, profils vēl ir atvērts.',
+        'If the request arrived, your rights at PactLatch have ended and the deletion has begun. If not, the profile is still open.',
+        'Если запрос дошёл, ваши права в PactLatch прекращены и удаление началось. Если нет, профиль ещё открыт.',
+        'Ja pieprasījums pienāca, jūsu tiesības PactLatch ir beigušās un dzēšana sākusies. Ja nē, profils vēl ir atvērts.',
       ),
       top: unanswered(locale, w.pair),
-      blocks: [],
+      blocks: [{ kind: 'facts', rows: [[x('Taking it back', 'Отозвать закрытие', 'Atsaukt slēgšanu'), x('Not possible once the request has arrived', 'Нельзя, если запрос уже дошёл', 'Nevar, ja pieprasījums jau pienācis')]] }],
       acts: { confirm: { text: x('Send it again', 'Отправить ещё раз', 'Nosūtīt vēlreiz'), kind: 'ink' } },
     }),
     deletion: () => ({
       title: x('The profile is closed', 'Профиль закрыт', 'Profils ir slēgts'),
       surface: 'gate',
       lead: x(
-        `Your rights ended on ${closed}. Nothing more is asked of you, and one more email will come.`,
-        `Ваши права прекращены ${closed}. От вас больше ничего не требуется, придёт ещё одно письмо.`,
-        `Jūsu tiesības beidzās ${closed}. No jums vairs nekas netiek prasīts, atnāks vēl viena vēstule.`,
+        `Your rights at PactLatch ended on ${closed}. Nothing more is asked of you, and one more email will come.`,
+        `Ваши права в PactLatch прекращены ${closed}. От вас больше ничего не требуется, придёт ещё одно письмо.`,
+        `Jūsu tiesības PactLatch beidzās ${closed}. No jums vairs nekas netiek prasīts, atnāks vēl viena vēstule.`,
       ),
       marks: [
         [x('Rights', 'Права', 'Tiesības'), ring(x('Ended', 'Прекращены', 'Beigušās'), 'over')],
@@ -1261,6 +1306,7 @@ const sync: AppBuild = (state, locale, w) => {
     kind: 'facts',
     rows: [
       [x('Decided in the directory', 'Решается в каталоге', 'Nosaka katalogs'), x('Who is a member, which groups they are in, and deactivation', 'Кто участник, в каких он группах и деактивация', 'Kas ir dalībnieks, kurās grupās viņš ir, un deaktivizēšana')],
+      [x('To deactivate a member', 'Чтобы деактивировать участника', 'Lai deaktivizētu dalībnieku'), x('Do it in the directory. Access here stops as soon as the directory reports it.', 'Сделайте это в каталоге. Доступ здесь прекратится, как только каталог сообщит об этом.', 'Dariet to katalogā. Piekļuve šeit beidzas, tiklīdz katalogs to paziņo.')],
       [x('Decided here', 'Решается здесь', 'Nosaka šeit'), x('Which role a group carries, and the local account of the owner', 'Какую роль несёт группа и локальная учётная запись владельца', 'Kādu lomu nes grupa, un īpašnieka vietējais konts')],
       [x('When the directory is silent', 'Когда каталог молчит', 'Kad katalogs klusē'), x('The owner signs in with the local account. Past 24 hours, sensitive rights that rest on the directory are suspended.', 'Владелец входит по локальной учётной записи. После 24 часов чувствительные права, основанные на каталоге, приостанавливаются.', 'Īpašnieks pierakstās ar vietējo kontu. Pēc 24 stundām sensitīvās tiesības, kas balstās uz katalogu, tiek apturētas.')],
     ],
@@ -1274,7 +1320,7 @@ const sync: AppBuild = (state, locale, w) => {
   cancel: filled ? undefined : w.link('back', x('Do not connect', 'Не подключать', 'Nepievienot'), 'quiet'),
   note: x('An import is idempotent: running it again creates nothing twice. A full reconciliation runs every night at 03:00 EET.', 'Импорт идемпотентен: повторный запуск ничего не создаёт дважды. Полная сверка выполняется каждую ночь в 03:00 EET.', 'Imports ir idempotents: atkārtota palaišana neko neizveido divreiz. Pilna salīdzināšana notiek katru nakti 03:00 EET.'),
   fields: [
-    { name: 'protocol', label: x('Sign-in protocol', 'Протокол входа', 'Pierakstīšanās protokols'), value: 'oidc', options: [['oidc', 'OIDC'], ['saml', x('SAML, through the same provider', 'SAML, через того же поставщика', 'SAML, caur to pašu nodrošinātāju')]] },
+    { name: 'protocol', label: x('Sign-in protocol', 'Протокол входа', 'Pierakstīšanās protokols'), value: 'oidc', options: [['oidc', 'OIDC'], ['saml', x('SAML, same provider', 'SAML, тот же поставщик', 'SAML, tas pats nodrošinātājs')]] },
     { name: 'issuer', label: x('Identity provider', 'Поставщик идентификации', 'Identitātes nodrošinātājs'), value: filled ? `https://${OWN}` : undefined, code: true, required: true },
     { name: 'client', label: x('Client ID', 'Идентификатор клиента', 'Klienta ID'), value: filled ? 'pactlatch-fernhill' : undefined, code: true, required: true },
     { name: 'secret', label: x('Client secret, by reference', 'Секрет клиента, ссылкой', 'Klienta noslēpums, ar atsauci'), value: filled ? 'secret://vault/fernhill/idp-client' : undefined, code: true, required: true, hint: x('A reference to your secret store. The value itself is never shown or stored here.', 'Ссылка на ваше хранилище секретов. Само значение здесь не показывается и не хранится.', 'Atsauce uz jūsu noslēpumu glabātuvi. Pati vērtība šeit netiek rādīta un netiek glabāta.') },
@@ -1287,6 +1333,8 @@ const sync: AppBuild = (state, locale, w) => {
     { cells: [id(GROUPS.contractors), '5', ring(x('Not mapped', 'Не сопоставлена', 'Nav kartēta'), 'alert'), t.nothing] },
     { cells: [id('pl-admins'), '2', x('Administrator', 'Администратор', 'Administrators'), ring(t.inEffect, 'held')] },
     { cells: [id('pl-developers'), '4', x('Developer', 'Разработчик', 'Izstrādātājs'), ring(t.inEffect, 'held')] },
+    { cells: [id('pl-operators'), '1', x('Operator', 'Оператор', 'Operators'), ring(t.inEffect, 'held')] },
+    { cells: [id('pl-auditors'), '1', x('Auditor', 'Аудитор', 'Auditors'), ring(t.inEffect, 'held')] },
     { cells: [id(GROUPS.forum), '1', x('Curator of Courier', 'Куратор Courier', 'Courier kurators'), ring(t.inEffect, 'held')] },
   ];
   const states: Record<string, () => AppSpec> = {
@@ -1301,7 +1349,7 @@ const sync: AppBuild = (state, locale, w) => {
       marks: [
         [x('Sign-in', 'Вход', 'Pierakstīšanās'), ring(x('OIDC, connected', 'OIDC, подключён', 'OIDC, savienots'), 'lit')],
         [x('Provisioning', 'Синхронизация учётных записей', 'Kontu sinhronizācija'), ring(x('SCIM 2.0, 2 errors', 'SCIM 2.0, 2 ошибки', 'SCIM 2.0, 2 kļūdas'), 'alert')],
-        [x('Last synchronization', 'Последняя синхронизация', 'Pēdējā sinhronizācija'), { text: lastSync, note: x('47 min ago', '47 мин назад', 'pirms 47 min'), part: true }],
+        [x('Last synchronization', 'Последняя синхронизация', 'Pēdējā sinhronizācija'), { text: lastSync, note: x('47 min ago', '47 мин назад', 'pirms 47 min'), part: true }],
       ],
       blocks: [
         authority,
@@ -1380,7 +1428,7 @@ const sync: AppBuild = (state, locale, w) => {
           note: x('A mapping to a role with sensitive rights is approved by a second person before it takes effect.', 'Сопоставление с ролью, дающей чувствительные права, до вступления в силу утверждает второй человек.', 'Kartēšanu uz lomu ar sensitīvām tiesībām pirms stāšanās spēkā apstiprina otrs cilvēks.'),
           fields: [
             { name: 'group', label: x('Group', 'Группа', 'Grupa'), value: GROUPS.night, readonly: true, code: true, hint: x('Set by the directory.', 'Задаётся каталогом.', 'Nosaka katalogs.') },
-            { name: 'role', label: x('Role here', 'Роль здесь', 'Loma šeit'), value: 'operator', options: [['operator', x('Operator', 'Оператор', 'Operators')], ['auditor', x('Auditor', 'Аудитор', 'Auditors')], ['none', x('No role: leave it unmapped', 'Без роли: оставить несопоставленной', 'Bez lomas: atstāt nekartētu')]] },
+            { name: 'role', label: x('Role here', 'Роль здесь', 'Loma šeit'), value: 'operator', options: [['operator', x('Operator', 'Оператор', 'Operators')], ['auditor', x('Auditor', 'Аудитор', 'Auditors')], ['none', x('No role: leave it unmapped', 'Без роли: не сопоставлять', 'Bez lomas: atstāt nekartētu')]] },
           ],
         },
       ],

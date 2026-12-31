@@ -54,7 +54,10 @@
 .pairs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-xl) var(--space-2xl); }
 .pairs section { display: grid; gap: var(--space-xs); align-content: start; }
 .pairs .facts > div { grid-template-columns: minmax(0, 1fr); }
-.links h2, .pairs h2 { margin-block-end: var(--space-sm); font-size: var(--text-title); }
+.links h2, .pairs h2 { font-size: var(--text-title); }
+.links h2 { margin-block-end: var(--space-sm); }
+/* A head stands nearer to its own column than to what comes before the pair. */
+* + .pairs { margin-block-start: var(--space-md); }
 
 /* Connections: a switch, the name the service knows, its state, the way to end it. */
 .links ul { border-top: var(--rule-hair) solid var(--color-rule); }
@@ -118,8 +121,8 @@ th[aria-sort="descending"] .table__sort .icon { transform: rotate(180deg); }
 }
 /* On a small phone a link takes the width of the record, under its label, and two values of a comparison stand closer. */
 @media (max-width: 26rem) {
-  .table--stack :is(tbody, tfoot) td[data-label]:has(a) { grid-template-columns: minmax(0, 1fr); gap: 0; justify-items: start; }
-  .table--stack :is(tbody, tfoot) td[data-label]:has(a) > * { grid-column: 1; }
+  .table--stack :is(tbody, tfoot) :is(th, td)[data-label]:has(a) { grid-template-columns: minmax(0, 1fr); gap: 0; justify-items: start; }
+  .table--stack :is(tbody, tfoot) :is(th, td)[data-label]:has(a) > * { grid-column: 1; }
   .cmp th, .cmp td { padding-inline-start: var(--space-2xs); }
 }
 @media (max-width: 56rem) {

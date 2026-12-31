@@ -1104,7 +1104,7 @@ const EXTRA: Record<Id, (k: Kit, o: Told, w: Wire) => Record<string, () => AppSp
           ],
           acts: {
             approve: {
-              text: x(`Approve ${amt} a year`, `Одобрить ${amt} в год`, `Apstiprināt ${amt} gadā`),
+              text: x(`Approve ${amt}`, `Одобрить ${amt}`, `Apstiprināt ${amt}`),
               kind: 'ink',
               says: x(`Next you enter the card at ${name}. Nothing is charged by this button.`, `Дальше вы вводите карту в ${name}. Эта кнопка ничего не списывает.`, `Tālāk ievadāt karti pie ${name}. Šī poga neko neiekasē.`),
             },

@@ -118,7 +118,7 @@ export const benchmarks: Draw = (state, locale) => {
   return {
     title: x('Benchmarks', 'Замеры', 'Mērījumi'),
     lead: x('No results are published yet. This is how they will be measured.', 'Результатов пока нет. Вот как они будут измеряться.', 'Rezultātu vēl nav. Lūk, kā tie tiks mērīti.'),
-    acts: [go('demo-labeled', x('See the layout on demo data', 'Посмотреть макет на демо-данных', 'Skatīt maketu ar demo datiem'), 'quiet'), raw],
+    acts: [go('demo-labeled', x('See the layout on demo data', 'Макет на демо-данных', 'Skatīt maketu ar demo datiem'), 'quiet'), raw],
     // The thresholds a published report must meet, drawn to scale. They are targets: nothing was measured.
     object: {
       kind: 'scale',

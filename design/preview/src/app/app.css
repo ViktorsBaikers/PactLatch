@@ -146,13 +146,13 @@ table.cmp.cmp--pair, :is(.console__main, .gate) .history time { font-variant-num
 /* An email is at most 600 px wide and has one action. The text rendering says the same in the same order. */
 .mail { display: grid; gap: var(--space-xl); }
 .mail__part { display: grid; gap: var(--space-sm); max-width: 37.5rem; }
-.mail__body { display: grid; gap: var(--space-md); justify-items: start; padding: var(--space-lg); border: var(--rule-hair) solid var(--color-ink); }
+.mail__body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-md); justify-items: start; padding: var(--space-lg); border: var(--rule-hair) solid var(--color-ink); }
 .mail__body > .facts, .mail__foot { justify-self: stretch; }
 .mail .facts dd { overflow-wrap: anywhere; }
 .mail__brand { display: inline-flex; align-items: center; gap: var(--space-xs); font-weight: var(--weight-strong); }
 .mail__head { font-size: var(--text-title); line-height: 1.2; }
 .mail__lead { font-size: var(--text-lg); line-height: 1.4; }
-.mail__foot { display: grid; gap: var(--space-2xs); padding-block-start: var(--space-sm); border-top: var(--rule-hair) solid var(--color-rule); font-size: var(--text-xs); color: var(--color-muted); }
+.mail__foot { display: grid; gap: var(--space-2xs); padding-block-start: var(--space-sm); border-top: var(--rule-hair) solid var(--color-rule); font-size: var(--text-xs); color: var(--color-muted); min-width: 0; overflow-wrap: anywhere; }
 :is(.mail__text, .msg__text, .term__out) { margin: 0; padding: var(--space-md); background: var(--color-paper-2); font-family: var(--font-plain); font-size: var(--text-sm); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 [data-rendering="html"] .mail__part[data-part="text"], [data-rendering="text"] .mail__part[data-part="html"] { display: none; }
 .msg { display: grid; gap: var(--space-xs); max-width: 44rem; margin: 0; }
@@ -248,7 +248,7 @@ table.cmp.cmp--pair, :is(.console__main, .gate) .history time { font-variant-num
 }
 .steps a { display: inline-flex; align-items: center; min-height: var(--target); color: inherit; }
 @media (max-width: 40rem) {
-  .plugin .table--stack :is(tbody, tfoot) :is(th, td)[data-label] { grid-template-columns: 7rem minmax(0, 1fr); gap: var(--space-sm); }
+  .plugin .table--stack :is(tbody, tfoot) :is(th, td)[data-label]:not(:has(a)) { grid-template-columns: 7rem minmax(0, 1fr); gap: var(--space-sm); }
 }
 .console.console--bare { grid-template-columns: minmax(0, 1fr); }
 .console--bare .console__side { display: none; }

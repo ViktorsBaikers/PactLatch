@@ -6,6 +6,7 @@ import type { Locale } from '../system/shared/fixture';
 import Act from './Act.astro';
 import Blocks from './Blocks.astro';
 import Cell from './Cell.astro';
+import { breaks } from './spec';
 import { weave, type Figure, type Ring } from './figure';
 
 interface Props {
@@ -46,7 +47,7 @@ const strokes = (from: number, to: number, of: number) => Array.from({ length: t
       <figcaption>
         <div class="fig__head">
           <div>
-            <p class:list={['fig__name', f.code && 'code']}>{f.name}</p>
+            <p class:list={['fig__name', f.code && 'code']} set:html={breaks(f.name, false)} />
             {f.sub && <p class="note">{f.sub}</p>}
             {f.status && <Cell value={f.status} />}
           </div>
@@ -141,7 +142,7 @@ const strokes = (from: number, to: number, of: number) => Array.from({ length: t
     <figure class="fig fig--call">
       <div>
         <p class="fig__name code">{f.line}</p>
-        <p class="code">{f.head}</p>
+        <p class="code" set:html={breaks(f.head)} />
       </div>
       <figcaption>
         <p class="note">{f.said}</p>

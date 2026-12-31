@@ -451,9 +451,9 @@ const agentCard: AppBuild = (state, locale, w) => {
       dialog: {
         title: x('Revoke Atlas for good?', 'Отозвать Atlas навсегда?', 'Atsaukt Atlas uz visiem laikiem?'),
         text: x(
-          'This cannot be undone. To stop Atlas for a while, pause it instead.',
-          'Это нельзя отменить. Чтобы остановить Atlas на время, используйте паузу.',
-          'Šo darbību nevar atcelt. Lai apturētu Atlas uz laiku, izmantojiet apturēšanu.',
+          'This cannot be undone. A pause stops Atlas for a while.',
+          'Это нельзя отменить. На время Atlas останавливает пауза.',
+          'Šo darbību nevar atcelt. Uz laiku Atlas var apturēt.',
         ),
         ends: [
           [x('Scope', 'Что отзывается', 'Tvērums'), x('The agent, 2 installations, 4 connections', 'Агент, 2 установки, 4 подключения', 'Aģents, 2 instalācijas, 4 savienojumi')],

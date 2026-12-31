@@ -840,7 +840,7 @@ const buildLife =
         acts: { withdraw: { text: withdraw, kind: 'quiet' } },
       }),
       'reconnect-withdrawn': () => ({
-        title: x('The reconnection is withdrawn', 'Повторное подключение отозвано', 'Atkārtotā pievienošana ir atsaukta'),
+        title: x(`The reconnection of ${host.site} is withdrawn`, `Повторное подключение ${host.site} отозвано`, `${host.site} atkārtotā pievienošana ir atsaukta`),
         lead: x('Your withdrawal is recorded. If the request had arrived, it was taken back.', 'Ваш отзыв записан. Если запрос успел дойти, он отменён.', 'Jūsu atsaukums ir ierakstīts. Ja pieprasījums bija saņemts, tas ir atcelts.'),
         surface: 'gate',
         blocks: [

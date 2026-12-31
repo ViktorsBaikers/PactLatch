@@ -38,5 +38,7 @@
 .evidence summary::-webkit-details-marker { display: none; }
 .evidence summary .icon { transition: transform var(--dur-short) var(--ease-out); }
 .evidence[open] summary .icon { transform: rotate(180deg); }
+/* What is folded takes no room of the box around it. */
+.evidence:not([open]) > .evidence__body { display: none; }
 .evidence__body { display: grid; gap: var(--space-md); padding-block: var(--space-xs) var(--space-lg); }
 .codeblock { max-width: 100%; margin: 0; padding: var(--space-md); overflow-x: auto; background: var(--color-paper-2); font-family: var(--font-outlier); font-size: var(--text-sm); line-height: 1.5; tab-size: 2; }

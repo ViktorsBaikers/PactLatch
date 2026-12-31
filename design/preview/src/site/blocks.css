@@ -56,7 +56,11 @@ html:not(.js) [data-filter]:not([data-filter-paged]) { display: none; }
 }
 /* An identifier a person copies and compares is never split: the column gives it its width. A long one still breaks, or the page would grow. */
 /* A short identifier stays whole where a line can hold it. On a phone it may break after a dot, a slash or an underscore, never push the page wider. */
-@media (min-width: 30.01rem) { .code--whole { white-space: nowrap; } }
+@media (min-width: 30.01rem) { .code--whole { white-space: nowrap; } .code--whole wbr { display: none; } }
+.code--short { white-space: nowrap; }
+.code--short wbr { display: none; }
+/* A short link in a table is the name of a thing: it stays whole and the cell beside it gives way. */
+@media (min-width: 40.01rem) { .table a.whole { white-space: nowrap; } }
 /* The house file button: the label is the button, the chosen name stands beside it. */
 .filepick { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs) var(--space-md); }
 .filepick__name { min-width: 0; font-size: var(--text-sm); color: var(--color-muted); overflow-wrap: anywhere; }

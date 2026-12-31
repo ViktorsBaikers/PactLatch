@@ -19,7 +19,7 @@ const en = {
   },
   view: { label: 'Who is looking', owner: 'What the owner sees', site: 'What the site sees', you: '{owner}, the owner' },
   explain: {
-    owner: '{owner} sees the whole agent: both instances and all three connections.',
+    owner: '{owner} sees the whole agent: both instances and every connection.',
     site: '{site} knows {agent} only as {link}. It sees no owner name, no instances and no other connections.',
   },
   fields: {
@@ -40,7 +40,7 @@ const en = {
   signs: { owner: 'Owner confirmed', publisher: 'Publisher domain confirmed', version: 'Version 2.1 not verified', none: 'No access' },
   instances: { laptop: 'Laptop', server: 'Server' },
   states: { active: 'Active', paused: 'Paused', revoked: 'No access', waiting: 'Waiting for a connection', confirmed: 'Confirmed' },
-  roles: { forum: 'Member', hotel: 'Guest', shop: 'Buyer' },
+  roles: { forum: 'Agent member', hotel: 'Guest', shop: 'Buyer' },
   rights: {
     read: 'Read threads',
     draft: 'Write drafts',
@@ -158,7 +158,7 @@ const ru: Copy = {
   },
   view: { label: 'Кто смотрит', owner: 'Что видит владелец', site: 'Что видит сайт', you: '{owner}, владелец' },
   explain: {
-    owner: '{owner} видит агента целиком: оба экземпляра и все три подключения.',
+    owner: '{owner} видит агента целиком: оба экземпляра и каждое подключение.',
     site: '{site} знает {agent} только как {link}. Имя владельца, экземпляры и другие подключения ему не видны.',
   },
   fields: {
@@ -179,7 +179,7 @@ const ru: Copy = {
   signs: { owner: 'Владелец подтверждён', publisher: 'Домен издателя подтверждён', version: 'Версия 2.1 не проверена', none: 'Доступа нет' },
   instances: { laptop: 'Ноутбук', server: 'Сервер' },
   states: { active: 'Активен', paused: 'Приостановлен', revoked: 'Доступа нет', waiting: 'Ждёт связи', confirmed: 'Подтверждено' },
-  roles: { forum: 'Участник', hotel: 'Гость', shop: 'Покупатель' },
+  roles: { forum: 'Участник-агент', hotel: 'Гость', shop: 'Покупатель' },
   rights: {
     read: 'Читать темы',
     draft: 'Писать черновики',
@@ -296,7 +296,7 @@ const lv: Copy = {
   },
   view: { label: 'Kas skatās', owner: 'Ko redz īpašnieks', site: 'Ko redz vietne', you: '{owner}, īpašnieks' },
   explain: {
-    owner: '{owner} redz visu aģentu: abus eksemplārus un visus trīs savienojumus.',
+    owner: '{owner} redz visu aģentu: abus eksemplārus un katru savienojumu.',
     site: '{site} pazīst aģentu {agent} tikai kā {link}. Īpašnieka vārdu, eksemplārus un citus savienojumus tas neredz.',
   },
   fields: {
@@ -317,7 +317,7 @@ const lv: Copy = {
   signs: { owner: 'Īpašnieks apstiprināts', publisher: 'Izdevēja domēns apstiprināts', version: 'Versija 2.1 nav pārbaudīta', none: 'Piekļuves nav' },
   instances: { laptop: 'Klēpjdators', server: 'Serveris' },
   states: { active: 'Aktīvs', paused: 'Apturēts', revoked: 'Piekļuves nav', waiting: 'Gaida savienojumu', confirmed: 'Apstiprināts' },
-  roles: { forum: 'Dalībnieks', hotel: 'Viesis', shop: 'Pircējs' },
+  roles: { forum: 'Dalībnieks aģents', hotel: 'Viesis', shop: 'Pircējs' },
   rights: {
     read: 'Lasīt tēmas',
     draft: 'Rakstīt melnrakstus',

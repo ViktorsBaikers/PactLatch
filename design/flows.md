@@ -24,17 +24,19 @@ Status: design in progress, not accepted. Every state of D01 to D16 is drawn in 
 
 ## What is drawn
 
-Every applicable state of D01 to D16 has a page in the preview: 3,417 states on 224 screens. Whether a page renders clean is said by the `ci` run of its commit and by the `status` the inventory takes from that run.
+Every applicable state of D01 to D16 has a page in the preview: 3,745 states on 224 screens. Whether a page renders clean is said by the `ci` run of its commit and by the `status` the inventory takes from that run.
 
-The inventory holds 4,682 transitions (actions and events), 591 of them between groups. Every one leads to a drawn state; no page leads to the index of a group any more. A normal, busy or empty state has at least one action or event, or is one of the 75 states marked `end: true`, where the task is over and the page says so.
+The inventory holds 5,364 transitions (actions and events), 649 of them between groups. Every one leads to a drawn state; no page leads to the index of a group any more. A normal, busy or empty state has at least one action or event, or is one of the 110 states marked `end: true`, where the task is over and the page says so.
 
 The answers to the repeated independent audit then added 357 states and 959 transitions, pointed 320 at another state and removed 93; a comparison of `inventory.json` with commit `19ac4dd` lists them.
+
+The answers to the third independent audit added 328 more states and gave 78 states without an answer a title that claims no outcome; a comparison with commit `5642069` lists them.
 
 Transitions of the earlier inventory that the pass before it removed or pointed elsewhere (1,790 were added, with 369 states):
 
 | From | Action or event | Led to | Now |
 |---|---|---|---|
-| `D07-{HOST}-OP/mismatch` on all ten hosts | `review` | `D07-EMBED-APPROVAL/changed` | removed; the page now offers `dispute` (`D01-DISPUTE/compose`), `cancel` (`…-OP/cancel-confirm`) and `accept` (`…-OP/accepted`). On WooCommerce the registry's required way to the changed terms stays as `next-time`, worded as what the owner is asked before the next order |
+| `D07-{HOST}-OP/mismatch` on all ten hosts | `review` | `D07-EMBED-APPROVAL/changed` | removed; the page now offers `dispute` (`…-OP/dispute`), `cancel` (`…-OP/cancel-confirm`) and `accept` (`…-OP/accepted`). On WooCommerce the registry's required way to the changed terms stays as `next-time`, worded as what the owner is asked before the next order |
 | `D04-SIGNIN/returned` | `continue` | `D04-ORG-SELECT/list` | removed |
 | `D05-CREDENTIALS/rotated` | `back` | `D05-CREDENTIALS/list` | removed |
 | `D05-CREDENTIALS/live-locked` | `open` | `D05-PRODUCTION/checklist` | removed |
@@ -49,7 +51,7 @@ Transitions of the earlier inventory that the pass before it removed or pointed 
 | `D01-DIFF/nonprice-changed` | `decide` | `D01-APPROVE/new-revision` | `D01-APPROVE/irreversible` |
 | `D01-GROUP/two-done-one-disputed` | `dispute-item` | `D01-DISPUTE/compose` | `D01-DISPUTE/in-investigation` |
 | `D04-ORG-SELECT/env` | `open` | `D04-HOME/default` | `D04-SHELL/test` |
-| `D04-SHELL/session-expiring` | `extend` | `D04-SHELL/test` | `D04-AGENTS/active` |
+| `D04-SHELL/session-expiring` | `extend` | `D04-SHELL/test` | `D04-HOME/needs-decision` |
 | `D04-HOME/empty` | `agents` | `D04-AGENTS/empty` | `D09-AGENTS/no-connections` |
 | `D05-TEST/last-unit` | `revoke-issue` | `D05-TEST/issue-revoked` | `D05-TEST/revoke-confirm` |
 | `D05-CONFIG-TRANSFER/import-review` | `apply` | `D05-CONFIG-TRANSFER/secrets-required` | `D05-CONFIG-TRANSFER/apply-confirm` |
@@ -75,7 +77,7 @@ Since D05 and D06 are drawn, "Open a case" on `D02-SUPPORT/channels` opens `D06-
 
 ### Work screens (D01, D04 to D16)
 
-- The transitions come from `inventory.json`, not from the page. A state names an action or an event by its ID and the build looks up where it leads. The build stops, listing every case at once, when a state draws a transition the inventory does not give it or leaves one out. Of the 4,470 transitions of these groups 4,071 are actions a person takes and 399 are events the system produces.
+- The transitions come from `inventory.json`, not from the page. A state names an action or an event by its ID and the build looks up where it leads. The build stops, listing every case at once, when a state draws a transition the inventory does not give it or leaves one out. Of the 5,151 transitions of these groups 4,668 are actions a person takes and 483 are events the system produces.
 - An event is drawn as a link under the words "Simulation. What the system does next", so each path can be walked by hand: for example `D09-NEW/instance-proof` offers "The installation proved its key" and "Another instance answered".
 - The seven standard states (loading, partial, stale, forbidden, error, offline, reopen) are derived from the screen's base state by one rule each, in `preview/src/app/standard.ts`, unless the inventory gives that state a requirement or an action of its own. A partial state adds the part that did not load as a named row; stale and offline keep the data readable and leave the actions of the page in their place, switched off, with the reason said once; forbidden shows the address and nothing about the object.
 - A state whose ID ends in `-confirm` is the question asked over the screen it belongs to: a modal sheet that lists what ends, with the focus on the refusal. The final action is the ink button.
@@ -793,14 +795,15 @@ AC: none
 | # | Who | What happens | Screen / state |
 |--:|---|---|---|
 | 1 | cloud_operator | creates an organization | `D06-CLOUD-ORGS/create` |
-| 2 | cloud_operator | reads quotas and region | `D06-CLOUD-ORG/active` |
-| 3 | cloud_operator | changes limits | `D06-CLOUD-ORG/limit` |
-| 4 | cloud_operator | suspends | `D06-CLOUD-ORG/suspend-confirm` |
-| 5 | cloud_operator | sees it suspended | `D06-CLOUD-ORG/suspended` |
-| 6 | cloud_operator | exports its data | `D06-CLOUD-ORG/export-ready` |
-| 7 | cloud_operator | deletes with the exact name typed | `D06-CLOUD-ORG/delete-confirm` |
-| 8 | cloud_operator | deletion is scheduled | `D06-CLOUD-ORG/deletion-scheduled` |
-| 9 | cloud_operator | deleted; receipts stay verifiable | `D06-CLOUD-ORG/deleted` |
+| 2 | cloud_operator | sees it created; the owner has not accepted yet | `D06-CLOUD-ORGS/created` |
+| 3 | cloud_operator | reads quotas and region | `D06-CLOUD-ORG/active` |
+| 4 | cloud_operator | changes limits | `D06-CLOUD-ORG/limit` |
+| 5 | cloud_operator | suspends | `D06-CLOUD-ORG/suspend-confirm` |
+| 6 | cloud_operator | sees it suspended | `D06-CLOUD-ORG/suspended` |
+| 7 | cloud_operator | exports its data | `D06-CLOUD-ORG/export-ready` |
+| 8 | cloud_operator | deletes with the exact name typed | `D06-CLOUD-ORG/delete-confirm` |
+| 9 | cloud_operator | deletion is scheduled | `D06-CLOUD-ORG/deletion-scheduled` |
+| 10 | cloud_operator | deleted; receipts stay verifiable | `D06-CLOUD-ORG/deleted` |
 
 Alternatives, failures and recovery:
 
@@ -834,7 +837,7 @@ Alternatives, failures and recovery:
 |---|---|---|
 | support opens an organization without a grant | `D06-SUPPORT-SESSION/forbidden` | Nothing shown |
 | access ended early | `D06-SUPPORT-ACCESS/revoked` | Session closes |
-| notifications | `D08-EMAIL-ADMIN/support-granted`, `D08-EMAIL-ADMIN/support-ended` | Text only |
+| notifications | `D08-EMAIL-ADMIN/support-granted`, `D08-EMAIL-ADMIN/support-ended` | HTML and text |
 | the person writes to support | `D06-SUPPORT-CASE/compose`, `diagnostics`, `thread`, `support-view` | A packet releases named fields only; wider access is a separate grant |
 | a reply cannot be delivered by email | `D06-SUPPORT-CASE/reply-undelivered` | It stays in the case and another channel is offered |
 
@@ -927,8 +930,8 @@ AC: AC-062
 | 3 | operator | opens the item, masked | `D06-OPERATION/item` |
 | 4 | operator | asks to unmask with a reason | `D06-OPERATION/unmask-confirm` |
 | 5 | operator | sees the fields for this view | `D06-OPERATION/unmasked` |
-| 6 | operator | re-reads the source | `D06-RECONCILE/confirm` |
-| 7 | operator | the readback confirms | `D06-RECONCILE/match` |
+| 6 | operator | re-reads the source | `D06-RECONCILE/confirm-settled` |
+| 7 | operator | the readback confirms | `D06-RECONCILE/settled-match` |
 | 8 | operator | returns to the same place in the queue | `D06-QUEUE/reopen` |
 
 Alternatives, failures and recovery:
@@ -1320,14 +1323,16 @@ Groups: D01 → D13 → D06 → D08
 | 1 | D01 | Decision on the new revision, with its differences from the agreed one in view | `D01-APPROVE/new-revision` |
 | 2 | D01 | Booking, payment, ticket issue, expiry, cancellation and refund as separate stages, each with its system of record | `D01-RESULT/stages` |
 | 3 | D13 | The history while the ticket is not confirmed: booked and paid, each with its system of record, and no receipt | `D13-ACTIVITY/flight-open` |
-| 4 | D06 | Readback not current yet | `D06-OPERATION/pending-verification` |
-| 5 | D08 | Outcome being established: nothing to repeat | `D08-EMAIL-RESULT/indeterminate` |
+| 4 | D06 | The booking and the charge are read back; the ticketing system has not answered, so the ticket is not confirmed and there is no receipt | `D06-OPERATION/ticket-pending` |
+| 5 | D08 | Paid, the ticket is not confirmed: the charge is known and nothing is bought again | `D08-EMAIL-RESULT/ticket-pending` |
 
 Alternatives, failures and recovery:
 
 | Screen / state | What the state shows |
 |---|---|
 | `D13-ACTIVITY/timeline` | Actions with actor, connection, grant, decision, operation and receipt as local references |
+| `D06-OPERATION/pending-verification` | Readback not current yet |
+| `D08-EMAIL-RESULT/indeterminate` | Outcome being established: nothing to repeat |
 | `D01-RESULT/expired` | Expired before execution |
 | `D01-RESULT/cancelled` | Cancelled before sending |
 | `D14-PACKET/incomplete-observation` | Payment confirmed, ticket issue unknown: the signature is valid and the outcome is still unknown |
@@ -1373,12 +1378,13 @@ Groups: D10 → D15 → D11 → D13
 | 3 | D15 | The new issuer confirms owner and instance again; secrets, permissions and rating are not copied | `D15-MIGRATION/plan` |
 | 4 | D15 | 2 of 3 connections moved: one service is unavailable, the other two need nothing more | `D15-MIGRATION/two-of-three` |
 | 5 | D11 | Reconnected after a break: a new version of the connection, the same local subject | `D11-SIGNIN/reconnect` |
-| 6 | D13 | History stays readable after the connection ended, inside rights and retention | `D13-ACTIVITY/after-revocation` |
+| 6 | D13 | History at Quay Forum after the move: version 2 ended, version 3 active under the new issuer | `D13-ACTIVITY/moved` |
 
 Alternatives, failures and recovery:
 
 | Screen / state | What the state shows |
 |---|---|
+| `D13-ACTIVITY/after-revocation` | History stays readable after the connection ended, inside rights and retention |
 | `D15-MIGRATION/site-declined` | One service declined the move: the old connection there ended and no new one was made |
 | `D15-MIGRATION/resumed` | Resumed after a break: finished connections are not repeated |
 
@@ -1394,7 +1400,7 @@ Groups: D03 → D16 → D05 → D06
 |--:|---|---|---|
 | 1 | D03 | Quickstart begins with L1 on a forum and the role of a separate agent; no organization is needed | `D03-QUICKSTART/l1-forum` |
 | 2 | D16 | A system unknown in advance: connected without a fork, with diagnostics and a private issuer | `D16-WIZARD/unknown-system` |
-| 3 | D16 | Published metadata is checked: origin, issuers, versions; a base path works without owning the domain root | `D16-WIZARD/metadata` |
+| 3 | D16 | The metadata of the unlisted system is checked: its own address, the private issuer, writing off | `D16-WIZARD/metadata-connector` |
 | 4 | D05 | Operations found: unknown fields and limits listed | `D05-IMPORT/parsed` |
 | 5 | D05 | Test operation verified by readback, receipt issued, ACK received | `D05-TEST/passed-ack` |
 | 6 | D06 | Operations with state, verification, delivery and group in separate columns | `D06-QUEUE/all` |
@@ -1403,6 +1409,7 @@ Alternatives, failures and recovery:
 
 | Screen / state | What the state shows |
 |---|---|
+| `D16-WIZARD/metadata` | Published metadata is checked: origin, issuers, versions; a base path works without owning the domain root |
 | `D03-COMPATIBILITY/no-readback` | A host with no readback: L4 is not announced |
 | `D16-WIZARD/metadata-failed` | Diagnostics tell metadata, trust, local role, expired decision and unavailable fact source apart |
 
@@ -1718,7 +1725,13 @@ Groups: D10 → D15 → D11 → D13
 | 1 | D10 | Owner side: agent, instance and the list of services | `D10-PASSPORT/owner-view` |
 | 2 | D15 | 2 of 3 connections moved: one service is unavailable, the other two need nothing more | `D15-MIGRATION/two-of-three` |
 | 3 | D11 | Reconnected after a break: a new version of the connection, the same local subject | `D11-SIGNIN/reconnect` |
-| 4 | D13 | History stays readable after the connection ended, inside rights and retention | `D13-ACTIVITY/after-revocation` |
+| 4 | D13 | History at Quay Forum after the move: version 2 ended, version 3 active under the new issuer | `D13-ACTIVITY/moved` |
+
+Alternatives, failures and recovery:
+
+| Screen / state | What the state shows |
+|---|---|
+| `D13-ACTIVITY/after-revocation` | History stays readable after the connection ended, inside rights and retention |
 
 ## Appendix A · Where each operation state is shown
 
@@ -1729,7 +1742,7 @@ Groups: D10 → D15 → D11 → D13
 | offered, awaiting_approval | `D01-APPROVE/one-time` | `D06-QUEUE/all` | `D08-AGENT-MSG/needs-decision` | `D08-EMAIL-DECISION/one-time` |
 | approved, queued | `D01-RESULT/queued` | `D06-QUEUE/all` | `D08-AGENT-MSG/waiting` | none |
 | executing | `D01-RESULT/executing` | `D06-OPERATION/overview` | `D08-AGENT-MSG/waiting` | none |
-| pending_verification | `D01-RESULT/pending-verification` | `D06-OPERATION/pending-verification` | `D08-AGENT-MSG/indeterminate` | `D08-EMAIL-RESULT/indeterminate` |
+| pending_verification | `D01-RESULT/pending-verification` | `D06-OPERATION/pending-verification` | `D08-AGENT-MSG/pending-verification` | `D08-EMAIL-RESULT/pending-verification` |
 | indeterminate | `D01-RESULT/indeterminate` | `D06-OPERATION/indeterminate` | `D08-AGENT-MSG/indeterminate` | `D08-EMAIL-RESULT/indeterminate` |
 | investigating | `D01-RESULT/investigating` | `D06-INVESTIGATE/open` | `D08-AGENT-MSG/indeterminate` | `D08-EMAIL-OPS/investigation` |
 | hold | `D01-RESULT/hold` | `D06-QUEUE/review` | `D08-AGENT-MSG/unknown` | none |
@@ -1738,7 +1751,7 @@ Groups: D10 → D15 → D11 → D13
 | committed + match, delivery pending | `D01-RESULT/committed-ack-pending` | `D06-REDELIVER/detail` | `D08-AGENT-MSG/ack-pending` | `D08-EMAIL-RESULT/ack-pending` |
 | committed + mismatch | `D01-RESULT/committed-mismatch` | `D06-OPERATION/mismatch` | `D08-AGENT-MSG/mismatch` | `D08-EMAIL-RESULT/mismatch` |
 | committed, signature_pending | `D01-RESULT/signature-pending` | `D05-SIGNING-KEYS/kms-unavailable` | `D08-AGENT-MSG/committed` | none |
-| sold_out | `D01-RESULT/sold-out` | `D06-OPERATION/overview` | `D08-AGENT-MSG/sold-out` | none |
+| sold_out | `D01-RESULT/sold-out` | `D06-OPERATION/overview` | `D08-AGENT-MSG/sold-out` | `D08-EMAIL-RESULT/sold-out` |
 | unavailable | `D01-RESULT/unavailable` | `D06-OPERATION/overview` | `D08-AGENT-MSG/unavailable` | none |
 | expired | `D01-RESULT/expired` | `D06-OPERATION/overview` | `D08-AGENT-MSG/expired` | `D08-EMAIL-DECISION/expiring` |
 | denied | `D01-RESULT/denied` | `D06-OPERATION/overview` | `D08-AGENT-MSG/denied` | `D08-EMAIL-RESULT/denied` |

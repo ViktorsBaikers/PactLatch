@@ -119,11 +119,11 @@ const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
                 {row.cells.map((cell, i) =>
                   i === 0 ? (
                     <th role="rowheader" scope="row">
-                      <Cell value={cell} />
+                      <Cell value={cell} keep={b.head.length > 4 ? 28 : 40} />
                     </th>
                   ) : (
                     <td role="cell" data-label={b.head[i]} data-num={b.num?.includes(i) ? '' : undefined}>
-                      <Cell value={cell} />
+                      <Cell value={cell} keep={b.head.length > 4 ? 28 : 40} />
                     </td>
                   ),
                 )}
@@ -319,6 +319,8 @@ const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
                 </span>
               ) : field.area ? (
                 <textarea class="input" id={`${id}-${field.name}`} name={field.name} disabled={Boolean(b.off)} required={field.required} aria-invalid={field.error ? 'true' : undefined} aria-describedby={field.hint || field.error ? `${id}-${field.name}-hint` : undefined}>{field.value}</textarea>
+              ) : field.code && !field.type && (field.value?.length ?? 0) > 22 ? (
+                <textarea class="input input--code input--address" rows="1" id={`${id}-${field.name}`} name={field.name} disabled={Boolean(b.off)} required={field.required} autocomplete="off" spellcheck="false" aria-invalid={field.error ? 'true' : undefined} aria-describedby={field.hint || field.error ? `${id}-${field.name}-hint` : undefined}>{field.value}</textarea>
               ) : (
                 <input class:list={['input', field.code && 'input--code']} id={`${id}-${field.name}`} name={field.name} type={field.type ?? 'text'} value={field.value} disabled={Boolean(b.off)} required={field.required} autocomplete={field.type === 'email' ? 'email' : 'off'} aria-invalid={field.error ? 'true' : undefined} aria-describedby={field.hint || field.error ? `${id}-${field.name}-hint` : undefined} />
               )}
@@ -539,13 +541,13 @@ const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
                 </section>
               ))}
               {b.buttons.map((button) =>
-                button.quiet ? (
+                button.quiet && b.buttons.every((each) => each.quiet) ? (
                   <a class="quiet" href={button.href}>
                     {button.text}
                   </a>
                 ) : (
-                  <a class="btn" href={button.href}>
-                    <Mark />
+                  <a class:list={['btn', button.ink && 'btn--ink']} href={button.href}>
+                    {!button.quiet && button.text.includes('PactLatch') && <Mark />}
                     {button.text}
                   </a>
                 ),
@@ -704,7 +706,7 @@ const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
                 part === 'paras' ? (
                   b.paras.map((para) => <p>{para}</p>)
                 ) : part === 'rows' ? (
-                  b.rows && <Astro.self blocks={[{ kind: 'facts', rows: b.rows.map(([name, value, now]): [string, Value] => [name, now ? { text: value, now: true } : /^[a-z]{2,4}_[0-9a-z]{5,}$/.test(value) ? { text: value, code: true } : value]) }]} id={`${id}-rows-${n}`} />
+                  b.rows && <Astro.self blocks={[{ kind: 'facts', rows: b.rows.map(([name, value, now]): [string, Value] => [name, now ? { text: value, now: true } : /^(?:[a-z]{2,4}_[0-9A-Za-z._:-]{5,}|APL-\d{4})$/.test(value) ? { text: value, code: true } : value]) }]} id={`${id}-rows-${n}`} />
                 ) : (
                   b.action && (
                     <>

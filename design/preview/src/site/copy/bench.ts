@@ -2,11 +2,12 @@
 // and every figure carries the word.
 import type { Locale } from '../../system/shared/fixture';
 import { SERIES, PAIRS } from '../bench';
+import type { Draw } from '../figure';
 import { to } from '../routes';
-import { facts, say3, type Block, type Build, type Cell, type Field, type Link, type Row, type Section } from '../spec';
+import { facts, say3, type Block, type Cell, type Field, type Link, type Row, type Section } from '../spec';
 
 const B = 'D03-BENCHMARKS';
-export const benchmarks: Build = (state, locale) => {
+export const benchmarks: Draw = (state, locale) => {
   const x = say3(locale);
   const demo = x('demo', 'демо', 'demo');
   // A fraction has a comma in Russian and Latvian.
@@ -118,10 +119,19 @@ export const benchmarks: Build = (state, locale) => {
     title: x('Benchmarks', 'Замеры', 'Mērījumi'),
     lead: x('No results are published yet. This is how they will be measured.', 'Результатов пока нет. Вот как они будут измеряться.', 'Rezultātu vēl nav. Lūk, kā tie tiks mērīti.'),
     acts: [go('demo-labeled', x('See the layout on demo data', 'Посмотреть макет на демо-данных', 'Skatīt maketu ar demo datiem'), 'quiet'), raw],
+    // The thresholds a published report must meet, drawn to scale. They are targets: nothing was measured.
+    object: {
+      kind: 'scale',
+      said: x('Targets, not results: a small group, confirmed', 'Цели, а не результаты: малая группа с подтверждением', 'Mērķi, nevis rezultāti: maza grupa ar apstiprinājumu'),
+      unit: ms,
+      max: 300,
+      marks: [['p95', 100], ['p99', 250]],
+      won: { said: x('A 5× claim needs 95 of 100 pairs, in each of three series', 'Для заявления о 5× нужно 95 из 100 пар в каждой из трёх серий', '5× apgalvojumam vajag 95 no 100 pāriem katrā no trim sērijām'), of: 100, need: 95, series: 3 },
+      rows: [[x('Correctness', 'Корректность', 'Pareizība'), x('Zero mismatches with the reference', 'Ноль расхождений с эталоном', 'Nulle nesakritību ar etalonu')], [x('512 groups at once', '512 групп одновременно', '512 grupas vienlaikus'), x('p95 up to 3 s, no lost group', 'p95 до 3 с, без потерянных групп', 'p95 līdz 3 s, bez zaudētām grupām')]],
+    },
     sections: [
       facts('timer', { title: x('What the timer covers', 'Что входит в таймер', 'Ko aptver taimeris'), rows: [[x('Starts', 'Начало', 'Sākums'), x('When the first group is queued', 'Постановка первой группы в очередь', 'Kad pirmā grupa ir ierindota')], [x('Ends', 'Конец', 'Beigas'), x('When the client checked the last confirmed result', 'Клиент проверил последний подтверждённый результат', 'Kad klients pārbaudījis pēdējo apstiprināto rezultātu')], [x('Includes', 'Включает', 'Ietver'), x('Retries, locks, refusals and the network', 'Повторы, блокировки, отказы и сеть', 'Atkārtojumus, bloķēšanu, atteikumus un tīklu')], [x('Apart', 'Отдельно', 'Atsevišķi'), x('Time spent waiting for a person', 'Время ожидания человека', 'Laiks, gaidot cilvēku')]] }),
       facts('controls', { title: x('What we compare against', 'С чем сравниваем', 'Ar ko salīdzinām'), rows: [[x('Plain mode', 'Простой режим', 'Vienkāršais režīms'), x('Correct, with no optimization', 'Корректный, без оптимизаций', 'Pareizs, bez optimizācijām')], [x('Separate sending', 'Раздельная отправка', 'Atsevišķa sūtīšana'), x('Each action sent in parallel', 'Каждое действие отправляется параллельно', 'Katra darbība sūtīta paralēli')], [x('Equivalent control', 'Эквивалентный контроль', 'Ekvivalenta kontrole'), x('Same limits, consent, signature and confirmation', 'Те же лимиты, согласие, подпись и подтверждение', 'Tie paši limiti, piekrišana, paraksts un apstiprinājums')], [x('None exists', 'Его нет', 'Tādas nav'), x('The comparison is marked blocked', 'Сравнение помечается заблокированным', 'Salīdzinājums tiek atzīmēts kā bloķēts')]] }),
-      { id: 'targets', title: x('Targets, not results', 'Цели, а не результаты', 'Mērķi, nevis rezultāti'), blocks: [{ kind: 'table', caption: x('Thresholds a published report must meet', 'Пороги, которым должен соответствовать отчёт', 'Sliekšņi, kam jāatbilst publicētam pārskatam'), head: [x('Criterion', 'Критерий', 'Kritērijs'), x('Threshold', 'Порог', 'Slieksnis')], rows: [[x('Correctness', 'Корректность', 'Pareizība'), x('Zero mismatches with the reference', 'Ноль расхождений с эталоном', 'Nulle nesakritību ar etalonu')], [x('Small group', 'Малая группа', 'Maza grupa'), x('p95 up to 100 ms, p99 up to 250 ms, with confirmation', 'p95 до 100 мс, p99 до 250 мс, с подтверждением', 'p95 līdz 100 ms, p99 līdz 250 ms, ar apstiprinājumu')], [x('512 groups at once', '512 групп одновременно', '512 grupas vienlaikus'), x('p95 up to 3 s, no lost group', 'p95 до 3 с, без потерянных групп', 'p95 līdz 3 s, bez zaudētām grupām')], [x('A 5× claim', 'Заявление о 5×', '5× apgalvojums'), x('95 of 100 pairs, in each of three series', '95 из 100 пар в каждой из трёх серий', '95 no 100 pāriem katrā no trim sērijām')]].map((cells) => ({ cells })) }] },
       facts('stand', { title: x('The reference stand', 'Опорный стенд', 'Etalona stends'), rows: [[x('Each role', 'Каждая роль', 'Katra loma'), x('4 dedicated vCPU, 8 GiB, SSD', '4 выделенных vCPU, 8 ГиБ, SSD', '4 atvēlēti vCPU, 8 GiB, SSD')], [x('Network', 'Сеть', 'Tīkls'), x('One zone, up to 2 ms', 'Одна зона, до 2 мс', 'Viena zona, līdz 2 ms')], [x('Databases', 'Базы данных', 'Datubāzes'), 'PostgreSQL, MySQL, MariaDB'], [x('Series', 'Серии', 'Sērijas'), x('Three, of at least 100 pairs each', 'Три, не менее 100 пар в каждой', 'Trīs, vismaz 100 pāri katrā')]] }),
     ],
   };

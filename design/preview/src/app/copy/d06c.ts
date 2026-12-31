@@ -3,7 +3,8 @@
 import type { Locale } from '../../system/shared/fixture';
 import { say3, type Block, type Cell, type Field, type Link, type Row } from '../../site/spec';
 import type { AppBuild, AppSpec, Entry, Frame } from '../spec';
-import { noAnswer, trace, when } from './common';
+import { noAnswer, trace } from './common';
+import { loadedAt } from './d06a';
 import { deal, mark } from './deal';
 import { CLOUD_ORGS, OPS_IDS, ORG, SERVICES, STAFF, ops } from './ops';
 
@@ -30,6 +31,8 @@ const RAISED = 75000;
 // Earlier cases of the same person and earlier abuse reports, for the two lists.
 const CASES = { resolved: 'CASE-2011', closed: 'CASE-1987' };
 const REPORTS = { domain: 'ABR-0308', name: 'ABR-0305', link: 'ABR-0302' };
+// The organization the operator creates, as typed.
+const ROWAN = { name: 'Atelier Rowan', slug: 'atelier-rowan', owner: 'owner@atelierrowan.example' };
 // The publisher the open abuse report names: the organization's own domain.
 const PUBLISHER = 'saltmarsh.example';
 const MAIL = `mara.lind@${ORG.domain}`;
@@ -45,7 +48,9 @@ const HM = {
   packetSeen: '11:50',
   packetSeenAgain: '12:00',
   explained: '12:05',
+  restricted: '12:15',
   granted: '13:00',
+  withdrawn: '13:01',
   grantSaid: '13:02',
   queueSeen: '13:10',
   operationSeen: '13:25',
@@ -306,7 +311,30 @@ const access: AppBuild = (state, locale, w) => {
       title: x('Grant temporary access', 'Выдать временный доступ', 'Piešķirt pagaidu piekļuvi'),
       frame,
       top: notSent(locale, w.pair),
-      blocks: [form(w.link('back', x('Back to support access', 'К доступу поддержки', 'Atpakaļ pie piekļuves'), 'quiet'))],
+      blocks: [
+        form(w.link('withdraw', x('Withdraw the grant', 'Отозвать запрос', 'Atsaukt pieprasījumu'), 'quiet')),
+        { kind: 'facts', rows: [[x('If you withdraw it', 'Если отозвать', 'Ja atsaucat'), x('A grant that did arrive ends at once', 'Доступ, если он успел начаться, сразу закроется', 'Piekļuve, ja tā bija sākusies, uzreiz beigsies')]] },
+      ],
+    }),
+    'grant-withdrawn': () => ({
+      title: x('The grant is withdrawn', 'Запрос на доступ отозван', 'Piekļuves pieprasījums ir atsaukts'),
+      lead: x(
+        `PactLatch recorded the withdrawal at ${HM.withdrawn} EET. Support has no access to this organization.`,
+        `PactLatch записал отзыв запроса в ${HM.withdrawn} EET. У поддержки нет доступа к этой организации.`,
+        `PactLatch ierakstīja atsaukumu plkst. ${HM.withdrawn} EET. Atbalstam nav piekļuves šai organizācijai.`,
+      ),
+      frame,
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [x('Withdrawn by', 'Кто отозвал', 'Kas atsauca'), [STAFF.admin, t.day(HM.withdrawn)]],
+            [x('If the grant had arrived', 'Если запрос дошёл', 'Ja pieprasījums pienāca'), x('The access ended then. Every view before that is in the audit log', 'Доступ тогда же закрылся. Просмотры до этого есть в журнале аудита', 'Piekļuve tad arī beidzās. Skatījumi pirms tam ir audita žurnālā')],
+            [x('If it arrives later', 'Если запрос придёт позже', 'Ja pieprasījums pienāks vēlāk'), x('It is refused', 'Он будет отклонён', 'Tas tiks noraidīts')],
+          ],
+        },
+      ],
+      acts: { back: { text: x('Back to support access', 'К доступу поддержки', 'Atpakaļ pie piekļuves'), kind: 'quiet' } },
     }),
     active: () => ({
       ...held,
@@ -545,9 +573,9 @@ const session: AppBuild = (state, locale, w) => {
       title: x(`Flight booking at ${SERVICES.air.name}`, `Бронирование рейса у ${SERVICES.air.name}`, `Lidojuma rezervācija pie ${SERVICES.air.name}`),
       crumb: OPS_IDS.flightBefore,
       lead: x(
-        'The booking is done and matches what was approved. Its receipt reached one of two recipients; the other answered 200 without the acknowledgment.',
-        'Бронь выполнена и совпадает с одобренным. Квитанция дошла до одного из двух получателей; второй ответил 200, не сообщив о получении.',
-        'Rezervācija ir izpildīta un atbilst apstiprinātajam. Kvīts sasniedza vienu no diviem saņēmējiem; otrs atbildēja ar 200, neziņojot par saņemšanu.',
+        'The booking is done and matches what was approved. Its receipt reached one of two recipients; the other last answered 200 without the acknowledgment.',
+        'Бронь выполнена и совпадает с одобренным. Квитанция дошла до одного из двух получателей; второй в последний раз ответил 200, не сообщив о получении.',
+        'Rezervācija ir izpildīta un atbilst apstiprinātajam. Kvīts sasniedza vienu no diviem saņēmējiem; otrs pēdējoreiz atbildēja ar 200, neziņojot par saņemšanu.',
       ),
       marks: [
         [d.axes.action, mark(d.action.committed)],
@@ -579,7 +607,7 @@ const session: AppBuild = (state, locale, w) => {
               x('Second recipient', 'Второй получатель', 'Otrais saņēmējs'),
               [id(MASKED.url), o.delivery.sent, x(`5 attempts, the last ${t.eve('16:20')}`, `5 попыток, последняя ${t.eve('16:20')}`, `5 mēģinājumi, pēdējais ${t.eve('16:20')}`)],
             ],
-            [x('Its answer', 'Его ответ', 'Tā atbilde'), x('200 without the ACK contract, each time. Status and time only: the body is never shown', '200 без контракта ACK, каждый раз. Только статус и время: тело ответа не показывается', '200 bez ACK līguma, katru reizi. Tikai statuss un laiks: atbildes saturs netiek rādīts')],
+            [x('Its answers', 'Его ответы', 'Tā atbildes'), x('10:13 and 10:20 EET: none in 10 s. 10:50, 12:20 and 16:20 EET: 200 without the ACK contract. The body is never shown', '10:13 и 10:20 EET: нет ответа за 10 с. 10:50, 12:20 и 16:20 EET: 200 без контракта ACK. Тело ответа не показывается', '10:13 un 10:20 EET: nav atbildes 10 s laikā. 10:50, 12:20 un 16:20 EET: 200 bez ACK līguma. Atbildes saturs netiek rādīts')],
             [x('The recipient', 'Получатель', 'Saņēmējs'), [o.delivery.isolated, t.isolatedSince]],
           ],
         },
@@ -731,9 +759,9 @@ const cases: AppBuild = (state, locale, w) => {
       time: t.day(HM.asked),
       who: fromJonas,
       what: x(
-        'Every attempt got 200 without the ACK. Does your ERP send the ACK with the digest of the receipt?',
-        'Все попытки получили 200 без ACK. Отправляет ли ваша ERP ACK с дайджестом квитанции?',
-        'Visi mēģinājumi saņēma 200 bez ACK. Vai jūsu ERP sūta ACK ar kvīts jaucējvērtību?',
+        'Two attempts got no answer and three got 200 without the ACK. Does your ERP send the ACK with the digest of the receipt?',
+        'Две попытки остались без ответа, три получили 200 без ACK. Отправляет ли ваша ERP ACK с дайджестом квитанции?',
+        'Divi mēģinājumi palika bez atbildes, trīs saņēma 200 bez ACK. Vai jūsu ERP sūta ACK ar kvīts jaucējvērtību?',
       ),
     },
   ];
@@ -1325,7 +1353,7 @@ const cases: AppBuild = (state, locale, w) => {
               { cells: [{ text: OPS_IDS.case, href: open }, t.reason, { text: st.awaiting, tone: 'alert', note: t.since(HM.asked) }, { text: n.yours, part: true }] },
               {
                 cells: [
-                  { text: CASES.resolved, href: open },
+                  { text: CASES.resolved, code: true },
                   x('Sign-in fails in Test', 'Не работает вход в «Тесте»', 'Neizdodas pierakstīties'),
                   { text: st.resolved, tone: 'held', note: x('since 22 Dec 2026', 'с 22 декабря 2026', 'kopš 2026. gada 22. decembra') },
                   { text: n.none, part: true },
@@ -1333,7 +1361,7 @@ const cases: AppBuild = (state, locale, w) => {
               },
               {
                 cells: [
-                  { text: CASES.closed, href: open },
+                  { text: CASES.closed, code: true },
                   x('How long exports are kept', 'Сколько хранятся выгрузки', 'Cik ilgi glabājas eksporti'),
                   { text: st.closed, tone: 'over', note: x('since 3 Dec 2026', 'с 3 декабря 2026', 'kopš 2026. gada 3. decembra') },
                   { text: n.none, part: true },
@@ -1460,7 +1488,7 @@ const orgs: AppBuild = (state, locale, w) => {
     rows: CLOUD_ORGS.map((org): Row => {
       const [used, limit] = USE[org.slug];
       return {
-        cells: [{ text: org.name, href: open }, { text: org.region, code: true }, c.said(org.state, under[org.slug]), { text: x(`${c.num(used)} of ${c.num(limit)}`, `${c.num(used)} из ${c.num(limit)}`, `${c.num(used)} no ${c.num(limit)}`), part: true }],
+        cells: [org === SALTMARSH ? { text: org.name, href: open } : org.name, { text: org.region, code: true }, c.said(org.state, under[org.slug]), { text: x(`${c.num(used)} of ${c.num(limit)}`, `${c.num(used)} из ${c.num(limit)}`, `${c.num(used)} no ${c.num(limit)}`), part: true }],
         keys: { state: org.state, region: org.region },
       };
     }),
@@ -1519,7 +1547,7 @@ const orgs: AppBuild = (state, locale, w) => {
       actsAt: 'head',
       acts: {
         create: { text: c.create, kind: 'plain' },
-        filter: { text: x('Filter by region', 'Фильтр по региону', 'Filtrēt pēc reģiona'), kind: 'quiet' },
+        filter: { text: x(`Only ${OPS_IDS.regionStandby}`, `Только ${OPS_IDS.regionStandby}`, `Tikai ${OPS_IDS.regionStandby}`), kind: 'plain' },
         abuse: { text: x('Open abuse reports', 'Открыть жалобы', 'Atvērt sūdzības'), kind: 'primary' },
       },
       blocks: [filter({ text: clearText, href: w.state('list') }), table(w.to('open')), o.demo],
@@ -1537,7 +1565,7 @@ const orgs: AppBuild = (state, locale, w) => {
           kind: 'form',
           action: w.to('create'),
           submit: c.create,
-          cancel: { text: t.cancel, href: w.state('list'), kind: 'quiet' },
+          cancel: { text: state === 'create-not-sent' ? c.toList : t.cancel, href: w.state('list'), kind: 'quiet' },
           fields: [
             { name: 'name', label: x('Name', 'Название', 'Nosaukums'), required: true },
             {
@@ -1573,10 +1601,33 @@ const orgs: AppBuild = (state, locale, w) => {
       ],
       events: { lost: x('No answer came', 'Ответа не было', 'Atbildes nebija') },
     }),
+    created: () => ({
+      title: x(`${ROWAN.name} is created`, `Организация ${ROWAN.name} создана`, `Organizācija ${ROWAN.name} ir izveidota`),
+      crumb: c.title,
+      lead: x(
+        'It has no members yet. The first owner has an invitation, and only they can open the console of the organization.',
+        'Участников пока нет. Первому владельцу отправлено приглашение, и открыть консоль организации может только он.',
+        'Dalībnieku vēl nav. Pirmajam īpašniekam nosūtīts uzaicinājums, un organizācijas konsoli var atvērt tikai viņš.',
+      ),
+      frame,
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [x('Short name', 'Короткое имя', 'Īsais nosaukums'), { text: ROWAN.slug, code: true }],
+            [t.region, { text: OPS_IDS.region, code: true }],
+            [x('Environments', 'Среды', 'Vides'), t.test],
+            [x('Invitation', 'Приглашение', 'Uzaicinājums'), [{ text: ROWAN.owner, code: true }, { text: x('Not accepted yet', 'Ещё не принято', 'Vēl nav pieņemts'), tone: 'open' }]],
+            [x('Created by', 'Кто создал', 'Izveidoja'), [STAFF.cloud, o.at.now]],
+          ],
+        },
+        o.demo,
+      ],
+      acts: { another: { text: x('Create another one', 'Создать ещё одну', 'Izveidot vēl vienu'), kind: 'quiet' } },
+    }),
     'create-not-sent': () => {
       const form = states.create();
-      // What the operator had typed before the request was lost.
-      const typed: Record<string, string> = { name: 'Atelier Rowan', slug: 'atelier-rowan', owner: 'owner@atelierrowan.example' };
+      const typed: Record<string, string> = { ...ROWAN };
       return {
         ...form,
         events: undefined,
@@ -1637,7 +1688,7 @@ const orgs: AppBuild = (state, locale, w) => {
     'abuse-queue': () => {
       const open = w.to('open');
       const about = (name: string) => x(`About ${name}`, `Об организации ${name}`, `Par organizāciju ${name}`);
-      const report = (number: string, org: Org, claim: Cell, evidence: Cell, status: Cell): Row => ({ cells: [{ text: number, href: open, note: about(org.name) }, claim, evidence, status] });
+      const report = (number: string, org: Org, claim: Cell, evidence: Cell, status: Cell): Row => ({ cells: [{ text: number, ...(org === SALTMARSH ? { href: open } : { code: true }), note: about(org.name) }, claim, evidence, status] });
       return {
         nav: 'abuse',
         title: x('Abuse reports', 'Жалобы на злоупотребления', 'Sūdzības par ļaunprātību'),
@@ -1763,7 +1814,8 @@ const oneOrg: AppBuild = (state, locale, w) => {
   const o = ops(locale);
   const t = words(locale);
   const c = cloud(locale);
-  const d = when(locale);
+  // Seven days from the restriction, which stands before the appeal of 12:20 EET against it.
+  const until = x(`5 Jan 2027, ${HM.restricted} EET`, `5 января 2027, ${HM.restricted} EET`, `2027. gada 5. janvārī, ${HM.restricted} EET`);
   const frame = o.platform('cloud');
   const one = SALTMARSH;
   const name = one.name;
@@ -2363,7 +2415,7 @@ const oneOrg: AppBuild = (state, locale, w) => {
           says: x(`${limits.how}; everything else keeps working. You confirm in a dialog. ${right}`, `${limits.how}; всё остальное продолжает работать. Вы подтверждаете в диалоге. ${right}`, `${limits.how}; viss pārējais turpina darboties. Jūs apstiprināt dialogā. ${right}`),
         },
         suspend: {
-          text: x('Suspend the organization', 'Приостановить работу', 'Apturēt organizāciju'),
+          text: x('Suspend access', 'Приостановить работу', 'Apturēt organizāciju'),
           kind: 'ink',
           says: x(
             `Writes of the whole organization stop, after you confirm in a dialog. ${right}`,
@@ -2423,9 +2475,9 @@ const oneOrg: AppBuild = (state, locale, w) => {
       dialog: {
         title: x(`Restrict ${PUBLISHER} for 7 days?`, `Ограничить издателя ${PUBLISHER} на 7 дней?`, `Ierobežot izdevēju ${PUBLISHER} uz 7 dienām?`),
         text: x(
-          `Two things are limited and nothing that exists is stopped. The restriction ends by itself on ${d.until}, and you can lift it earlier. ${right}`,
-          `Ограничиваются две вещи, и ничто существующее не останавливается. Ограничение само заканчивается ${d.until}, и снять его можно раньше. ${right}`,
-          `Tiek ierobežotas divas lietas, un nekas esošs netiek apturēts. Ierobežojums pats beidzas ${d.until}, un to var atcelt agrāk. ${right}`,
+          `Two things are limited and nothing that exists is stopped. The restriction ends by itself on ${until}, and you can lift it earlier. ${right}`,
+          `Ограничиваются две вещи, и ничто существующее не останавливается. Ограничение само заканчивается ${until}, и снять его можно раньше. ${right}`,
+          `Tiek ierobežotas divas lietas, un nekas esošs netiek apturēts. Ierobežojums pats beidzas ${until}, un to var atcelt agrāk. ${right}`,
         ),
         ends: [
           [limits.registering, x('Each new one of this publisher waits for a review', 'Каждая новая у этого издателя ждёт проверки', 'Katra jauna šim izdevējam gaida pārbaudi')],
@@ -2441,7 +2493,7 @@ const oneOrg: AppBuild = (state, locale, w) => {
         restrict: {
           text: restrictText,
           kind: 'ink',
-          says: x(`New registrations and new listings of this publisher wait for a review ${t.till(d.until)}.`, `Новые регистрации и новые карточки этого издателя ждут проверки ${t.till(d.until)}.`, `Šī izdevēja jaunas reģistrācijas un jauni ieraksti gaida pārbaudi ${t.till(d.until)}.`),
+          says: x(`New registrations and new listings of this publisher wait for a review ${t.till(until)}.`, `Новые регистрации и новые карточки этого издателя ждут проверки ${t.till(until)}.`, `Šī izdevēja jaunas reģistrācijas un jauni ieraksti gaida pārbaudi ${t.till(until)}.`),
         },
         cancel: { text: x('Do not restrict', 'Не ограничивать', 'Neierobežot'), focus: true, says: x('Nothing changes, and the report stays open.', 'Ничего не меняется, жалоба остаётся открытой.', 'Nekas nemainās, un sūdzība paliek atvērta.') },
       },
@@ -2452,7 +2504,7 @@ const oneOrg: AppBuild = (state, locale, w) => {
         nav: 'abuse',
         title: name,
         lead: x(`${limits.how}. Everything else works, and the organization can appeal.`, `${limits.how}. Всё остальное работает, и организация может подать апелляцию.`, `${limits.how}. Viss pārējais darbojas, un organizācija var iesniegt apelāciju.`),
-        marks: marks('restricted', t.since(HM.now)),
+        marks: marks('restricted', t.since(HM.restricted)),
         frame,
         blocks: [
           {
@@ -2472,14 +2524,14 @@ const oneOrg: AppBuild = (state, locale, w) => {
             kind: 'facts',
             rows: [
               [t.reasonLabel, claim],
-              [x('Restricted by', 'Кто ограничил', 'Ierobežoja'), STAFF.cloud],
-              [x('Ends', 'Заканчивается', 'Beidzas'), { text: d.until, note: x('in 7 days, by itself', 'через 7 дней, само', 'pēc 7 dienām, pats no sevis') }],
+              [x('Restricted by', 'Кто ограничил', 'Ierobežoja'), [STAFF.cloud, t.day(HM.restricted)]],
+              [x('Ends', 'Заканчивается', 'Beidzas'), { text: until, note: x('7 days after it began, by itself', 'через 7 дней после начала, само', '7 dienas pēc sākuma, pats no sevis') }],
               [
                 x('Appeal', 'Апелляция', 'Apelācija'),
                 x(
-                  'The organization appeals in text. Another person decides the appeal',
-                  'Организация подаёт апелляцию текстом. Решение по ней принимает другой человек',
-                  'Organizācija iesniedz apelāciju rakstiski. Par to lemj cits cilvēks',
+                  'The organization appeals in text. Another person decides it: it was opened at 12:20 EET',
+                  'Организация подаёт апелляцию текстом. Решает другой человек; она открыта в 12:20 EET',
+                  'Organizācija iesniedz apelāciju rakstiski. Lemj cits cilvēks; tā atvērta 12:20 EET',
                 ),
               ],
             ],
@@ -2502,18 +2554,20 @@ export const d06c: Record<string, Entry> = {
     frame: 'console',
     nav: 'supportAccess',
     base: 'none',
-    noun: ['support access', 'доступ поддержки', 'atbalsta piekļuve'],
+    noun: ['support access', 'доступ поддержки', 'atbalsta piekļuvi'],
     part: ['The record of views', 'журнал просмотров', 'skatījumu žurnāls'],
+    says: { offline: loadedAt('29', '14:10') },
   },
   'D06-SUPPORT-SESSION': {
     build: session,
     frame: 'console',
     nav: 'support',
     base: 'active',
-    noun: ['the support session', 'сеанс поддержки', 'atbalsta sesija'],
+    noun: ['the support session', 'сеанс поддержки', 'atbalsta sesiju'],
     part: ['The record of views', 'журнал просмотров', 'skatījumu žurnāls'],
     // Support changes nothing here, so the template's "before you change anything" and "nothing was sent twice" would be empty words.
     says: {
+      offline: loadedAt('29', '14:10'),
       stale: [
         'The limit is 15 minutes, and the access may have ended since. Refresh before you read on.',
         'Предел — 15 минут, и доступ мог за это время закончиться. Обновите страницу, прежде чем читать дальше.',
@@ -2532,9 +2586,10 @@ export const d06c: Record<string, Entry> = {
     nav: 'support',
     // The standard states are those of the list of cases: a form that was never sent has nothing to load in part or to grow old.
     base: 'list',
-    noun: ['your support cases', 'ваши обращения', 'jūsu pieteikumi'],
+    noun: ['your support cases', 'ваши обращения', 'jūsu pieteikumus'],
     part: ['The next reply of each case', 'срок следующего ответа по каждому обращению', 'katra pieteikuma nākamās atbildes termiņš'],
     says: {
+      offline: loadedAt('29', '14:10'),
       forbidden: [
         'There is no such case, or it is not yours. A case opens only for the person who wrote it and for support.',
         'Такого обращения нет, либо оно не ваше. Обращение открывается только тому, кто его написал, и поддержке.',
@@ -2549,13 +2604,15 @@ export const d06c: Record<string, Entry> = {
     base: 'list',
     noun: ['organizations', 'организации', 'organizācijas'],
     part: ['The commands each organization used', 'команды, использованные каждой организацией', 'katras organizācijas izlietotās komandas'],
+    says: { offline: loadedAt('29', '14:10') },
   },
   'D06-CLOUD-ORG': {
     build: oneOrg,
     frame: 'console',
     nav: 'orgs',
     base: 'active',
-    noun: ['the organization', 'организация', 'organizācija'],
+    noun: ['the organization', 'организацию', 'organizāciju'],
     part: ['Quota use', 'использование квот', 'kvotu izlietojums'],
+    says: { offline: loadedAt('29', '14:10') },
   },
 };

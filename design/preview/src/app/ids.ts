@@ -11,6 +11,10 @@ export const IDS = {
   dispute: 'dsp_3c8w5x',
   packet: 'pkt_6r1y4b',
   // What the airline calls its own request and its own booking.
+  // The refund of the 7.00 EUR, the new offer after the first one ended, and the last seat lost to another buyer.
+  refund: 'op_5r8c1m4x',
+  nextOffer: 'ofr_8h3n6q',
+  lostSeat: 'op_8e2f5a7c',
   request: 'req_LA-88213',
   booking: 'LA7QK2',
   key: 'kid_2026_11',

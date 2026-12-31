@@ -1,13 +1,13 @@
 ---
 // The body of one state: the path, the head with its separate marks, the messages, the records, then the ways forward the inventory gives it.
-import type { Locale } from '../system/shared/fixture';
+import { agent, type Locale } from '../system/shared/fixture';
 import Act from '../site/Act.astro';
 import Blocks from '../site/Blocks.astro';
 import Cell from '../site/Cell.astro';
 import type { Link } from '../site/spec';
 import { frame } from './copy/common';
 import type { AppSpec } from './spec';
-import type { Resolved } from './wire';
+import { at, type Resolved } from './wire';
 
 interface Props {
   spec: AppSpec;
@@ -33,7 +33,7 @@ const path = section && (spec.crumb || section.text !== spec.title);
           <a href={section.href}>{section.text}</a>
         </li>
         {/* The title of the page stands right below: the path does not say it a second time. */}
-        {spec.crumb && spec.crumb !== spec.title && <li>{spec.crumb}</li>}
+        {spec.crumb && spec.crumb !== spec.title && <li>{spec.crumb === agent.name ? <a href={at(locale, 'D10-AGENT/overview')}>{spec.crumb}</a> : spec.crumb}</li>}
       </ol>
     </nav>
   )
@@ -77,7 +77,7 @@ const path = section && (spec.crumb || section.text !== spec.title);
         </h2>
         {spec.dialog.text && <p id="ask-text">{spec.dialog.text}</p>}
         {spec.dialog.ends && (
-          <ul class="conseq">
+          <ul class:list={['conseq', spec.dialog.ends.length > 6 && 'conseq--long']} tabindex={spec.dialog.ends.length > 6 ? 0 : undefined} aria-label={spec.dialog.ends.length > 6 ? spec.dialog.title : undefined}>
             {spec.dialog.ends.map(([what, result]) => (
               <li>
                 <span>{what}</span>

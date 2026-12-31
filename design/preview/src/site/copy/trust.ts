@@ -2,6 +2,7 @@
 // The texts state what the PRD commits the product to. Legal wording is the owner's to check: each text carries its status.
 import { noAnswer, trace } from '../../app/copy/common';
 import { REPOSITORY, type Locale } from '../../system/shared/fixture';
+import type { Draw } from '../figure';
 import { PAGES, to } from '../routes';
 import { facts, pick, type Block, type Build, type Link, type Listed } from '../spec';
 
@@ -17,6 +18,8 @@ function standing(locale: Locale, pending: boolean): Block[] {
   return pending ? [{ kind: 'notice', title: t.pendingTitle, text: t.pending }, rows] : [rows];
 }
 const repo = (locale: Locale, file = '') => ({ text: pick(locale, STATUS)[file ? 'source' : 'repo'], href: `${REPOSITORY}${file}` });
+// The form of GitHub's private vulnerability reporting: the one channel for a secret.
+const PRIVATE = `${REPOSITORY}/security/advisories/new`;
 const page = (locale: Locale, id: keyof typeof PAGES, text: string) => ({ text, href: to(locale, PAGES[id].pair) });
 
 interface Text {
@@ -24,35 +27,41 @@ interface Text {
   lead: string;
   parts: Listed[];
 }
-const SECURITY: Record<Locale, Text & { privacy: string }> = {
+const SECURITY: Record<Locale, Text & { privacy: string; report: string; ring: string }> = {
   en: {
     title: 'Security',
     lead: 'Each side holds only what it needs. A receipt can be checked without asking us.',
     privacy: 'Privacy',
+    report: 'Report a vulnerability',
+    ring: 'One lit ring is all that a service sees.',
     parts: [
       { title: 'Who holds what', rows: [['Owner', 'The global identifier and every connection'], ['Service', 'A local link, a role and a status'], ['PactLatch', 'Checks terms, then signs the outcome'], ['Verifier', 'Checks a receipt offline with trusted keys']] },
       { title: 'What a signature proves', rows: [['Proves', 'Who issued the receipt, and that it is unchanged'], ['Does not prove', 'That a fact is true: the source decides'], ['Old receipts', 'Archived keys still verify them'], ['Never trusted', 'A key that arrives inside the file']] },
-      { title: 'Report a vulnerability', lead: 'Privately, through GitHub.', rows: [['Channel', 'GitHub private vulnerability reporting'], ['Public questions', 'In GitHub Issues, with no secret in them'], ['Email', 'Not promised until its reception is verified']] },
+      { title: 'Report a vulnerability', lead: 'Privately, through GitHub.', rows: [['Channel', { text: 'The private form on GitHub', href: PRIVATE }], ['Public questions', { text: 'GitHub Issues, no secrets', href: `${REPOSITORY}/issues` }], ['Email', 'Not promised until its reception is verified']] },
     ],
   },
   ru: {
     title: 'Безопасность',
     lead: 'Каждая сторона хранит только нужное ей. Квитанцию можно проверить, не обращаясь к нам.',
     privacy: 'Конфиденциальность',
+    report: 'Сообщить об уязвимости',
+    ring: 'Сервис видит только одно светящееся кольцо.',
     parts: [
       { title: 'Кто что хранит', rows: [['Владелец', 'Глобальный идентификатор и все подключения'], ['Сервис', 'Локальную связь, роль и статус'], ['PactLatch', 'Проверяет условия и подписывает исход'], ['Проверяющий', 'Проверяет квитанцию офлайн доверенными ключами']] },
       { title: 'Что доказывает подпись', rows: [['Доказывает', 'Кто выдал квитанцию и что она не изменена'], ['Не доказывает', 'Истинность факта: её определяет источник'], ['Старые квитанции', 'Проверяются архивными ключами'], ['Не доверяем', 'Ключу, присланному внутри файла']] },
-      { title: 'Сообщить об уязвимости', lead: 'Приватно, через GitHub.', rows: [['Канал', 'Приватные сообщения об уязвимостях GitHub'], ['Публичные вопросы', 'В GitHub Issues, без секретов'], ['Почта', 'Не обещана, пока приём не проверен']] },
+      { title: 'Сообщить об уязвимости', lead: 'Приватно, через GitHub.', rows: [['Канал', { text: 'Приватная форма на GitHub', href: PRIVATE }], ['Публичные вопросы', { text: 'GitHub Issues, без секретов', href: `${REPOSITORY}/issues` }], ['Почта', 'Не обещана, пока приём не проверен']] },
     ],
   },
   lv: {
     title: 'Drošība',
     lead: 'Katra puse glabā tikai sev vajadzīgo. Kvīti var pārbaudīt, nejautājot mums.',
     privacy: 'Privātums',
+    report: 'Ziņot par ievainojamību',
+    ring: 'Pakalpojums redz tikai vienu izgaismotu gredzenu.',
     parts: [
       { title: 'Kas ko glabā', rows: [['Īpašnieks', 'Globālo identifikatoru un visus savienojumus'], ['Pakalpojums', 'Vietējo saiti, lomu un statusu'], ['PactLatch', 'Pārbauda nosacījumus un paraksta iznākumu'], ['Pārbaudītājs', 'Pārbauda kvīti bezsaistē ar uzticamām atslēgām']] },
       { title: 'Ko pierāda paraksts', rows: [['Pierāda', 'Kas izdeva kvīti un ka tā nav mainīta'], ['Nepierāda', 'Fakta patiesumu: to nosaka avots'], ['Vecās kvītis', 'Tās pārbauda arhivētās atslēgas'], ['Neuzticamies', 'Atslēgai, kas atnāk pašā failā']] },
-      { title: 'Ziņot par ievainojamību', lead: 'Privāti, caur GitHub.', rows: [['Kanāls', 'GitHub privātā ziņošana par ievainojamībām'], ['Publiski jautājumi', 'GitHub Issues, bez noslēpumiem'], ['E-pasts', 'Nav solīts, kamēr saņemšana nav pārbaudīta']] },
+      { title: 'Ziņot par ievainojamību', lead: 'Privāti, caur GitHub.', rows: [['Kanāls', { text: 'Privātā veidlapa vietnē GitHub', href: PRIVATE }], ['Publiski jautājumi', { text: 'GitHub Issues, bez noslēpumiem', href: `${REPOSITORY}/issues` }], ['E-pasts', 'Nav solīts, kamēr saņemšana nav pārbaudīta']] },
     ],
   },
 };
@@ -60,7 +69,19 @@ const text = (all: Record<Locale, Text>, acts: (locale: Locale) => { text: strin
   const t = all[locale];
   return { title: t.title, lead: t.lead, acts: acts(locale), more: legal ? standing(locale, state.startsWith('pending')) : undefined, sections: t.parts.map((part, n) => facts(`part-${n + 1}`, part)) };
 };
-export const security: Build = text(SECURITY, (locale) => [{ ...repo(locale, '/security'), kind: 'quiet' }, page(locale, 'privacy', SECURITY[locale].privacy)]);
+// The agent's own seal from the rim inward: the owner's identifier, the link of one service lit, the two others it never learns of, and the agent.
+export const security: Draw = (state, locale) => {
+  const t = SECURITY[locale];
+  const [holds, ...rest] = t.parts;
+  return {
+    title: t.title,
+    lead: t.lead,
+    acts: [{ text: t.report, href: PRIVATE, kind: 'primary' }, { ...repo(locale, '/security'), kind: 'quiet' }, page(locale, 'privacy', t.privacy)],
+    object: { kind: 'rings', seal: 'agent', rings: ['held', 'on', 'none', 'none', 'held'], said: t.ring, rows: holds.rows },
+    more: standing(locale, state.startsWith('pending')),
+    sections: rest.map((part, n) => facts(`part-${n + 1}`, part)),
+  };
+};
 
 const PRIVACY: Record<Locale, Text & { processors: Record<'default' | 'self' | 'cloud', Listed>; link: string }> = {
   en: {
@@ -205,9 +226,9 @@ const ACCESS: Record<Locale, Text & { report: string }> = {
     lead: 'What was checked, by whom, what is known to fail, and how to report a barrier.',
     report: 'Report a barrier',
     parts: [
-      { title: 'What was checked', lead: 'The target is WCAG 2.2 AA.', rows: [['By tools', 'Every page, two themes, three languages, five widths'], ['By a person', 'Not yet: keyboard, zoom and screen reader'], ['Contrast', 'Computed for every ink on every paper']] },
-      { title: 'Known to fail', lead: 'Not checked by a person counts as failing.', rows: [['Keyboard', 'Not checked: the order of focus may be wrong'], ['Zoom, screen reader', 'Not checked'], ['Page width', 'Home, playground, benchmarks and quickstart scrolled sideways on a narrow phone, in Russian. Corrected, not measured again'], ['Russian and Latvian', 'Drafts, not checked by a native reader']] },
-      { title: 'Built in', rows: [['Keyboard', 'Every action, with a visible focus'], ['Motion', 'Stops with your system setting'], ['Color', 'Never the only sign of a change'], ['No voice or phone', 'Text is always enough']] },
+      { title: 'What was checked', lead: 'The target is WCAG 2.2 AA.', rows: [['By tools', 'Every page, two themes, three languages, five widths'], ['By a person', 'Not yet: keyboard, zoom and screen reader'], ['Contrast', 'Computed for every ink on every paper'], ['Page width', 'Every page, at five widths: one that scrolls sideways fails the check']] },
+      { title: 'Known to fail', lead: 'Not checked by a person counts as failing.', rows: [['Keyboard', 'Not checked: the order of focus may be wrong'], ['Zoom, screen reader', 'Not checked'], ['Russian and Latvian', 'Drafts, not checked by a native reader']] },
+      { title: 'Built in', rows: [['Keyboard', 'Meant for every action, with a visible focus. Not checked by a person yet'], ['Motion', 'Stops with your system setting'], ['Color', 'Never the only sign of a change'], ['No voice or phone', 'Text is always enough']] },
     ],
   },
   ru: {
@@ -215,9 +236,9 @@ const ACCESS: Record<Locale, Text & { report: string }> = {
     lead: 'Что проверено и кем, что точно не работает и как сообщить о барьере.',
     report: 'Сообщить о барьере',
     parts: [
-      { title: 'Что проверено', lead: 'Цель — WCAG 2.2 AA.', rows: [['Инструментами', 'Каждая страница, две темы, три языка, пять ширин'], ['Человеком', 'Пока нет: клавиатура, масштаб и экранный диктор'], ['Контраст', 'Вычислен для каждой краски на каждой бумаге']] },
-      { title: 'Известные недостатки', lead: 'Не проверенное человеком считается недостатком.', rows: [['Клавиатура', 'Не проверена: порядок фокуса может быть неверным'], ['Масштаб, экранный диктор', 'Не проверены'], ['Ширина страницы', 'Главная, симулятор, замеры и быстрый старт на узком телефоне прокручивались вбок, по-русски. Исправлено, повторно не измерено'], ['Русский и латышский', 'Черновики, не вычитаны носителем']] },
-      { title: 'Заложено в систему', rows: [['Клавиатура', 'Любое действие, с видимым фокусом'], ['Движение', 'Останавливается по настройке системы'], ['Цвет', 'Никогда не единственный признак изменения'], ['Без голоса и телефона', 'Текста всегда достаточно']] },
+      { title: 'Что проверено', lead: 'Цель — WCAG 2.2 AA.', rows: [['Инструментами', 'Каждая страница, две темы, три языка, пять ширин'], ['Человеком', 'Пока нет: клавиатура, масштаб и экранный диктор'], ['Контраст', 'Вычислен для каждой краски на каждой бумаге'], ['Ширина страницы', 'Каждая страница на пяти ширинах: прокрутка вбок считается ошибкой']] },
+      { title: 'Известные недостатки', lead: 'Не проверенное человеком считается недостатком.', rows: [['Клавиатура', 'Не проверена: порядок фокуса может быть неверным'], ['Масштаб, экранный диктор', 'Не проверены'], ['Русский и латышский', 'Черновики, не вычитаны носителем']] },
+      { title: 'Заложено в систему', rows: [['Клавиатура', 'Задумана для любого действия, с видимым фокусом. Человеком пока не проверено'], ['Движение', 'Останавливается по настройке системы'], ['Цвет', 'Никогда не единственный признак изменения'], ['Без голоса и телефона', 'Текста всегда достаточно']] },
     ],
   },
   lv: {
@@ -225,9 +246,9 @@ const ACCESS: Record<Locale, Text & { report: string }> = {
     lead: 'Kas pārbaudīts un kas to darīja, kas nedarbojas un kā ziņot par šķērsli.',
     report: 'Ziņot par šķērsli',
     parts: [
-      { title: 'Kas pārbaudīts', lead: 'Mērķis ir WCAG 2.2 AA.', rows: [['Ar rīkiem', 'Katra lapa, divi motīvi, trīs valodas, pieci platumi'], ['Cilvēks', 'Vēl ne: tastatūra, tālummaiņa un ekrāna lasītājs'], ['Kontrasts', 'Aprēķināts katrai tintei uz katra papīra']] },
-      { title: 'Zināmie trūkumi', lead: 'Tas, ko cilvēks nav pārbaudījis, skaitās trūkums.', rows: [['Tastatūra', 'Nav pārbaudīta: fokusa secība var būt nepareiza'], ['Tālummaiņa, ekrāna lasītājs', 'Nav pārbaudīti'], ['Lapas platums', 'Sākums, simulators, mērījumi un ātrais sākums šaurā tālrunī krievu valodā ritinājās sāniski. Izlabots, atkārtoti nav mērīts'], ['Krievu un latviešu', 'Melnraksti, nav pārbaudījis dzimtās valodas lasītājs']] },
-      { title: 'Iebūvēts sistēmā', rows: [['Tastatūra', 'Katra darbība, ar redzamu fokusu'], ['Kustība', 'Apstājas pēc sistēmas iestatījuma'], ['Krāsa', 'Nekad nav vienīgā izmaiņu pazīme'], ['Bez balss un tālruņa', 'Ar tekstu vienmēr pietiek']] },
+      { title: 'Kas pārbaudīts', lead: 'Mērķis ir WCAG 2.2 AA.', rows: [['Ar rīkiem', 'Katra lapa, divi motīvi, trīs valodas, pieci platumi'], ['Cilvēks', 'Vēl ne: tastatūra, tālummaiņa un ekrāna lasītājs'], ['Kontrasts', 'Aprēķināts katrai tintei uz katra papīra'], ['Lapas platums', 'Katra lapa piecos platumos: ritināšana sāniski skaitās kļūda']] },
+      { title: 'Zināmie trūkumi', lead: 'Tas, ko cilvēks nav pārbaudījis, skaitās trūkums.', rows: [['Tastatūra', 'Nav pārbaudīta: fokusa secība var būt nepareiza'], ['Tālummaiņa, ekrāna lasītājs', 'Nav pārbaudīti'], ['Krievu un latviešu', 'Melnraksti, nav pārbaudījis dzimtās valodas lasītājs']] },
+      { title: 'Iebūvēts sistēmā', rows: [['Tastatūra', 'Paredzēta katrai darbībai, ar redzamu fokusu. Cilvēks to vēl nav pārbaudījis'], ['Kustība', 'Apstājas pēc sistēmas iestatījuma'], ['Krāsa', 'Nekad nav vienīgā izmaiņu pazīme'], ['Bez balss un tālruņa', 'Ar tekstu vienmēr pietiek']] },
     ],
   },
 };
@@ -269,7 +290,7 @@ const COMMUNITY: Record<Locale, Text> = {
     title: 'Community',
     lead: 'The project is built in the open. Every channel is text.',
     parts: [
-      { title: 'Where to talk', rows: [['Questions and ideas', 'GitHub Discussions'], ['Bugs and requests', 'GitHub Issues'], ['Anything secret', 'Never here: use the private report']] },
+      { title: 'Where to talk', rows: [['Questions and ideas', 'GitHub Discussions'], ['Bugs and requests', 'GitHub Issues'], ['Anything secret', 'Only the private form']] },
       { title: 'How to contribute', rows: [['Start', 'CONTRIBUTING in the repository'], ['Conduct', 'The code of conduct applies everywhere'], ['An integration', 'Generate it, test it, submit the report']] },
     ],
   },
@@ -277,7 +298,7 @@ const COMMUNITY: Record<Locale, Text> = {
     title: 'Сообщество',
     lead: 'Проект разрабатывается открыто. Все каналы — текстовые.',
     parts: [
-      { title: 'Где общаться', rows: [['Вопросы и идеи', 'GitHub Discussions'], ['Ошибки и запросы', 'GitHub Issues'], ['Всё секретное', 'Не здесь: используйте приватное сообщение']] },
+      { title: 'Где общаться', rows: [['Вопросы и идеи', 'GitHub Discussions'], ['Ошибки и запросы', 'GitHub Issues'], ['Всё секретное', 'Только приватная форма']] },
       { title: 'Как участвовать', rows: [['Начало', 'CONTRIBUTING в репозитории'], ['Поведение', 'Кодекс поведения действует везде'], ['Интеграция', 'Сгенерируйте, проверьте, отправьте отчёт']] },
     ],
   },
@@ -285,26 +306,36 @@ const COMMUNITY: Record<Locale, Text> = {
     title: 'Kopiena',
     lead: 'Projekts top atklāti. Visi kanāli ir teksta.',
     parts: [
-      { title: 'Kur runāt', rows: [['Jautājumi un idejas', 'GitHub Discussions'], ['Kļūdas un pieprasījumi', 'GitHub Issues'], ['Viss slepenais', 'Ne šeit: izmantojiet privāto ziņojumu']] },
+      { title: 'Kur runāt', rows: [['Jautājumi un idejas', 'GitHub Discussions'], ['Kļūdas un pieprasījumi', 'GitHub Issues'], ['Viss slepenais', 'Tikai privātā veidlapa']] },
       { title: 'Kā piedalīties', rows: [['Sākums', 'CONTRIBUTING repozitorijā'], ['Uzvedība', 'Rīcības kodekss ir spēkā visur'], ['Integrācija', 'Ģenerējiet, pārbaudiet, iesniedziet pārskatu']] },
     ],
   },
 };
-export const community: Build = text(COMMUNITY, (locale) => [{ ...repo(locale), kind: 'quiet' }], false);
+// The words of a channel become its link, in the order of the rows. A row without an address stays text.
+const linked = (rows: Listed['rows'], to: (string | undefined)[]): Listed['rows'] => rows.map(([name, value], n) => [name, to[n] && typeof value === 'string' ? { text: value, href: to[n] } : value]);
+export const community: Draw = (_, locale) => {
+  const t = COMMUNITY[locale];
+  const [talk, contribute] = t.parts;
+  return {
+    title: t.title,
+    lead: t.lead,
+    acts: [{ ...repo(locale), kind: 'quiet' }],
+    object: { kind: 'record', name: REPOSITORY.replace('https://github.com/', ''), code: true, sub: talk.title, rows: linked(talk.rows, [`${REPOSITORY}/discussions`, `${REPOSITORY}/issues`, PRIVATE]) },
+    sections: [facts('contribute', contribute)],
+  };
+};
 
 const SUPPORT = {
   en: { title: 'Support', lead: 'Every channel is text. No call is ever required.', open: 'Open a case', abuse: 'Report abuse', channels: { title: 'Which channel for what', rows: [['A private problem', 'A support case, with a number'], ['A public question', 'GitHub Discussions'], ['A bug', 'GitHub Issues'], ['A vulnerability', 'The private security report']] as [string, string][] }, case: { title: 'What a case gives you', rows: [['A number', 'At once'], ['An owner', 'And when the next reply is due'], ['Diagnostics', 'Only what you release, with an end date'], ['Reopening', 'In writing, same number']] as [string, string][] }, unverified: { title: 'Not promised yet', lead: 'A channel is listed only after its reception is verified.', rows: [['Support email', 'Reception not verified'], ['Response times', 'Internal targets, not a public promise'], ['Phone', 'Not offered']] as [string, string][] } },
   ru: { title: 'Поддержка', lead: 'Все каналы текстовые. Звонок никогда не обязателен.', open: 'Открыть обращение', abuse: 'Сообщить о нарушении', channels: { title: 'Какой канал для чего', rows: [['Частная проблема', 'Обращение в поддержку, с номером'], ['Публичный вопрос', 'GitHub Discussions'], ['Ошибка', 'GitHub Issues'], ['Уязвимость', 'Приватное сообщение о безопасности']] as [string, string][] }, case: { title: 'Что даёт обращение', rows: [['Номер', 'Сразу'], ['Ответственного', 'И срок следующего ответа'], ['Диагностику', 'Только то, что вы открыли, с датой окончания'], ['Возобновление', 'Письменно, тот же номер']] as [string, string][] }, unverified: { title: 'Пока не обещано', lead: 'Канал указывается только после проверки приёма.', rows: [['Почта поддержки', 'Приём не проверен'], ['Сроки ответа', 'Внутренние цели, не публичное обещание'], ['Телефон', 'Не предлагается']] as [string, string][] } },
   lv: { title: 'Atbalsts', lead: 'Visi kanāli ir teksta. Zvans nekad nav obligāts.', open: 'Atvērt pieteikumu', abuse: 'Ziņot par pārkāpumu', channels: { title: 'Kurš kanāls kam', rows: [['Privāta problēma', 'Atbalsta pieteikums ar numuru'], ['Publisks jautājums', 'GitHub Discussions'], ['Kļūda', 'GitHub Issues'], ['Ievainojamība', 'Privātais drošības ziņojums']] as [string, string][] }, case: { title: 'Ko dod pieteikums', rows: [['Numuru', 'Uzreiz'], ['Atbildīgo', 'Un nākamās atbildes termiņu'], ['Diagnostiku', 'Tikai to, ko atļaujat, ar beigu datumu'], ['Atsākšanu', 'Rakstiski, tas pats numurs']] as [string, string][] }, unverified: { title: 'Vēl nav solīts', lead: 'Kanālu norāda tikai pēc saņemšanas pārbaudes.', rows: [['Atbalsta e-pasts', 'Saņemšana nav pārbaudīta'], ['Atbildes laiki', 'Iekšēji mērķi, nevis publisks solījums'], ['Tālrunis', 'Netiek piedāvāts']] as [string, string][] } },
 };
-export const support: Build = (state, locale) => {
+export const support: Draw = (state, locale) => {
   const t = SUPPORT[locale];
-  const parts = state === 'unverified-contact' ? [t.unverified, t.channels] : [t.channels, t.case];
   // A contact that is not verified cannot open a case: that state keeps only the public channels.
   const open: Link[] = state === 'unverified-contact' ? [] : [{ text: t.open, href: to(locale, 'D06-SUPPORT-CASE/compose'), kind: 'primary' }];
   const targets = [open[0]?.href, `${REPOSITORY}/discussions`, `${REPOSITORY}/issues`, to(locale, PAGES.security.pair)];
-  const linked = (part: Listed): Listed => (part === t.channels ? { ...part, rows: part.rows.map(([name, text], n): Listed['rows'][number] => [name, targets[n] ? { text: text as string, href: targets[n] } : text]) } : part);
-  return { title: t.title, lead: t.lead, acts: [...open, { text: t.abuse, href: to(locale, 'D02-REPORT-ABUSE/form'), kind: 'quiet' }, repo(locale)], sections: parts.map((part, n) => facts(`part-${n + 1}`, linked(part))) };
+  return { title: t.title, lead: t.lead, acts: [...open, { text: t.abuse, href: to(locale, 'D02-REPORT-ABUSE/form'), kind: 'quiet' }, repo(locale)], object: { kind: 'index', said: t.channels.title, rows: linked(t.channels.rows, targets) }, sections: [state === 'unverified-contact' ? facts('unverified', t.unverified) : facts('case', t.case)] };
 };
 
 const ABUSE = {

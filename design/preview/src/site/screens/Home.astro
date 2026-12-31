@@ -55,7 +55,7 @@ const catalogue = all.sections[0].blocks.flatMap((block) => (block.kind === 'tab
       {state === 'reduced-motion' && <p class="note">{h.still}</p>}
       <Fragment set:html={live ? `<noscript>${views}</noscript>` : views} />
       <p class="sim">
-        {c.sim}. {c.simNote}
+        {c.sim}. {h.fiction}
       </p>
       {view && (
         <a class="btn--text" href={to(locale, 'D10-PASSPORT/recipient-forum')}>

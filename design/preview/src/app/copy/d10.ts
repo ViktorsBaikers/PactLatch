@@ -3,6 +3,7 @@
 import { SITES, SITE_IDS, agent, airline, money, type Locale, type Right, type Site, type SiteId } from '../../system/shared/fixture';
 import { say3, type Block, type Cell } from '../../site/spec';
 import type { AppBuild, AppSpec, Entry, Three } from '../spec';
+import { ORG_IDP } from '../ids';
 import { PEOPLE, noAnswer, standard, trace, when } from './common';
 
 type Rows = [string, Cell | Cell[]][];
@@ -20,7 +21,8 @@ export const agentRole = (locale: Locale) => AGENT_ROLE[AT[locale]];
 export const clock = (locale: Locale, time: string, day = 29) => when(locale).now.replace('14:10', time).replace('29', String(day));
 
 // What a service receives about Atlas: the same six facts in the same order on the passport, in the consent to a registration and in the sandbox.
-export const disclosed = (locale: Locale, site: Site): Rows => {
+// version: the build of that day. Atlas joined with 1.9, ran 2.0 from 24 Nov 2026 and 2.1 since 14 Dec 2026.
+export const disclosed = (locale: Locale, site: Site, version: string = agent.version): Rows => {
   const x = say3(locale);
   return [
     [x('Issuer', 'Эмитент', 'Emitents'), { text: ISSUER, code: true }],
@@ -28,7 +30,7 @@ export const disclosed = (locale: Locale, site: Site): Rows => {
     [x('Mark', 'Отметка', 'Atzīme'), { text: x('Marked as an agent', 'Отмечен как агент', 'Atzīmēts kā aģents'), tone: 'held' }],
     [x('Owner', 'Владелец', 'Īpašnieks'), { text: x('Owner confirmed', 'Владелец подтверждён', 'Īpašnieks apstiprināts'), tone: 'held' }],
     [x('Publisher', 'Издатель', 'Izdevējs'), [{ text: agent.publisher, code: true }, { text: x('Domain confirmed', 'Домен подтверждён', 'Domēns apstiprināts'), tone: 'held' }]],
-    [x('Version', 'Версия', 'Versija'), { text: x('2.1, not verified', '2.1, не проверена', '2.1, nav pārbaudīta'), tone: 'open' }],
+    [x('Version', 'Версия', 'Versija'), { text: x(`${version}, not verified`, `${version}, не проверена`, `${version}, nav pārbaudīta`), tone: 'open' }],
   ];
 };
 // What no service receives, said once.
@@ -142,6 +144,10 @@ const words = (locale: Locale) => {
       },
     ],
   });
+  const airEnded: [string, string] = [
+    x(`Grant at ${airline.name}`, `Разрешение в ${airline.name}`, `Atļauja pakalpojumā ${airline.name}`),
+    x('Ended at once. The airline holds no account of Atlas and has nothing to confirm.', 'Прекращено сразу. Учётной записи Atlas у авиакомпании нет, подтверждать ей нечего.', 'Beidzās uzreiz. Aviokompānijai nav Atlas konta, un tai nav ko apstiprināt.'),
+  ];
   const told = (id: SiteId, en: string, ru: string, lv: string): [string, string] => [
     SITES[id].name,
     x(`Is told to ${en} ${SITES[id].link}. It confirms on its own.`, `Получает указание ${ru} ${SITES[id].link}. Подтверждает это сам.`, `Saņem norādi ${lv} ${SITES[id].link}. To apstiprina pats.`),
@@ -166,12 +172,9 @@ const words = (locale: Locale) => {
     // The fourth connection: a grant at a service that holds no account of Atlas, so nothing there has to confirm its end.
     airRight: x('Book flights', 'Бронировать рейсы', 'Rezervēt lidojumus'),
     airNote: x(`a grant, ${money(19000, locale)} left, no account there`, `разрешение, осталось ${money(19000, locale)}, учётной записи там нет`, `atļauja, atlikuši ${money(19000, locale)}, konta tur nav`),
-    airEnded: [
-      x(`Grant at ${airline.name}`, `Разрешение в ${airline.name}`, `Atļauja pakalpojumā ${airline.name}`),
-      x('Ended at once. The airline holds no account of Atlas and has nothing to confirm.', 'Прекращено сразу. Учётной записи Atlas у авиакомпании нет, подтверждать ей нечего.', 'Beidzās uzreiz. Aviokompānijai nav Atlas konta, un tai nav ko apstiprināt.'),
-    ] as [string, string],
+    airEnded,
     // The same moments as on the page of the connections.
-    last: { forum: clock(locale, '13:23'), hotel: clock(locale, '14:08'), shop: clock(locale, '16:05', 27), air: clock(locale, '10:15') },
+    last: { forum: clock(locale, '13:23'), hotel: clock(locale, '14:08'), shop: clock(locale, '16:05', 27), air: clock(locale, '13:50') },
     unknown: x('Unknown', 'Неизвестен', 'Nezināms'),
     ownerOk: x('Owner confirmed', 'Владелец подтверждён', 'Īpašnieks apstiprināts'),
     domainOk: x('Domain confirmed', 'Домен подтверждён', 'Domēns apstiprināts'),
@@ -180,7 +183,7 @@ const words = (locale: Locale) => {
     ownerName: x('Name of the owner', 'Имя владельца', 'Īpašnieka vārds'),
     does: x('Errands for one person: travel, stays and small orders', 'Поручения одного человека: поездки, проживание и мелкие заказы', 'Viena cilvēka uzdevumi: ceļojumi, naktsmītnes un nelieli pasūtījumi'),
     dnsTxt: x('DNS TXT record', 'Запись DNS TXT', 'DNS TXT ieraksts'),
-    wellKnown: x('File at a well-known address', 'Файл по известному адресу', 'Fails adresē /.well-known/pactlatch-domain.txt'),
+    wellKnown: x('File /.well-known/pactlatch-domain.txt', 'Файл /.well-known/pactlatch-domain.txt', 'Fails /.well-known/pactlatch-domain.txt'),
     proveDomain: x('Prove a domain', 'Подтвердить домен', 'Pierādīt domēnu'),
     proveAgain: x('Prove the domain again', 'Подтвердить домен заново', 'Pierādīt domēnu vēlreiz'),
     backAtlas: x('Back to Atlas', 'Назад к Atlas', 'Atpakaļ pie Atlas'),
@@ -229,6 +232,7 @@ const words = (locale: Locale) => {
       { kind: 'head', text: x('End of the earlier access', 'Прекращение прежнего доступа', 'Iepriekšējās piekļuves beigas') },
       { kind: 'text', text: x('1 of 3 services has confirmed it. The other two may still accept the earlier installations until they confirm.', 'Его подтвердил 1 сервис из 3. Два других до подтверждения ещё могут принимать прежние установки.', 'To apstiprinājis 1 no 3 pakalpojumiem. Pārējie divi līdz apstiprinājumam vēl var pieņemt iepriekšējās instalācijas.') },
       seal(x('The earlier access has ended', 'Прежний доступ прекращён', 'Iepriekšējā piekļuve ir beigusies'), when(locale).now, clock(locale, '14:11')),
+      { kind: 'facts', rows: [airEnded] },
     ] as Block[],
     // What reaches other parties is told in three parts and never as one fact: what PactLatch stopped, what each service confirmed, what was already sent.
     reach: (stopped: Rows, forum: string, sent: Rows, stop = at.stop, check = at.check): Block[] => [
@@ -278,6 +282,7 @@ const agentCard: AppBuild = (state, locale, w) => {
               w.link('connections', t.cols.connections),
               w.link('card', x('Public card', 'Публичная карточка', 'Publiskā kartīte')),
               w.link('transfer', x('Transfer ownership', 'Передать владение', 'Nodot īpašumtiesības')),
+              w.link('recover', x('Recover Atlas', 'Восстановить Atlas', 'Atkopt Atlas')),
             ],
           },
         ]
@@ -700,7 +705,57 @@ const pass: AppBuild = (state, locale, w) => {
   };
   // One name for the act on both pages: every access ends, the identity stays.
   const revokeAll = x('Revoke all access', 'Отозвать весь доступ', 'Atsaukt visu piekļuvi');
+  // What the forum and the hotel also receive and the drawn passport does not show.
+  const alsoSent = (id: SiteId): Block => ({ kind: 'facts', rows: disclosed(locale, SITES[id]).filter((_, at) => at === 0 || at === 2) });
+  // The passport after the owner moved Atlas to another issuer. shopEnded: the shop declined the new issuer.
+  const movedTo = (shopEnded: boolean): AppSpec => ({
+    title: x('Passport from the new issuer', 'Паспорт от нового эмитента', 'Pase no jaunā emitenta'),
+    crumb,
+    lead: shopEnded
+      ? x(
+          'You moved Atlas to another issuer. Two services accepted the move; the shop declined it, and its connection ended.',
+          'Вы перенесли Atlas к другому эмитенту. Два сервиса приняли перенос, магазин отказал, и его подключение завершено.',
+          'Jūs pārcēlāt Atlas pie cita emitenta. Divi pakalpojumi pārcelšanu pieņēma, veikals noraidīja, un tā savienojums ir beidzies.',
+        )
+      : x(
+          'You moved Atlas to another issuer. All three services with an account accepted the move, and each kept its own name for Atlas.',
+          'Вы перенесли Atlas к другому эмитенту. Все три сервиса с учётной записью приняли перенос, и каждый сохранил своё имя для Atlas.',
+          'Jūs pārcēlāt Atlas pie cita emitenta. Visi trīs pakalpojumi ar kontu pārcelšanu pieņēma, un katrs saglabāja savu vārdu Atlas aģentam.',
+        ),
+    blocks: [
+      {
+        kind: 'facts',
+        rows: [
+          [x('Issuer', 'Эмитент', 'Emitents'), { text: ORG_IDP, code: true, note: x('vouches for agents of Fernhill Labs and of its members', 'ручается за агентов Fernhill Labs и её участников', 'galvo par Fernhill Labs un tās dalībnieku aģentiem') }],
+          [x('Earlier issuer', 'Прежний эмитент', 'Iepriekšējais emitents'), { text: ISSUER, code: true }],
+          [t.cols.owner, { text: PEOPLE.owner, note: x('the same owner', 'тот же владелец', 'tas pats īpašnieks') }],
+        ],
+      },
+      { kind: 'head', text: t.cols.connections },
+      {
+        kind: 'table',
+        caption: shopEnded ? x('2 connections moved, 1 ended', '2 подключения перенесены, 1 завершено', '2 savienojumi pārcelti, 1 beidzies') : x('3 connections moved', '3 подключения перенесены', '3 savienojumi pārcelti'),
+        head: [t.cols.service, t.cols.nameThere, t.cols.state],
+        rows: SITE_IDS.map((id): { cells: Cell[] } => ({
+          cells: [SITES[id].name, { text: SITES[id].link, code: true }, id === 'shop' && shopEnded ? { text: x('Ended', 'Завершено', 'Beidzies'), tone: 'over' } : { text: t.connected, tone: 'lit' }],
+        })),
+      },
+      {
+        kind: 'facts',
+        rows: [
+          [x('Kept at the forum', 'Сохранено на форуме', 'Saglabāts forumā'), x('Reading and drafts', 'Чтение и черновики', 'Lasīšana un melnraksti')],
+          [x('Needs a new decision', 'Нужно новое решение', 'Vajadzīgs jauns lēmums'), x(`The right to order, and the grant at ${airline.name}`, `Право заказывать и разрешение в ${airline.name}`, `Tiesības pasūtīt un atļauja pakalpojumā ${airline.name}`)],
+        ],
+      },
+    ],
+    acts: {
+      connections: { text: x('Open connections', 'Открыть подключения', 'Atvērt savienojumus'), kind: 'primary' },
+      history: { text: x('Open the history', 'Открыть историю', 'Atvērt vēsturi'), kind: 'quiet' },
+    },
+  });
   const states: Record<string, () => AppSpec> = {
+    moved: () => movedTo(false),
+    'moved-declined': () => movedTo(true),
     'owner-view': () => ({
       ...owned(true),
       acts: {
@@ -757,14 +812,14 @@ const pass: AppBuild = (state, locale, w) => {
       title: sees('forum'),
       crumb,
       bare: true,
-      blocks: [{ kind: 'passport', view: 'forum' }],
+      blocks: [{ kind: 'passport', view: 'forum' }, alsoSent('forum')],
       acts: { switch: { text: sees('hotel'), kind: 'quiet' }, back },
     }),
     'recipient-hotel': () => ({
       title: sees('hotel'),
       crumb,
       bare: true,
-      blocks: [{ kind: 'passport', view: 'hotel' }],
+      blocks: [{ kind: 'passport', view: 'hotel' }, alsoSent('hotel')],
       acts: { back },
     }),
     withheld: () => ({
@@ -903,6 +958,8 @@ const instances: AppBuild = (state, locale) => {
   };
   // A stopped key may do nothing: its row says what it had.
   const had = (what: string) => x(`had: ${what}`, `было: ${what}`, `bija: ${what}`);
+  // The proof of a paused key has an end of its own: it stands where Server is restored.
+  const proofUntil: Cell = { text: t.paused, tone: 'open', note: x('key proof valid until 3 Jan 2027', 'ключ подтверждён до 3 января 2027', 'atslēga pierādīta līdz 2027. gada 3. janvārim') };
   const table = (laptop: Cell, server: Cell, { full = false, stopped = [] as string[] } = {}): Block => ({
     kind: 'table',
     caption: x('2 installations', '2 установки', '2 instalācijas'),
@@ -960,17 +1017,29 @@ const instances: AppBuild = (state, locale) => {
     ],
     acts: { back: backToList },
   });
+  const overlap: AppSpec = {
+    title: x('Both keys are accepted', 'Принимаются оба ключа', 'Tiek pieņemtas abas atslēgas'),
+    crumb,
+    lead: x(
+      'Laptop proved its new key. The old key is accepted until 30 Dec 2026, 14:10 EET, and after that only the new one.',
+      'Ноутбук подтвердил новый ключ. Старый принимается до 30 декабря 2026, 14:10 EET, после этого только новый.',
+      'Klēpjdators pierādīja jauno atslēgu. Vecā tiek pieņemta līdz 2026. gada 30. decembrim, 14:10 EET, pēc tam tikai jaunā.',
+    ),
+    blocks: [keys({ text: x('Accepted', 'Принимается', 'Tiek pieņemta'), tone: 'lit' }, x('Accepted until', 'Принимается до', 'Pieņem līdz'), stop, x('No end date', 'Без срока', 'Bez termiņa'))],
+  };
   const states: Record<string, () => AppSpec> = {
     list: () => ({
       ...listed,
-      blocks: [table(active, paused, { full: true })],
+      blocks: [table(active, proofUntil, { full: true })],
       acts: {
         rotate: { text: x('Rotate the key of Laptop', 'Сменить ключ ноутбука', 'Mainīt klēpjdatora atslēgu'), kind: 'quiet' },
         suspend: { text: x('Pause Laptop', 'Приостановить ноутбук', 'Apturēt klēpjdatoru'), kind: 'quiet' },
         revoke: { text: x('Revoke Laptop', 'Отозвать ноутбук', 'Atsaukt klēpjdatoru'), kind: 'ink' },
         'restore-server': { text: x('Restore Server', 'Восстановить сервер', 'Atjaunot serveri'), kind: 'quiet' },
         'revoke-server': { text: x('Revoke Server', 'Отозвать сервер', 'Atsaukt serveri'), kind: 'ink' },
+        lost: { text: x('An installation is lost', 'Установка потеряна', 'Instalācija ir zaudēta'), kind: 'plain' },
         'keys-lost': { text: x('Every key is lost', 'Потеряны все ключи', 'Zaudētas visas atslēgas'), kind: 'plain' },
+        back: { text: t.backAtlas, kind: 'plain' },
       },
     }),
     // Restoring asks nothing more: the key is the same, and the check of the owner and of the key comes first.
@@ -1026,7 +1095,7 @@ const instances: AppBuild = (state, locale) => {
           noneInFlight(x('None found. Server was paused before.', 'Не найдены. Сервер был приостановлен раньше.', 'Nav atrasti. Serveris bija apturēts jau iepriekš.')),
         ),
       ],
-      acts: { history: { text: x('Open the history', 'Открыть историю', 'Atvērt vēsturi'), kind: 'quiet' } },
+      acts: { recover: { text: x('Get Server a new key', 'Получить новый ключ', 'Iegūt jaunu atslēgu'), kind: 'quiet' }, history: { text: x('Open the history', 'Открыть историю', 'Atvērt vēsturi'), kind: 'quiet' } },
     }),
     rotate: () => ({
       title: x('Rotate the key of Laptop', 'Смена ключа ноутбука', 'Klēpjdatora atslēgas maiņa'),
@@ -1053,22 +1122,36 @@ const instances: AppBuild = (state, locale) => {
       acts: { confirm: { text: x('Start the rotation', 'Начать смену ключа', 'Sākt atslēgas maiņu'), kind: 'primary' }, cancel: { text: x('Keep the current key', 'Оставить текущий ключ', 'Paturēt pašreizējo atslēgu'), kind: 'quiet' } },
     }),
     'rotation-overlap': () => ({
-      title: x('Both keys are accepted', 'Принимаются оба ключа', 'Tiek pieņemtas abas atslēgas'),
-      crumb,
-      lead: x(
-        'Laptop proved its new key. The old key is accepted until 30 Dec 2026, 14:10 EET, and after that only the new one.',
-        'Ноутбук подтвердил новый ключ. Старый принимается до 30 декабря 2026, 14:10 EET, после этого только новый.',
-        'Klēpjdators pierādīja jauno atslēgu. Vecā tiek pieņemta līdz 2026. gada 30. decembrim, 14:10 EET, pēc tam tikai jaunā.',
-      ),
-      blocks: [keys({ text: x('Accepted', 'Принимается', 'Tiek pieņemta'), tone: 'lit' }, x('Accepted until', 'Принимается до', 'Pieņem līdz'), stop, x('No end date', 'Без срока', 'Bez termiņa'))],
+      ...overlap,
       acts: {
         'stop-old': {
           text: x('Stop the old key now', 'Остановить старый ключ', 'Apturēt veco atslēgu tagad'),
-          says: x('Do this if the old key may be known to someone else. It cannot be undone, and the new key keeps working.', 'Сделайте это, если старый ключ мог стать известен другим. Отменить это нельзя, новый ключ продолжит работать.', 'Dariet to, ja veco atslēgu varētu zināt kāds cits. To nevar atcelt, un jaunā atslēga turpina darboties.'),
+          kind: 'ink',
+          says: x('Do this if the old key may be known to someone else. You are asked once more.', 'Сделайте это, если старый ключ мог стать известен другим. Вас спросят ещё раз.', 'Dariet to, ja veco atslēgu varētu zināt kāds cits. Jums pajautās vēlreiz.'),
         },
         back: { text: backToList.text, kind: 'quiet', says: x('Both keys stay accepted until the time above.', 'Оба ключа принимаются до указанного времени.', 'Abas atslēgas tiek pieņemtas līdz norādītajam laikam.') },
       },
       events: { ended: x('The overlap period ended', 'Период перекрытия закончился', 'Pārklāšanās periods beidzās') },
+    }),
+    'stop-old-confirm': () => ({
+      ...overlap,
+      dialog: {
+        title: x('Stop the old key of Laptop?', 'Остановить старый ключ ноутбука?', 'Apturēt klēpjdatora veco atslēgu?'),
+        text: x('This cannot be undone. The old key never works again.', 'Это нельзя отменить. Старый ключ больше никогда не заработает.', 'Šo darbību nevar atcelt. Vecā atslēga vairs nekad nedarbosies.'),
+        ends: [
+          [x('Old key', 'Старый ключ', 'Vecā atslēga'), x('Is removed at the issuer at once, before the end of the overlap', 'Сразу исключается у эмитента, до конца перекрытия', 'Uzreiz tiek izslēgta pie emitenta, pirms pārklāšanās beigām')],
+          [services, x('Are told to end the sessions under it. Each confirms on its own.', 'Получают указание завершить сеансы с ним. Каждый подтверждает это сам.', 'Saņem norādi izbeigt sesijas ar to. Katrs to apstiprina pats.')],
+          [x('New key', 'Новый ключ', 'Jaunā atslēga'), x('Keeps working', 'Продолжает работать', 'Turpina darboties')],
+        ],
+      },
+      acts: {
+        confirm: {
+          text: x('Stop the old key', 'Остановить старый ключ', 'Apturēt veco atslēgu'),
+          kind: 'ink',
+          says: x('You see each confirmation next.', 'Дальше вы увидите каждое подтверждение.', 'Tālāk redzēsiet katru apstiprinājumu.'),
+        },
+        cancel: { text: x('Keep both keys', 'Оставить оба ключа', 'Paturēt abas atslēgas'), says: t.nothingChanges, focus: true },
+      },
     }),
     rotated: () => rotated(stop, stop.replace('14:10', '14:11')),
     'old-key-stopped': () => rotated(clock(locale, '14:20'), clock(locale, '14:21')),
@@ -1458,6 +1541,7 @@ const transfer: AppBuild = (state, locale, w) => {
   );
   const again = { text: x('Start a new transfer', 'Начать новую передачу', 'Sākt jaunu nodošanu'), kind: 'quiet' as const };
   const toAtlas = { text: t.backAtlas, kind: 'quiet' as const };
+  const withdrawOffer = x('Withdraw the offer', 'Отозвать предложение', 'Atsaukt piedāvājumu');
   // The offer as a form. top: the message of a send that did not go through, above the same form with the same address in it.
   const offer = (top?: Block[]): AppSpec => ({
     title,
@@ -1493,7 +1577,12 @@ const transfer: AppBuild = (state, locale, w) => {
         kind: 'form',
         action: w.to('send'),
         submit: x('Send the offer', 'Отправить предложение', 'Nosūtīt piedāvājumu'),
-        cancel: w.link('cancel', x('Keep ownership', 'Оставить владение себе', 'Paturēt īpašumtiesības'), 'quiet'),
+        ...(top
+          ? {
+              cancel: w.link('withdraw', withdrawOffer, 'quiet'),
+              note: x('Withdraw the offer: if it arrived, it is taken back.', 'Отозвать предложение: если оно дошло, оно отзывается.', 'Atsaukt piedāvājumu: ja tas ir pienācis, tas tiek atsaukts.'),
+            }
+          : { cancel: w.link('cancel', x('Keep ownership', 'Оставить владение себе', 'Paturēt īpašumtiesības'), 'quiet') }),
         fields: [
           {
             name: 'receiver',
@@ -1542,7 +1631,7 @@ const transfer: AppBuild = (state, locale, w) => {
           ],
         },
       ],
-      acts: { withdraw: { text: x('Withdraw the offer', 'Отозвать предложение', 'Atsaukt piedāvājumu'), kind: 'quiet' } },
+      acts: { withdraw: { text: withdrawOffer, kind: 'quiet' } },
       events: {
         both: x('Both decisions were made', 'Приняты оба решения', 'Pieņemti abi lēmumi'),
         declined: x('The receiver refuses', 'Принимающая сторона отказывается', 'Saņēmējs atsakās'),
@@ -1564,6 +1653,27 @@ const transfer: AppBuild = (state, locale, w) => {
             [x('Withdrawn', 'Отозвано', 'Atsaukts'), d.now],
             [t.cols.owner, { text: giver, tone: 'held' }],
             [x('The receiver was told', 'Принимающей стороне сообщено', 'Saņēmējam paziņots'), x('That the offer was withdrawn, and nothing else', 'Что предложение отозвано, и больше ничего', 'Ka piedāvājums ir atsaukts, un nekas vairāk')],
+          ],
+        },
+      ],
+      acts: { new: again, back: toAtlas },
+    }),
+    // Withdrawn after the answer to the offer was lost: whether a letter went out is not known, and its link opens nothing.
+    'withdrawn-unknown': () => ({
+      title: x('The withdrawal is recorded', 'Отзыв предложения записан', 'Atsaukums ir ierakstīts'),
+      crumb,
+      lead: x(
+        'You are the owner of Atlas. If the offer had been sent before the withdrawal, its link no longer works.',
+        'Владелец Atlas — вы. Если предложение успело уйти до отзыва, его ссылка больше не действует.',
+        'Atlas īpašnieks esat jūs. Ja piedāvājums tika nosūtīts pirms atsaukuma, tā saite vairs nedarbojas.',
+      ),
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [x('Withdrawn', 'Отозвано', 'Atsaukts'), clock(locale, '14:12')],
+            [x('Letter to the receiver', 'Письмо принимающей стороне', 'Vēstule saņēmējam'), { text: x('Not known whether it went out', 'Неизвестно, ушло ли оно', 'Nav zināms, vai tā tika nosūtīta'), tone: 'open' }],
+            [t.cols.owner, { text: giver, tone: 'held' }],
           ],
         },
       ],
@@ -1793,8 +1903,10 @@ const publishers: AppBuild = (state, locale, w) => {
     ),
     top,
     blocks: [
-      { kind: 'head', text: x(`What to publish for ${domain}`, `Что опубликовать для ${domain}`, `Kas jāpublicē domēnam ${domain}`) },
+      { kind: 'head', text: x(`DNS TXT record for ${domain}`, `Запись DNS TXT для ${domain}`, `DNS TXT ieraksts domēnam ${domain}`) },
       { kind: 'code', label: t.dnsTxt, text: record, copy },
+      { kind: 'head', text: x('Or a file with this text', 'Или файл с этим текстом', 'Vai fails ar šo tekstu') },
+      { kind: 'facts', rows: [[x('Address of the file', 'Адрес файла', 'Faila adrese'), { text: RECORD.file, code: true }]] },
       { kind: 'code', label: x(`Or a file at ${RECORD.file}`, `Или файл по адресу ${RECORD.file}`, `Vai fails adresē ${RECORD.file}`), text: RECORD.value, copy },
       {
         kind: 'form',
@@ -1859,6 +1971,7 @@ const publishers: AppBuild = (state, locale, w) => {
         'PactLatch prasa ierakstu DNS. Kamēr atbilde nav saņemta, nekas nav apstiprināts.',
       ),
       blocks: [
+        { kind: 'head', text: expected },
         { kind: 'code', label: expected, text: record },
         {
           kind: 'facts',
@@ -1895,6 +2008,7 @@ const publishers: AppBuild = (state, locale, w) => {
             [x('Agents of this publisher', 'Агенты этого издателя', 'Šī izdevēja aģenti'), agent.name],
           ],
         },
+        { kind: 'head', text: x('Record found', 'Найденная запись', 'Atrastais ieraksts') },
         { kind: 'code', label: x('Record found', 'Найденная запись', 'Atrastais ieraksts'), text: record },
       ],
       acts: { back: toList },
@@ -1914,6 +2028,7 @@ const publishers: AppBuild = (state, locale, w) => {
         },
       ],
       blocks: [
+        { kind: 'head', text: expected },
         { kind: 'code', label: expected, text: record, copy },
         {
           kind: 'facts',
@@ -2056,7 +2171,7 @@ const publicCard: AppBuild = (state, locale, w) => {
         [x('Name', 'Имя', 'Nosaukums'), agent.name],
         [x('What it does', 'Что он делает', 'Ko tas dara'), t.does],
         [t.cols.publisher, { text: x(`${agent.publisher}, domain confirmed`, `${agent.publisher}, домен подтверждён`, `${agent.publisher}, domēns apstiprināts`), tone: 'held' }],
-        [t.cols.version, { text: t.unverified, tone: 'open' }],
+        [t.cols.version, { text: t.unverified, tone: 'open', note: x('declared by the owner, 14 Dec 2026', 'заявил владелец, 14 декабря 2026', 'deklarēja īpašnieks 2026. gada 14. decembrī') }],
       ],
     },
   ];
@@ -2070,11 +2185,17 @@ const publicCard: AppBuild = (state, locale, w) => {
   const preview = (top?: Block[]): AppSpec => ({
     title: x('Preview of the public card', 'Предпросмотр публичной карточки', 'Publiskās kartītes priekšskatījums'),
     crumb,
-    lead: x(
-      'These four fields are everything the public would see. Nothing is published until you decide.',
-      'Эти четыре поля — всё, что увидит публика. Пока вы не решили, ничего не опубликовано.',
-      'Šie četri lauki ir viss, ko redzētu publika. Kamēr neesat izlēmis, nekas netiek publicēts.',
-    ),
+    lead: top
+      ? x(
+          'Whether these four fields are public already is not known. Publish them again, or take the card back.',
+          'Неизвестно, опубликованы ли уже эти четыре поля. Опубликуйте их ещё раз или отзовите карточку.',
+          'Nav zināms, vai šie četri lauki jau ir publiski. Publicējiet tos vēlreiz vai atsauciet kartīti.',
+        )
+      : x(
+          'These four fields are everything the public would see. Nothing is published until you decide.',
+          'Эти четыре поля — всё, что увидит публика. Пока вы не решили, ничего не опубликовано.',
+          'Šie četri lauki ir viss, ko redzētu publika. Kamēr neesat izlēmis, nekas netiek publicēts.',
+        ),
     top,
     blocks: [
       ...card,
@@ -2105,10 +2226,19 @@ const publicCard: AppBuild = (state, locale, w) => {
           'Šie četri lauki kļūst publiski un atrodami meklēšanā. Vēlāk kartīti var noņemt no publikācijas.',
         ),
       },
-      cancel: {
-        text: x('Keep it private', 'Оставить закрытым', 'Atstāt privātu'),
-        says: x('Nothing is published. Atlas stays out of public search.', 'Ничего не публикуется. Atlas не появляется в публичном поиске.', 'Nekas netiek publicēts. Atlas neparādās publiskajā meklēšanā.'),
-      },
+      ...(top
+        ? {
+            withdraw: {
+              text: x('Take the card back', 'Отозвать карточку', 'Atsaukt kartīti'),
+              says: x('If it was published, it is unpublished.', 'Если она опубликована, она снимается с публикации.', 'Ja tā ir publicēta, tā tiek noņemta no publikācijas.'),
+            },
+          }
+        : {
+            cancel: {
+              text: x('Keep it private', 'Оставить закрытым', 'Atstāt privātu'),
+              says: x('Nothing is published. Atlas stays out of public search.', 'Ничего не публикуется. Atlas не появляется в публичном поиске.', 'Nekas netiek publicēts. Atlas neparādās publiskajā meklēšanā.'),
+            },
+          }),
     },
   });
   const ended = clock(locale, '14:25');
@@ -2128,7 +2258,7 @@ const publicCard: AppBuild = (state, locale, w) => {
         ],
       },
     ],
-    acts: { preview: { text: x('Preview a card', 'Показать предпросмотр', 'Priekšskatīt kartīti'), kind: 'quiet' } },
+    acts: { preview: { text: x('Preview a card', 'Показать предпросмотр', 'Priekšskatīt kartīti'), kind: 'quiet' }, back: { text: t.backAtlas, kind: 'plain' } },
   });
   const states: Record<string, () => AppSpec> = {
     off: () =>
@@ -2151,6 +2281,27 @@ const publicCard: AppBuild = (state, locale, w) => {
       ),
     preview: () => ({ ...preview(), events: { 'not-sent': silence(locale) } }),
     'publish-not-sent': () => preview(unsent(locale, w.pair, false)),
+    // Taken back after the answer to the publication was lost: the card is off now, and what happened before is not claimed.
+    'publish-withdrawn': () => ({
+      title: x('The card is taken back', 'Карточка отозвана', 'Kartīte ir atsaukta'),
+      crumb,
+      lead: x(
+        'Your withdrawal is recorded, and the card is off now. It is not known whether it was public for a short time before.',
+        'Ваш отзыв записан, сейчас карточка выключена. Была ли она до этого недолго публичной, неизвестно.',
+        'Jūsu atsaukums ir ierakstīts, un kartīte tagad ir izslēgta. Vai tā pirms tam īsu brīdi bija publiska, nav zināms.',
+      ),
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [x('Taken back', 'Отозвана', 'Atsaukta'), clock(locale, '14:12')],
+            [title, { text: x('Off', 'Выключена', 'Izslēgta'), tone: 'open' }],
+            [x('Copies', 'Копии', 'Kopijas'), x('If it was public, copies made then may still exist elsewhere', 'Если она была публичной, сделанные тогда копии могли где-то сохраниться', 'Ja tā bija publiska, tobrīd veiktās kopijas citur var būt saglabājušās')],
+          ],
+        },
+      ],
+      acts: { preview: { text: x('Preview a card', 'Показать предпросмотр', 'Priekšskatīt kartīti'), kind: 'quiet' } },
+    }),
     published: () => ({
       title: x('The card is public', 'Карточка опубликована', 'Kartīte ir publiska'),
       crumb,
@@ -2174,6 +2325,7 @@ const publicCard: AppBuild = (state, locale, w) => {
       acts: {
         unpublish: { text: x('Unpublish the card', 'Снять с публикации', 'Noņemt no publikācijas'), kind: 'quiet' },
         directory: { text: x('Open in the directory', 'Открыть в каталоге', 'Atvērt katalogā'), kind: 'plain' },
+        back: { text: t.backAtlas, kind: 'plain' },
       },
     }),
     unpublished: () => ({

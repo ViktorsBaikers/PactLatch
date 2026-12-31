@@ -13,7 +13,7 @@ const thr = (locale: Locale) => money(15000, locale);
 // The audit entries the detail pages are about, and the pseudonyms the log stores in place of names.
 const AUDIT = { entry: 'aud_8k3n5p', view: 'aud_8k3n61', actor: 'act_4q7m2d', subject: 'sub_9t1v6x', right: 'operations.read_sensitive' };
 // One event, one time (29 Dec 2026, EET). Every page of this file takes the moment of an event from here.
-const AT = { refusedDev: '11:02', revokedIssue: '11:40', draft: '12:52', simulated: '13:08', deactivated: '13:23', asked: '13:31', refusedBuy: '13:39', refusedKey: '13:47', viewed: '14:02' };
+const AT = { refusedDev: '11:02', draft: '12:52', simulated: '13:08', deactivated: '13:23', accepted: '13:24', asked: '13:31', refusedKey: '13:47', revokedIssue: '14:05', refusedBuy: '14:05', viewed: '14:08' };
 const FILE = 'fernhill-config-2026-12-29.zip';
 // A file another installation made, of a newer format: never this installation's own export of the day.
 const OTHER_FILE = 'fernhill-staging-config-2026-12-22.zip';
@@ -28,6 +28,52 @@ export const unsent = (locale: Locale, pair: string, spec: AppSpec, text?: strin
     events: undefined,
     top: [{ kind: 'notice', alert: true, title: title ?? no.title, text: text ?? no.text }, { kind: 'facts', rows: [[shared(locale).error.trace, { text: trace(pair), code: true }]] }, ...(spec.top ?? [])],
   };
+};
+// The refusing way after a lost answer: it takes the request back, and says so without a claim about what happened.
+const takeBack = (locale: Locale) => say3(locale)('Withdraw the request', 'Отозвать запрос', 'Atsaukt pieprasījumu');
+// The same on a form that is kept: its second way becomes the withdrawal, which the inventory calls "withdraw". says: what the withdrawal does when the request did arrive.
+export const recall = (locale: Locale, w: Wire, spec: AppSpec, says: string): AppSpec => ({
+  ...spec,
+  blocks: spec.blocks.map((block) => (block.kind === 'form' ? { ...block, cancel: w.link('withdraw', takeBack(locale), 'quiet'), note: says } : block)),
+});
+// A final action that got no answer. The page names its object and the request, and gives what was read before it as last known. Both ways on are decisions, "again" and "withdraw", and neither says that nothing happened.
+export const silent = (
+  locale: Locale,
+  w: Wire,
+  s: { object: string; crumb?: string; frame?: AppSpec['frame']; request: string; by: string; more?: [string, Cell][]; known: [string, string]; back: string; kind?: 'primary' | 'ink' },
+): AppSpec => {
+  const x = say3(locale);
+  return {
+    title: x(`${s.object}: no answer came`, `${s.object}: ответа не было`, `${s.object}: atbildes nebija`),
+    crumb: s.crumb,
+    frame: s.frame,
+    lead: x('It is not known whether PactLatch received the request.', 'Неизвестно, получил ли PactLatch этот запрос.', 'Nav zināms, vai PactLatch saņēma pieprasījumu.'),
+    blocks: [
+      {
+        kind: 'facts',
+        rows: [
+          [x('Request', 'Запрос', 'Pieprasījums'), s.request],
+          [x('Sent', 'Отправлен', 'Nosūtīts'), [when(locale).now, s.by]],
+          ...(s.more ?? []),
+          [s.known[0], { text: s.known[1], tone: 'open', note: x('as last known, 14:10 EET', 'по последним данным, 14:10 EET', 'pēc pēdējām ziņām, 14:10 EET') }],
+          [shared(locale).error.trace, { text: trace(w.pair), code: true }],
+        ],
+      },
+    ],
+    acts: {
+      again: { text: x('Send it again', 'Отправить ещё раз', 'Nosūtīt vēlreiz'), kind: s.kind ?? 'ink', says: x('The same request is never carried out twice.', 'Один и тот же запрос дважды не выполняется.', 'Viens un tas pats pieprasījums divreiz netiek izpildīts.') },
+      withdraw: { text: takeBack(locale), kind: 'quiet', says: s.back },
+    },
+  };
+};
+// The page a withdrawal leads to: the object as it was read after it. undone: false when an action that was already carried out would not be reversed by the withdrawal.
+export const takenBack = (locale: Locale, spec: AppSpec, undone = true): AppSpec => {
+  const x = say3(locale);
+  const what = undone
+    ? x('If the request had arrived, it was taken back.', 'Если запрос дошёл, он отменён.', 'Ja pieprasījums bija saņemts, tas ir atcelts.')
+    : x('The request is not carried out any more.', 'Запрос больше не будет выполнен.', 'Pieprasījums vairs netiks izpildīts.');
+  const read = x('What stands below was read again on 29 Dec 2026, 14:10 EET.', 'То, что ниже, прочитано заново 29 декабря 2026, 14:10 EET.', 'Zemāk redzamais nolasīts no jauna 2026. gada 29. decembrī, 14:10 EET.');
+  return { ...spec, events: undefined, top: [{ kind: 'notice', title: x('The withdrawal is recorded', 'Отзыв запроса записан', 'Atsaukums ir ierakstīts'), text: `${what} ${read}` }, ...(spec.top ?? [])] };
 };
 // A page that is old or has lost its connection: the body stays as it was loaded, and what would act on it is drawn unavailable with the reason.
 export const held = (locale: Locale, w: Wire, kind: 'stale' | 'offline', spec: AppSpec, says?: Entry['says'], title?: string): AppSpec => {
@@ -48,6 +94,7 @@ export const held = (locale: Locale, w: Wire, kind: 'stale' | 'offline', spec: A
 const words = (locale: Locale) => {
   const x = say3(locale);
   return {
+    silence: { 'not-sent': x('No answer came', 'Ответа не было', 'Atbildes nebija') },
     roles: {
       owner: x('Owner', 'Владелец', 'Īpašnieks'),
       admin: x('Administrator', 'Администратор', 'Administrators'),
@@ -194,33 +241,43 @@ const members: AppBuild = (state, locale, w) => {
     [STAFF.admin, t.roles.admin, t.both, '09:20', invitedBy(STAFF.owner), 'pactlatch-admins'],
     [STAFF.developer, t.roles.developer, t.test, '09:48', invitedBy(STAFF.admin), 'pactlatch-developers'],
     [STAFF.operator, t.roles.operator, t.both, '12:38', invitedBy(STAFF.admin), 'pactlatch-operators'],
-    [STAFF.auditor, t.roles.auditor, t.both, '13:55', invitedBy(STAFF.owner), 'pactlatch-auditors'],
+    [STAFF.auditor, t.roles.auditor, t.both, '13:05', invitedBy(STAFF.owner), 'pactlatch-auditors'],
   ];
   // What the signed-in administrator may do with a row: nothing with her own, and with the owner's only what an owner allows. off: why nothing can be done with any row now.
   const change = (name: string, off?: string): Cell[] =>
     name === STAFF.owner
-      ? [x('Only an owner changes an owner', 'Владельца меняет только владелец', 'Īpašnieku maina tikai īpašnieks'), { text: x('The last owner stays', 'Последний владелец остаётся', 'Pēdējais īpašnieks paliek'), href: off ? undefined : w.to('last-owner') }]
+      ? [x('Only an owner changes an owner', 'Владельца меняет только владелец', 'Īpašnieku maina tikai īpašnieks'), { text: x('Only owner', 'Один владелец', 'Viens īpašnieks'), href: off ? undefined : w.to('last-owner') }]
       : name === STAFF.admin
         ? [x('Another person changes your role', 'Вашу роль меняет другой человек', 'Jūsu lomu maina cits cilvēks'), x('Another person removes you', 'Вас удаляет другой человек', 'Jūs noņem cits cilvēks')]
         : off
           ? [off, off]
-          : [
-              { text: x('Change role', 'Изменить роль', 'Mainīt lomu'), href: w.to('change-role') },
-              { text: x('Remove', 'Удалить', 'Noņemt'), href: w.to('remove') },
-            ];
+          : name === STAFF.developer
+            ? [x('Deactivated: not in force', 'Деактивирован: не действует', 'Deaktivizēts: nav spēkā'), { text: x('Remove', 'Удалить', 'Noņemt'), href: w.to('remove') }]
+            : [
+                { text: x('Change role', 'Изменить роль', 'Mainīt lomu'), href: w.to(state === 'role-changed' && name === STAFF.operator ? 'change-back' : 'change-role') },
+                x('Deactivate it first', 'Сначала деактивировать', 'Vispirms deaktivizēt'),
+              ];
   // synced: the members as the directory gave them at 13:23 EET, each with its state where the list has the last sign-in. now: the members after an act.
   const table = ({ synced = false, acts = false, off, now = people }: { synced?: boolean; acts?: boolean; off?: string; now?: typeof people } = {}): Block => ({
     kind: 'table',
     caption: synced
       ? x(`5 members after the synchronization of ${AT.deactivated} EET: 4 active, 1 deactivated`, `5 участников после синхронизации в ${AT.deactivated} EET: 4 активны, 1 деактивирован`, `5 dalībnieki pēc sinhronizācijas ${AT.deactivated} EET: 4 aktīvi, 1 deaktivizēts`)
-      : x(`Members: ${now.length}. Last sign-in: 29 Dec 2026, EET`, `Участников: ${now.length}. Последний вход: 29 декабря 2026, EET`, `Dalībnieki: ${now.length}. Pēdējā pierakstīšanās: 2026. gada 29. decembrī, EET`),
+      : now.length === people.length
+        ? x('5 members, 4 active. Sign-ins are of 29 Dec 2026', '5 участников, 4 активны. Входы за 29 декабря 2026', '5 dalībnieki, 4 aktīvi. Pierakstīšanās 2026. gada 29. decembrī')
+        : x('4 members, all active. Sign-ins are of 29 Dec 2026', '4 участника, все активны. Входы за 29 декабря 2026', '4 dalībnieki, visi aktīvi. Pierakstīšanās 2026. gada 29. decembrī'),
     head: [x('Member', 'Участник', 'Dalībnieks'), t.role, x('Environments', 'Среды', 'Vides'), synced ? x('State', 'Состояние', 'Stāvoklis') : x('Last sign-in', 'Последний вход', 'Pierakstījās'), x('Authority from', 'Полномочия от', 'Pilnvaras no'), ...(acts ? [x('Change the role', 'Смена роли', 'Lomas maiņa'), x('Removal', 'Удаление', 'Noņemšana')] : [])],
     rows: now.map(([name, role, envs, last, source, group]): Row => ({
       cells: [
         { text: name, note: mail(name) },
         role,
         envs,
-        !synced ? { text: last, part: true } : name === STAFF.developer ? gone : active,
+        synced
+          ? name === STAFF.developer
+            ? gone
+            : active
+          : name === STAFF.developer
+            ? [{ text: `${last} EET`, part: true }, { text: x(`Deactivated ${AT.deactivated}`, `Деактивирован в ${AT.deactivated}`, `Deaktivizēts ${AT.deactivated}`), tone: 'over' }]
+            : { text: `${last} EET`, part: true },
         synced && group ? fromGroup(group) : source,
         ...(acts ? change(name, off) : []),
       ],
@@ -235,18 +292,59 @@ const members: AppBuild = (state, locale, w) => {
   });
   const headActs = { invite: x('Invite a member', 'Пригласить участника', 'Uzaicināt dalībnieku'), roles: { text: x('Roles and rights', 'Роли и права', 'Lomas un tiesības'), kind: 'quiet' as const } };
   // The list right after an act: what was done, by whom and when, over the members as they are now.
-  const changed = (said: string, text: string, now: typeof people): AppSpec => ({ title, frame, actsAt: 'head', acts: headActs, top: [{ kind: 'notice', title: said, text }], blocks: [table({ now })] });
-  const gains = rights(locale).filter((each) => each.roles.includes('operator') && !each.roles.includes('developer'));
-  const losses = rights(locale).filter((each) => each.roles.includes('developer') && !each.roles.includes('operator'));
+  const changed = (said: string, text: string, now: typeof people, more: Block[] = []): AppSpec => ({ title, frame, actsAt: 'head', acts: headActs, top: [{ kind: 'notice', title: said, text }], blocks: [table({ now, acts: true }), ...more] });
+  // The change of a role: an operator becomes the developer in Test. The way back swaps the two lists.
+  const gains = rights(locale).filter((each) => each.roles.includes('developer') && !each.roles.includes('operator'));
+  const losses = rights(locale).filter((each) => each.roles.includes('operator') && !each.roles.includes('developer'));
+  const E = STAFF.operator;
   const lead = x(
-    `5 people can sign in to ${ORG.name}. Each row names where that person's authority comes from.`,
-    `В ${ORG.name} могут войти 5 человек. В каждой строке указано, откуда у человека полномочия.`,
-    `Organizācijā ${ORG.name} var pierakstīties 5 cilvēki. Katrā rindā ir norādīts, no kurienes ir cilvēka pilnvaras.`,
+    `4 of the 5 members of ${ORG.name} can sign in. Each row names where that person's authority comes from.`,
+    `В ${ORG.name} могут войти 4 из 5 участников. В каждой строке указано, откуда у человека полномочия.`,
+    `Organizācijā ${ORG.name} var pierakstīties 4 no 5 dalībniekiem. Katrā rindā ir norādīts, no kurienes ir cilvēka pilnvaras.`,
   );
   const invitation = (last: [string, Cell | Cell[]]): Block => ({
     kind: 'facts',
     rows: [[x('To', 'Кому', 'Kam'), mail(STAFF.employee)], [t.role, t.roles.operator], [t.env, t.test], last, [x('Sent by', 'Кто отправил', 'Kas nosūtīja'), STAFF.admin]],
   });
+  // back: the way back, from the developer in Test to an operator there again.
+  const roleChange = (back: boolean): AppSpec => {
+    const list = (label: string, said: string, all: typeof gains, refused = false): Block => ({ kind: 'rights', label, items: all.map((each) => ({ name: `${each.object}: ${each.action}`, said, refused })) });
+    const [plus, minus] = back ? [losses, gains] : [gains, losses];
+    return {
+      title: back ? x(`Make ${E} an operator again?`, `Снова сделать оператором: ${E}?`, `Vai ${E} atkal būs operatore?`) : x(`Make ${E} the developer?`, `Сделать разработчиком: ${E}?`, `Vai ${E} būs izstrādātāja?`),
+      frame,
+      lead: back
+        ? x('She is the developer in Test now. The change takes effect at once, in Test only.', 'Сейчас в тестовой среде она разработчик. Изменение действует сразу и только в тестовой среде.', 'Pašlaik testa vidē viņa ir izstrādātāja. Izmaiņa stājas spēkā uzreiz un tikai testa vidē.')
+        : x('She is an operator in Test and Live now. The change takes effect at once, in Test only.', 'Сейчас она оператор в тестовой и рабочей среде. Изменение действует сразу и только в тестовой среде.', 'Pašlaik viņa ir operatore testa un darba vidē. Izmaiņa stājas spēkā uzreiz un tikai testa vidē.'),
+      blocks: [
+        list(x(`Rights gained: ${plus.length}`, `Новые права: ${plus.length}`, `Iegūtās tiesības: ${plus.length}`), x('Gained', 'Появится', 'Iegūst'), plus),
+        list(x(`Rights lost: ${minus.length}`, `Утраченные права: ${minus.length}`, `Zaudētās tiesības: ${minus.length}`), x('Lost', 'Пропадёт', 'Zaudē'), minus, true),
+        {
+          kind: 'facts',
+          rows: [
+            [t.live, x('Unchanged: she stays an operator there', 'Без изменений: там она остаётся оператором', 'Bez izmaiņām: tur viņa paliek operatore')],
+            [x('What she did before', 'Что она сделала раньше', 'Agrāk paveiktais'), x('Stays as it is, in history under her name', 'Остаётся как есть, в истории под её именем', 'Paliek kā ir, vēsturē ar viņas vārdu')],
+            [x('Sessions', 'Сеансы', 'Sesijas'), x('Stay open. The next request already uses the new role.', 'Остаются открытыми. Следующий запрос уже идёт с новой ролью.', 'Paliek atvērtas. Nākamais pieprasījums jau izmanto jauno lomu.')],
+          ],
+        },
+      ],
+      acts: {
+        confirm: {
+          text: x('Change the role', 'Изменить роль', 'Mainīt lomu'),
+          kind: 'primary',
+          says: back
+            ? x('In Test the developer rights end and the operator rights begin. The audit log gets an entry.', 'В тестовой среде права разработчика прекращаются, права оператора начинают действовать. В журнале аудита появится запись.', 'Testa vidē izstrādātāja tiesības beidzas, operatora tiesības sāk darboties. Audita žurnālā būs ieraksts.')
+            : x('In Test the operator rights end and the developer rights begin. The audit log gets an entry.', 'В тестовой среде права оператора прекращаются, права разработчика начинают действовать. В журнале аудита появится запись.', 'Testa vidē operatora tiesības beidzas, izstrādātāja tiesības sāk darboties. Audita žurnālā būs ieraksts.'),
+        },
+        keep: {
+          text: x('Keep the role', 'Оставить роль', 'Paturēt lomu'),
+          kind: 'quiet',
+          says: back ? x(`Nothing changes. ${E} stays the developer in Test.`, `Ничего не меняется. ${E} остаётся разработчиком в тестовой среде.`, `Nekas nemainās. ${E} paliek izstrādātāja testa vidē.`) : x(`Nothing changes. ${E} stays an operator.`, `Ничего не меняется. ${E} остаётся оператором.`, `Nekas nemainās. ${E} paliek operatore.`),
+        },
+      },
+      events: back ? undefined : t.silence,
+    };
+  };
   // Old or offline, no member can be changed: every row says why.
   const heldList = (kind: 'stale' | 'offline') => held(locale, w, kind, { title, frame, lead, actsAt: 'head', acts: headActs, blocks: [table({ acts: true, off: shared(locale)[kind].off })] }, SAID['D05-MEMBERS']);
   const states: Record<string, () => AppSpec> = {
@@ -268,15 +366,24 @@ const members: AppBuild = (state, locale, w) => {
     }),
     'role-changed': () =>
       changed(
-        x(`${STAFF.developer} is an operator in Test`, `${STAFF.developer} — оператор в тестовой среде`, `${STAFF.developer} ir operators testa vidē`),
-        x(`Changed by ${STAFF.admin} on ${d.now}. Rights gained: ${gains.length}, lost: ${losses.length}. The change is in the audit log.`, `Изменено: ${STAFF.admin}, ${d.now}. Новых прав: ${gains.length}, утраченных: ${losses.length}. Изменение есть в журнале аудита.`, `Mainīja ${STAFF.admin}, ${d.now}. Iegūtas tiesības: ${gains.length}, zaudētas: ${losses.length}. Izmaiņa ir audita žurnālā.`),
-        people.map((each): (typeof people)[number] => (each[0] === STAFF.developer ? [each[0], t.roles.operator, each[2], each[3], each[4], ''] : each)),
+        x(`${E} is the developer in Test`, `${E} — разработчик в тестовой среде`, `${E} ir izstrādātāja testa vidē`),
+        x(`Changed by ${STAFF.admin} on ${d.now}. Rights gained in Test: ${gains.length}, lost: ${losses.length}. Live is unchanged. The change is in the audit log.`, `Изменено: ${STAFF.admin}, ${d.now}. Новых прав в тестовой среде: ${gains.length}, утраченных: ${losses.length}. Рабочая среда без изменений. Запись есть в журнале аудита.`, `Mainīja ${STAFF.admin}, ${d.now}. Testa vidē iegūtas tiesības: ${gains.length}, zaudētas: ${losses.length}. Darba vidē izmaiņu nav. Ieraksts ir audita žurnālā.`),
+        people.map((each): (typeof people)[number] => (each[0] === E ? [each[0], x('Developer in Test, operator in Live', 'Разработчик в тестовой среде, оператор в рабочей', 'Izstrādātāja testa vidē, operatore darba vidē'), each[2], each[3], each[4], ''] : each)),
       ),
     removed: () =>
       changed(
         x(`${STAFF.developer} is no longer a member`, `${STAFF.developer} больше не участник`, `${STAFF.developer} vairs nav dalībnieks`),
-        x(`Removed by ${STAFF.admin} on ${d.now}. His sessions ended, and his role and access in Test are gone. His decisions stay in history under his name.`, `Удаление: ${STAFF.admin}, ${d.now}. Сеансы завершены, роль и доступ в тестовой среде сняты. Решения остаются в истории под его именем.`, `Noņēma ${STAFF.admin}, ${d.now}. Viņa sesijas ir beigušās, loma un piekļuve testa vidē ir noņemta. Viņa lēmumi paliek vēsturē ar viņa vārdu.`),
+        x(`Removed by ${STAFF.admin} on ${d.now}. His role in Test is gone; his sessions had ended at ${AT.deactivated} EET. His decisions stay in history under his name.`, `Удаление: ${STAFF.admin}, ${d.now}. Роль в тестовой среде снята; сеансы завершились ещё в ${AT.deactivated} EET. Решения остаются в истории под его именем.`, `Noņēma ${STAFF.admin}, ${d.now}. Loma testa vidē ir noņemta; sesijas beidzās jau ${AT.deactivated} EET. Viņa lēmumi paliek vēsturē ar viņa vārdu.`),
         people.filter(([name]) => name !== STAFF.developer),
+        [
+          {
+            kind: 'facts',
+            rows: [
+              [x('The agent Courier', 'Агент Courier', 'Aģents Courier'), [x(`${STAFF.admin} answers for it since ${AT.accepted} EET. The drafts and bookings he had delegated stay closed.`, `С ${AT.accepted} EET за него отвечает ${STAFF.admin}. Делегированные им черновики и бронирования остаются закрытыми.`, `Kopš ${AT.accepted} EET par to atbild ${STAFF.admin}. Viņa deleģētie melnraksti un rezervācijas paliek slēgti.`), { text: x('See the handover', 'Смотреть передачу', 'Skatīt nodošanu'), href: w.to('handover') }]],
+              [x('Credentials he made', 'Созданные им ключи доступа', 'Viņa izveidotās piekļuves atslēgas'), [x('His own laptop key was revoked on 3 Dec 2026. The keys of servers keep working.', 'Ключ его ноутбука отозван 3 декабря 2026. Ключи серверов работают.', 'Viņa klēpjdatora atslēga atsaukta 2026. gada 3. decembrī. Serveru atslēgas darbojas.'), { text: x('Open the credentials', 'Открыть ключи доступа', 'Atvērt piekļuves atslēgas'), href: w.to('credentials') }]],
+            ],
+          },
+        ],
       ),
     stale: () => heldList('stale'),
     offline: () => heldList('offline'),
@@ -309,7 +416,7 @@ const members: AppBuild = (state, locale, w) => {
         },
       ],
     }),
-    'invite-not-sent': () => unsent(locale, w.pair, states.invite()),
+    'invite-not-sent': () => recall(locale, w, unsent(locale, w.pair, states.invite()), x('Withdraw: if the invitation was sent, its link stops working.', 'Отзыв: если приглашение ушло, его ссылка перестаёт работать.', 'Atsaukšana: ja uzaicinājums ir nosūtīts, tā saite pārstāj darboties.')),
     invited: () => ({
       title: x('Invitation sent', 'Приглашение отправлено', 'Uzaicinājums nosūtīts'),
       frame,
@@ -320,7 +427,7 @@ const members: AppBuild = (state, locale, w) => {
     'invitation-withdrawn': () => ({
       title: x('The invitation is withdrawn', 'Приглашение отозвано', 'Uzaicinājums ir atsaukts'),
       frame,
-      lead: x('The link in the message no longer works. Nobody was added.', 'Ссылка в письме больше не работает. Никто не добавлен.', 'Saite vēstulē vairs nedarbojas. Neviens netika pievienots.'),
+      lead: x('Nobody can join with it any more: a link in a message no longer works.', 'Присоединиться по нему больше нельзя: ссылка в письме не работает.', 'Ar to vairs nevar pievienoties: saite vēstulē nedarbojas.'),
       blocks: [invitation([x('Withdrawn', 'Отозвано', 'Atsaukts'), [d.now, STAFF.admin]])],
       acts: { resend: { text: x('Invite again', 'Пригласить снова', 'Uzaicināt atkal'), kind: 'quiet' }, back: toMembers },
     }),
@@ -342,12 +449,12 @@ const members: AppBuild = (state, locale, w) => {
           submit: x('See what changes', 'Показать, что изменится', 'Rādīt, kas mainīsies'),
           cancel: { text: t.cancel, href: w.state('list'), kind: 'quiet' },
           fields: [
-            { name: 'member', label: x('Member', 'Участник', 'Dalībnieks'), value: 'developer', options: [['developer', STAFF.developer], ['operator', STAFF.operator], ['auditor', STAFF.auditor]] },
+            { name: 'member', label: x('Member', 'Участник', 'Dalībnieks'), value: 'operator', options: [['operator', STAFF.operator], ['auditor', STAFF.auditor]] },
             { name: 'env', label: t.env, value: 'test', options: [['test', t.test], ['live', t.live]], hint: x('The role holds in this environment only.', 'Роль действует только в этой среде.', 'Loma darbojas tikai šajā vidē.') },
             {
               name: 'role',
               label: x('New role', 'Новая роль', 'Jaunā loma'),
-              value: 'operator',
+              value: 'developer',
               options: [['admin', t.roles.admin], ['developer', t.roles.developer], ['operator', t.roles.operator], ['auditor', t.roles.auditor]],
               hint: x(`Only the owner, ${STAFF.owner}, gives the roles of owner and approver.`, `Роли владельца и согласующего даёт только владелец, ${STAFF.owner}.`, `Īpašnieka un saskaņotāja lomu piešķir tikai īpašnieks ${STAFF.owner}.`),
             },
@@ -355,34 +462,28 @@ const members: AppBuild = (state, locale, w) => {
         },
       ],
     }),
-    'role-confirm': () => {
-      const list = (label: string, said: string, all: typeof gains, refused = false): Block => ({ kind: 'rights', label, items: all.map((each) => ({ name: `${each.object}: ${each.action}`, said, refused })) });
-      return {
-        title: x(`Make ${STAFF.developer} an operator?`, `Сделать оператором: ${STAFF.developer}?`, `Vai ${STAFF.developer} kļūs par operatoru?`),
+    'role-confirm': () => roleChange(false),
+    'role-back-confirm': () => roleChange(true),
+    'role-not-sent': () =>
+      silent(locale, w, {
+        object: E,
         frame,
-        lead: x('He is a developer in Test now. The change takes effect at once, in Test only.', 'Сейчас его роль в тестовой среде — разработчик. Изменение действует сразу и только в тестовой среде.', 'Pašlaik viņš testa vidē ir izstrādātājs. Izmaiņa stājas spēkā uzreiz un tikai testa vidē.'),
-        blocks: [
-          list(x(`Rights gained: ${gains.length}`, `Новые права: ${gains.length}`, `Iegūtās tiesības: ${gains.length}`), x('Gained', 'Появится', 'Iegūst'), gains),
-          list(x(`Rights lost: ${losses.length}`, `Утраченные права: ${losses.length}`, `Zaudētās tiesības: ${losses.length}`), x('Lost', 'Пропадёт', 'Zaudē'), losses, true),
-          {
-            kind: 'facts',
-            rows: [
-              [x('Only for operations assigned to him', 'Только по назначенным ему операциям', 'Tikai viņam piešķirtajām operācijām'), x('Masked fields, resending a receipt, export', 'Скрытые поля, повторная отправка квитанции, выгрузка', 'Maskētie lauki, kvīts atkārtota sūtīšana, eksports')],
-              [x('Stays as it is', 'Остаётся как есть', 'Paliek kā ir'), x('What he connected and published keeps working and stays in history under his name.', 'Всё, что он подключил и опубликовал, работает дальше и остаётся в истории под его именем.', 'Viss, ko viņš pievienoja un publicēja, turpina darboties un paliek vēsturē ar viņa vārdu.')],
-              [x('Sessions', 'Сеансы', 'Sesijas'), x('Stay open. The next request already uses the new role.', 'Остаются открытыми. Следующий запрос уже идёт с новой ролью.', 'Paliek atvērtas. Nākamais pieprasījums jau izmanto jauno lomu.')],
-            ],
-          },
-        ],
-        acts: {
-          confirm: {
-            text: x('Change the role', 'Изменить роль', 'Mainīt lomu'),
-            kind: 'primary',
-            says: x('The developer rights end and the operator rights begin. The change is written to the audit log.', 'Права разработчика прекращаются, права оператора начинают действовать. Изменение записывается в журнал аудита.', 'Izstrādātāja tiesības beidzas, operatora tiesības sāk darboties. Izmaiņa tiek ierakstīta audita žurnālā.'),
-          },
-          keep: { text: x('Keep the role', 'Оставить роль', 'Paturēt lomu'), kind: 'quiet', says: x(`Nothing changes. ${STAFF.developer} stays a developer in Test.`, `Ничего не меняется. Роль участника ${STAFF.developer} в тестовой среде остаётся прежней: разработчик.`, `Nekas nemainās. Dalībnieka ${STAFF.developer} loma testa vidē paliek tā pati: izstrādātājs.`) },
-        },
-      };
-    },
+        request: x('Make her the developer in Test', 'Сделать её разработчиком в тестовой среде', 'Iecelt viņu par izstrādātāju testa vidē'),
+        by: STAFF.admin,
+        known: [t.role, x('Operator in Test and Live', 'Оператор в тестовой и рабочей среде', 'Operatore testa un darba vidē')],
+        back: x('If it arrived, she gets her former role back.', 'Если запрос дошёл, прежняя роль возвращается.', 'Ja tas ir saņemts, iepriekšējā loma tiek atjaunota.'),
+        kind: 'primary',
+      }),
+    'remove-not-sent': () =>
+      silent(locale, w, {
+        object: STAFF.developer,
+        frame,
+        request: x('Remove him from the members', 'Удалить его из участников', 'Noņemt viņu no dalībniekiem'),
+        by: STAFF.admin,
+        known: [x('Membership', 'Участие', 'Dalība'), x('In the list, deactivated', 'В списке, деактивирован', 'Sarakstā, deaktivizēts')],
+        back: x('If it arrived, he is in the list again, still deactivated.', 'Если запрос дошёл, он снова в списке, по-прежнему деактивирован.', 'Ja tas ir saņemts, viņš atkal ir sarakstā, joprojām deaktivizēts.'),
+      }),
+    'request-withdrawn': () => takenBack(locale, states.list()),
     'remove-confirm': () => ({
       title,
       frame,
@@ -392,16 +493,18 @@ const members: AppBuild = (state, locale, w) => {
         title: x(`Remove ${STAFF.developer}?`, `Удалить участника ${STAFF.developer}?`, `Noņemt dalībnieku ${STAFF.developer}?`),
         text: x('This needs the right members.manage. The person can be invited again later.', 'Для этого нужно право members.manage. Позже человека можно пригласить снова.', 'Tam vajadzīgas tiesības members.manage. Vēlāk cilvēku var uzaicināt atkal.'),
         ends: [
-          [x('Sessions', 'Сеансы', 'Sesijas'), x('End at once', 'Завершаются сразу', 'Beidzas uzreiz')],
-          [x('Role and access', 'Роль и доступ', 'Loma un piekļuve'), x('Removed in Test', 'Снимаются в тестовой среде', 'Tiek noņemtas testa vidē')],
-          [x('His decisions and changes', 'Его решения и изменения', 'Viņa lēmumi un izmaiņas'), x('Stay in history under his name', 'Остаются в истории под его именем', 'Paliek vēsturē ar viņa vārdu')],
+          [x('Role and access', 'Роль и доступ', 'Loma un piekļuve'), x(`Removed in Test. His sessions ended at ${AT.deactivated} EET.`, `Снимаются в тестовой среде. Сеансы завершены в ${AT.deactivated} EET.`, `Tiek noņemtas testa vidē. Sesijas beidzās ${AT.deactivated} EET.`)],
+          [x('The agent Courier', 'Агент Courier', 'Aģents Courier'), x(`${STAFF.admin} answers for it since ${AT.accepted} EET. Drafts and bookings he delegated stay closed.`, `С ${AT.accepted} EET за него отвечает ${STAFF.admin}. Делегированные им черновики и бронирования остаются закрытыми.`, `Kopš ${AT.accepted} EET par to atbild ${STAFF.admin}. Viņa deleģētie melnraksti un rezervācijas paliek slēgti.`)],
+          [x('Credentials he made', 'Созданные им ключи доступа', 'Viņa izveidotās piekļuves atslēgas'), x('Keep working on servers until you rotate or revoke them', 'Работают на серверах, пока вы их не смените или не отзовёте', 'Darbojas serveros, līdz jūs tās nomaināt vai atsaucat')],
           [x('Connected services', 'Подключённые сервисы', 'Pievienotie pakalpojumi'), x('Keep working', 'Работают дальше', 'Turpina darboties')],
+          [x('His decisions and changes', 'Его решения и изменения', 'Viņa lēmumi un izmaiņas'), x('Stay in history under his name', 'Остаются в истории под его именем', 'Paliek vēsturē ar viņa vārdu')],
         ],
       },
       acts: {
-        confirm: { text: x('Remove the member', 'Удалить участника', 'Noņemt dalībnieku'), kind: 'ink', says: x(`The sessions of ${STAFF.developer} end at once, and the role and access in Test are removed. Earlier decisions stay in history.`, `Сеансы участника ${STAFF.developer} завершаются сразу, роль и доступ в тестовой среде снимаются. Прежние решения остаются в истории.`, `Dalībnieka ${STAFF.developer} sesijas beidzas uzreiz, un loma un piekļuve testa vidē tiek noņemta. Agrākie lēmumi paliek vēsturē.`) },
-        keep: { text: x('Keep the member', 'Оставить участника', 'Paturēt dalībnieku'), says: x(`Nothing changes. ${STAFF.developer} stays a member.`, `Ничего не меняется. ${STAFF.developer} остаётся участником.`, `Nekas nemainās. ${STAFF.developer} paliek dalībnieks.`), focus: true },
+        confirm: { text: x('Remove the member', 'Удалить участника', 'Noņemt dalībnieku'), kind: 'ink', says: x('He leaves the list, and his role in Test is gone. A new invitation is the only way back.', 'Он исчезает из списка, роль в тестовой среде снимается. Вернуться можно только по новому приглашению.', 'Viņš pazūd no saraksta, un loma testa vidē tiek noņemta. Atgriezties var tikai ar jaunu uzaicinājumu.') },
+        keep: { text: x('Keep the member', 'Оставить участника', 'Paturēt dalībnieku'), says: x(`Nothing changes. ${STAFF.developer} stays in the list, deactivated.`, `Ничего не меняется. ${STAFF.developer} остаётся в списке, деактивирован.`, `Nekas nemainās. ${STAFF.developer} paliek sarakstā, deaktivizēts.`), focus: true },
       },
+      events: t.silence,
     }),
     'last-owner': () => ({
       title: x('The last owner stays', 'Последний владелец остаётся', 'Pēdējais īpašnieks paliek'),
@@ -565,7 +668,7 @@ const roles: AppBuild = (state, locale, w) => {
               role(t.roles.developer, x('Connects and tests services in the environment the role is given for.', 'Подключает и тестирует сервисы в той среде, для которой дана роль.', 'Pievieno un testē pakalpojumus vidē, kurai loma ir piešķirta.')),
               role(t.roles.approver, x('Decides the offers that need a person. Changes no settings.', 'Решает по предложениям, которым нужен человек. Настройки не меняет.', 'Lemj par piedāvājumiem, kam vajadzīgs cilvēks. Iestatījumus nemaina.')),
               role(t.roles.operator, x('Watches operations and recovers them. Changes no settings.', 'Следит за операциями и восстанавливает их. Настройки не меняет.', 'Uzrauga operācijas un tās atkopj. Iestatījumus nemaina.')),
-              role(t.roles.auditor, x('Reads everything and exports it. Changes nothing.', 'Читает всё и выгружает. Ничего не меняет.', 'Lasa visu un eksportē. Neko nemaina.')),
+              role(t.roles.auditor, x('Reads the records and exports them. Changes nothing.', 'Читает записи и выгружает их. Ничего не меняет.', 'Lasa ierakstus un eksportē tos. Neko nemaina.')),
               role(t.roles.service, x('A program, never a person: makes its own calls only.', 'Программа, а не человек: делает только свои вызовы.', 'Programma, nevis cilvēks: veic tikai savus izsaukumus.')),
             ],
           },
@@ -692,6 +795,37 @@ const policies: AppBuild = (state, locale, w) => {
   const rollback = x('Rollback: the content of version 3 again', 'Откат: снова содержание версии 3', 'Atritināšana: atkal 3. versijas saturs');
   const over: Cell = { text: t.replaced, tone: 'over' };
   const by = (author: string, second: string): Cell => ({ text: author, note: second });
+  const alone = x('rollback: no second person', 'откат: без второго человека', 'atritināšana: bez otra cilvēka');
+  type Publication = [version: number, time: string, people: Cell, what: string];
+  const publications: Publication[] = [
+    [6, days.v6, by(STAFF.owner, STAFF.admin), x(`Limit per operation: ${lim(locale)}`, `Предел на одну операцию: ${lim(locale)}`, `Robeža vienai operācijai: ${lim(locale)}`)],
+    [5, days.v5, { text: STAFF.owner, note: alone }, rollback],
+    [4, days.v4, by(STAFF.admin, STAFF.owner), x('Equipment issued without a person', 'Выдача оборудования без человека', 'Aprīkojuma izsniegšana bez cilvēka')],
+    [3, days.v3, by(STAFF.admin, STAFF.owner), x('Two people decide wider rights', 'Расширение прав решают двое', 'Plašākas tiesības lemj divi')],
+    [2, days.v2, by(STAFF.owner, STAFF.admin), x('Denial of passing a grant on', 'Запрет передавать поручение дальше', 'Aizliegums nodot pilnvarojumu tālāk')],
+    [1, days.v1, { text: STAFF.owner, note: x('first version: no second person', 'первая версия: без второго человека', 'pirmā versija: bez otra cilvēka') }, x('A person approves every write', 'Каждую запись согласует человек', 'Katru rakstīšanu saskaņo cilvēks')],
+  ];
+  const seventh: Publication = [POLICY.draft, when(locale).now, by(STAFF.admin, STAFF.owner), x(`Extra consent above ${thr(locale)}`, `Дополнительное согласие свыше ${thr(locale)}`, `Papildu piekrišana virs ${thr(locale)}`)];
+  const eighth: Publication = [POLICY.draft + 1, t.day('14:20'), { text: STAFF.owner, note: alone }, x('Rollback: the content of version 6 again', 'Откат: снова содержание версии 6', 'Atritināšana: atkal 6. versijas saturs')];
+  const published = (more: Publication[], way: Pick<AppSpec, 'acts' | 'extra'>): AppSpec => ({
+    title: x('Publication history', 'История публикаций', 'Publicēšanas vēsture'),
+    crumb: POLICY.name,
+    frame: more.length ? o.frame(STAFF.owner) : frame,
+    lead: x(
+      'Each publication is a new version, and a rollback is one too. Version 5 published the content of version 3 again, and version 4 stays in this list.',
+      'Каждая публикация — новая версия, и откат тоже. Версия 5 снова опубликовала содержание версии 3, а версия 4 осталась в этом списке.',
+      'Katra publicēšana ir jauna versija, un atritināšana arī. 5. versija vēlreiz publicēja 3. versijas saturu, un 4. versija paliek šajā sarakstā.',
+    ),
+    blocks: [
+      {
+        kind: 'table',
+        caption: x(`${6 + more.length} publications in Test, newest first`, `Публикаций в тестовой среде: ${6 + more.length}, сначала новые`, `Publicēšanas testa vidē: ${6 + more.length}, jaunākās vispirms`),
+        head: [x('Version', 'Версия', 'Versija'), x('Published', 'Опубликована', 'Publicēta'), x('Author, second', 'Автор, второй', 'Autors, otrs'), x('What it did', 'Что она сделала', 'Ko tā izdarīja')],
+        rows: [...more, ...publications].map(([version, time, people, what]): Row => ({ cells: [t.version(version), time, people, what] })),
+      },
+    ],
+    ...way,
+  });
   const states: Record<string, () => AppSpec> = {
     list: () => ({
       title,
@@ -717,33 +851,13 @@ const policies: AppBuild = (state, locale, w) => {
         },
       ],
     }),
-    history: () => ({
-      title: x('Publication history', 'История публикаций', 'Publicēšanas vēsture'),
-      crumb: POLICY.name,
-      frame,
-      lead: x(
-        'Each publication is a new version, and a rollback is one too. Version 5 published the content of version 3 again, and version 4 stays in this list.',
-        'Каждая публикация — новая версия, и откат тоже. Версия 5 снова опубликовала содержание версии 3, а версия 4 осталась в этом списке.',
-        'Katra publicēšana ir jauna versija, un atritināšana arī. 5. versija vēlreiz publicēja 3. versijas saturu, un 4. versija paliek šajā sarakstā.',
-      ),
-      blocks: [
-        {
-          kind: 'table',
-          caption: x('6 publications in Test, newest first', '6 публикаций в тестовой среде, сначала новые', '6 publicēšanas testa vidē, jaunākās vispirms'),
-          head: [x('Version', 'Версия', 'Versija'), x('Published', 'Опубликована', 'Publicēta'), x('Author, second', 'Автор, второй', 'Autors, otrs'), x('What it did', 'Что она сделала', 'Ko tā izdarīja')],
-          rows: [
-            { cells: [t.version(6), days.v6, by(STAFF.owner, STAFF.admin), x(`Limit per operation: ${lim(locale)}`, `Предел на одну операцию: ${lim(locale)}`, `Robeža vienai operācijai: ${lim(locale)}`)] },
-            { cells: [t.version(5), days.v5, { text: STAFF.owner, note: x('rollback: no second person', 'откат: без второго человека', 'atritināšana: bez otra cilvēka') }, rollback] },
-            { cells: [t.version(4), days.v4, by(STAFF.admin, STAFF.owner), x('Equipment issued without a person', 'Выдача оборудования без человека', 'Aprīkojuma izsniegšana bez cilvēka')] },
-            { cells: [t.version(3), days.v3, by(STAFF.admin, STAFF.owner), x('Two people decide wider rights', 'Расширение прав решают двое', 'Plašākas tiesības lemj divi')] },
-            { cells: [t.version(2), days.v2, by(STAFF.owner, STAFF.admin), x('Denial of passing a grant on', 'Запрет передавать поручение дальше', 'Aizliegums nodot pilnvarojumu tālāk')] },
-            { cells: [t.version(1), days.v1, { text: STAFF.owner, note: x('first version: no second person', 'первая версия: без второго человека', 'pirmā versija: bez otra cilvēka') }, x('A person approves every write', 'Каждую запись согласует человек', 'Katru rakstīšanu saskaņo cilvēks')] },
-          ],
-        },
-      ],
-      acts: { open: x('Compare with the draft', 'Сравнить с черновиком', 'Salīdzināt ar melnrakstu') },
-      extra: [{ text: x('Back to versions', 'К списку версий', 'Atpakaļ pie versijām'), href: w.state('list'), kind: 'quiet' }],
-    }),
+    history: () =>
+      published([], {
+        acts: { open: x('Compare with the draft', 'Сравнить с черновиком', 'Salīdzināt ar melnrakstu') },
+        extra: [{ text: x('Back to versions', 'К списку версий', 'Atpakaļ pie versijām'), href: w.state('list'), kind: 'quiet' }],
+      }),
+    'history-published': () => published([seventh], { acts: { back: { text: x('Back to version 7', 'К версии 7', 'Atpakaļ pie 7. versijas'), kind: 'quiet' } } }),
+    'history-rolled-back': () => published([eighth, seventh], { acts: { back: { text: x('Back to version 8', 'К версии 8', 'Atpakaļ pie 8. versijas'), kind: 'quiet' } } }),
     empty: () => ({
       title,
       frame,
@@ -772,7 +886,7 @@ const policyEdit: AppBuild = (state, locale, w) => {
   const frame = o.frame();
   const crumb = POLICY.name;
   const title = x('Policy draft', 'Черновик политики', 'Politikas melnraksts');
-  const how: [string, string][] = [['each', t.each], ['grant', x('Allowed under a grant, within its limits', 'Разрешено по поручению в его пределах', 'Atļauts ar pilnvarojumu tā robežās')]];
+  const how: [string, string][] = [['each', t.each], ['grant', x('Allowed under a grant, within its limits', 'По поручению, в его пределах', 'Pēc pilnvarojuma, tā robežās')]];
   // An amount as the reader's language writes it. The fields take a point and a comma.
   const amount = (n: number) => (locale === 'en' ? n.toFixed(2) : n.toFixed(2).replace('.', ','));
   // One class of sensitive change to a field: who decides it is a choice of two.
@@ -976,7 +1090,7 @@ const policySim: AppBuild = (state, locale, w) => {
             [x('Action', 'Действие', 'Darbība'), { text: SERVICES.air.action, code: true }],
             [x('Amount', 'Сумма', 'Summa'), money(review ? 18900 : 20600, locale)],
             [x('Agent', 'Агент', 'Aģents'), x('A test agent, no real one', 'Тестовый агент, не настоящий', 'Testa aģents, ne īsts')],
-            [x('Other fields', 'Остальные поля', 'Pārējie lauki'), { text: x('Masked', 'Скрыты', 'Maskēti'), withheld: true }],
+            [x('Other fields', 'Остальные поля', 'Pārējie lauki'), x('Made up too, not shown', 'Тоже придуманы, не показаны', 'Arī izdomāti, nav parādīti')],
           ],
         },
         o.demo,
@@ -1065,7 +1179,7 @@ const policySim: AppBuild = (state, locale, w) => {
       title: x('The draft was copied', 'Черновик скопирован', 'Melnraksts ir nokopēts'),
       crumb,
       frame,
-      lead: x(`Version ${POLICY.draft} now holds exactly the rules that were simulated. The copy put nothing into force.`, `В версии ${POLICY.draft} теперь ровно те правила, которые прошли симуляцию. Копирование ничего не ввело в действие.`, `${POLICY.draft}. versijā tagad ir tieši tie noteikumi, kas tika simulēti. Kopēšana neko neieviesa spēkā.`),
+      lead: x(`Version ${POLICY.draft} holds the rules as they were simulated at ${AT.simulated} EET. An edit made after that is not in it. The copy put nothing into force.`, `В версии ${POLICY.draft} те правила, которые прошли симуляцию в ${AT.simulated} EET. Более поздних правок в ней нет. Копирование ничего не ввело в действие.`, `${POLICY.draft}. versijā ir noteikumi, kādi tie tika simulēti ${AT.simulated} EET. Vēlāku labojumu tajā nav. Kopēšana neko neieviesa spēkā.`),
       top,
       blocks: [
         {
@@ -1074,13 +1188,13 @@ const policySim: AppBuild = (state, locale, w) => {
             [x('Copied from', 'Скопировано из', 'Kopēts no'), [x('The simulation', 'Симуляция', 'Simulācija'), t.day(AT.simulated)]],
             [t.draft, { text: t.version(POLICY.draft), tone: 'open' }],
             [t.inForce, { text: t.version(POLICY.published), tone: 'lit' }],
-            [x('To put it into force', 'Чтобы она вступила в силу', 'Lai tā stātos spēkā'), x('You ask for activation, and another person approves exactly this version', 'Вы запрашиваете активацию, а другой человек одобряет именно эту версию', 'Jūs lūdzat aktivizēšanu, un cits cilvēks apstiprina tieši šo versiju')],
+            [x('To put it into force', 'Чтобы она вступила в силу', 'Lai tā stātos spēkā'), x('You ask to publish it, and another person approves exactly this version', 'Вы запрашиваете публикацию, а другой человек одобряет именно эту версию', 'Jūs lūdzat to publicēt, un cits cilvēks apstiprina tieši šo versiju')],
           ],
         },
         o.demo,
       ],
       acts: {
-        activate: x('Ask for activation', 'Запросить активацию', 'Lūgt aktivizēšanu'),
+        activate: x('Ask to publish', 'Запросить публикацию', 'Lūgt publicēšanu'),
         edit: { text: x(`Edit version ${POLICY.draft}`, `Изменить версию ${POLICY.draft}`, `Labot ${POLICY.draft}. versiju`), kind: 'quiet' },
         back: { text: x('Back to the result', 'Назад к результату', 'Atpakaļ pie rezultāta'), kind: 'quiet' },
       },
@@ -1208,12 +1322,13 @@ const policyPublish: AppBuild = (state, locale, w) => {
   const moved = REPLAY.toConsent + REPLAY.toReview;
   const history = x('Publication history', 'История публикаций', 'Publicēšanas vēsture');
   const next = POLICY.draft + 1;
+  const activation: [string, string] = [x('Effective', 'Вступает в силу', 'Stājas spēkā'), x('When the second person approves it, everywhere within 15 minutes', 'После одобрения вторым человеком, везде в течение 15 минут', 'Pēc otra cilvēka apstiprinājuma, visur 15 minūšu laikā')];
   const affected = x(`${moved} of ${REPLAY.total} synthetic requests would get another decision: ${REPLAY.toConsent} to extra consent, ${REPLAY.toReview} to manual review`, `${moved} из ${REPLAY.total} синтетических обращений получили бы другое решение: ${REPLAY.toConsent} — дополнительное согласие, ${REPLAY.toReview} — ручную проверку`, `${moved} no ${REPLAY.total} sintētiskajiem pieprasījumiem saņemtu citu lēmumu: ${REPLAY.toConsent} — papildu piekrišanu, ${REPLAY.toReview} — manuālu pārbaudi`);
   const fresh: [string, string] = [x('Freshness limit', 'Предел давности', 'Svaiguma robeža'), x('15 minutes. After that a service that still holds version 6 is refused until it reads version 7.', '15 минут. После этого сервис, у которого осталась версия 6, получает отказ, пока не прочитает версию 7.', '15 minūtes. Pēc tam pakalpojums, kam vēl ir 6. versija, saņem atteikumu, līdz nolasa 7. versiju.')];
   const affects: [string, string] = [x('Operations affected', 'Затронутые операции', 'Skartās operācijas'), affected];
   const undo: [string, string] = [t.version(POLICY.published), x('Stays in history. A rollback publishes its content again under the next free number.', 'Остаётся в истории. Откат публикует её содержание снова под следующим свободным номером.', 'Paliek vēsturē. Atritināšana publicē tās saturu vēlreiz ar nākamo brīvo numuru.')];
   const asked: Cell = x(`${t.day(AT.asked)}, 39 min ago`, `${t.day(AT.asked)}, 39 мин назад`, `${t.day(AT.asked)}, pirms 39 min`);
-  const whoDecides = x(`${STAFF.owner}, or another owner or administrator who is not the author`, `${STAFF.owner} либо другой владелец или администратор, не являющийся автором`, `${STAFF.owner} vai cits īpašnieks vai administrators, kas nav autors`);
+  const whoDecides = STAFF.owner;
   const publishedMarks: [string, Cell][] = [
     [t.version(POLICY.draft), { text: t.inForce, tone: 'lit', note: x('everywhere by 14:25 EET', 'везде не позже 14:25 EET', 'visur ne vēlāk kā 14:25 EET') }],
     [t.version(POLICY.published), { text: t.replaced, tone: 'over' }],
@@ -1248,7 +1363,7 @@ const policyPublish: AppBuild = (state, locale, w) => {
         {
           kind: 'facts',
           rows: [
-            [x('Effective', 'Вступает в силу', 'Stājas spēkā'), x('At once, when the second person approves', 'Сразу, как только одобрит второй человек', 'Uzreiz, kad apstiprina otrs cilvēks')],
+            activation,
             fresh,
             affects,
             [x('Operations already decided', 'Уже решённые операции', 'Jau izlemtās operācijas'), x('Keep their decision', 'Сохраняют своё решение', 'Patur savu lēmumu')],
@@ -1260,13 +1375,18 @@ const policyPublish: AppBuild = (state, locale, w) => {
       ],
       acts: { publish: x('Ask to publish', 'Запросить публикацию', 'Lūgt publicēšanu') },
     }),
-    'not-sent': () =>
-      unsent(
+    'not-sent': () => ({
+      ...unsent(
         locale,
         w.pair,
         states.confirm(),
-        x(`It is not known whether PactLatch received the request. Version ${POLICY.published} stays in force: nothing is published without the second person. Ask again: the same request is never made twice.`, `Неизвестно, получил ли PactLatch запрос. Действует версия ${POLICY.published}: без второго человека ничего не публикуется. Отправьте ещё раз: один и тот же запрос дважды не создаётся.`, `Nav zināms, vai PactLatch lūgumu saņēma. Spēkā paliek ${POLICY.published}. versija: bez otra cilvēka nekas netiek publicēts. Lūdziet vēlreiz: viens un tas pats lūgums divreiz netiek izveidots.`),
+        x('It is not known whether PactLatch received the request. The version comes into force only after a second person approves it.', 'Неизвестно, получил ли PactLatch запрос. Версия вступает в силу только после одобрения вторым человеком.', 'Nav zināms, vai PactLatch saņēma pieprasījumu. Versija stājas spēkā tikai pēc otra cilvēka apstiprinājuma.'),
       ),
+      acts: {
+        publish: { text: x('Ask again', 'Запросить ещё раз', 'Lūgt vēlreiz'), kind: 'primary', says: x('The same request is never made twice.', 'Один и тот же запрос дважды не создаётся.', 'Viens un tas pats lūgums divreiz netiek izveidots.') },
+        withdraw: { text: takeBack(locale), kind: 'quiet', says: x('If it arrived, it is taken back and nobody is asked any more.', 'Если запрос дошёл, он отменяется, и решения больше ни от кого не ждут.', 'Ja tas ir saņemts, tas tiek atcelts, un nevienam vairs netiek lūgts lēmums.') },
+      },
+    }),
     published: () => ({
       title: publishedTitle,
       crumb,
@@ -1292,7 +1412,7 @@ const policyPublish: AppBuild = (state, locale, w) => {
           `Atritināšana vēlreiz publicē ${POLICY.published}. versijas saturu kā ${next}. versiju. Tai vajadzīgas tiesības policies.publish, bet otrs cilvēks nav vajadzīgs: šis saturs jau bija spēkā. Nekas netiek dzēsts.`,
         ),
         ends: [
-          [t.version(next), x('In force, with you as its author', 'Действует, её автор — вы', 'Spēkā, tās autors esat jūs')],
+          [t.version(next), x('In force everywhere within 15 minutes, with you as its author', 'Действует везде в течение 15 минут, её автор — вы', 'Spēkā visur 15 minūšu laikā, tās autors esat jūs')],
           [t.version(POLICY.draft), x('Replaced, kept with its author', 'Заменена, остаётся со своим автором', 'Aizstāta, paliek ar savu autoru')],
           [x(`Bookings above ${thr(locale)}`, `Бронирования свыше ${thr(locale)}`, `Rezervācijas virs ${thr(locale)}`), x('Allowed under a grant again', 'Снова разрешены по поручению', 'Atkal atļautas ar pilnvarojumu')],
           [x('Decisions made under version 7', 'Решения, принятые по версии 7', 'Ar 7. versiju pieņemtie lēmumi'), x('Stay as they are', 'Остаются как есть', 'Paliek kā ir')],
@@ -1302,7 +1422,18 @@ const policyPublish: AppBuild = (state, locale, w) => {
         confirm: { text: x('Roll back', 'Откатить', 'Atritināt'), kind: 'ink', says: x(`The content of version ${POLICY.published} is in force again as version ${next}. Decisions made under version ${POLICY.draft} stay as they are.`, `Содержание версии ${POLICY.published} снова действует как версия ${next}. Решения, принятые по версии ${POLICY.draft}, остаются как есть.`, `${POLICY.published}. versijas saturs atkal ir spēkā kā ${next}. versija. Ar ${POLICY.draft}. versiju pieņemtie lēmumi paliek, kā ir.`) },
         keep: { text: x('Keep version 7', 'Оставить версию 7', 'Paturēt 7. versiju'), says: x(`Nothing changes. Version ${POLICY.draft} stays in force.`, `Ничего не меняется. Версия ${POLICY.draft} продолжает действовать.`, `Nekas nemainās. ${POLICY.draft}. versija paliek spēkā.`), focus: true },
       },
+      events: t.silence,
     }),
+    'rollback-not-sent': () =>
+      silent(locale, w, {
+        object: POLICY.name,
+        frame: second,
+        request: x('Roll back to the content of version 6', 'Откат к содержанию версии 6', 'Atritināšana uz 6. versijas saturu'),
+        by: STAFF.owner,
+        known: [t.inForce, t.version(POLICY.draft)],
+        back: x('If it arrived, version 7 is in force again.', 'Если запрос дошёл, снова действует версия 7.', 'Ja tas ir saņemts, atkal spēkā ir 7. versija.'),
+      }),
+    'rollback-withdrawn': () => takenBack(locale, states.published()),
     'rolled-back': () => ({
       title: x(`Rolled back as version ${next}`, `Откат выполнен: версия ${next}`, `Atritināts kā ${next}. versija`),
       crumb,
@@ -1323,7 +1454,7 @@ const policyPublish: AppBuild = (state, locale, w) => {
             { cells: [t.version(POLICY.published), { text: t.replaced, tone: 'over' }, STAFF.owner, x(`Limit per operation: ${lim(locale)}`, `Предел на одну операцию: ${lim(locale)}`, `Robeža vienai operācijai: ${lim(locale)}`)] },
           ],
         },
-        { kind: 'facts', rows: [[x('Rolled back', 'Откат выполнен', 'Atritināts'), d.now], [t.second, x('Not needed for a rollback', 'Для отката не нужен', 'Atritināšanai nav vajadzīgs')], [x('Erased', 'Стёрто', 'Dzēsts'), t.nothing]] },
+        { kind: 'facts', rows: [[x('Rolled back', 'Откат выполнен', 'Atritināts'), t.day('14:20')], [x('In force everywhere by', 'Действует везде не позже', 'Spēkā visur ne vēlāk kā'), t.day('14:35')], [t.second, x('Not needed for a rollback', 'Для отката не нужен', 'Atritināšanai nav vajadzīgs')], [x('Erased', 'Стёрто', 'Dzēsts'), t.nothing]] },
       ],
       acts: { history: { text: history, kind: 'quiet' } },
     }),
@@ -1363,7 +1494,7 @@ const policyPublish: AppBuild = (state, locale, w) => {
       title: x('The request is withdrawn', 'Запрос отозван', 'Lūgums ir atsaukts'),
       crumb,
       frame,
-      lead: x(`Nothing was published. Version ${POLICY.published} stays in force, and version ${POLICY.draft} is a draft again.`, `Ничего не опубликовано. Действует версия ${POLICY.published}, а версия ${POLICY.draft} снова черновик.`, `Nekas netika publicēts. Spēkā paliek ${POLICY.published}. versija, bet ${POLICY.draft}. versija atkal ir melnraksts.`),
+      lead: x(`Nobody is asked to approve it any more. Version ${POLICY.published} is in force, and version ${POLICY.draft} is a draft again.`, `Одобрения больше ни от кого не ждут. Действует версия ${POLICY.published}, а версия ${POLICY.draft} снова черновик.`, `Apstiprinājums vairs nevienam netiek lūgts. Spēkā ir ${POLICY.published}. versija, bet ${POLICY.draft}. versija atkal ir melnraksts.`),
       blocks: [{ kind: 'facts', rows: [[x('Withdrawn by', 'Кто отозвал', 'Kas atsauca'), [STAFF.admin, d.now]], [x('Told about it', 'Кому сообщено', 'Kam paziņots'), STAFF.owner]] }],
       acts: { edit: x(`Edit version ${POLICY.draft}`, `Изменить версию ${POLICY.draft}`, `Labot ${POLICY.draft}. versiju`), history: { text: history, kind: 'quiet' } },
     }),
@@ -1386,7 +1517,7 @@ const policyPublish: AppBuild = (state, locale, w) => {
             [x('For whom it changes', 'Для кого меняется', 'Kam tas mainās'), x(`Agents that book flights at ${SERVICES.air.name} under a grant, and the people they book for`, `Агенты, которые бронируют рейсы ${SERVICES.air.name} по поручению, и люди, для которых они бронируют`, `Aģenti, kas ar pilnvarojumu rezervē ${SERVICES.air.name} lidojumus, un cilvēki, kam tie rezervē`)],
             affects,
             [x('Not decided in the simulation', 'В симуляции не решено', 'Simulācijā nav izlemts'), x(`${REPLAY.noFacts} synthetic requests: no amount or no grant`, `${REPLAY.noFacts} синтетических обращений: нет суммы или поручения`, `${REPLAY.noFacts} sintētiski pieprasījumi: nav summas vai pilnvarojuma`)],
-            [x('Effective', 'Вступает в силу', 'Stājas spēkā'), x('At once, when you approve', 'Сразу, как только вы одобрите', 'Uzreiz, kad saskaņojat')],
+            [activation[0], x('When you approve it, everywhere within 15 minutes', 'После вашего одобрения, везде в течение 15 минут', 'Pēc jūsu apstiprinājuma, visur 15 minūšu laikā')],
             fresh,
             undo,
             [x('Right needed to approve', 'Право для одобрения', 'Apstiprināšanai vajadzīgās tiesības'), [{ text: 'policies.publish', code: true }, x('you have it as owner', 'оно у вас есть как у владельца', 'jums tās ir kā īpašniekam')]],
@@ -1412,10 +1543,23 @@ const policyPublish: AppBuild = (state, locale, w) => {
         ],
       },
       acts: {
-        approve: { text: x('Approve and publish', 'Одобрить и опубликовать', 'Apstiprināt un publicēt'), kind: 'ink' },
-        keep: { text: x('Not now', 'Не сейчас', 'Ne tagad'), kind: 'quiet', focus: true },
+        approve: { text: x('Approve and publish', 'Одобрить и опубликовать', 'Apstiprināt un publicēt'), kind: 'ink', says: x('Version 7 comes into force in Test, with you as its second person.', 'Версия 7 вступает в силу в тестовой среде, второй человек — вы.', '7. versija stājas spēkā testa vidē, un otrs cilvēks esat jūs.') },
+        keep: { text: x('Not now', 'Не сейчас', 'Ne tagad'), kind: 'quiet', says: x('Version 6 stays in force, and the request waits for you.', 'Действует версия 6, запрос ждёт вашего решения.', 'Spēkā paliek 6. versija, un pieprasījums gaida jūsu lēmumu.'), focus: true },
       },
+      events: t.silence,
     }),
+    'approve-not-sent': () =>
+      silent(locale, w, {
+        object: t.version(POLICY.draft),
+        crumb,
+        frame: second,
+        request: x('Approve and publish it in Test', 'Одобрить и опубликовать в тестовой среде', 'Apstiprināt un publicēt testa vidē'),
+        by: STAFF.owner,
+        known: [t.inForce, t.version(POLICY.published)],
+        back: x('If it arrived, your approval is taken back and version 6 is in force again.', 'Если запрос дошёл, ваше одобрение отменяется и снова действует версия 6.', 'Ja tas ir saņemts, jūsu apstiprinājums tiek atcelts un atkal spēkā ir 6. versija.'),
+      }),
+    'decision-withdrawn': () => takenBack(locale, states['second-review']()),
+    'decline-not-sent': () => recall(locale, w, unsent(locale, w.pair, states['decline-reason']()), x('Withdraw: if your refusal arrived, it is taken back and the change waits for you again.', 'Отзыв: если отказ дошёл, он отменяется и изменение снова ждёт вас.', 'Atsaukšana: ja atteikums ir saņemts, tas tiek atcelts un izmaiņa atkal gaida jūs.')),
     'decline-reason': () => ({
       title: x(`Decline version ${POLICY.draft}`, `Отклонение версии ${POLICY.draft}`, `${POLICY.draft}. versijas noraidīšana`),
       crumb,
@@ -1430,6 +1574,7 @@ const policyPublish: AppBuild = (state, locale, w) => {
           fields: [{ name: 'reason', label: t.reason, area: true, required: true, value: x('Five requests would go to a manual review. Name an approver in those grants first.', 'Пять запросов ушли бы на ручную проверку. Сначала назовите согласующего в этих поручениях.', 'Pieci pieprasījumi nonāktu manuālā pārbaudē. Vispirms norādiet saskaņotāju šajos pilnvarojumos.'), hint: x(`${STAFF.admin} reads it, and it stays in the audit log.`, `Её прочитает ${STAFF.admin}, и она останется в журнале аудита.`, `To izlasīs ${STAFF.admin}, un tas paliks audita žurnālā.`) }],
         },
       ],
+      events: t.silence,
     }),
     declined: () => ({
       title: x('The change is declined', 'Изменение отклонено', 'Izmaiņa ir noraidīta'),
@@ -1469,7 +1614,6 @@ const transfer: AppBuild = (state, locale, w) => {
   const inFile = x('In the file', 'В файле', 'Failā');
   const hereNow = x('Here now', 'Здесь сейчас', 'Šeit pašlaik');
   const happens = x('What happens', 'Что произойдёт', 'Kas notiks');
-  const toService = x('Set in the service', 'Задать в сервисе', 'Iestatīt pakalpojumā');
   // chosen: a file is in the control already.
   const importing = (chosen = false): AppSpec => ({
     title: x('Import a configuration', 'Импорт конфигурации', 'Konfigurācijas imports'),
@@ -1486,26 +1630,35 @@ const transfer: AppBuild = (state, locale, w) => {
       },
     ],
   });
-  // The five references: without a value, or set. A name of 20 characters or fewer never breaks.
-  const secrets = (set = false): Block => {
-    const row = (name: string, used: string, where: Cell, missing: Cell = notSet): Row => ({ cells: [{ text: name, code: true }, used, set ? { text: x('Set', 'Задано', 'Iestatīts'), tone: 'held' } : missing, set ? d.now : where] });
+  // The four references a person gives a value here, and the key, which is never typed in. A name of 20 characters or fewer never breaks.
+  const refs: [ref: string, used: string][] = [
+    ['stores/api-token', SERVICES.stores.name],
+    ['air/sdk-secret', SERVICES.air.name],
+    ['hotel/plugin-secret', SERVICES.hotel.name],
+    ['hooks/signing', x('Event recipient', 'Получатель событий', 'Notikumu saņēmējs')],
+  ];
+  // done: how many of the five are set.
+  const secrets = (done: 0 | 1 | 5): Block => {
+    const isSet: Cell = { text: x('Set', 'Задано', 'Iestatīts'), tone: 'held' };
+    const byService = x('The key service of this installation gives it. A private key is never typed in.', 'Его даёт служба ключей этой установки. Закрытый ключ не вводят.', 'To dod šīs instalācijas atslēgu serviss. Privāto atslēgu neievada.');
     return {
       kind: 'table',
-      caption: set ? x('5 of 5 are set in this installation', 'В этой установке задано 5 из 5', 'Šajā instalācijā iestatīti 5 no 5') : x('4 secrets without a value here, and the signing key to bind', '4 секрета без значения здесь и ключ подписи, который нужно привязать', '4 noslēpumi bez vērtības šeit un parakstīšanas atslēga, kas jāpiesaista'),
-      head: [x('Secret reference', 'Ссылка на секрет', 'Noslēpuma atsauce'), x('Used by', 'Где используется', 'Kur izmanto'), x('State', 'Состояние', 'Stāvoklis'), set ? x('Set at', 'Когда задано', 'Kad iestatīts') : x('Where to set it', 'Где задать', 'Kur iestatīt')],
+      caption: x(`${done} of 5 are set in this installation`, `В этой установке задано ${done} из 5`, `Šajā instalācijā iestatīti ${done} no 5`),
+      head: [x('Secret reference', 'Ссылка на секрет', 'Noslēpuma atsauce'), x('Used by', 'Где используется', 'Kur izmanto'), x('State', 'Состояние', 'Stāvoklis'), done === 5 ? x('Set at', 'Когда задано', 'Kad iestatīts') : x('To set it', 'Как задать', 'Kā iestatīt')],
       rows: [
-        row('stores/api-token', SERVICES.stores.name, { text: toService, href: set ? undefined : w.to('services') }),
-        row('air/sdk-secret', SERVICES.air.name, { text: toService, href: set ? undefined : w.to('services') }),
-        row('hotel/plugin-secret', SERVICES.hotel.name, { text: toService, href: set ? undefined : w.to('services') }),
-        row('hooks/signing', x('Event recipient', 'Получатель событий', 'Notikumu saņēmējs'), { text: x('Open recipient', 'Открыть получателя', 'Atvērt saņēmēju'), href: set ? undefined : w.to('recipients') }),
-        row('receipts/key', x('Signing of new receipts', 'Подпись новых квитанций', 'Jaunu kvīšu parakstīšana'), { text: x('Bind a key', 'Привязать ключ', 'Piesaistīt atslēgu'), href: set ? undefined : w.to('keys') }, { text: x('No key bound', 'Ключ не привязан', 'Atslēga nav piesaistīta'), tone: 'alert', note: x('a private key is never exported or typed in', 'закрытый ключ не выгружают и не вводят', 'privāto atslēgu nekad neeksportē un neievada') }),
+        ...refs.map(([ref, used], n): Row => ({ cells: [{ text: ref, code: true }, used, n < done ? isSet : notSet, n < done ? d.now : { text: x('Set it here', 'Задать здесь', 'Iestatīt šeit'), href: w.to('set-secret') }] })),
+        { cells: [{ text: 'receipts/key', code: true }, x('Signing of new receipts', 'Подпись новых квитанций', 'Jaunu kvīšu parakstīšana'), done === 5 ? isSet : { text: x('No key bound', 'Ключ не привязан', 'Atslēga nav piesaistīta'), tone: 'alert' }, done === 5 ? d.now : byService] },
       ],
     };
+  };
+  // The import is finished only when nothing is left to set.
+  const finishLater = {
+    events: { set: x('All five are set', 'Все пять заданы', 'Visi pieci ir iestatīti') },
+    acts: { done: { text: x('Finish the import', 'Завершить импорт', 'Pabeigt importu'), off: x('The four secrets and the signing key come first', 'Сначала нужны четыре секрета и ключ подписи', 'Vispirms vajadzīgi četri noslēpumi un parakstīšanas atslēga') } },
   };
   // The members of the file who are not here yet: each waits for the owner.
   const waiting: [string, string, string][] = [
     [STAFF.admin, t.roles.admin, t.both],
-    [STAFF.developer, t.roles.developer, t.test],
     [STAFF.operator, t.roles.operator, t.both],
     [STAFF.auditor, t.roles.auditor, t.both],
   ];
@@ -1527,7 +1680,7 @@ const transfer: AppBuild = (state, locale, w) => {
               rows: [
                 [x('Services', 'Сервисы', 'Pakalpojumi'), x('3, with mappings and every manifest version', '3, с сопоставлениями и всеми версиями манифестов', '3, ar kartējumiem un visām manifestu versijām')],
                 [x('Policies', 'Политики', 'Politikas'), x('Every version with its author', 'Все версии с авторами', 'Visas versijas ar autoriem')],
-                [x('Members and roles', 'Участники и роли', 'Dalībnieki un lomas'), x('5 members', '5 участников', '5 dalībnieki')],
+                [x('Members and roles', 'Участники и роли', 'Dalībnieki un lomas'), x('5 members, 1 of them deactivated', '5 участников, 1 из них деактивирован', '5 dalībnieki, 1 no tiem deaktivizēts')],
                 [x('History', 'История', 'Vēsture'), x('Receipts, with identifiers and signatures', 'Квитанции с идентификаторами и подписями', 'Kvītis ar identifikatoriem un parakstiem')],
               ],
             },
@@ -1540,9 +1693,9 @@ const transfer: AppBuild = (state, locale, w) => {
                 [
                   x('Audit log', 'Журнал аудита', 'Audita žurnāls'),
                   x(
-                    `Not in your file. Its export needs the right exports.create, which the owner and the auditor hold: ${STAFF.owner} or ${STAFF.auditor} exports it under Exports.`,
-                    `В вашем файле его нет. Для выгрузки журнала нужно право exports.create, оно есть у владельца и аудитора: его выгружает ${STAFF.owner} или ${STAFF.auditor} в разделе «Выгрузки».`,
-                    `Jūsu failā tā nav. Žurnāla eksportam vajadzīgas tiesības exports.create, kas ir īpašniekam un auditoram: to sadaļā „Eksporti” eksportē ${STAFF.owner} vai ${STAFF.auditor}.`,
+                    'Not in your file. An owner or an auditor exports it whole under Exports.',
+                    'В вашем файле его нет. Целиком его выгружает владелец или аудитор в разделе «Выгрузки».',
+                    'Jūsu failā tā nav. Visu to sadaļā „Eksporti” eksportē īpašnieks vai auditors.',
                   ),
                 ],
               ],
@@ -1649,8 +1802,8 @@ const transfer: AppBuild = (state, locale, w) => {
           kind: 'facts',
           rows: [
             [t.file, file],
-            [x('Operation of the flight', 'Операция с рейсом', 'Lidojuma operācija'), [{ text: IDS.operation, code: true }, x('the same identifier here', 'здесь тот же идентификатор', 'šeit tas pats identifikators')]],
-            [x('Its receipt', 'Её квитанция', 'Tās kvīts'), [{ text: IDS.receipt, code: true }, x('signature verified with key', 'подпись проверена ключом', 'paraksts pārbaudīts ar atslēgu'), { text: IDS.key, code: true }]],
+            [x('Flight of 28 Dec 2026', 'Рейс 28 декабря 2026', '2026. gada 28. decembra lidojums'), [{ text: OPS_IDS.flightBefore, code: true }, x('the same identifier here', 'здесь тот же идентификатор', 'šeit tas pats identifikators')]],
+            [x('Its receipt', 'Её квитанция', 'Tās kvīts'), [{ text: OPS_IDS.receiptBefore, code: true }, x(`signature verified with ${IDS.key}`, `подпись проверена ключом ${IDS.key}`, `paraksts pārbaudīts ar ${IDS.key}`)]],
             [x('Audit log', 'Журнал аудита', 'Audita žurnāls'), x('Not in this file. The owner imports it separately, whole and in the same order.', 'В этом файле его нет. Владелец импортирует его отдельно, целиком и в том же порядке.', 'Šajā failā tā nav. Īpašnieks to importē atsevišķi, visu un tajā pašā secībā.')],
           ],
         },
@@ -1661,11 +1814,11 @@ const transfer: AppBuild = (state, locale, w) => {
       ...states['import-review'](),
       dialog: {
         title: x('Apply this import?', 'Применить этот импорт?', 'Piemērot šo importu?'),
-        text: x('This needs the right config.transfer. There is no undo: the way back is another import.', 'Для этого нужно право config.transfer. Отменить нельзя: обратный путь — ещё один импорт.', 'Tam vajadzīgas tiesības config.transfer. Atcelt nevar: atpakaļceļš ir vēl viens imports.'),
+        text: x('This needs the right config.transfer. The way back from a finished import is another import.', 'Для этого нужно право config.transfer. Обратный путь после завершённого импорта — ещё один импорт.', 'Tam vajadzīgas tiesības config.transfer. Atpakaļceļš no pabeigta importa ir vēl viens imports.'),
         ends: [
           [x('Services and manifests', 'Сервисы и манифесты', 'Pakalpojumi un manifesti'), x('3 services are added with every manifest version', 'Добавляются 3 сервиса со всеми версиями манифестов', 'Tiek pievienoti 3 pakalpojumi ar visām manifestu versijām')],
           [x('Policies', 'Политики', 'Politikas'), x(`Versions 1 to 6 and draft 7 of ${t.policy} replace the empty set here`, `Версии с 1 по 6 и черновик 7 политики ${t.policy} заменяют пустой набор этой установки`, `Politikas ${t.policy} 1.–6. versija un 7. melnraksts aizstāj šeit esošo tukšo kopu`)],
-          [x('Members and roles', 'Участники и роли', 'Dalībnieki un lomas'), x('4 members are added without access. Each can sign in only after you, the owner, approve the list.', '4 участника добавляются без доступа. Каждый сможет войти только после того, как вы, владелец, одобрите список.', '4 dalībnieki tiek pievienoti bez piekļuves. Katrs varēs pierakstīties tikai pēc tam, kad jūs kā īpašnieks apstiprināsiet sarakstu.')],
+          [x('Members and roles', 'Участники и роли', 'Dalībnieki un lomas'), x(`3 members are added without access and sign in only after you approve them. ${STAFF.developer} stays deactivated.`, `3 участника добавляются без доступа и войдут только после вашего одобрения. ${STAFF.developer} остаётся деактивированным.`, `3 dalībnieki tiek pievienoti bez piekļuves un varēs pierakstīties tikai pēc jūsu apstiprinājuma. ${STAFF.developer} paliek deaktivizēts.`)],
           [x('The owner here', 'Владелец этой установки', 'Šīs instalācijas īpašnieks'), x('Merged with the owner in the file. The local sign-in stays.', 'Объединяется с владельцем из файла. Локальный вход остаётся.', 'Tiek apvienots ar failā esošo īpašnieku. Vietējā pierakstīšanās paliek.')],
           [x('Event recipient', 'Получатель событий', 'Notikumu saņēmējs'), x('The local one stays, the imported one is skipped', 'Локальный остаётся, импортируемый пропускается', 'Vietējais paliek, importētais tiek izlaists')],
           [x('Secrets', 'Секреты', 'Noslēpumi'), x('None is imported. You set them in the next step.', 'Ни один не импортируется. Вы зададите их на следующем шаге.', 'Neviens netiek importēts. Tos iestatīsiet nākamajā solī.')],
@@ -1675,7 +1828,20 @@ const transfer: AppBuild = (state, locale, w) => {
         apply: { text: x('Apply the import', 'Применить импорт', 'Piemērot importu'), kind: 'ink', says: x(`The services, policies and members of the file are added here. No secret is imported: you set them in the next step.`, `Сервисы, политики и участники из файла добавляются сюда. Секреты не импортируются: вы зададите их на следующем шаге.`, `Faila pakalpojumi, politikas un dalībnieki tiek pievienoti šeit. Noslēpumi netiek importēti: tos iestatīsiet nākamajā solī.`) },
         keep: { text: x('Do not apply', 'Не применять', 'Nepiemērot'), says: x(`Nothing is applied. The checked file stays ready.`, `Ничего не применяется. Проверенный файл остаётся готовым.`, `Nekas netiek piemērots. Pārbaudītais fails paliek gatavs.`), focus: true },
       },
+      events: t.silence,
     }),
+    'apply-not-sent': () =>
+      silent(locale, w, {
+        object: x('Import', 'Импорт', 'Imports'),
+        crumb: own,
+        frame: here,
+        request: x('Apply the import', 'Применить импорт', 'Piemērot importu'),
+        by: STAFF.owner,
+        more: [[t.file, file]],
+        known: [x('Policies here', 'Политики здесь', 'Politikas šeit'), x('An empty set', 'Пустой набор', 'Tukša kopa')],
+        back: x('If it arrived, what it added here is removed.', 'Если запрос дошёл, добавленное им здесь удаляется.', 'Ja tas ir saņemts, tā šeit pievienotais tiek noņemts.'),
+      }),
+    'apply-withdrawn': () => takenBack(locale, states['import-review']()),
     'secrets-required': () => ({
       title: x('Set the secrets again', 'Задайте секреты заново', 'Iestatiet noslēpumus no jauna'),
       crumb: own,
@@ -1686,25 +1852,50 @@ const transfer: AppBuild = (state, locale, w) => {
         'Konfigurācija ir importēta. Noslēpumi nekad netiek pārnesti, tāpēc katrs zemāk minētais jāiestata šajā instalācijā, citādi tas, kas to izmanto, nedarbosies.',
       ),
       blocks: [
-        secrets(),
+        secrets(0),
         {
           kind: 'facts',
           rows: [
             [x('Credentials', 'Учётные данные', 'Akreditācijas dati'), x('Not imported. Create new ones here: each secret is shown once, when it is created.', 'Не импортируются. Создайте здесь новые: секрет каждого показывается один раз, при создании.', 'Netiek importēti. Izveidojiet šeit jaunus: katra noslēpums tiek parādīts vienreiz, izveidošanas brīdī.')],
             [x('Old receipts', 'Старые квитанции', 'Vecās kvītis'), x('Still verify: the public part of the old key is in the file.', 'Проверяются по-прежнему: открытая часть старого ключа есть в файле.', 'Joprojām pārbaudāmas: vecās atslēgas publiskā daļa ir failā.')],
-            [x('Where to set a secret', 'Где задать секрет', 'Kur iestatīt noslēpumu'), x('In the section of the service, recipient or key that uses it. A value is never shown again.', 'В разделе сервиса, получателя или ключа, который его использует. Значение больше не показывается.', 'Tā pakalpojuma, saņēmēja vai atslēgas sadaļā, kas to izmanto. Vērtība vairs netiek rādīta.')],
+            [x('Where to set a secret', 'Где задать секрет', 'Kur iestatīt noslēpumu'), x('Here, one at a time. A value is never shown again.', 'Здесь, по одному. Значение больше не показывается.', 'Šeit, pa vienam. Vērtība vairs netiek rādīta.')],
           ],
         },
       ],
-      events: { set: x('All five are set', 'Все пять заданы', 'Visi pieci ir iestatīti') },
-      acts: { done: { text: x('Finish the import', 'Завершить импорт', 'Pabeigt importu'), off: x('Set the four secrets and bind a key first', 'Сначала задайте четыре секрета и привяжите ключ', 'Vispirms iestatiet četrus noslēpumus un piesaistiet atslēgu') } },
+      ...finishLater,
+    }),
+    'secret-edit': () => ({
+      title: x('Set a secret', 'Задать секрет', 'Iestatīt noslēpumu'),
+      crumb: own,
+      frame: here,
+      lead: x('The value goes to the secret store of this installation. It is not shown again, here or in the log.', 'Значение попадает в хранилище секретов этой установки. Больше оно не показывается ни здесь, ни в журнале.', 'Vērtība nonāk šīs instalācijas noslēpumu krātuvē. Ne šeit, ne žurnālā tā vairs netiek rādīta.'),
+      blocks: [
+        {
+          kind: 'form',
+          action: w.to('save'),
+          submit: x('Set the secret', 'Задать секрет', 'Iestatīt noslēpumu'),
+          cancel: { text: t.cancel, href: w.state('secrets-required'), kind: 'quiet' },
+          fields: [
+            { name: 'ref', label: x('Secret reference', 'Ссылка на секрет', 'Noslēpuma atsauce'), value: refs[0][0], options: refs.map(([ref, used]): [string, string] => [ref, `${ref}, ${used}`]) },
+            { name: 'value', label: x('Value', 'Значение', 'Vērtība'), type: 'password', required: true, hint: x('Take it from the service that uses it.', 'Возьмите его в сервисе, который им пользуется.', 'Paņemiet to pakalpojumā, kas to izmanto.') },
+          ],
+        },
+      ],
+    }),
+    'secret-saved': () => ({
+      title: x('1 secret is set, 4 to go', '1 секрет задан, осталось 4', '1 noslēpums iestatīts, palikuši 4'),
+      crumb: own,
+      frame: here,
+      lead: x(`${refs[0][0]} has a value now, so ${SERVICES.stores.name} can be read here.`, `У ${refs[0][0]} теперь есть значение, поэтому ${SERVICES.stores.name} здесь можно читать.`, `Atsaucei ${refs[0][0]} tagad ir vērtība, tāpēc ${SERVICES.stores.name} šeit var lasīt.`),
+      blocks: [secrets(1)],
+      ...finishLater,
     }),
     'secrets-set': () => ({
       title: x('All five are set', 'Все пять заданы', 'Visi pieci ir iestatīti'),
       crumb: own,
       frame: here,
       lead: x('What uses them can work now. No value is shown again.', 'Всё, что ими пользуется, теперь может работать. Ни одно значение больше не показывается.', 'Viss, kas tos izmanto, tagad var darboties. Neviena vērtība vairs netiek rādīta.'),
-      blocks: [secrets(true)],
+      blocks: [secrets(5)],
       acts: { done: x('Finish the import', 'Завершить импорт', 'Pabeigt importu') },
     }),
     imported: () => ({
@@ -1720,7 +1911,7 @@ const transfer: AppBuild = (state, locale, w) => {
         [x('Configuration', 'Конфигурация', 'Konfigurācija'), { text: x('Imported', 'Импортирована', 'Importēta'), tone: 'held' }],
         [x('Identifiers and evidence', 'Идентификаторы и доказательства', 'Identifikatori un pierādījumi'), { text: x('Preserved', 'Сохранены', 'Saglabāti'), tone: 'held' }],
         [x('Secrets', 'Секреты', 'Noslēpumi'), { text: x('Set here', 'Заданы здесь', 'Iestatīti šeit'), tone: 'held' }],
-        [x('Members', 'Участники', 'Dalībnieki'), { text: x('4 wait for your approval', '4 ждут вашего одобрения', '4 gaida jūsu apstiprinājumu'), tone: 'open' }],
+        [x('Members', 'Участники', 'Dalībnieki'), { text: x('3 wait for your approval', '3 ждут вашего одобрения', '3 gaida jūsu apstiprinājumu'), tone: 'open' }],
       ],
       blocks: [
         {
@@ -1736,15 +1927,15 @@ const transfer: AppBuild = (state, locale, w) => {
       acts: { members: x('See who waits', 'Посмотреть, кто ждёт', 'Skatīt, kas gaida'), services: { text: x('Open services', 'Открыть сервисы', 'Atvērt pakalpojumus'), kind: 'quiet' } },
     }),
     'members-waiting': () => ({
-      title: x('Let these four members in?', 'Впустить этих четырёх участников?', 'Ielaist šos četrus dalībniekus?'),
+      title: x('Let these three members in?', 'Впустить этих трёх участников?', 'Ielaist šos trīs dalībniekus?'),
       crumb: own,
       frame: here,
-      lead: x('They came with the file and cannot sign in here yet. Each gets the role named below, and nothing more.', 'Они пришли вместе с файлом и пока не могут здесь войти. Каждый получает указанную ниже роль и ничего больше.', 'Viņi atnāca kopā ar failu un šeit vēl nevar pierakstīties. Katrs saņem zemāk norādīto lomu un neko vairāk.'),
-      blocks: [{ kind: 'table', caption: x('4 members from the file', '4 участника из файла', '4 dalībnieki no faila'), head: [x('Member', 'Участник', 'Dalībnieks'), t.role, x('Environments', 'Среды', 'Vides')], rows: waiting.map(([name, role, envs]): Row => ({ cells: [{ text: name, note: mail(name) }, role, envs] })) }],
-      acts: { approve: x('Let the four in', 'Впустить всех четырёх', 'Ielaist visus četrus'), back: { text: x('Not now', 'Не сейчас', 'Ne tagad'), kind: 'quiet' } },
+      lead: x('They came with the file and cannot sign in here yet. Each gets the role named below, and nothing more. The deactivated member is not among them.', 'Они пришли вместе с файлом и пока не могут здесь войти. Каждый получает указанную ниже роль и ничего больше. Деактивированного участника среди них нет.', 'Viņi atnāca kopā ar failu un šeit vēl nevar pierakstīties. Katrs saņem zemāk norādīto lomu un neko vairāk. Deaktivizētā dalībnieka viņu vidū nav.'),
+      blocks: [{ kind: 'table', caption: x('3 members from the file', '3 участника из файла', '3 dalībnieki no faila'), head: [x('Member', 'Участник', 'Dalībnieks'), t.role, x('Environments', 'Среды', 'Vides')], rows: waiting.map(([name, role, envs]): Row => ({ cells: [{ text: name, note: mail(name) }, role, envs] })) }],
+      acts: { approve: x('Let the three in', 'Впустить всех троих', 'Ielaist visus trīs'), back: { text: x('Not now', 'Не сейчас', 'Ne tagad'), kind: 'quiet' } },
     }),
     'members-approved': () => ({
-      title: x('The four members can sign in', 'Четыре участника могут войти', 'Četri dalībnieki var pierakstīties'),
+      title: x('The three members can sign in', 'Три участника могут войти', 'Trīs dalībnieki var pierakstīties'),
       crumb: own,
       frame: here,
       lead: x('Each keeps the role of the file. The move is complete except for the audit log.', 'У каждого роль из файла. Перенос завершён, кроме журнала аудита.', 'Katram paliek loma no faila. Pārnešana ir pabeigta, izņemot audita žurnālu.'),
@@ -1793,7 +1984,8 @@ const production: AppBuild = (state, locale, w) => {
   const manifest = (n: number, said: string) => x(`Manifest version ${n}: ${said}`, `Манифест версии ${n}: ${said}`, `Manifesta ${n}. versija: ${said}`);
   const passed = x('passed', 'пройден', 'izturēts');
   // The moment this page read the four prerequisites, said once.
-  const marks: [string, Cell][] = [[x('Checked', 'Проверено', 'Pārbaudīts'), t.day('14:09')]];
+  const old = state === 'stale';
+  const marks: [string, Cell][] = [[x('Checked', 'Проверено', 'Pārbaudīts'), t.day(old ? '13:22' : '14:09')]];
   // Each prerequisite keeps its own ring. links: where a missing one is put right.
   const checks = (links?: { tests: string; recipients: string }): Block => ({
     kind: 'parts',
@@ -1829,7 +2021,7 @@ const production: AppBuild = (state, locale, w) => {
         status: { text: x('Version 6 published', 'Версия 6 опубликована', '6. versija publicēta'), tone: 'held' },
         rows: [
           [t.version(POLICY.published), x(`${t.policy}: in force, goes to Live`, `${t.policy}: действует, переходит в рабочую среду`, `${t.policy}: spēkā, pāriet uz darba vidi`)],
-          [t.version(POLICY.draft), x(`Waits for the second person since ${AT.asked} EET. It does not go to Live.`, `Ждёт второго человека с ${AT.asked} EET. В рабочую среду не переходит.`, `Gaida otru cilvēku kopš ${AT.asked} EET. Uz darba vidi nepāriet.`)],
+          [t.version(POLICY.draft), old ? x('A draft. It does not go to Live.', 'Черновик. В рабочую среду не переходит.', 'Melnraksts. Uz darba vidi nepāriet.') : x(`Waits for the second person since ${AT.asked} EET. It does not go to Live.`, `Ждёт второго человека с ${AT.asked} EET. В рабочую среду не переходит.`, `Gaida otru cilvēku kopš ${AT.asked} EET. Uz darba vidi nepāriet.`)],
         ],
       },
       {
@@ -1881,7 +2073,18 @@ const production: AppBuild = (state, locale, w) => {
         enable: { text: x('Enable production', 'Включить рабочую среду', 'Ieslēgt darba vidi'), kind: 'ink', says: x(`Live starts with the configuration of Test. Write stays off, and no secret, decision or grant is copied.`, `Рабочая среда запускается с конфигурацией тестовой. Запись остаётся выключенной; секреты, решения и поручения не копируются.`, `Darba vide sāk darbu ar testa vides konfigurāciju. Rakstīšana paliek izslēgta; noslēpumi, lēmumi un pilnvarojumi netiek kopēti.`) },
         keep: { text: x('Not now', 'Не сейчас', 'Ne tagad'), says: x(`Nothing changes. Live stays off.`, `Ничего не меняется. Рабочая среда остаётся выключенной.`, `Nekas nemainās. Darba vide paliek izslēgta.`), focus: true },
       },
+      events: t.silence,
     }),
+    'enable-not-sent': () =>
+      silent(locale, w, {
+        object: t.live,
+        frame,
+        request: x('Enable production', 'Включить рабочую среду', 'Ieslēgt darba vidi'),
+        by: STAFF.owner,
+        known: [t.live, x('Off', 'Выключена', 'Izslēgta')],
+        back: x('If it arrived, Live is switched off again.', 'Если запрос дошёл, рабочая среда снова выключается.', 'Ja tas ir saņemts, darba vide atkal tiek izslēgta.'),
+      }),
+    'enable-withdrawn': () => takenBack(locale, states.checklist()),
     enabled: () => ({
       title: x('Production is enabled', 'Рабочая среда включена', 'Darba vide ir ieslēgta'),
       frame: o.frame(STAFF.owner, 'live'),
@@ -1930,7 +2133,18 @@ const production: AppBuild = (state, locale, w) => {
         disable: { text: x('Switch Live off', 'Выключить рабочую среду', 'Izslēgt darba vidi'), kind: 'ink', says: x(`New requests in Live are refused from this moment. Operations already sent are finished or reconciled and keep their receipts.`, `Новые запросы в рабочей среде отклоняются с этого момента. Уже отправленные операции завершаются или сверяются и сохраняют квитанции.`, `Jauni pieprasījumi darba vidē tiek noraidīti no šī brīža. Jau nosūtītās operācijas tiek pabeigtas vai saskaņotas un patur kvītis.`) },
         keep: { text: x('Keep Live on', 'Оставить включённой', 'Atstāt ieslēgtu'), says: x(`Nothing changes. Live stays on.`, `Ничего не меняется. Рабочая среда остаётся включённой.`, `Nekas nemainās. Darba vide paliek ieslēgta.`), focus: true },
       },
+      events: t.silence,
     }),
+    'disable-not-sent': () =>
+      silent(locale, w, {
+        object: t.live,
+        frame: o.frame(STAFF.owner, 'live'),
+        request: x('Switch Live off', 'Выключить рабочую среду', 'Izslēgt darba vidi'),
+        by: STAFF.owner,
+        known: [t.live, x('Enabled', 'Включена', 'Ieslēgta')],
+        back: x('If it arrived, Live is on again. Requests refused in between are not repeated.', 'Если запрос дошёл, рабочая среда снова включается. Отклонённые за это время запросы не повторяются.', 'Ja tas ir saņemts, darba vide atkal ir ieslēgta. Pa to laiku atteiktie pieprasījumi netiek atkārtoti.'),
+      }),
+    'disable-withdrawn': () => takenBack(locale, states.enabled()),
     'live-off': () => ({
       title: x('Live is off', 'Рабочая среда выключена', 'Darba vide ir izslēgta'),
       frame,
@@ -2007,6 +2221,8 @@ const audit: AppBuild = (state, locale, w) => {
   );
   const revoked = x(`Revoked issue ${UNIT.issue}`, `Отозвана выдача ${UNIT.issue}`, `Atsaukta izsniegšana ${UNIT.issue}`);
   const contract = x(`Contract ${SERVICES.stores.action}, manifest version ${SERVICES.stores.manifest}`, `Контракт ${SERVICES.stores.action}, манифест версии ${SERVICES.stores.manifest}`, `Līgums ${SERVICES.stores.action}, manifesta ${SERVICES.stores.manifest}. versija`);
+  // A page read at 13:23 cannot have the entries made after it: its last five are the ones up to the deactivation.
+  const old = state === 'stale';
   // One row: the moment, who, what, on what basis, and the object with its revision after it. keys: what a filter matches.
   const rows = (href?: string): Row[] => {
     // The names are kept apart from the log, so they are the part of this page that can fail to load.
@@ -2014,18 +2230,19 @@ const audit: AppBuild = (state, locale, w) => {
       cells: [{ text: time, href }, typeof who === 'string' ? { text: who, part: true } : { ...who, part: true }, what, basis, object],
       keys: { actor, object: kind, type, period: 'today' },
     });
-    return [
+    const all = [
       row(AT.viewed, STAFF.auditor, x('Viewed masked fields', 'Просмотр скрытых полей', 'Skatīti maskētie lauki'), right(AUDIT.right), { text: AUDIT.entry, code: true }, 'priya', 'audit', 'read'),
-      row(AT.refusedKey, { text: OPS_IDS.credential, code: true }, unreachable, noSuch, notKept, 'service', 'none', 'refused'),
+      row(AT.revokedIssue, STAFF.operator, revoked, contract, x('Issue, rev. 2', 'Выдача, рев. 2', 'Izsniegšana, 2. rev.'), 'elin', 'operation', 'change'),
       row(AT.refusedBuy, STAFF.admin, x('Refused: approve a purchase', 'Отказ: одобрение покупки', 'Atteikts: pirkuma apstiprināšana'), x('No right self.decide', 'Нет права self.decide', 'Nav tiesību self.decide'), { text: IDS.offer, code: true }, 'mara', 'offer', 'refused'),
+      row(AT.refusedKey, { text: OPS_IDS.credentialOld, code: true }, unreachable, noSuch, notKept, 'service', 'none', 'refused'),
       row(AT.asked, STAFF.admin, x('Asked to publish version 7', 'Запрошена публикация версии 7', 'Lūgta 7. versijas publicēšana'), right('policies.publish'), draft7, 'mara', 'policy', 'change'),
       row(AT.deactivated, directory, x('Deactivated a member', 'Деактивация участника', 'Deaktivizēts dalībnieks'), x('SCIM synchronization', 'Синхронизация SCIM', 'SCIM sinhronizācija'), [x('Member, rev. 4', 'Участник, рев. 4', 'Dalībnieks, 4. rev.'), { text: STAFF.developer, part: true }], 'directory', 'member', 'change'),
       row(AT.simulated, STAFF.admin, x('Ran a simulation of version 7', 'Запущена симуляция версии 7', 'Palaista 7. versijas simulācija'), right('policies.edit'), draft7, 'mara', 'policy', 'read'),
       row(AT.draft, STAFF.admin, x('Saved the policy draft', 'Сохранён черновик политики', 'Saglabāts politikas melnraksts'), right('policies.edit'), draft7, 'mara', 'policy', 'change'),
-      row(AT.revokedIssue, STAFF.developer, revoked, contract, x('Issue, rev. 2', 'Выдача, рев. 2', 'Izsniegšana, 2. rev.'), 'tomas', 'operation', 'change'),
       row(AT.refusedDev, STAFF.developer, unreachable, noSuch, notKept, 'tomas', 'none', 'refused'),
       row('10:40', STAFF.operator, x('Resent a receipt', 'Повторная отправка квитанции', 'Atkārtoti nosūtīta kvīts'), right('deliveries.redeliver'), { text: OPS_IDS.delivery, code: true }, 'elin', 'operation', 'change'),
     ];
+    return old ? all.slice(-5) : all;
   };
   const caption = x('Entries of 29 Dec 2026, newest first. Times are EET', 'Записи за 29 декабря 2026, сначала новые. Время EET', '2026. gada 29. decembra ieraksti, jaunākie vispirms. Laiks ir EET');
   // found: how many entries of the whole log the filter left; without it the page is the first of the whole log.
@@ -2040,10 +2257,12 @@ const audit: AppBuild = (state, locale, w) => {
           pager: {
             label: x('Pages of the log', 'Страницы журнала', 'Žurnāla lapas'),
             said:
-              found === undefined
+              old
+                ? x(`The newest 5 entries as of ${AT.deactivated} EET`, `5 последних записей на ${AT.deactivated} EET`, `5 jaunākie ieraksti uz ${AT.deactivated} EET`)
+                : found === undefined
                 ? x('Rows 1 to 10 of 1,284, page 1 of 129', 'Строки 1–10 из 1 284, страница 1 из 129', 'Rindas 1.–10. no 1 284, 1. lapa no 129')
                 : x(`${found} found in 1,284, all on this page`, `Найдено ${found} из 1 284, все на этой странице`, `Atrasti ${found} no 1 284, visi šajā lapā`),
-            ...(found === undefined ? { next: { text: x('Next 10', 'Следующие 10', 'Nākamās 10'), href: w.state('list') }, pages: 129, page: 1, to: w.state('list') } : {}),
+            ...(found === undefined && !old ? { next: { text: x('Next 10', 'Следующие 10', 'Nākamās 10'), href: w.state('list') }, pages: 129, page: 1, to: w.state('list') } : {}),
           },
         }),
   });
@@ -2126,7 +2345,7 @@ const audit: AppBuild = (state, locale, w) => {
           kind: 'facts',
           rows: [
             [x('Recorded', 'Записано', 'Ierakstīts'), t.day(AT.revokedIssue)],
-            [x('Who', 'Кто', 'Kas'), [{ text: AUDIT.actor, code: true }, x(`shown as ${STAFF.developer} while that profile is kept`, `показывается как ${STAFF.developer}, пока этот профиль хранится`, `tiek rādīts kā ${STAFF.developer}, kamēr šis profils tiek glabāts`)]],
+            [x('Who', 'Кто', 'Kas'), [{ text: AUDIT.actor, code: true }, x(`shown as ${STAFF.operator} while that profile is kept`, `показывается как ${STAFF.operator}, пока этот профиль хранится`, `tiek rādīts kā ${STAFF.operator}, kamēr šis profils tiek glabāts`)]],
             [x('What', 'Что', 'Ko'), [revoked, x(`one ${UNIT.item}`, `одна единица: ${UNIT.item}`, `viena vienība: ${UNIT.item}`)]],
             [x('For whom', 'Для кого', 'Kam'), [{ text: AUDIT.subject, code: true }, { text: x('name hidden', 'имя скрыто', 'vārds slēpts'), withheld: true }]],
             [x('Basis', 'Основание', 'Pamats'), contract],
@@ -2234,9 +2453,9 @@ const audit: AppBuild = (state, locale, w) => {
             ),
             head: [x('Time', 'Время', 'Laiks'), x('Who', 'Кто', 'Kas'), x('Caller', 'Вызывающий', 'Izsaucējs')],
             rows: [
-              { cells: [x(`29 Dec, ${AT.refusedKey}`, `29 декабря, ${AT.refusedKey}`, `29. decembrī, ${AT.refusedKey}`), { text: OPS_IDS.credential, code: true }, key] },
-              { cells: [x(`29 Dec, ${AT.refusedDev}`, `29 декабря, ${AT.refusedDev}`, `29. decembrī, ${AT.refusedDev}`), STAFF.developer, x('Member, developer', 'Участник, разработчик', 'Dalībnieks, izstrādātājs')] },
-              { cells: [x('28 Dec, 16:30', '28 декабря, 16:30', '28. decembrī, 16:30'), { text: OPS_IDS.credentialOld, code: true }, { text: key, note: x('replaced on 29 Dec', 'заменён 29 декабря', 'nomainīta 29. decembrī') }] },
+              { cells: [x(`29 Dec 2026, ${AT.refusedKey}`, `29 декабря 2026, ${AT.refusedKey}`, `2026. gada 29. decembrī, ${AT.refusedKey}`), { text: OPS_IDS.credentialOld, code: true }, key] },
+              { cells: [x(`29 Dec 2026, ${AT.refusedDev}`, `29 декабря 2026, ${AT.refusedDev}`, `2026. gada 29. decembrī, ${AT.refusedDev}`), STAFF.developer, x('Member, developer', 'Участник, разработчик', 'Dalībnieks, izstrādātājs')] },
+              { cells: [x('28 Dec 2026, 16:30', '28 декабря 2026, 16:30', '2026. gada 28. decembrī, 16:30'), { text: OPS_IDS.credentialOld, code: true }, key] },
             ],
           },
           {
@@ -2309,9 +2528,9 @@ const SAID: Record<string, NonNullable<Entry['says']>> = {
   },
   'D05-POLICY-SIM': {
     stale: [
-      'The limit is 15 minutes. The draft or the recorded requests may have changed since; refresh before you rely on a result of the simulation.',
-      'Предел — 15 минут. За это время могли измениться черновик или записанные запросы; обновите страницу, прежде чем полагаться на результат симуляции.',
-      'Robeža ir 15 minūtes. Pa šo laiku varēja mainīties melnraksts vai ierakstītie pieprasījumi; atsvaidziniet, pirms paļaujaties uz simulācijas rezultātu.',
+      'The limit is 15 minutes. The draft or the synthetic requests may have changed since; refresh before you rely on a result of the simulation.',
+      'Предел — 15 минут. За это время могли измениться черновик или синтетические обращения; обновите страницу, прежде чем полагаться на результат симуляции.',
+      'Robeža ir 15 minūtes. Pa šo laiku varēja mainīties melnraksts vai sintētiskie pieprasījumi; atsvaidziniet, pirms paļaujaties uz simulācijas rezultātu.',
     ],
     reopen: [
       'You opened the simulation again. A simulation changes nothing in force, and none was run twice.',

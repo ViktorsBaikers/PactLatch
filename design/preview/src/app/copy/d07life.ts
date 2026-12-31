@@ -6,23 +6,9 @@ import { say3, type Block, type Cell, type Link } from '../../site/spec';
 import type { AppBuild, AppSpec, Entry, Three } from '../spec';
 import { at } from '../wire';
 import { noAnswer, trace, when } from './common';
-import { deal } from './deal';
-import { HOSTS, HOST_MEMBER as LOCAL, HOST_UI, PKG_NEXT, PKG_VERSION, REGISTERED, askedObject, hostEntries, hostFrame, other, pick3, type Host, type HostId } from './hosts';
+import { HOSTS, HOST_MEMBER as LOCAL, DRAFTED, HOST_UI, NEW_DOMAIN, PKG_NEXT, PKG_VERSION, REGISTERED, ROLE_CHANGED, askedObject, hostEntries, hostFrame, issuerOf, other, pick3, type Host, type HostId } from './hosts';
 import { proof } from './proof';
 
-// Where each site answers after the move of the story. Shopify: the shop's new primary domain. A name is short enough to stand in a sentence on a phone.
-const NEW_DOMAIN: Record<HostId, string> = {
-  WP: 'quayharbour.example',
-  WOO: 'quayharbour.example',
-  DRUPAL: 'library.marlow.example',
-  JOOMLA: 'brindlesailing.example',
-  WHMCS: 'my.northgate.example',
-  MAGENTO: 'shop.saltmarsh.example',
-  PRESTA: 'atelier-rowan.example',
-  SHOPIFY: 'shop.ternandtide.example',
-  CMS: 'news.oakham.example',
-  PRIVATE: 'stores2.fernhill.example',
-};
 // What a local role carries on a host of this kind (base), and the right a change of the role adds (more). The object comes from HOSTS.
 type Kind = 'draft' | 'shop' | 'bill' | 'issue';
 const KIND: Record<HostId, Kind> = { WP: 'draft', WOO: 'shop', DRUPAL: 'draft', JOOMLA: 'draft', WHMCS: 'bill', MAGENTO: 'shop', PRESTA: 'shop', SHOPIFY: 'shop', CMS: 'draft', PRIVATE: 'issue' };
@@ -77,6 +63,8 @@ const words = (locale: Locale) => {
   };
 };
 
+const ANY_VERSION = ['disable-confirm', 'disabled', 'uninstall-confirm', 'exported', 'move', 'move-not-sent', 'move-withdrawn', 'moved', 'access-revoked'];
+
 const buildLife =
   (host: Host): AppBuild =>
   (state, locale, w) => {
@@ -85,7 +73,8 @@ const buildLife =
     const p = proof(locale);
     const d = when(locale);
     const frame = hostFrame(locale, host.id, 'LIFE', {
-      version: state === 'updated' || state === 'mapping-incomplete' ? PKG_NEXT : undefined,
+      // Disabling, removing and moving happen with either version, so the head of those pages names none.
+      version: state === 'updated' || state === 'mapping-incomplete' ? PKG_NEXT : ANY_VERSION.includes(state) ? '' : undefined,
       fact: state === 'access-revoked' ? x('Revoked in Shopify', 'Отозван в Shopify', 'Atsaukta Shopify') : undefined,
     });
     const pkg = pick3(locale, host.pkg);
@@ -108,11 +97,11 @@ const buildLife =
     const traced: Block = { kind: 'facts', rows: [[x('Trace ID', 'Идентификатор запроса', 'Pieprasījuma ID'), { text: trace(w.pair), code: true }]] };
     const install = x('Install again', 'Установить снова', 'Instalēt vēlreiz');
     const sendAgain = x('Send again', 'Отправить снова', 'Sūtīt vēlreiz');
+    const withdraw = x('Withdraw the request', 'Отозвать запрос', 'Atsaukt pieprasījumu');
     // The PactLatch instance and the issuer do not move with the site.
-    const issuer: Cell = { text: `https://id.${host.domain}`, code: true };
+    const issuer: Cell = { text: issuerOf(host), code: true };
     const issuerLabel = x('PactLatch installation and issuer', 'Сервер PactLatch и эмитент', 'PactLatch serveris un emitents');
 
-    // The base screen, which the question of disabling is asked over.
     const head = {
       title: x(`${name} ${PKG_NEXT}`, `Обновление ${PKG_NEXT}: ${name}`, `${name} ${PKG_NEXT}`),
       lead: x(
@@ -172,6 +161,22 @@ const buildLife =
       },
       p.demo,
     ];
+
+    // The package at work, with no version named: the question of disabling is asked over it before an update as well as after one.
+    const on = {
+      title: x(`${name} is on`, `Включено: ${name}`, `${name} ir ${fem ? 'ieslēgta' : 'ieslēgts'}`),
+      lead: x(`Agents sign in at ${host.site} through PactLatch.`, `Агенты входят на ${host.site} через PactLatch.`, `Aģenti pierakstās vietnē ${host.site} ar PactLatch.`),
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [t.agentsIn, { text: x('Open', 'Открыт', 'Atvērta'), tone: 'lit' }],
+            [t.subjects, '6'],
+            [open, x('Waits for a decision', 'Ждёт решения', 'Gaida lēmumu')],
+          ],
+        },
+      ] as Block[],
+    };
 
     // The disabled screen, which the question of uninstalling is asked over.
     const offHead = {
@@ -402,14 +407,13 @@ const buildLife =
           },
         ],
         acts: { check: t.check },
-        extra: [off, move],
       }),
       'update-failed': () => ({
         title: x(`Update failed: ${PKG_VERSION} restored`, `Обновление не удалось: возвращена ${PKG_VERSION}`, `Atjaunināšana neizdevās: atjaunota ${PKG_VERSION}`),
         lead: x(
-          `Version ${PKG_NEXT} of the ${name} was not installed. Version ${PKG_VERSION} is restored and works as before.`,
-          `Версия ${PKG_NEXT} (${name}) не установлена. Версия ${PKG_VERSION} восстановлена и работает как прежде.`,
-          `Versija ${PKG_NEXT} (${name}) nav instalēta. Versija ${PKG_VERSION} ir atjaunota un darbojas kā iepriekš.`,
+          `Version ${PKG_NEXT} was installed, failed its check and was taken back. Version ${PKG_VERSION} works as before.`,
+          `Версия ${PKG_NEXT} была установлена, не прошла проверку и снята. Версия ${PKG_VERSION} работает как прежде.`,
+          `Versija ${PKG_NEXT} tika instalēta, neizturēja pārbaudi un ir noņemta. Versija ${PKG_VERSION} darbojas kā iepriekš.`,
         ),
         frame,
         top: [
@@ -477,20 +481,19 @@ const buildLife =
               [
                 x('To lift the block', 'Чтобы снять блокировку', 'Lai noņemtu bloķēšanu'),
                 x(
-                  'Map the field in setup. The mapping is then checked again',
-                  'Сопоставьте поле в настройке. После этого сопоставление проверяется заново',
-                  'Sasaistiet lauku iestatīšanā. Pēc tam sasaiste tiek pārbaudīta vēlreiz',
+                  'Map the field. The connection is then checked again',
+                  'Сопоставьте поле. После этого подключение проверяется заново',
+                  'Sasaistiet lauku. Pēc tam savienojums tiek pārbaudīts vēlreiz',
                 ),
               ],
             ],
           },
         ],
-        acts: { setup: x('Open setup', 'Открыть настройку', 'Atvērt iestatīšanu') },
+        acts: { setup: x('Map the field', 'Сопоставить поле', 'Sasaistīt lauku') },
       }),
       'disable-confirm': () => ({
-        ...head,
+        ...on,
         frame,
-        blocks: body,
         dialog: {
           title: x(`Disable the ${pkg} at ${host.site}?`, `Отключить ${pkg} на сайте ${host.site}?`, `Atspējot PactLatch vietnē ${host.site}?`),
           text: x(
@@ -666,9 +669,26 @@ const buildLife =
             fields: [{ name: 'address', label: mv.field, value: mv.value, code: true, required: true, hint: mv.hint }],
             action: w.to('confirm-move'),
             submit: sendAgain,
-            cancel: { text: mv.cancel, href: w.state('update-available'), kind: 'quiet' },
+            note: x('Withdrawing takes the move back, even if the request arrived.', 'Отзыв запроса отменяет перенос, даже если запрос дошёл.', 'Atsaukšana atceļ pārcelšanu arī tad, ja pieprasījums ir saņemts.'),
           },
         ],
+        acts: { withdraw: { text: withdraw, kind: 'quiet' } },
+      }),
+      'move-withdrawn': () => ({
+        title: shopify ? x('The domain change is withdrawn', 'Смена домена отозвана', 'Domēna maiņa ir atsaukta') : x('The move is withdrawn', 'Перенос отозван', 'Pārcelšana ir atsaukta'),
+        lead: x('Your withdrawal is recorded. If the request had arrived, it was taken back.', 'Ваш отзыв записан. Если запрос успел дойти, он отменён.', 'Jūsu atsaukums ir ierakstīts. Ja pieprasījums bija saņemts, tas ir atcelts.'),
+        frame,
+        blocks: [
+          {
+            kind: 'facts',
+            rows: [
+              [x('Recorded', 'Записано', 'Ierakstīts'), d.now.replace('14:10', '14:12')],
+              [x('Address agents use', 'Адрес для агентов', 'Aģentu adrese'), [{ text: host.domain, code: true }, x('read again after the withdrawal', 'прочитан снова после отзыва', 'nolasīta vēlreiz pēc atsaukuma')]],
+              [t.commands, { text: x('Accepted', 'Принимаются', 'Tiek pieņemtas'), tone: 'held' }],
+            ],
+          },
+        ],
+        acts: { back: { text: x('Back to the package', 'К странице пакета', 'Atpakaļ pie pakotnes'), kind: 'quiet' } },
       }),
       moved: () => ({
         title: mv.done,
@@ -814,9 +834,26 @@ const buildLife =
             ],
             action: w.to('connect'),
             submit: sendAgain,
-            cancel: { text: x('Not now', 'Не сейчас', 'Ne tagad'), href: w.state('removed'), kind: 'quiet' },
+            note: x('Withdrawing takes the installation back, even if the request arrived.', 'Отзыв запроса отменяет установку, даже если запрос дошёл.', 'Atsaukšana atceļ instalēšanu arī tad, ja pieprasījums ir saņemts.'),
           },
         ],
+        acts: { withdraw: { text: withdraw, kind: 'quiet' } },
+      }),
+      'reconnect-withdrawn': () => ({
+        title: x('The reconnection is withdrawn', 'Повторное подключение отозвано', 'Atkārtotā pievienošana ir atsaukta'),
+        lead: x('Your withdrawal is recorded. If the request had arrived, it was taken back.', 'Ваш отзыв записан. Если запрос успел дойти, он отменён.', 'Jūsu atsaukums ir ierakstīts. Ja pieprasījums bija saņemts, tas ir atcelts.'),
+        surface: 'gate',
+        blocks: [
+          {
+            kind: 'facts',
+            rows: [
+              [x('Recorded', 'Записано', 'Ierakstīts'), d.now.replace('14:10', '14:27')],
+              [t.connection, [{ text: x(`Ended: ${t.v(2)}`, `Завершено: ${t.v(2)}`, `Beidzies: ${t.v(2)}`), tone: 'over' }, x('read again after the withdrawal', 'прочитано снова после отзыва', 'nolasīts vēlreiz pēc atsaukuma')]],
+              [t.history, x('Kept at your PactLatch installation', 'Хранится на вашем сервере PactLatch', 'Glabājas jūsu PactLatch serverī')],
+            ],
+          },
+        ],
+        acts: { back: { text: x('Back to the ended connection', 'К завершённому подключению', 'Pie beigtā savienojuma'), kind: 'quiet' } },
       }),
     };
 
@@ -900,13 +937,14 @@ const buildAgents =
     const t = words(locale);
     const p = proof(locale);
     const d = when(locale);
-    const moments = deal(locale).at;
+    const drafted = DRAFTED(locale, host.id);
     const frame = hostFrame(locale, host.id, 'AGENTS');
     const pkg = pick3(locale, host.pkg);
     const local = LOCAL[host.id];
     const role = pick3(locale, host.agentRole);
     const admin = pick3(locale, host.adminRole);
     const woo = host.id === 'WOO';
+    const wp = host.id === 'WP';
     const limit = money(GRANT, locale);
     const upTo = x(`Up to ${limit}`, `До ${limit}`, `Līdz ${limit}`);
     const verbs = VERBS[KIND[host.id]];
@@ -935,6 +973,7 @@ const buildAgents =
         };
     const revision = (n: number) => x(`Revision ${n}`, `Ревизия ${n}`, `Revīzija ${n}`);
     const point = {
+      both: x('Sign-in and API', 'Вход и API', 'Pierakstīšanās un API'),
       signIn: x('Decision point: sign-in', 'Точка решения: вход', 'Lēmuma punkts: pierakstīšanās'),
       api: x('Decision point: API', 'Точка решения: API', 'Lēmuma punkts: API'),
       refuses: { text: x('Refuses', 'Отказывает', 'Noraida'), tone: 'over' } as Cell,
@@ -943,8 +982,8 @@ const buildAgents =
     };
     const ownerSees = x('The owner sees', 'Владелец видит', 'Īpašnieks redz');
     const notYet: Cell = { text: x('Not yet', 'Ещё нет', 'Vēl ne'), tone: 'open' };
-    // One page of the revocation at this site: the mark, the facts of this step, then what no step changes.
-    const revoked = (o: { title: string; lead: string; mark: Cell; rows: Rows; acts: AppSpec['acts']; events?: AppSpec['events'] }): AppSpec => ({
+    // One page of the revocation at this site: the mark and the few facts of this step (key), then every other fact, folded.
+    const revoked = (o: { title: string; lead: string; mark: Cell; key: Rows; rows: Rows; acts: AppSpec['acts']; events?: AppSpec['events'] }): AppSpec => ({
       title: o.title,
       lead: o.lead,
       marks: [[x('Revocation', 'Отзыв', 'Atsaukums'), o.mark]],
@@ -952,6 +991,11 @@ const buildAgents =
       blocks: [
         {
           kind: 'facts',
+          rows: o.key,
+        },
+        {
+          kind: 'facts',
+          fold: x('All facts of this revocation', 'Все факты этого отзыва', 'Visi šī atsaukuma fakti'),
           rows: [
             [x("Sent by the owner's PactLatch", 'Отправлен сервером PactLatch владельца', 'Nosūtīja īpašnieka PactLatch'), rev.sent],
             [x('Revision asked for', 'Запрошенная ревизия', 'Prasītā revīzija'), revision(asked)],
@@ -1008,9 +1052,15 @@ const buildAgents =
         },
       ] as Block[],
     };
+    // The reason this kind of site gives.
+    const reason = {
+      draft: x('Agents are admitted here by invitation of the editors only.', 'Агенты допускаются сюда только по приглашению редакции.', 'Aģenti šeit tiek pielaisti tikai pēc redakcijas uzaicinājuma.'),
+      shop: x('This shop takes orders only from agents of publishers it already knows.', 'Магазин принимает заказы только от агентов уже известных ему издателей.', 'Šis veikals pieņem pasūtījumus tikai no jau zināmu izdevēju aģentiem.'),
+      bill: x('Only agents of clients with an active service are admitted here.', 'Сюда допускаются только агенты клиентов с действующей услугой.', 'Šeit tiek pielaisti tikai klientu ar aktīvu pakalpojumu aģenti.'),
+      issue: x('The owner of this agent is not a member of this organization.', 'Владелец этого агента не состоит в этой организации.', 'Šī aģenta īpašnieks nav šīs organizācijas dalībnieks.'),
+    }[KIND[host.id]];
     const did = x(`Draft prepared: ${pick3(locale, askedObject(host))}`, `Подготовлен черновик: ${pick3(locale, askedObject(host))}`, `Sagatavots melnraksts: ${pick3(locale, askedObject(host))}`);
     const forumRole = pick3(locale, HOSTS.WP.agentRole);
-    const wp = host.id === 'WP';
     // One name and one sentence per profile, from the registry.
     const L = p.profiles;
     const three = x(`${L.l2.name}, ${L.l3.name} and ${L.l4.name}`, `${L.l2.name}, ${L.l3.name} и ${L.l4.name}`, `${L.l2.name}, ${L.l3.name} un ${L.l4.name}`);
@@ -1019,13 +1069,15 @@ const buildAgents =
     const once = x("Only with the owner's one-time approval", 'Только с разовым одобрением владельца', 'Tikai ar īpašnieka vienreizēju apstiprinājumu');
     // Each event of the story has its own minute. The profiles were added at d.yesterday; the operation takes its moment from the deal.
     const day = {
-      role: x('28 Dec 2026, 16:30 EET', '28 декабря 2026, 16:30 EET', '2026. gada 28. decembrī, 16:30 EET'),
+      role: ROLE_CHANGED(locale, host.id),
       granted: x('29 Dec 2026, 13:23 EET', '29 декабря 2026, 13:23 EET', '2026. gada 29. decembrī, 13:23 EET'),
       limited: x('29 Dec 2026, 14:32 EET', '29 декабря 2026, 14:32 EET', '2026. gada 29. decembrī, 14:32 EET'),
       signIn: x('29 Dec 2026, 13:20 EET', '29 декабря 2026, 13:20 EET', '2026. gada 29. decembrī, 13:20 EET'),
     };
     const signed = { time: day.signIn, who: local, what: x('Signed in', 'Вход выполнен', 'Pierakstījās') };
-    const acted = { time: moments.offered, who: local, what: did };
+    const acted = { time: drafted, who: local, what: did };
+    // The right the site added to the role a day earlier (K03). It is in the journal of every host but the forum, whose role changed after its last draft.
+    const widened = { time: day.role, who: HOST_UI[host.id].staff, what: x(`Added to the role ${role}: ${more}. The owner has not allowed it`, `Роли «${role}» добавлено: ${more}. Владелец этого не разрешал`, `Lomai «${role}» pievienots: ${more}. Īpašnieks to nav atļāvis`) };
     // At the shop the journal is the path from the forum: the same local subject from registration to its first order.
     const journal = woo
       ? [
@@ -1047,11 +1099,12 @@ const buildAgents =
               `${three} pievienoti vienā solī: ${t.v(2)}. Tas pats vietējais subjekts, loma veikalā «${role}», tiesību pasūtīt nav`,
             ),
           },
+          widened,
           signed,
           { time: day.granted, who: t.owner, what: x(`Granted separately: order up to ${limit}`, `Отдельно разрешено: заказ до ${limit}`, `Atsevišķi atļauts: pasūtījums līdz ${limit}`) },
           acted,
         ]
-      : [{ time: REGISTERED(locale), who: host.site, what: x(`Registered as ${local}, role ${role}`, `Зарегистрирован как ${local}, роль «${role}»`, `Reģistrēts kā ${local}, loma «${role}»`) }, signed, acted];
+      : [{ time: REGISTERED(locale), who: host.site, what: x(`Registered as ${local}, role ${role}`, `Зарегистрирован как ${local}, роль «${role}»`, `Reģistrēts kā ${local}, loma «${role}»`) }, ...(wp ? [] : [widened]), signed, acted];
 
     // One sequence of connection versions: 1 is L1 only, 2 adds L2, L3 and L4 in one step when the shop opened (the shop shows it), 3 is the later limit to L2 (every other host shows it).
     const version = woo ? 2 : 3;
@@ -1145,32 +1198,19 @@ const buildAgents =
       ? { text: x('Differs both ways', 'Расходится в обе стороны', 'Atšķiras abos virzienos'), tone: 'open' }
       : { text: x('The site allows more than the owner', 'Сайт разрешает больше, чем владелец', 'Vietne atļauj vairāk nekā īpašnieks'), tone: 'open' };
     const sources: Block = {
-      kind: 'table',
-      caption: x('Where each value comes from', 'Откуда каждое значение', 'No kurienes ir katra vērtība'),
-      head: [x('Value', 'Значение', 'Vērtība'), x('Source', 'Источник', 'Avots'), x('Read at', 'Прочитано', 'Nolasīts')],
+      kind: 'facts',
+      fold: x('Where each value comes from', 'Откуда каждое значение', 'No kurienes ir katra vērtība'),
       rows: [
-        {
-          cells: [
-            x('Owner allowed', 'Разрешил владелец', 'Atļāva īpašnieks'),
-            x("PactLatch: the owner's permission for this connection", 'PactLatch: разрешение владельца для этого подключения', 'PactLatch: īpašnieka atļauja šim savienojumam'),
-            x('14:08 EET, 2 minutes ago', '14:08 EET, 2 минуты назад', '14:08 EET, pirms 2 minūtēm'),
-          ],
-        },
-        { cells: [x('Site allows', 'Разрешает сайт', 'Atļauj vietne'), x(`${host.platform}: the role ${role}`, `${host.platform}: роль «${role}»`, `${host.platform}: loma «${role}»`), x('14:10 EET, now', '14:10 EET, сейчас', '14:10 EET, tagad')] },
-        {
-          cells: [
-            x('Agent can do now', 'Агент может сейчас', 'Aģents var tagad'),
-            x('Worked out here: the narrower of the two', 'Вычислено здесь: более узкое из двух', 'Aprēķināts šeit: šaurākā no abām'),
-            x('14:10 EET, now', '14:10 EET, сейчас', '14:10 EET, tagad'),
-          ],
-        },
+        [x('Owner allowed', 'Разрешил владелец', 'Atļāva īpašnieks'), [x("PactLatch: the owner's permission for this connection", 'PactLatch: разрешение владельца для этого подключения', 'PactLatch: īpašnieka atļauja šim savienojumam'), x('Read 14:08 EET', 'Прочитано в 14:08 EET', 'Nolasīts 14:08 EET')]],
+        [x('Site allows', 'Разрешает сайт', 'Atļauj vietne'), [x(`${host.platform}: the role ${role}`, `${host.platform}: роль «${role}»`, `${host.platform}: loma «${role}»`), x('Read 14:10 EET', 'Прочитано в 14:10 EET', 'Nolasīts 14:10 EET')]],
+        [x('Agent can do now', 'Агент может сейчас', 'Aģents var tagad'), x('Worked out here: the narrower of the two', 'Вычислено здесь: более узкое из двух', 'Aprēķināts šeit: šaurākā no abām')],
       ],
     };
     const why: Rows = [
       ...(wp
         ? ([
             [x('Left the role', 'Убрано из роли', 'Izņemts no lomas'), base],
-            [x('Came with a new role', 'Пришло с новой ролью', 'Nāca ar jaunu lomu'), more],
+            [x('Came with a new role', 'Пришло с новой ролью', 'Nāca ar jaunu lomu'), x(`${more}: the role "Author"`, `${more}: роль «Автор»`, `${more}: loma «Autors»`)],
             [x('For the agent', 'Для агента', 'Aģentam'), x('Only reading works: a right needs both the owner and the site', 'Работает только чтение: право должны дать и владелец, и сайт', 'Darbojas tikai lasīšana: tiesību jādod gan īpašniekam, gan vietnei')],
           ] as Rows)
         : ([
@@ -1182,9 +1222,9 @@ const buildAgents =
     ];
 
     // What waits for the staff stands above the list. own and last: the agent of the story after a decision on it.
-    const list = (o: { waits?: boolean; late?: boolean; joined?: boolean; own?: Cell; last?: string; revoke?: AppSpec['events'] }): AppSpec => {
-      const row = (n: number, name: string, is: Cell, last: string) => ({ cells: [{ text: other(host, n), note: name }, role, is, { text: last, part: true }] });
-      const active: Cell = { text: t.active, tone: 'lit' };
+    const list = (o: { waits?: boolean; late?: boolean; joined?: boolean; lifted?: boolean; earlier?: string; own?: Cell; last?: string; revoke?: AppSpec['events'] }): AppSpec => {
+      const row = (n: number, name: string, is: Cell, last: string, href?: string) => ({ cells: [{ text: other(host, n), code: true, note: name, href }, role, is, { text: last, part: true }] });
+      const active = { text: t.active, tone: 'lit' } satisfies Cell;
       const open: Rows = [
         ...only(!!o.late, [[x('Revocation not confirmed', 'Отзыв не подтверждён', 'Atsaukums nav apstiprināts'), { text: other(host, 38), href: w.state('revocation-overdue'), note: x('since 14:08 EET', 'с 14:08 EET', 'kopš 14:08 EET') }]]),
         ...only(!!o.waits, [[x('Registration waits', 'Заявка ждёт решения', 'Pieteikums gaida'), { text: guest.local, href: w.state('moderation'), note: x('since 13:23 EET', 'с 13:23 EET', 'kopš 13:23 EET') }]]),
@@ -1200,12 +1240,12 @@ const buildAgents =
             caption: o.joined ? x('7 local subjects marked as agents', '7 местных субъектов с отметкой «агент»', '7 vietējie subjekti ar atzīmi «aģents»') : x('6 local subjects marked as agents', '6 местных субъектов с отметкой «агент»', '6 vietējie subjekti ar atzīmi «aģents»'),
             head: [t.local, t.role, t.state, t.last],
             rows: [
-              { cells: [{ text: local, href: w.to('open'), note: agent.name }, role, o.own ?? active, { text: o.last ?? moments.offered, part: true }] },
+              { cells: [{ text: local, code: true, href: w.to('open'), note: agent.name }, role, o.own ?? active, { text: o.last ?? drafted, part: true }] },
               ...(o.joined ? [row(64, guest.name, active, x('Not signed in yet', 'Ещё не входил', 'Vēl nav pierakstījies'))] : []),
               row(57, 'Sandpiper', active, d.yesterday),
               row(61, 'Juniper', { text: x('Paused by its owner', 'Приостановлен владельцем', 'Īpašnieka apturēts'), tone: 'open' }, REGISTERED(locale)),
               row(38, 'Cormorant', o.late ? { text: x('Revoked, not confirmed here', 'Отозван, здесь не подтверждён', 'Atsaukts, šeit nav apstiprināts'), tone: 'alert' } : { text: x('Revoked, refusal verified', 'Отозван, отказ проверен', 'Atsaukts, atteikums pārbaudīts'), tone: 'over' }, x('29 Dec 2026, 13:05 EET', '29 декабря 2026, 13:05 EET', '2026. gada 29. decembrī, 13:05 EET')),
-              row(47, 'Fieldfare', { text: x('Blocked at this site', 'Заблокирован на этом сайте', 'Bloķēts šajā vietnē'), tone: 'over' }, x('12 Dec 2026, 18:20 EET', '12 декабря 2026, 18:20 EET', '2026. gada 12. decembrī, 18:20 EET')),
+              row(47, 'Fieldfare', o.lifted ? { ...active, note: x('block lifted 14:11 EET', 'блокировка снята в 14:11 EET', 'bloķēšana noņemta 14:11 EET') } : { text: x('Blocked at this site', 'Заблокирован на этом сайте', 'Bloķēts šajā vietnē'), tone: 'over' }, x('12 Dec 2026, 18:20 EET', '12 декабря 2026, 18:20 EET', '2026. gada 12. decembrī, 18:20 EET'), o.earlier),
               row(29, 'Plover', { text: x('Revoked, refusal verified', 'Отозван, отказ проверен', 'Atsaukts, atteikums pārbaudīts'), tone: 'over' }, x('14 Dec 2026, 16:45 EET', '14 декабря 2026, 16:45 EET', '2026. gada 14. decembrī, 16:45 EET')),
             ],
           },
@@ -1224,17 +1264,18 @@ const buildAgents =
           `Īpašnieks atsauca šo aģentu. Vietne ${host.site} saņēma atsaukumu, piemēroja to un pēc tam pati novēroja atteikumu.`,
         ),
         mark: { text: x('Applied and verified', 'Применён и проверен', 'Piemērots un pārbaudīts'), tone: 'held' },
+        key: [
+          [point.both, point.refuses],
+          [x('Verified', 'Проверено', 'Pārbaudīts'), rev.verified],
+          ...only(late, [[x('Was overdue', 'Было просрочено', 'Bija nokavēts'), x(`From ${rev.due} until this check`, `С ${rev.due} до этой проверки`, `No ${rev.due} līdz šai pārbaudei`)]]),
+        ],
         rows: [
-          [x('Revision applied', 'Применённая ревизия', 'Piemērotā revīzija'), { text: revision(asked), tone: 'held' }],
+          [x('Revision applied', 'Применённая ревизия', 'Piemērotā revīzija'), revision(asked)],
           [x('Applied', 'Применён', 'Piemērots'), rev.applied],
-          [point.signIn, point.refuses],
-          [point.api, point.refuses],
           [
             x('How it was verified', 'Как проверено', 'Kā pārbaudīts'),
             x('A check of the right without a write was refused with the reason "revoked"', 'Проверка права без записи получила отказ с причиной «отозвано»', 'Tiesību pārbaude bez ierakstīšanas saņēma atteikumu ar iemeslu «atsaukts»'),
           ],
-          [x('Verified', 'Проверено', 'Pārbaudīts'), rev.verified],
-          ...only(late, [[x('Was overdue', 'Было просрочено', 'Bija nokavēts'), x(`From ${rev.due} until this check`, `С ${rev.due} до этой проверки`, `No ${rev.due} līdz šai pārbaudei`)]]),
           [ownerSees, x('Verified at this site', 'На этом сайте проверено', 'Šajā vietnē pārbaudīts')],
         ],
         acts: { list: toList },
@@ -1249,22 +1290,31 @@ const buildAgents =
       ),
       frame,
       blocks: [
-        { kind: 'head', text: x('What this site knows', 'Что знает этот сайт', 'Ko šī vietne zina') },
         {
           kind: 'facts',
           rows: [
-            [t.local, { text: local, code: true }],
-            [x('Mark', 'Отметка', 'Atzīme'), x('Agent', 'Агент', 'Aģents')],
-            [t.role, role],
-            [t.publisher, { text: agent.publisher, code: true }],
-            [x('Name and version, as the publisher states', 'Название и версия по данным издателя', 'Nosaukums un versija pēc izdevēja ziņām'), `${agent.name} ${agent.version}`],
-            [x('Registered here', 'Зарегистрирован здесь', 'Reģistrēts šeit'), REGISTERED(locale)],
             [t.state, { text: t.active, tone: 'lit' }],
+            [t.role, role],
+            [x('Registered here', 'Зарегистрирован здесь', 'Reģistrēts šeit'), REGISTERED(locale)],
+            [t.last, drafted],
           ],
         },
-        { kind: 'head', text: x('What this site never receives', 'Чего этот сайт никогда не получает', 'Ko šī vietne nekad nesaņem') },
         {
           kind: 'facts',
+          fold: x('What this site knows', 'Что знает этот сайт', 'Ko šī vietne zina'),
+          rows: [
+            [t.local, { text: local, code: true }],
+            [x('Mark', 'Отметка', 'Atzīme'), x('Agent', 'Агент', 'Aģents')],
+            [t.publisher, { text: agent.publisher, code: true }],
+            [
+              x('Name and declared version', 'Название и заявленная версия', 'Nosaukums un deklarētā versija'),
+              [`${agent.name} ${agent.version}`, x('Declared by the owner, 14 Dec 2026. The publisher has not confirmed it', 'Заявил владелец 14 декабря 2026. Издатель её не подтвердил', 'Deklarēja īpašnieks 2026. gada 14. decembrī. Izdevējs to nav apstiprinājis')],
+            ],
+          ],
+        },
+        {
+          kind: 'facts',
+          fold: x('What this site never receives', 'Чего этот сайт никогда не получает', 'Ko šī vietne nekad nesaņem'),
           rows: [
             [x("The owner's name", 'Имя владельца', 'Īpašnieka vārds'), never],
             [x('The global identifier', 'Глобальный идентификатор', 'Globālais identifikators'), never],
@@ -1274,11 +1324,16 @@ const buildAgents =
         },
         {
           kind: 'rights',
-          label: x(`What the role ${role} carries`, `Что даёт роль «${role}»`, `Ko dod loma «${role}»`),
+          // The forum's role is shown as it stood at the last sign-in: it changed half an hour later (role-changed).
+          label: wp
+            ? x(`The role ${role}, read at the last sign-in, 13:20 EET`, `Роль «${role}» при последнем входе, 13:20 EET`, `Loma «${role}» pēdējā pierakstīšanās reizē, 13:20 EET`)
+            : x(`What the role ${role} carries`, `Что даёт роль «${role}»`, `Ko dod loma «${role}»`),
           items: [
             { name: t.signIn, said: t.yes },
             { name: base, said: woo ? x(`Yes, up to ${limit} by the owner's grant`, `Да, до ${limit} по поручению владельца`, `Jā, līdz ${limit} pēc īpašnieka pilnvarojuma`) : t.yes },
-            onceOnly ? { name: more, said: once } : { name: more, said: t.no, refused: true },
+            wp
+              ? { name: more, said: once }
+              : { name: more, said: onceOnly ? x("In the role since 28 Dec 2026, only with the owner's one-time approval", 'В роли с 28 декабря 2026, только с разовым одобрением владельца', 'Lomā kopš 2026. gada 28. decembra, tikai ar īpašnieka vienreizēju apstiprinājumu') : x('In the role since 28 Dec 2026, not allowed by the owner', 'В роли с 28 декабря 2026, владелец не разрешил', 'Lomā kopš 2026. gada 28. decembra, īpašnieks nav atļāvis'), refused: !onceOnly },
           ],
         },
         {
@@ -1294,11 +1349,13 @@ const buildAgents =
       ],
     };
     const states: Record<string, () => AppSpec> = {
-      list: () => list({ waits: true, late: true, revoke: { revoked: x('The owner revokes the agent', 'Владелец отзывает агента', 'Īpašnieks atsauc aģentu') } }),
+      list: () => list({ waits: true, late: true, earlier: w.to('open-blocked'), revoke: { revoked: x('The owner revokes the agent', 'Владелец отзывает агента', 'Īpašnieks atsauc aģentu') } }),
       // The same list after a decision on one agent: a page of a result never leads back to a list that contradicts it.
       'list-approved': () => list({ late: true, joined: true }),
       'list-refused': () => list({ late: true }),
       'list-blocked': () => list({ waits: true, late: true, own: { text: x('Blocked at this site', 'Заблокирован на этом сайте', 'Bloķēts šajā vietnē'), tone: 'over' } }),
+      // The older block, of another agent, is lifted.
+      'list-unblocked': () => list({ waits: true, late: true, lifted: true }),
       'list-verified': () => list({ waits: true }),
       'list-revoked': () => list({ own: { text: x('Revoked, refusal verified', 'Отозван, отказ проверен', 'Atsaukts, atteikums pārbaudīts'), tone: 'over', note: rev.verified }, last: x('30 Dec 2026, 11:52 EET', '30 декабря 2026, 11:52 EET', '2026. gada 30. decembrī, 11:52 EET') }),
       member: () => ({ ...member, acts: { block: { text: x('Block at this site', 'Заблокировать на этом сайте', 'Bloķēt šajā vietnē'), kind: 'quiet' } } }),
@@ -1386,7 +1443,7 @@ const buildAgents =
             rows: [
               [x('Refused at', 'Время отказа', 'Noraidīšanas laiks'), soon],
               [x('Refused by', 'Кто отклонил', 'Kas noraidīja'), staff],
-              [x('Reason given', 'Указанная причина', 'Norādītais iemesls'), x('Agents are admitted here by invitation of the editors only.', 'Агенты допускаются сюда только по приглашению редакции.', 'Aģenti šeit tiek pielaisti tikai pēc redakcijas uzaicinājuma.')],
+              [x('Reason given', 'Указанная причина', 'Norādītais iemesls'), reason],
               [x('Who reads the reason', 'Кто читает причину', 'Kas izlasa iemeslu'), x('The agent and its owner', 'Агент и его владелец', 'Aģents un tā īpašnieks')],
               [x('Local subject', 'Местный субъект', 'Vietējais subjekts'), x('Not created', 'Не создан', 'Nav izveidots')],
               [x('A new request', 'Новая заявка', 'Jauns pieteikums'), x('Possible. It waits for a decision again', 'Возможна. Она снова ждёт решения', 'Iespējams. Tas atkal gaida lēmumu')],
@@ -1409,12 +1466,18 @@ const buildAgents =
             kind: 'facts',
             rows: [
               [t.state, { text: x('Blocked at this site', 'Заблокирован на этом сайте', 'Bloķēts šajā vietnē'), tone: 'over' }],
-              [x('Blocked at', 'Время блокировки', 'Bloķēšanas laiks'), soon],
+              [x('Blocked at', 'Время блокировки', 'Bloķēšanas laiks'), d.now],
               [x('Blocked by', 'Кто заблокировал', 'Kas bloķēja'), staff],
               [
                 x('Who can lift it', 'Кто может снять', 'Kas var noņemt'),
                 x(`Any account of this site with the role ${admin}. The agent keeps its role and history`, `Любая учётная запись этого сайта с ролью «${admin}». Роль и история агента сохраняются`, `Jebkurš šīs vietnes konts ar lomu «${admin}». Aģenta loma un vēsture saglabājas`),
               ],
+            ],
+          },
+          {
+            kind: 'facts',
+            fold: x('What the block does', 'Что делает блокировка', 'Ko dara bloķēšana'),
+            rows: [
               [x('Sign-in and API here', 'Вход и API здесь', 'Pierakstīšanās un API šeit'), x('Refused', 'Отклоняются', 'Tiek noraidīti')],
               [x("The person's own account", 'Учётная запись самого человека', 'Paša cilvēka konts'), x('Untouched', 'Не затронута', 'Nav skarts')],
               [
@@ -1435,6 +1498,25 @@ const buildAgents =
         ],
         acts: { unblock: x('Lift the block', 'Снять блокировку', 'Noņemt bloķēšanu'), list: toList },
       }),
+      // A block of another agent, set before the story: it is opened from the list and lifted here.
+      'blocked-earlier': () => ({
+        title: x(`${other(host, 47)} is blocked here`, `${other(host, 47)} заблокирован на этом сайте`, `${other(host, 47)} ir bloķēts šajā vietnē`),
+        lead: x('The block holds at this site only, until somebody here lifts it.', 'Блокировка действует только на этом сайте, пока её здесь не снимут.', 'Bloķēšana ir spēkā tikai šajā vietnē, līdz kāds šeit to noņem.'),
+        frame,
+        blocks: [
+          {
+            kind: 'facts',
+            rows: [
+              [t.state, { text: x('Blocked at this site', 'Заблокирован на этом сайте', 'Bloķēts šajā vietnē'), tone: 'over' }],
+              [x('Name', 'Название', 'Nosaukums'), 'Fieldfare'],
+              [x('Blocked at', 'Время блокировки', 'Bloķēšanas laiks'), x('12 Dec 2026, 18:24 EET', '12 декабря 2026, 18:24 EET', '2026. gada 12. decembrī, 18:24 EET')],
+              [x('Blocked by', 'Кто заблокировал', 'Kas bloķēja'), staff],
+              [x('After it is lifted', 'После снятия', 'Pēc noņemšanas'), x(`It signs in again with the role ${role}`, `Снова входит с ролью «${role}»`, `Atkal pierakstās ar lomu «${role}»`)],
+            ],
+          },
+        ],
+        acts: { unblock: x('Lift the block', 'Снять блокировку', 'Noņemt bloķēšanu'), list: toList },
+      }),
       'revocation-received': () =>
         revoked({
           title: x(`Revocation received: ${gone}`, `Отзыв получен: ${gone}`, `Atsaukums saņemts: ${gone}`),
@@ -1444,12 +1526,13 @@ const buildAgents =
             `Vietne ${host.site} saņēma īpašnieka atsaukumu un to saglabāja. Tas vēl nav piemērots, tāpēc vietne aģentu joprojām pielaiž.`,
           ),
           mark: { text: x('Received, not applied yet', 'Получен, ещё не применён', 'Saņemts, vēl nav piemērots'), tone: 'open' },
+          key: [
+            [point.both, point.admits],
+            [x('Counted as overdue from', 'Считается просроченным с', 'Skaitās nokavēts no'), x(`${rev.due}: 30 seconds after it was sent`, `${rev.due}: через 30 секунд после отправки`, `${rev.due}: 30 sekundes pēc nosūtīšanas`)],
+          ],
           rows: [
             [x('Revision in force here', 'Действующая здесь ревизия', 'Šeit spēkā esošā revīzija'), revision(asked - 1)],
             [x('Applied', 'Применён', 'Piemērots'), notYet],
-            [point.signIn, point.admits],
-            [point.api, point.admits],
-            [x('Counted as overdue from', 'Считается просроченным с', 'Skaitās nokavēts no'), x(`${rev.due}: 30 seconds after it was sent`, `${rev.due}: через 30 секунд после отправки`, `${rev.due}: 30 sekundes pēc nosūtīšanas`)],
             [ownerSees, x('Received, not confirmed at this site', 'Получен, на этом сайте не подтверждён', 'Saņemts, šajā vietnē nav apstiprināts')],
           ],
           acts: { apply: x('Apply it now', 'Применить сейчас', 'Piemērot tagad') },
@@ -1463,16 +1546,17 @@ const buildAgents =
             `Vietne ${host.site} piemēroja atsaukumu. Savu atteikumu tā vēl nav novērojusi, tāpēc neziņo, ka atsaukums ir pārbaudīts.`,
           ),
           mark: { text: x('Applied, not verified yet', 'Применён, ещё не проверен', 'Piemērots, vēl nav pārbaudīts'), tone: 'open' },
+          key: [
+            [point.both, point.unseen],
+            [x('Applied', 'Применён', 'Piemērots'), rev.applied],
+            [x('Verified', 'Проверено', 'Pārbaudīts'), notYet],
+          ],
           rows: [
             [x('Revision applied', 'Применённая ревизия', 'Piemērotā revīzija'), revision(asked)],
-            [x('Applied', 'Применён', 'Piemērots'), rev.applied],
-            [point.signIn, point.unseen],
-            [point.api, point.unseen],
             [
               x('How it is verified', 'Как проверяется', 'Kā pārbauda'),
               x('A check of the right without a write must be refused with the reason "revoked"', 'Проверка права без записи должна получить отказ с причиной «отозвано»', 'Tiesību pārbaudei bez ierakstīšanas jāsaņem atteikums ar iemeslu «atsaukts»'),
             ],
-            [x('Verified', 'Проверено', 'Pārbaudīts'), notYet],
             [ownerSees, x('Applied, not verified at this site', 'Применён, на этом сайте не проверен', 'Piemērots, šajā vietnē nav pārbaudīts')],
           ],
           acts: { verify: x('Verify the refusal', 'Проверить отказ', 'Pārbaudīt atteikumu') },
@@ -1489,15 +1573,16 @@ const buildAgents =
             `Vietne ${host.site} neapstiprināja atsaukumu 30 sekundēs. Šeit tas ir piemērots, bet atteikuma pārbaude nesaņēma atbildi.`,
           ),
           mark: { text: x('Overdue: not confirmed in 30 seconds', 'Просрочен: не подтверждён за 30 секунд', 'Nokavēts: nav apstiprināts 30 sekundēs'), tone: 'alert' },
+          key: [
+            [point.both, point.unseen],
+            [x('Check of the refusal', 'Проверка отказа', 'Atteikuma pārbaude'), { text: x(`No answer by ${rev.due}`, `Нет ответа к ${rev.due}`, `Nav atbildes līdz ${rev.due}`), tone: 'over' }],
+            [x('What a new check does', 'Что делает новая проверка', 'Ko dara jauna pārbaude'), x('Reads the right once more, without a write. The notice is not sent again', 'Ещё раз читает право, без записи. Уведомление повторно не отправляется', 'Vēlreiz nolasa tiesību, bez ierakstīšanas. Paziņojums netiek sūtīts atkārtoti')],
+          ],
           rows: [
             [x('Revision applied', 'Применённая ревизия', 'Piemērotā revīzija'), revision(asked)],
             [x('Applied', 'Применён', 'Piemērots'), rev.applied],
-            [x('Check of the refusal', 'Проверка отказа', 'Atteikuma pārbaude'), { text: x(`No answer by ${rev.due}`, `Нет ответа к ${rev.due}`, `Nav atbildes līdz ${rev.due}`), tone: 'over' }],
-            [point.signIn, point.unseen],
-            [point.api, point.unseen],
             [x('Verified', 'Проверено', 'Pārbaudīts'), notYet],
             [ownerSees, x('Overdue at this site, with this time', 'На этом сайте просрочено, с этим временем', 'Šajā vietnē nokavēts, ar šo laiku')],
-            [x('What a new check does', 'Что делает новая проверка', 'Ko dara jauna pārbaude'), x('Reads the right once more, without a write. The notice is not sent again', 'Ещё раз читает право, без записи. Уведомление повторно не отправляется', 'Vēlreiz nolasa tiesību, bez ierakstīšanas. Paziņojums netiek sūtīts atkārtoti')],
           ],
           acts: { verify: x('Check the refusal again', 'Проверить отказ снова', 'Pārbaudīt atteikumu vēlreiz'), list: toList },
         }),
@@ -1510,16 +1595,18 @@ const buildAgents =
             `Vietnes ${host.site} divi lēmuma punkti nesakrīt: pierakstīšanās aģentu noraida, bet API to joprojām pielaiž.`,
           ),
           mark: { text: x('Conflict: not confirmed', 'Конфликт: не подтверждён', 'Konflikts: nav apstiprināts'), tone: 'alert' },
-          rows: [
-            [x('Revision applied', 'Применённая ревизия', 'Piemērotā revīzija'), revision(asked)],
-            [x('Applied', 'Применён', 'Piemērots'), rev.applied],
+          key: [
             [point.signIn, point.refuses],
             [point.api, { text: x('Still admits', 'Пока допускает', 'Joprojām pielaiž'), tone: 'alert' }],
             [x('Why', 'Почему', 'Kāpēc'), x('An API session opened at 11:52 EET was not closed when the revocation was applied', 'Сеанс API, открытый в 11:52 EET, не был закрыт при применении отзыва', 'API sesija, kas atvērta 11:52 EET, netika slēgta, piemērojot atsaukumu')],
+          ],
+          rows: [
+            [x('Revision applied', 'Применённая ревизия', 'Piemērotā revīzija'), revision(asked)],
+            [x('Applied', 'Применён', 'Piemērots'), rev.applied],
             [x('Verified', 'Проверено', 'Pārbaudīts'), notYet],
             [ownerSees, x('Conflict at this site: not counted as confirmed', 'Конфликт на этом сайте: подтверждённым не считается', 'Konflikts šajā vietnē: netiek skaitīts kā apstiprināts')],
           ],
-          acts: { reapply: x('Close sessions, apply again', 'Закрыть сеансы и применить', 'Slēgt sesijas un piemērot') },
+          acts: { reapply: x('Close and apply again', 'Закрыть сеансы и применить', 'Slēgt sesijas un piemērot') },
         }),
       'role-changed': () => ({
         title: wp ? x(`The role ${role} changed`, `Роль «${role}» изменилась`, `Loma «${role}» mainījās`) : x(`The role ${role} gained a right`, `Роль «${role}» получила право`, `Loma «${role}» ieguva tiesību`),
@@ -1704,7 +1791,7 @@ const buildAgents =
             ],
           },
         ],
-        acts: { package: x(`Open the ${pkg} page`, 'Открыть страницу пакета', 'Atvērt pakotnes lapu'), list: toList },
+        acts: { package: x(`Open the ${pkg}`, 'Открыть страницу пакета', 'Atvērt pakotnes lapu'), list: toList },
       }),
       empty: () => ({
         title,

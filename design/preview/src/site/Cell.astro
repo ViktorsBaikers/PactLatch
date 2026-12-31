@@ -4,7 +4,10 @@ import { breaks, tie, type Cell } from './spec';
 
 interface Props {
   value: Cell | Cell[];
+  // A link of a table no longer than this many letters stays on one line where the table is not stacked.
+  keep?: number;
 }
+const { keep = 0 } = Astro.props;
 const values = [Astro.props.value].flat().map((value) => (typeof value === 'string' ? { text: value } : value));
 ---
 
@@ -12,11 +15,11 @@ const values = [Astro.props.value].flat().map((value) => (typeof value === 'stri
   values.map((v) => (
     <span data-withheld={v.withheld ? '' : undefined} data-now={v.now ? '' : undefined}>
       {v.tone ? (
-        <Status tone={v.tone}>{tie(v.text)}</Status>
+        <Status tone={v.tone} short={v.text.length <= 14}>{tie(v.text)}</Status>
       ) : v.href ? (
-        <a class={v.code ? 'code' : undefined} href={v.href}>{tie(v.text)}</a>
+        <a class:list={[v.code && 'code', v.code && v.text.length <= 20 && 'code--whole', v.code && v.text.length <= 12 && 'code--short', v.text.length <= keep && 'whole']} href={v.href}>{tie(v.text)}</a>
       ) : v.code ? (
-        <span class:list={['code', v.text.length <= 20 && 'code--whole']} set:html={breaks(v.text)} />
+        <span class:list={['code', v.text.length <= 20 && 'code--whole', v.text.length <= 12 && 'code--short']} set:html={breaks(v.text)} />
       ) : (
         tie(v.text)
       )}

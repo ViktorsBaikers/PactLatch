@@ -5,9 +5,13 @@
 .modal[data-entering] { animation: rise var(--dur-short) var(--ease-out); }
 .dialog { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-lg); padding: var(--space-xl); outline: none; }
 .dialog__title { font-size: var(--text-title); }
+/* The question stays in sight when the sheet is taller than the window. */
+.modal .dialog__title { position: sticky; top: 0; z-index: 1; margin-block-start: calc(var(--space-xl) * -1); padding-block: var(--space-xl) var(--space-xs); background: var(--color-paper); }
 .dialog__acts { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
 /* What an action ends, listed before it is taken. */
 .conseq { border-top: var(--rule-hair) solid var(--color-rule); }
+/* A long list scrolls between the question and the answers, a cut row says that there is more. */
+.conseq--long { max-height: max(11rem, 100dvh - 40rem); overflow-y: auto; border-bottom: var(--rule-hair) solid var(--color-ink); }
 .conseq li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--space-lg); padding-block: var(--space-xs); border-bottom: var(--rule-hair) solid var(--color-rule); font-size: var(--text-sm); }
 .conseq li > * { min-width: 0; overflow-wrap: anywhere; }
 @keyframes fade { from { opacity: 0; } }

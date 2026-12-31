@@ -7,7 +7,7 @@ import { wire } from '../wire';
 import { frame as shell, when } from './common';
 import { d01b } from './d01b';
 import { LONG_ID, hiddenFields, linkOf, revocationWords } from './d08a';
-import { GRANT_LEFT, IDS, ITEMS, deal, mark, plain, type State } from './deal';
+import { IDS, ITEMS, deal, mark, plain, type State } from './deal';
 import { OPS_IDS } from './ops';
 import { packetLists } from './packet';
 
@@ -22,6 +22,8 @@ const REVOCATION = 'rev_8d4s1k';
 const PLAN = 'pactlatch migrate apply --plan ./migrate/plan.json';
 // What the airline's own record shows in the mismatch scene, in minor units of EUR.
 const CHARGED = 21300;
+// The moment the receipt of the flight was issued, 14:14 EET, as a machine writes it.
+const ISSUED = '2026-12-29T12:14:00Z';
 
 const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
 const code = (text: string): Cell => ({ text, code: true });
@@ -57,7 +59,7 @@ const words = (locale: Locale) => {
     key: x('Key', 'Ключ', 'Atslēga'),
     effect: x('Effect', 'Эффект', 'Ietekme'),
     trust: x('Trust set', 'Доверенный набор', 'Uzticamības kopa'),
-    fresh: x('Freshness limit', 'Предел свежести', 'Svaiguma robeža'),
+    fresh: x('Facts fresh until', 'Факты свежие до', 'Fakti svaigi līdz'),
     network: x('Network', 'Сеть', 'Tīkls'),
     unused: x('not used', 'не использовалась', 'netika izmantots'),
     report: x('Report', 'Отчёт', 'Pārskats'),
@@ -76,11 +78,11 @@ const words = (locale: Locale) => {
 };
 
 // What fits on one sheet between its head and its foot, in CSS pixels. Letter is the shorter sheet, so the room is counted for it.
-const ROOM = 740;
+const ROOM = 756;
 // How tall a block stands on paper: a row is as tall as its value or its name, whichever takes more lines.
 const wraps = (cell: Cell) => (typeof cell === 'string' ? [cell] : [cell.text, cell.note ?? '']).reduce((n, text) => n + Math.ceil(text.length / 54), 0);
-const tall = (rows: Rows) => rows.reduce((sum, [name, value]) => sum + 25 + 27 * Math.max(Math.ceil(name.length / 23), (Array.isArray(value) ? value : [value]).reduce((n, cell) => n + wraps(cell), 0)), 0);
-const prose = (text: string) => 24 + 26 * Math.ceil(text.length / 80);
+const tall = (rows: Rows) => rows.reduce((sum, [name, value]) => sum + 21 + 29 * Math.max(Math.ceil(name.length / 23), (Array.isArray(value) ? value : [value]).reduce((n, cell) => n + wraps(cell), 0)), 0);
+const prose = (text: string) => 26 * Math.ceil(text.length / 80);
 // A list of rows breaks between rows only, and never so that one or two of them stand alone under a head or at the top of a sheet.
 const runs = (rows: Rows): Rows[] => (rows.length === 0 ? [] : rows.length < 7 ? [rows] : [rows.slice(0, 3), ...rows.slice(3, -3).map((row) => [row]), rows.slice(-3)]);
 // Blocks laid out on sheets: a part or a run of rows moves to the next sheet whole, a head never stands last on a sheet, and the number of sheets comes from the content.
@@ -93,31 +95,38 @@ function sheets(blocks: Block[], change: (cell: Cell) => Cell = (cell) => cell):
       const own = cells(value);
       return own.length ? [[name, own.length === 1 ? own[0] : own]] : [];
     });
-  const units: { block: Block; size: number; lead?: boolean }[] = [];
+  // under: the head a run of rows belongs to, printed again when the run opens a sheet.
+  const units: { block: Block; size: number; lead?: boolean; under?: string }[] = [];
+  let over = '';
   for (const block of blocks) {
+    if (block.kind === 'head') over = block.text;
+    else if (block.kind !== 'facts') over = '';
+    else if (block.fold) over = block.fold;
     if (block.kind === 'parts')
       for (const item of block.items) {
         const own = kept(item.rows);
-        units.push({ block: { kind: 'parts', items: [{ title: item.title, status: paper(item.status), by: item.by, rows: own.length ? own : undefined, note: item.note }] }, size: 104 + tall(own) + (item.note ? prose(item.note) : 0) });
+        units.push({ block: { kind: 'parts', items: [{ title: item.title, status: paper(item.status), by: item.by, rows: own.length ? own : undefined, note: item.note }] }, size: 104 + tall(own) + (item.note ? 24 + prose(item.note) : 0) });
       }
     else if (block.kind === 'facts') {
       // What a page folds away is printed open, under its name.
       if (block.fold) units.push({ block: { kind: 'head', text: block.fold }, size: 56, lead: true });
-      for (const rows of runs(kept(block.rows))) units.push({ block: { kind: 'facts', rows }, size: tall(rows) });
+      runs(kept(block.rows)).forEach((rows, n) => units.push({ block: { kind: 'facts', rows }, size: tall(rows), under: n > 0 && over ? over : undefined }));
     }
     else if (block.kind === 'head') units.push({ block, size: 56, lead: true });
     else if (block.kind === 'text') units.push({ block, size: prose(block.text) });
-    else if (block.kind === 'notice') units.push({ block: { kind: 'notice', title: block.title, text: block.text, alert: block.alert }, size: 48 + prose(block.text) });
+    else if (block.kind === 'notice') units.push({ block: { kind: 'notice', title: block.title, text: block.text, alert: block.alert }, size: 72 + prose(block.text) });
     else if (block.kind === 'table') units.push({ block, size: 56 * (block.rows.length + 2) });
   }
   const pages: Block[][] = [[]];
   let used = 0;
   units.forEach((unit, i) => {
     const next = units[i + 1];
-    const need = unit.size + (unit.lead && next ? next.size : 0);
-    if (used > 0 && used + need > ROOM) {
-      pages.push([]);
-      used = 0;
+    // The last part on a sheet needs no gap under it.
+    const need = unit.size + (unit.lead && next ? 24 + next.size : 0) - (unit.block.kind === 'parts' ? 36 : 0);
+    const gap = unit.block.kind === units[i - 1]?.block.kind ? 0 : 24;
+    if (used > 0 && used + gap + need > ROOM) {
+      pages.push(unit.under ? [{ kind: 'head', text: unit.under }] : []);
+      used = unit.under ? 80 : 0;
     }
     const page = pages[pages.length - 1];
     const last = page[page.length - 1];
@@ -148,24 +157,28 @@ const print: AppBuild = (state, locale) => {
   const toReceipt = x('Back to the receipt', 'Вернуться к квитанции', 'Atpakaļ pie kvīts');
   const inTest: [string, Cell] = [t.environment, shell(locale).env.test];
   const verifies = (file: string) => `${offline}: pactlatch verify --receipt ${file} --trust trust.json`;
-  const sheet = (title: string, pages: Block[][], id = IDS.receipt, issued = d.at.acked, foot = verifies(`receipt-${id}.json`)): Block => ({ kind: 'sheet', title, id, issued, foot, pages });
-  // The receipt page of a state as the screen draws it: its lead, its messages and its body, in that order.
-  const screen = (of: string, lead: boolean): Block[] => {
+  const sheet = (title: string, pages: Block[][], id = IDS.receipt, issued = d.at.issued, foot = verifies(`receipt-${id}.json`)): Block => ({ kind: 'sheet', title, id, issued, foot, pages });
+  // The receipt page of a state as the screen draws it.
+  const screen = (of: string): AppSpec => {
     const spec = d01b['D01-RECEIPT'].build(of, locale, wire(locale, 'D01-RECEIPT', of, 'D04-HOME/default'));
     if (!spec) throw new Error(`D01-RECEIPT/${of} is not drawn, so it cannot be printed`);
-    return [...(lead && spec.lead ? [{ kind: 'text' as const, text: spec.lead }] : []), ...(spec.top ?? []), ...spec.blocks];
+    return spec;
   };
   // Paper has no page to turn to, so a print adds the rows its receipt must carry on its face when the screen has them elsewhere.
-  const complete = (blocks: Block[], of: string): Block[] => {
+  const complete = (blocks: Block[], of: string, group?: Cell): Block[] => {
     const has = (name: string) => JSON.stringify(blocks).includes(`[${JSON.stringify(name)},`);
     const asked = capital(hiddenFields(locale)[3]);
     const extra: Rows = [
       ...(of === 'delivery-pending' && !has(t.charged) ? [[t.charged, d.now] as Rows[number]] : []),
+      ...(of === 'review-no-effect' && !has(t.charged) ? [[t.charged, x('Nothing', 'Ничего', 'Nekas')] as Rows[number]] : []),
       ...(of === 'masked' && !has(asked) ? [[asked, { text: x('Withheld', 'Скрыто', 'Slēpts'), withheld: true }] as Rows[number]] : []),
     ];
     return blocks.map((block) => {
       if (block.kind === 'parts') return { ...block, items: block.items.map((item) => (item.title === d.axes.check ? { ...item, rows: [...(item.rows ?? []), ...extra] } : item)) };
-      if (block.kind === 'facts' && !has(t.environment) && block.rows.some(([name]) => name === t.receipt)) return { ...block, rows: [...block.rows, inTest] };
+      if (block.kind !== 'facts') return block;
+      // The screen names the group beside the title, and leaves the signature without a head where it is what the page is about.
+      if (block.rows.some(([name]) => name === t.receipt)) return { ...block, rows: [...block.rows, ...(has(t.environment) ? [] : [inTest]), ...(group ? [[`${d.axes.group} ${IDS.group}`, group] as Rows[number]] : [])] };
+      if (!block.fold && block.rows.some(([name]) => name === d.axes.signature)) return { ...block, fold: x('Signature and sequence', 'Подпись и порядок', 'Paraksts un secība') };
       return block;
     });
   };
@@ -176,10 +189,13 @@ const print: AppBuild = (state, locale) => {
       const next = own.change ? own.change(cell) : cell;
       return typeof next !== 'string' && next.text === IDS.receipt ? { ...next, text: id } : next;
     };
+    const spec = screen(of);
+    const first: Block[] = own.first ? [own.first] : spec.lead ? [{ kind: 'text', text: spec.lead }] : [];
+    const group = spec.marks?.find(([axis]) => axis === d.axes.group)?.[1];
     return {
       title,
       bare: true,
-      blocks: [sheet(head, sheets([...(own.first ? [own.first] : []), ...complete(screen(of, !own.first), of)], change), id, own.issued, own.foot)],
+      blocks: [sheet(head, sheets([...first, ...(spec.top ?? []), ...complete(spec.blocks, of, group)], change), id, own.issued, own.foot)],
       acts: { receipt: { text: toReceipt, kind: 'quiet' } },
     };
   };
@@ -191,7 +207,7 @@ const print: AppBuild = (state, locale) => {
   };
   const head = [x('Item', 'Позиция', 'Pozīcija'), x('Service', 'Сервис', 'Pakalpojums'), x('Status', 'Статус', 'Statuss'), t.amount];
   const item = (text: Cell, site: string, of: State, amount: Cell): { cells: Cell[] } => ({ cells: [text, site, mark(of), amount] });
-  const packet = packetLists(locale, charged);
+  const packet = packetLists(locale, charged, 'recipient');
   const statedBy = x('Stated by', 'Кто утверждает', 'Kas apgalvo');
   const states: Record<string, () => AppSpec> = {
     effect: () => printed(x('Printed receipt: effect confirmed', 'Печатная квитанция: эффект подтверждён', 'Drukāta kvīts: ietekme apstiprināta'), receipt, 'effect-match'),
@@ -297,7 +313,7 @@ const print: AppBuild = (state, locale) => {
               kind: 'facts',
               rows: [
                 [d.c.labels.recipient, [name, code(d.recipient.domain)]],
-                [x('Purpose', 'Цель', 'Mērķis'), [x(`Dispute about the charge: ${charged} against ${d.now} agreed`, `Спор о списании: ${charged} при согласованных ${d.now}`, `Strīds par maksājumu: ${charged}, saskaņots ${d.now}`), code(IDS.dispute)]],
+                [x('Purpose', 'Цель', 'Mērķis'), [x('Settle this dispute', 'Разрешить этот спор', 'Atrisināt šo strīdu'), code(IDS.dispute)]],
                 [t.operation, code(IDS.operation)],
                 [x('Download open until', 'Выгрузка доступна до', 'Lejupielāde pieejama līdz'), x('30 Dec 2026, 15:30 EET', '30 декабря 2026, 15:30 EET', '2026. gada 30. decembrim, 15:30 EET')],
                 inTest,
@@ -326,9 +342,9 @@ const print: AppBuild = (state, locale) => {
                     [t.key, code(IDS.key)],
                   ],
                   note: x(
-                    'Whoever verifies chooses the trusted keys. A key that comes inside the packet is not trusted on its own.',
-                    'Доверенные ключи выбирает тот, кто проверяет. Ключ, пришедший внутри досье, сам по себе не считается доверенным.',
-                    'Uzticamās atslēgas izvēlas tas, kurš pārbauda. Atslēga, kas atnāk paketē, pati par sevi nav uzticama.',
+                    'A key that comes inside the packet is not trusted on its own.',
+                    'Ключ, пришедший внутри досье, сам по себе не считается доверенным.',
+                    'Atslēga, kas atnāk paketē, pati par sevi nav uzticama.',
                   ),
                 },
                 {
@@ -348,11 +364,7 @@ const print: AppBuild = (state, locale) => {
                 {
                   title: t.result,
                   status: mark(d.check.mismatch),
-                  rows: [
-                    [d.axes.action, mark(d.action.committed)],
-                    [d.c.labels.agreed, d.now],
-                    [t.charged, charged],
-                  ],
+                  rows: [[d.axes.action, mark(d.action.committed)]],
                 },
               ],
             },
@@ -360,15 +372,15 @@ const print: AppBuild = (state, locale) => {
               kind: 'notice',
               title: x('This copy cannot be recalled', 'Эту копию нельзя отозвать', 'Šo kopiju nevar atsaukt'),
               text: x(
-                `Withdrawing the packet stops further downloads. A copy that is already printed or downloaded stays with its holder. History at other services is not included: the packet covers one operation at ${name}.`,
-                `Отзыв досье прекращает дальнейшую выдачу. Уже напечатанная или скачанная копия остаётся у того, кто её получил. История на других сервисах не включена: досье охватывает одну операцию в ${name}.`,
-                `Paketes atsaukšana pārtrauc turpmāku izsniegšanu. Jau izdrukāta vai lejupielādēta kopija paliek pie tās turētāja. Vēsture citos pakalpojumos nav iekļauta: pakete aptver vienu operāciju ${name}.`,
+                `Withdrawing the packet stops further downloads only. The packet covers one operation at ${name}.`,
+                `Отзыв досье прекращает только дальнейшую выдачу. Досье охватывает одну операцию в ${name}.`,
+                `Paketes atsaukšana pārtrauc tikai turpmāku izsniegšanu. Pakete aptver vienu operāciju ${name}.`,
               ),
             },
           ]),
           IDS.packet,
           moment(locale, '15:30'),
-          `${offline}: pactlatch verify --packet packet.zip --trust trust.json`,
+          `${offline}: pactlatch verify --packet packet-${IDS.packet}.zip --trust trust.json`,
         ),
       ],
       acts: { packet: { text: x('Back to the packet', 'Вернуться к досье', 'Atpakaļ pie paketes'), kind: 'quiet' } },
@@ -431,7 +443,7 @@ const message: AppBuild = (state, locale, w) => {
         [
           first,
           stateIs(d.action.awaiting_approval),
-          x(`Revision 1. Your grant has ${money(GRANT_LEFT, locale)} left, less than this price.`, `Версия условий 1. По поручению осталось ${money(GRANT_LEFT, locale)}, этого мало.`, `1. versija. Pilnvarojumā atlicis ${money(GRANT_LEFT, locale)}, ar to nepietiek.`),
+          x('Revision 1. Your grant does not cover this price.', 'Версия условий 1. Ваше поручение не покрывает эту цену.', '1. versija. Jūsu pilnvarojums šo cenu nesedz.'),
           x('I cannot decide for you. Nothing is booked or charged yet.', 'Я не могу решить за вас. Пока ничего не забронировано и не списано.', 'Es nevaru izlemt jūsu vietā. Vēl nekas nav rezervēts un iekasēts.'),
           by,
           x('Open the PactLatch form and decide there:', 'Откройте форму PactLatch и решите там:', 'Atveriet PactLatch veidlapu un izlemiet tur:'),
@@ -532,6 +544,24 @@ const message: AppBuild = (state, locale, w) => {
           reread,
         ],
       ),
+    // Accepted at 14:12 and not read back yet: an answer came, so it is not the lost one, and nothing in the record is missing yet.
+    'pending-verification': () =>
+      said(
+        x('Agent waits for the check', 'Агент ждёт проверки', 'Aģents gaida pārbaudi'),
+        x('Shown when the airline accepted the request and its record is not read back yet.', 'Показывается, когда авиакомпания приняла запрос, а её запись ещё не перечитана.', 'Rāda, kad aviokompānija pieņēma pieprasījumu, bet tās ieraksts vēl nav nolasīts.'),
+        [d.action.pending_verification.code, d.check.pending.code],
+        x('Read the status. It may not send the request again or call this a result.', 'Читать статус. Отправлять запрос повторно и называть это результатом он не может.', 'Nolasīt statusu. Sūtīt pieprasījumu vēlreiz vai saukt to par rezultātu tas nedrīkst.'),
+        [
+          about,
+          stateIs(d.action.pending_verification),
+          is(d.axes.check, d.check.pending),
+          x(`${name} accepted the request at 14:12 EET.`, `${name} приняла запрос в 14:12 EET.`, `${name} pieņēma pieprasījumu plkst. 14:12 EET.`),
+          x('Its record is not read back yet, so this is not a result.', 'Её запись ещё не перечитана, поэтому это не результат.', 'Tās ieraksts vēl nav nolasīts, tāpēc tas nav rezultāts.'),
+          x('Whether anything was charged is not known yet.', 'Было ли списание, пока неизвестно.', 'Vai kaut kas ir iekasēts, vēl nav zināms.'),
+          x('I do not repeat the request.', 'Запрос я не повторяю.', 'Pieprasījumu es neatkārtoju.'),
+          reread,
+        ],
+      ),
     mismatch: () =>
       said(
         `${d.action.committed.text}, ${x('with a discrepancy', 'с расхождением', 'ar neatbilstību')}`,
@@ -556,7 +586,7 @@ const message: AppBuild = (state, locale, w) => {
         [
           about,
           stateIs(d.action.denied),
-          x(`You refused this booking. Nothing was sent to ${name}.`, `Вы отказались от этого бронирования. В ${name} ничего не отправлено.`, `Jūs atteicāties no šīs rezervācijas. Uz ${name} nekas nav nosūtīts.`),
+          x('You refused. No order was sent and nothing was charged.', 'Вы отказались. Заказ не отправлен, ничего не списано.', 'Jūs atteicāties. Pasūtījums nav nosūtīts, nekas nav iekasēts.'),
           x('The refusal is final and has its own receipt.', 'Отказ окончательный, у него есть своя квитанция.', 'Atteikums ir galīgs, un tam ir sava kvīts.'),
           x('For another flight I will ask you with a new request.', 'Для другого рейса я обращусь к вам с новым запросом.', 'Par citu lidojumu vērsīšos pie jums ar jaunu pieprasījumu.'),
         ],
@@ -833,7 +863,7 @@ const verified = (locale: Locale, operation = IDS.operation): Line[] => {
       [t.receipt, IDS.receipt],
       ...(own ? [] : [[t.operation, operation]]),
       [t.issuer, ISSUER],
-      [t.issued, `${d.at.acked} (${d.at.utc})`],
+      [t.issued, `${d.at.issued} (${ISSUED})`],
       [d.axes.action, plain(d.action.committed)],
       [d.axes.check, plain(d.check.match)],
       [t.effect, `${d.what}, ${d.recipient.domain}, ${d.now}`],
@@ -1612,7 +1642,7 @@ const common: AppBuild = (state, locale) => {
           receipt: IDS.receipt,
           operation: IDS.operation,
           issuer: ISSUER,
-          issued_at: d.at.utc,
+          issued_at: ISSUED,
           environment: 'test',
           action: d.action.committed.code,
           fact_check: d.check.match.code,
@@ -1710,6 +1740,7 @@ const revoke: AppBuild = (state, locale) => {
             ],
             [1, 2],
           ),
+          warn(x('The last two are overdue since 12:00:30 EET.', 'Два последних просрочены с 12:00:30 EET.', 'Pēdējās divas kavējas kopš 12:00:30 EET.')),
           '',
           `${before}: ${k.hold}.`,
           warn(`  ${plain(d.action.indeterminate)}`),
@@ -1760,9 +1791,9 @@ const revoke: AppBuild = (state, locale) => {
           total: 3,
           complete: false,
           sites: [
-            { site: SITES.forum.domain, state: k.verified.code, stored_at: '2026-12-30T10:00:00Z', checked_at: '2026-12-30T10:01:00Z' },
-            { site: SITES.hotel.domain, state: k.stored.code, stored_at: '2026-12-30T10:00:00Z', checked_at: null },
-            { site: SITES.shop.domain, state: k.unreachable.code, stored_at: null, checked_at: null },
+            { site: SITES.forum.domain, state: k.verified.code, stored_at: '2026-12-30T10:00:00Z', checked_at: '2026-12-30T10:01:00Z', overdue_since: null },
+            { site: SITES.hotel.domain, state: k.stored.code, stored_at: '2026-12-30T10:00:00Z', checked_at: null, overdue_since: '2026-12-30T10:00:30Z' },
+            { site: SITES.shop.domain, state: k.unreachable.code, stored_at: null, checked_at: null, overdue_since: '2026-12-30T10:00:30Z' },
           ],
           in_flight: [{ operation: OPS_IDS.hotel, site: SITES.hotel.domain, state: d.action.indeterminate.code }],
           exit: 4,

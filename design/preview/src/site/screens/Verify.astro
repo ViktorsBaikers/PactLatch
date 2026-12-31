@@ -29,10 +29,13 @@ const first = state === 'too-large' ? tooLarge() : files[state] ? await verify(f
     state === 'loading' ? (
       <div class="container work" aria-busy="true">
         <div class="work__in">
-          <Blocks id="verify-in" blocks={[{ kind: 'busy', text: c.loading, rows: 4, shape: [['form', 3]] }]} />
+          <div class="drop">
+            <Blocks id="verify-drop" blocks={[{ kind: 'busy', text: c.loading, rows: 3, shape: [['form', 1], ['lines', 2]] }]} />
+          </div>
+          <Blocks id="verify-in" blocks={[{ kind: 'busy', text: '', rows: 3, shape: [['lines', 1], ['form', 1]] }]} />
         </div>
         <div class="work__out">
-          <Blocks id="verify-out" blocks={[{ kind: 'busy', text: '', rows: 6, shape: [['facts', 6]] }]} />
+          <Blocks id="verify-out" blocks={[{ kind: 'busy', text: '', rows: 6, shape: [['lines', 2], ['facts', 8]] }]} />
         </div>
       </div>
     ) : (

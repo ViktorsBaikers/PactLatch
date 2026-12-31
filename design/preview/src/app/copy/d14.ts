@@ -3,7 +3,7 @@
 import { DELTA, NOW, SITES, agent, airline, money, type Locale } from '../../system/shared/fixture';
 import { say3, type Block, type Cell, type Tone } from '../../site/spec';
 import type { AppBuild, AppSpec, Entry, Frame } from '../spec';
-import { IDS } from '../ids';
+import { IDS, ORG_IDP } from '../ids';
 import { ORG, PEOPLE, noAnswer, trace } from './common';
 import { REPLAY, REVOCATION, SERVICES, STAFF } from './ops';
 import { packetLists, type Statement } from './packet';
@@ -12,6 +12,8 @@ type Rows = [string, Cell | Cell[]][];
 type Marks = [string, Cell][];
 const ring = (text: string, tone: Tone): Cell => ({ text, tone });
 const id = (text: string): Cell => ({ text, code: true });
+// The mark that answers the question of the page is the heavier one.
+const main = (text: string, tone: Tone): Cell => ({ text, tone, now: true });
 
 const MONTHS = {
   sep: ['Sep', 'сентября', 'septembrī', 'septembrim'],
@@ -31,7 +33,7 @@ export const dates = (locale: Locale) => (day: number, month: Month, year: numbe
 
 // The appeal of the story: the owner of Atlas disputes one incident Hotel Linden recorded. The reviewer works for the managed cloud and is neither party.
 // late: the second appeal of the story, about the end of access that Paper Lantern confirmed late. block: the dispute of a block at Quay Forum, which the forum decides itself.
-const APPEAL = { id: 'APL-0457', second: 'APL-0461', late: 'APL-0462', block: 'APL-0463', incident: 'tsg_5h2k9d', correction: 'tsg_8m4q1x', event: 'evt_7q2m4c' };
+const APPEAL = { id: 'APL-0457', second: 'APL-0461', late: 'APL-0462', block: 'APL-0458', hotel: 'APL-0463', refusedForum: 'APL-0455', refusedHotel: 'APL-0464', revocation: 'rev_8d4s1k', incident: 'tsg_5h2k9d', correction: 'tsg_8m4q1x', event: 'evt_7q2m4c', key: 'key_4c81' };
 const REVIEWER = STAFF.cloud;
 const SECOND = STAFF.dutyBackup;
 // The moderator's cases. The complaints come from the cloud's confidential queue (ABR numbers of D06).
@@ -82,15 +84,15 @@ const words = (locale: Locale) => {
     none: x('None', 'Нет', 'Nav'),
     notKnown: x('Not known', 'Неизвестно', 'Nav zināms'),
     noReply: x('No answer comes', 'Ответа не приходит', 'Atbilde nepienāk'),
-    backCard: { text: x('Back to the origin card', 'К карточке происхождения', 'Atpakaļ pie izcelsmes kartītes'), kind: 'quiet' as const },
+    backCard: { text: x('Back to the origin card', 'К карточке происхождения', 'Uz izcelsmes kartīti'), kind: 'quiet' as const },
     demo: { kind: 'text', sim: true, text: x('Demonstration data: every count here is made up and measures nothing.', 'Демонстрационные данные: все числа здесь вымышлены и ничего не измеряют.', 'Demonstrācijas dati: visi skaitļi šeit ir izdomāti un neko nemēra.') } as Block,
-    // The five levels of a fact. Unknown carries no ring: nothing is known, so nothing is drawn.
+    // The five levels of a fact.
     lv: {
       verified: ring(x('Verified', 'Проверено', 'Pārbaudīts'), 'held'),
       declared: ring(x('Declared, not verified', 'Заявлено, не проверено', 'Deklarēts, nav pārbaudīts'), 'open'),
       expired: ring(x('Expired', 'Истекло', 'Beidzies'), 'over'),
       revoked: ring(x('Revoked', 'Отозвано', 'Atsaukts'), 'over'),
-      unknown: { text: x('Unknown', 'Неизвестно', 'Nav zināms'), note: x('no source has answered', 'ни один источник не ответил', 'neviens avots nav atbildējis') } as Cell,
+      unknown: { text: x('Unknown', 'Неизвестно', 'Nav zināms'), tone: 'open', note: x('no source has answered', 'ни один источник не ответил', 'neviens avots nav atbildējis') } as Cell,
     },
     // The four outcomes of an admission rule, each with its stable code.
     out: {
@@ -102,7 +104,7 @@ const words = (locale: Locale) => {
   };
 };
 
-const trust: AppBuild = (state, locale, w) => {
+const trust: AppBuild = (state, locale) => {
   const x = say3(locale);
   const t = words(locale);
   const on = t.on;
@@ -111,28 +113,29 @@ const trust: AppBuild = (state, locale, w) => {
   const stay = money(24000, locale);
   const denied = on(29, 'dec', 2026, '12:50');
   const incidentDay = on(22, 'dec', 2026, '18:04');
-  const facts = (n: number) => x(n === 1 ? '1 fact' : `${n} facts`, n === 1 ? '1 факт' : `${n} факта`, n === 1 ? '1 fakts' : `${n} fakti`);
+  const facts = (n: number) => x(n === 1 ? '1 fact' : `${n} facts`, n === 1 ? '1 факт' : `${n} фактов`, n === 1 ? '1 fakts' : `${n} fakti`);
   const head: Marks = [
-    [x('Verified', 'Проверено', 'Pārbaudīti'), ring(facts(4), 'held')],
+    [x('Verified', 'Проверено', 'Pārbaudīti'), ring(facts(5), 'held')],
     [x('Declared, not verified', 'Заявлено, не проверено', 'Deklarēti, nav pārbaudīti'), ring(facts(1), 'open')],
     [x('Expired', 'Истекло', 'Beigušies'), ring(facts(1), 'over')],
     [x('Revoked', 'Отозвано', 'Atsaukti'), ring(facts(1), 'over')],
-    [x('Unknown', 'Неизвестно', 'Nav zināms'), facts(1)],
+    [x('Unknown', 'Неизвестно', 'Nav zināms'), ring(facts(1), 'open')],
   ];
-  const challenge = x('A challenge the instance answered', 'Запрос, на который ответил экземпляр', 'Izaicinājums, uz kuru eksemplārs atbildēja');
+  const challenge = x('A challenge the installation answered', 'Запрос, на который ответила установка', 'Izaicinājums, uz kuru instalācija atbildēja');
   // One fact, one line: its level, how it is known, when it was checked and how long it holds. What needs attention comes first.
   const card: Block = {
     kind: 'table',
-    caption: x('8 facts, the ones that need attention first', '8 фактов, сначала требующие внимания', '8 fakti, vispirms tie, kam vajadzīga uzmanība'),
+    caption: x('9 facts, the ones that need attention first', '9 фактов, сначала требующие внимания', '9 fakti, vispirms tie, kam vajadzīga uzmanība'),
     head: [x('Fact', 'Факт', 'Fakts'), t.level, x('How it is known', 'Откуда известно', 'Kā zināms'), t.checked, t.holds],
     rows: [
       { cells: [x(`History at ${shop.name}`, `История в ${shop.name}`, `Vēsture pakalpojumā ${shop.name}`), t.lv.unknown, x('The shop does not answer', 'Магазин не отвечает', 'Veikals neatbild'), { text: on(28, 'dec', 2026, '09:40'), note: x('its last answer', 'его последний ответ', 'tā pēdējā atbilde') }, x('Nothing is assumed', 'Ничего не предполагается', 'Nekas netiek pieņemts')] },
       { cells: [x('Version 2.0', 'Версия 2.0', 'Versija 2.0'), t.lv.revoked, x(`${agent.publisher}, the publisher`, `${agent.publisher}, издатель`, `${agent.publisher}, izdevējs`), on(28, 'dec', 2026, '09:40'), x('For good: a sign-in under it is refused', 'Навсегда: вход под ней отклоняется', 'Uz visiem laikiem: pierakstīšanās ar to tiek noraidīta')] },
-      { cells: [x('Key of Server, paused', 'Ключ «Сервера», приостановлен', '«Servera» atslēga, apturēts'), t.lv.expired, challenge, on(3, 'nov', 2026), x(`Ended ${on(3, 'dec', 2026)}. It needs a new proof to resume.`, `Истекло ${on(3, 'dec', 2026)}. Для возобновления нужно новое подтверждение.`, `Beidzās ${on(3, 'dec', 2026)}. Lai atsāktu, vajadzīgs jauns pierādījums.`)] },
+      { cells: [x('First proof of Laptop', 'Первое подтверждение «Ноутбука»', '«Klēpjdatora» pirmais pierādījums'), t.lv.expired, challenge, on(3, 'nov', 2026), x(`Ended ${on(3, 'dec', 2026)}. A newer proof replaced it.`, `Истекло ${on(3, 'dec', 2026)}. Его заменило более новое.`, `Beidzās ${on(3, 'dec', 2026)}. To aizstāja jaunāks pierādījums.`)] },
       { cells: [x('Version 2.1', 'Версия 2.1', 'Versija 2.1'), t.lv.declared, x(`${PEOPLE.owner} said so. The publisher has not confirmed it.`, `Так указал ${PEOPLE.owner}. Издатель её не подтвердил.`, `Tā norādīja ${PEOPLE.owner}. Izdevējs to nav apstiprinājis.`), { text: x('Never', 'Никогда', 'Nekad'), note: x(`declared ${on(14, 'dec', 2026)}`, `заявлена ${on(14, 'dec', 2026)}`, `deklarēta ${on(14, 'dec', 2026)}`) }, x('No term', 'Срока нет', 'Termiņa nav')] },
       { cells: [t.owner, t.lv.verified, x('PactLatch registry', 'Реестр PactLatch', 'PactLatch reģistrs'), on(3, 'nov', 2026), x('While the account is active', 'Пока активна учётная запись', 'Kamēr konts ir aktīvs')] },
       { cells: [x("The publisher's domain", 'Домен издателя', 'Izdevēja domēns'), t.lv.verified, x(`DNS record of ${agent.publisher}`, `Запись DNS домена ${agent.publisher}`, `Domēna ${agent.publisher} DNS ieraksts`), on(29, 'dec', 2026, '09:40'), x('Read again every day', 'Читается заново каждый день', 'Nolasa no jauna katru dienu')] },
       { cells: [x('Key of Laptop', 'Ключ «Ноутбука»', '«Klēpjdatora» atslēga'), t.lv.verified, challenge, on(29, 'dec', 2026, '13:23'), x(`Until ${on(28, 'jan', 2027)}`, `До ${on(28, 'jan', 2027)}`, `Līdz ${on(28, 'jan', 2027, undefined, true)}`)] },
+      { cells: [x('Key of Server, paused', 'Ключ «Сервера», приостановлен', '«Servera» atslēga, apturēts'), t.lv.verified, challenge, on(4, 'dec', 2026), x(`Until ${on(3, 'jan', 2027)}`, `До ${on(3, 'jan', 2027)}`, `Līdz ${on(3, 'jan', 2027, undefined, true)}`)] },
       { cells: [t.issuer, t.lv.verified, x(`Status of ${ISSUER}`, `Статус ${ISSUER}`, `${ISSUER} statuss`), on(29, 'dec', 2026, '13:20'), x('For 24 hours', '24 часа', '24 stundas')] },
     ],
   };
@@ -162,12 +165,12 @@ const trust: AppBuild = (state, locale, w) => {
     facts: () => ({
       title,
       lead: x(
-        'Eight facts about Atlas, each with its own source, time and level. They are never added up into one score.',
-        'Восемь фактов об Atlas, у каждого свой источник, время и уровень. В общий балл они не складываются.',
-        'Astoņi fakti par Atlas, katram savs avots, laiks un līmenis. Vienā vērtējumā tie netiek saskaitīti.',
+        'Nine facts about Atlas, each with its own source, time and level. They are never added up into one score.',
+        'Девять фактов об Atlas, у каждого свой источник, время и уровень. В общий балл они не складываются.',
+        'Deviņi fakti par Atlas, katram savs avots, laiks un līmenis. Vienā vērtējumā tie netiek saskaitīti.',
       ),
       marks: head,
-      blocks: [card, historyHead, { ...history(['1', { text: x('Dispute it', 'Оспорить', 'Apstrīdēt'), href: w.to('dispute') }]), part: true }, method, t.demo],
+      blocks: [card, historyHead, { ...history('1'), part: true }, method, t.demo],
       actsAt: 'head',
       acts: {
         'open-policy': { text: x('Admission rules', 'Правила допуска', 'Uzņemšanas noteikumi'), kind: 'quiet' },
@@ -211,7 +214,7 @@ const trust: AppBuild = (state, locale, w) => {
         `${hotel.name} noraidīja rezervāciju par ${stay} bez priekšapmaksas ${denied}. To izšķīra viens fakts, un to varat apstrīdēt.`,
       ),
       marks: [
-        [t.decision, ring(x('Denied', 'Отказано', 'Atteikts'), 'over')],
+        [t.decision, main(x('Denied', 'Отказано', 'Atteikts'), 'over')],
         [x('Deciding fact', 'Решающий факт', 'Izšķirošais fakts'), ring(x('1 incident in 30 days', '1 инцидент за 30 дней', '1 incidents 30 dienās'), 'alert')],
         [x('Overall score', 'Общий балл', 'Kopējais vērtējums'), t.none],
       ],
@@ -223,9 +226,9 @@ const trust: AppBuild = (state, locale, w) => {
           rows: [
             { cells: [x('Authority not revoked', 'Полномочие не отозвано', 'Pilnvara nav atsaukta'), 'PactLatch', denied, x('Did not decide', 'Не повлиял', 'Neizšķīra')] },
             { cells: [x('Owner confirmed', 'Владелец подтверждён', 'Īpašnieks apstiprināts'), 'PactLatch', on(3, 'nov', 2026), x('Did not decide', 'Не повлиял', 'Neizšķīra')] },
-            { cells: [x('Version 2.1 declared, not verified', 'Версия 2.1 заявлена, не проверена', 'Versija 2.1 deklarēta, nav pārbaudīta'), PEOPLE.owner, on(14, 'dec', 2026), x('Alone it asks for extra consent', 'Сам по себе требует дополнительного согласия', 'Viens pats prasa papildu piekrišanu')] },
+            { cells: [x('Version 2.1 declared, not verified', 'Версия 2.1 заявлена, не проверена', 'Versija 2.1 deklarēta, nav pārbaudīta'), PEOPLE.owner, { text: x('Never', 'Никогда', 'Nekad'), note: x(`declared ${on(14, 'dec', 2026)}`, `заявлена ${on(14, 'dec', 2026)}`, `deklarēta ${on(14, 'dec', 2026)}`) }, x('Alone it asks for extra consent', 'Сам по себе требует дополнительного согласия', 'Viens pats prasa papildu piekrišanu')] },
             { cells: [{ text: x('1 incident: three requests for one stay', '1 инцидент: три запроса на одно проживание', '1 incidents: trīs pieprasījumi par vienu uzturēšanos'), note: APPEAL.incident }, hotel.name, incidentDay, ring(x('Decided: deny', 'Решил: отказ', 'Izšķīra: atteikt'), 'alert')] },
-            { cells: [x('3 confirmed stays', '3 подтверждённых проживания', '3 apstiprinātas uzturēšanās'), hotel.name, on(20, 'dec', 2026), x('Read last. A good history widens nothing.', 'Читается последним. Хорошая история ничего не расширяет.', 'Lasa pēdējo. Laba vēsture neko nepaplašina.')] },
+            { cells: [x('3 confirmed actions', '3 подтверждённых действия', '3 apstiprinātas darbības'), hotel.name, on(20, 'dec', 2026), x('Read last. A good history widens nothing.', 'Читается последним. Хорошая история ничего не расширяет.', 'Lasa pēdējo. Laba vēsture neko nepaplašina.')] },
           ],
         },
         {
@@ -249,7 +252,7 @@ const trust: AppBuild = (state, locale, w) => {
       marks: [
         [x('Authority', 'Полномочие', 'Pilnvara'), ring(x('Revoked', 'Отозвано', 'Atsaukta'), 'over')],
         [x('History at the forum', 'История на форуме', 'Vēsture forumā'), ring(x('14 confirmed, 0 incidents', '14 подтверждено, 0 инцидентов', '14 apstiprinātas, 0 incidentu'), 'held')],
-        [t.decision, ring(x('Denied', 'Отказано', 'Atteikts'), 'over')],
+        [t.decision, main(x('Denied', 'Отказано', 'Atteikts'), 'over')],
       ],
       blocks: [
         {
@@ -324,7 +327,7 @@ const trust: AppBuild = (state, locale, w) => {
               title: x(`Counted at ${airline.name}`, `Учитывается в ${airline.name}`, `Skaita ${airline.name}`),
               rows: [
                 [t.owner, [t.lv.verified, { text: 'PactLatch', note: x('56 days ago', '56 дней назад', 'pirms 56 dienām') }]],
-                [t.publisher, [t.lv.verified, { text: x('DNS record', 'Запись DNS', 'DNS ieraksts'), note: x('1 day ago', '1 день назад', 'pirms 1 dienas') }]],
+                [t.publisher, [t.lv.verified, { text: x('DNS record', 'Запись DNS', 'DNS ieraksts'), note: x('4 h 30 min ago', '4 ч 30 мин назад', 'pirms 4 h 30 min') }]],
                 [x('Version 2.1', 'Версия 2.1', 'Versija 2.1'), [t.lv.declared, { text: PEOPLE.owner, note: x('15 days ago', '15 дней назад', 'pirms 15 dienām') }]],
                 [x('Its own history', 'Собственная история', 'Paša vēsture'), ring(x('Not enough data', 'Данных недостаточно', 'Datu nepietiek'), 'open')],
               ],
@@ -333,7 +336,7 @@ const trust: AppBuild = (state, locale, w) => {
               title: x('Not counted there', 'Там не учитывается', 'Tur netiek skaitīts'),
               rows: [
                 [forum.name, { text: x('14 actions, private to the forum', '14 действий, закрыты для других', '14 darbības, pieejamas tikai forumam'), withheld: true }],
-                [hotel.name, { text: x('3 stays and 1 incident, private to the hotel', '3 проживания и 1 инцидент, закрыты для других', '3 uzturēšanās un 1 incidents, pieejami tikai viesnīcai'), withheld: true }],
+                [hotel.name, { text: x('3 actions and 1 incident, private to the hotel', '3 действия и 1 инцидент, закрыты для других', '3 darbības un 1 incidents, pieejami tikai viesnīcai'), withheld: true }],
                 [shop.name, { text: x('Not known, and private to the shop', 'Неизвестно и закрыто для других', 'Nav zināms un pieejams tikai veikalam'), withheld: true }],
                 [x('Ratings from elsewhere', 'Чужие рейтинги', 'Sveši vērtējumi'), { text: x('Not imported', 'Не импортируются', 'Netiek importēti'), withheld: true }],
               ],
@@ -376,7 +379,7 @@ const trust: AppBuild = (state, locale, w) => {
           ],
         },
       ],
-      acts: { open: { text: x('Open the verifier’s issuers', 'К эмитентам проверяющего', 'Atvērt pārbaudītāja emitentus'), kind: 'quiet' }, back: t.backCard },
+      acts: { open: { text: x('Open the verifier’s issuers', 'К эмитентам проверяющего', 'Pārbaudītāja emitenti'), kind: 'quiet' }, back: t.backCard },
     }),
     empty: () => ({
       title: x('Trust', 'Доверие', 'Uzticamība'),
@@ -439,7 +442,7 @@ const policy: AppBuild = (state, locale, w) => {
           head: [x('Person', 'Человек', 'Cilvēks'), x('Role', 'Роль', 'Loma'), x('May decide', 'Может решить', 'Drīkst lemt')],
           rows: [
             { cells: [{ text: PEOPLE.curator, note: x('you', 'вы', 'jūs') }, x('Administrator', 'Администратор', 'Administratore'), ring(x('Yes', 'Да', 'Jā'), 'held')] },
-            { cells: [PEOPLE.admin, x('Owner, administrator', 'Владелец, администратор', 'Īpašnieks, administrators'), ring(x('Yes', 'Да', 'Jā'), 'held')] },
+            { cells: [PEOPLE.admin, t.owner, ring(x('Yes', 'Да', 'Jā'), 'held')] },
             { cells: [STAFF.operator, x('Answers for Ledger', 'Отвечает за Ledger', 'Atbild par Ledger'), ring(x('No: it is her own agent', 'Нет: это её собственный агент', 'Nē: tas ir viņas pašas aģents'), 'over')] },
           ],
         },
@@ -468,7 +471,7 @@ const policy: AppBuild = (state, locale, w) => {
           rows: [
             { cells: ['1', x('The authority is revoked or the agent is paused', 'Полномочие отозвано или агент приостановлен', 'Pilnvara ir atsaukta vai aģents ir apturēts'), x('Status of the grant', 'Статус поручения', 'Pilnvarojuma statuss'), t.out.deny] },
             { cells: ['2', x('The issuer is not trusted, suspended, or stale past 24 hours', 'Эмитент не доверенный, приостановлен или устарел более чем на 24 часа', 'Emitents nav uzticams, ir apturēts vai novecojis vairāk par 24 stundām'), x('List of issuers', 'Список эмитентов', 'Emitentu saraksts'), t.out.deny] },
-            { cells: ['3', x('A required proof is missing', 'Нет обязательного доказательства', 'Trūkst obligāta pierādījuma'), x('Owner, key of the instance', 'Владелец, ключ экземпляра', 'Īpašnieks, eksemplāra atslēga'), t.out.deny] },
+            { cells: ['3', x('A required proof is missing', 'Нет обязательного доказательства', 'Trūkst obligāta pierādījuma'), x('Owner, key of the installation', 'Владелец, ключ установки', 'Īpašnieks, instalācijas atslēga'), t.out.deny] },
             { cells: ['4', x('The publisher’s domain is not confirmed and the action writes', 'Домен издателя не подтверждён, а действие пишет', 'Izdevēja domēns nav apstiprināts, un darbība raksta'), x('Publisher', 'Издатель', 'Izdevējs'), t.out.consent] },
             { cells: ['5', x('The first sensitive action of this agent here', 'Первое чувствительное действие этого агента здесь', 'Šī aģenta pirmā sensitīvā darbība šeit'), x('Local history', 'Местная история', 'Vietējā vēsture'), t.out.review] },
             { cells: ['6', x('The request is inside the limits of its grant', 'Запрос укладывается в пределы поручения', 'Pieprasījums iekļaujas pilnvarojuma robežās'), x('Grant', 'Поручение', 'Pilnvarojums'), t.out.allow] },
@@ -530,7 +533,7 @@ const policy: AppBuild = (state, locale, w) => {
         t.demo,
       ],
       // The full report of D16 is about another policy of the same organization, so the button names that policy.
-      acts: { 'open-report': { text: x('Report on Travel and stores', 'Отчёт по Travel and stores', 'Pārskats par Travel and stores'), kind: 'quiet' }, compare: { text: x('Rules that differ', 'Различающиеся правила', 'Atšķirīgie noteikumi'), kind: 'primary' }, back: backRules },
+      acts: { 'open-report': { text: x('Report on Travel and stores', 'Отчёт по Travel and stores', 'Travel and stores pārskats'), kind: 'quiet' }, compare: { text: x('Rules that differ', 'Различающиеся правила', 'Atšķirīgie noteikumi'), kind: 'primary' }, back: backRules },
     }),
     compare: () => ({
       title: x('Two rules differ', 'Различаются два правила', 'Atšķiras divi noteikumi'),
@@ -614,11 +617,25 @@ const policy: AppBuild = (state, locale, w) => {
         `Jūs pielaidāt šo vienu Ledger pieprasījumu ${on(29, 'dec', 2026, '14:10')}. Noteikums paliek, kāds bija, un tāpat visas pārējās tiesības.`,
       ),
       marks: [
-        [t.decision, ring(x('Admitted once', 'Допущено один раз', 'Pielaists vienreiz'), 'held')],
+        [t.decision, main(x('Admitted once', 'Допущено один раз', 'Pielaists vienreiz'), 'held')],
         [x('Decided by', 'Решила', 'Izlēma'), PEOPLE.curator],
       ],
       blocks: [
-        { kind: 'facts', rows: [agentName, ...request, [x('Your reason', 'Ваша причина', 'Jūsu iemesls'), x('The laptop is on the approved order of 28 Dec 2026', 'Ноутбук есть в утверждённом заказе от 28 декабря 2026', 'Klēpjdators ir 2026. gada 28. decembra apstiprinātajā pasūtījumā')], [x('Holds until', 'Действует до', 'Spēkā līdz'), on(29, 'dec', 2026, '15:10', true)], [x('The action itself', 'Само действие', 'Pati darbība'), x(`Not run yet. ${stores} runs it and reports its own result.`, `Ещё не выполнено. Его выполняет ${stores} и сам сообщает результат.`, `Vēl nav izpildīta. To izpilda ${stores} un pats ziņo rezultātu.`)], [x('Recorded', 'Записано', 'Ierakstīts'), x('In the audit log, with your name and the rule', 'В журнале аудита, с вашим именем и правилом', 'Audita žurnālā, ar jūsu vārdu un noteikumu')]] },
+        {
+          kind: 'rights',
+          label: x('What Ledger may do now', 'Что теперь может Ledger', 'Ko Ledger tagad drīkst'),
+          items: [
+            { name: x(`Issue one laptop at ${stores}`, `Выдать один ноутбук в ${stores}`, `Izsniegt vienu klēpjdatoru pakalpojumā ${stores}`), said: x(`Once, by ${usedBy}`, `Один раз, до ${usedBy}`, `Vienreiz, līdz ${on(29, 'dec', 2026, '15:10', true)}`) },
+            { name: x('Issue another one', 'Выдать ещё один', 'Izsniegt vēl vienu'), said: x('Not admitted: the rules read it again', 'Не допущено: снова решают правила', 'Nav pielaists: atkal lemj noteikumi'), refused: true },
+          ],
+        },
+        {
+          kind: 'facts',
+          rows: [
+            [x('Your reason', 'Ваша причина', 'Jūsu iemesls'), x('The laptop is on the approved order of 28 Dec 2026', 'Ноутбук есть в утверждённом заказе от 28 декабря 2026', 'Klēpjdators ir 2026. gada 28. decembra apstiprinātajā pasūtījumā')],
+            [x('The action itself', 'Само действие', 'Pati darbība'), x(`Not run yet. ${stores} runs it and reports its own result.`, `Ещё не выполнено. Его выполняет ${stores} и сам сообщает результат.`, `Vēl nav izpildīta. To izpilda ${stores} un pats ziņo rezultātu.`)],
+          ],
+        },
       ],
       acts: { back: backRules },
     }),
@@ -631,11 +648,25 @@ const policy: AppBuild = (state, locale, w) => {
         `Jūs noraidījāt šo Ledger pieprasījumu ${on(29, 'dec', 2026, '14:10')}. Pakalpojumā ${stores} nekas nav izsniegts.`,
       ),
       marks: [
-        [t.decision, ring(x('Refused', 'Отклонено', 'Noraidīts'), 'over')],
+        [t.decision, main(x('Refused', 'Отклонено', 'Noraidīts'), 'over')],
         [x('Decided by', 'Решила', 'Izlēma'), PEOPLE.curator],
       ],
       blocks: [
-        { kind: 'facts', rows: [agentName, ...request, [x('Your reason', 'Ваша причина', 'Jūsu iemesls'), x('The request names nobody who receives the laptop', 'В запросе не назван получатель ноутбука', 'Pieprasījumā nav nosaukts klēpjdatora saņēmējs')], [x('Ledger was told', 'Ledger сообщено', 'Ledger paziņots'), x('That a person refused it, and your reason', 'Что запрос отклонил человек, и ваша причина', 'Ka pieprasījumu noraidīja cilvēks, un jūsu iemesls')], [x('Its other rights', 'Остальные его права', 'Tā pārējās tiesības'), x('As before', 'Как раньше', 'Kā iepriekš')], [x('A new request', 'Новый запрос', 'Jauns pieprasījums'), x('Is read by the rules from the start', 'Правила читают с начала', 'Noteikumi lasa no sākuma')]] },
+        {
+          kind: 'rights',
+          label: x('What Ledger may do now', 'Что теперь может Ledger', 'Ko Ledger tagad drīkst'),
+          items: [
+            { name: x(`Issue one laptop at ${stores}`, `Выдать один ноутбук в ${stores}`, `Izsniegt vienu klēpjdatoru pakalpojumā ${stores}`), said: x('Refused', 'Отклонено', 'Noraidīts'), refused: true },
+            { name: x('Its other rights', 'Остальные его права', 'Tā pārējās tiesības'), said: x('As before', 'Как раньше', 'Kā iepriekš') },
+          ],
+        },
+        {
+          kind: 'facts',
+          rows: [
+            [x('Your reason, sent to Ledger', 'Ваша причина, отправлена Ledger', 'Jūsu iemesls, nosūtīts Ledger'), x('The request names nobody who receives the laptop', 'В запросе не назван получатель ноутбука', 'Pieprasījumā nav nosaukts klēpjdatora saņēmējs')],
+            [x('A new request', 'Новый запрос', 'Jauns pieprasījums'), x('Is read by the rules from the start', 'Правила читают с начала', 'Noteikumi lasa no sākuma')],
+          ],
+        },
       ],
       acts: { back: backRules },
     }),
@@ -668,9 +699,17 @@ const moderation: AppBuild = (state, locale, w) => {
   const backQueue = { text: x('Back to the queue', 'К очереди', 'Atpakaļ pie rindas'), kind: 'quiet' as const };
   const decidedAt = on(29, 'dec', 2026, '14:10');
   const claim: Rows = [
-    [t.case, [id(CASES.domain), x(`from the confidential report ${CASES.lost}`, `по конфиденциальной жалобе ${CASES.lost}`, `no konfidenciālās sūdzības ${CASES.lost}`)]],
+    [t.case, { text: CASES.domain, code: true, note: x(`from the confidential report ${CASES.lost}`, `по конфиденциальной жалобе ${CASES.lost}`, `no konfidenciālās sūdzības ${CASES.lost}`) }],
     [x('Claimed', 'Что заявлено', 'Kas tiek apgalvots'), x(`The publisher ${CASES.publisher} no longer controls its domain`, `Издатель ${CASES.publisher} больше не управляет своим доменом`, `Izdevējs ${CASES.publisher} vairs nepārvalda savu domēnu`)],
   ];
+  const goBack = { text: x('Go back', 'Вернуться', 'Atgriezties'), kind: 'quiet' as const, focus: true };
+  const sentReason = { label: x('Reason, sent to both sides', 'Причина, её получат обе стороны', 'Iemesls, to saņems abas puses'), hint: x('Do not name the complainant.', 'Не называйте жалобщика.', 'Nenosauciet sūdzētāju.'), area: true };
+  // The two answers to the complaint, under the case and under its first reply.
+  const answers = {
+    decide: { text: x('Accept the complaint', 'Принять жалобу', 'Pieņemt sūdzību'), kind: 'primary' as const, says: x('The mark stops. You give a reason next.', 'Отметка снимается. Причину укажете дальше.', 'Atzīme tiek noņemta. Iemeslu norādīsiet tālāk.') },
+    reject: { text: x('Reject the complaint', 'Отклонить жалобу', 'Noraidīt sūdzību'), says: x('Nothing changes for the publisher. You give a reason next.', 'Для издателя ничего не меняется. Причину укажете дальше.', 'Izdevējam nekas nemainās. Iemeslu norādīsiet tālāk.') },
+  };
+  const later = { text: x('Decide later', 'Решить позже', 'Izlemt vēlāk'), says: x('The case waits in the queue until its term.', 'Дело ждёт в очереди до своего срока.', 'Lieta gaida rindā līdz termiņam.') };
   const withSecond = x(`with ${SECOND}`, `у ${SECOND}`, `pie ${SECOND}`);
   // The case itself, the same under its form and under each confirmation.
   const theCase = (): AppSpec => ({
@@ -740,7 +779,7 @@ const moderation: AppBuild = (state, locale, w) => {
             { cells: [{ text: CASES.name, note: withSecond }, { text: x('Complaint', 'Жалоба', 'Sūdzība'), note: x('a publisher’s name taken', 'присвоено имя издателя', 'piesavināts izdevēja vārds') }, on(29, 'dec', 2026, '10:15'), { text: on(30, 'dec', 2026, '10:15'), part: true }, on(6, 'jan', 2027)] },
             { cells: [{ text: CASES.entry, note: withSecond }, { text: x('Directory entry', 'Запись каталога', 'Kataloga ieraksts'), note: x('a card asks to be listed', 'карточка просит публикации', 'kartīte lūdz publicēšanu') }, on(29, 'dec', 2026, '11:05'), { text: on(30, 'dec', 2026, '11:05'), part: true }, on(6, 'jan', 2027)] },
             { cells: [{ text: CASES.mass, href: w.to('duplicates') }, { text: x('Registrations', 'Регистрации', 'Reģistrācijas'), note: x('240 in an hour, one publisher', '240 за час, один издатель', '240 stundā, viens izdevējs') }, on(29, 'dec', 2026, '11:10'), { text: on(30, 'dec', 2026, '11:10'), part: true }, on(6, 'jan', 2027)] },
-            { cells: [{ text: CASES.own, href: w.to('own') }, { text: x('Appeal', 'Апелляция', 'Apelācija'), note: x('against a restriction', 'на ограничение', 'par ierobežojumu') }, on(29, 'dec', 2026, '12:20'), { text: on(30, 'dec', 2026, '12:20'), part: true }, on(6, 'jan', 2027)] },
+            { cells: [{ text: CASES.own, href: w.to('own'), note: withSecond }, { text: x('Appeal', 'Апелляция', 'Apelācija'), note: x('against a restriction', 'на ограничение', 'par ierobežojumu') }, on(29, 'dec', 2026, '12:20'), { text: on(30, 'dec', 2026, '12:20'), part: true }, on(6, 'jan', 2027)] },
             { cells: [{ text: APPEAL.id, href: w.to('appeal') }, { text: x('Appeal', 'Апелляция', 'Apelācija'), note: x('a fact about an agent', 'факт об агенте', 'fakts par aģentu') }, on(29, 'dec', 2026, '13:05'), { text: on(30, 'dec', 2026, '13:05'), part: true }, on(6, 'jan', 2027)] },
           ],
         },
@@ -756,21 +795,11 @@ const moderation: AppBuild = (state, locale, w) => {
     }),
     case: () => ({
       ...theCase(),
-      actsAt: 'head',
-      acts: { reply: { text: x('Send a first reply', 'Отправить первый ответ', 'Nosūtīt pirmo atbildi'), kind: 'quiet' } },
-      blocks: [
-        ...theCase().blocks,
-        {
-          kind: 'form',
-          action: w.to('decide'),
-          submit: x('Go to the confirmation', 'К подтверждению', 'Uz apstiprinājumu'),
-          cancel: { ...backQueue, href: w.to('back') },
-          fields: [
-            { name: 'decision', label: t.decision, value: 'accept', choices: [['accept', x('Accept the complaint', 'Принять жалобу', 'Pieņemt sūdzību'), x('The mark stops; the publisher may prove the domain again.', 'Отметка снимается; издатель может подтвердить домен заново.', 'Atzīme tiek noņemta; izdevējs var domēnu pierādīt no jauna.')], ['reject', x('Reject the complaint', 'Отклонить жалобу', 'Noraidīt sūdzību'), x('Nothing changes for the publisher.', 'Для издателя ничего не меняется.', 'Izdevējam nekas nemainās.')]] },
-            { name: 'reason', label: t.reason, area: true, required: true, value: x('The DNS record that proved the domain has been absent since 29 Dec 2026, 09:30 EET.', 'Запись DNS, подтверждавшая домен, отсутствует с 29 декабря 2026, 09:30 EET.', 'DNS ieraksts, kas pierādīja domēnu, nav atrodams kopš 2026. gada 29. decembra, 09:30 EET.'), hint: x('Both sides read this reason. Do not name the complainant.', 'Эту причину читают обе стороны. Не называйте жалобщика.', 'Šo iemeslu lasa abas puses. Nenosauciet sūdzētāju.') },
-          ],
-        },
-      ],
+      acts: {
+        ...answers,
+        reply: { text: x('Send a first reply', 'Отправить первый ответ', 'Nosūtīt pirmo atbildi'), says: x('It goes to the complainant and decides nothing.', 'Его получит жалобщик. Он ничего не решает.', 'To saņems sūdzētājs. Tā neko neizlemj.') },
+        back: later,
+      },
     }),
     'reply-confirm': () => ({
       ...theCase(),
@@ -781,8 +810,26 @@ const moderation: AppBuild = (state, locale, w) => {
       },
       acts: {
         confirm: { text: x('Send the reply', 'Отправить ответ', 'Nosūtīt atbildi'), kind: 'primary' },
-        cancel: { text: x('Go back', 'Вернуться', 'Atgriezties'), kind: 'quiet', focus: true },
+        cancel: goBack,
       },
+      events: { 'not-sent': t.noReply },
+    }),
+    'reply-not-sent': () => ({
+      title: x('The first reply', 'Первый ответ', 'Pirmā atbilde'),
+      crumb: CASES.domain,
+      frame,
+      top: unanswered(locale, w.pair),
+      blocks: [
+        {
+          kind: 'form',
+          action: w.to('send'),
+          submit: x('Send it again', 'Отправить ещё раз', 'Nosūtīt vēlreiz'),
+          fields: [
+            { name: 'to', label: x('To', 'Кому', 'Kam'), readonly: true, value: x('The complainant', 'Жалобщик', 'Sūdzētājs') },
+            { name: 'reply', label: x('Your reply', 'Ваш ответ', 'Jūsu atbilde'), area: true, required: true, value: x(`We have your report. The domain is being checked, and you will have a decision by ${on(5, 'jan', 2027)}.`, `Мы получили вашу жалобу. Домен проверяется, решение вы получите до ${on(5, 'jan', 2027)}.`, `Mēs saņēmām jūsu sūdzību. Domēns tiek pārbaudīts, lēmumu saņemsiet līdz ${on(5, 'jan', 2027, undefined, true)}.`) },
+          ],
+        },
+      ],
     }),
     replied: () => ({
       title: x('The first reply is sent', 'Первый ответ отправлен', 'Pirmā atbilde ir nosūtīta'),
@@ -799,7 +846,7 @@ const moderation: AppBuild = (state, locale, w) => {
         [t.decision, ring(x('Waits for you', 'Ждёт вас', 'Gaida jūs'), 'alert')],
       ],
       blocks: [{ kind: 'facts', rows: [...claim, [x('Sent to', 'Кому отправлено', 'Kam nosūtīta'), x('The complainant. The publisher was not told.', 'Жалобщику. Издателю не сообщали.', 'Sūdzētājam. Izdevējam nav paziņots.')]] }],
-      acts: { decide: { text: x('Decide the case', 'Решить дело', 'Izlemt lietu'), kind: 'primary' }, back: backQueue },
+      acts: { ...answers, back: later },
     }),
     'decide-confirm': () => ({
       ...theCase(),
@@ -808,14 +855,23 @@ const moderation: AppBuild = (state, locale, w) => {
         ends: [
           [x('The mark “Domain confirmed”', 'Отметка «Домен подтверждён»', 'Atzīme «Domēns apstiprināts»'), x(`Stops for ${CASES.publisher} at once`, `Сразу снимается с ${CASES.publisher}`, `Uzreiz tiek noņemta ${CASES.publisher}`)],
           [x('4 connections of its agents', '4 подключения его агентов', '4 tā aģentu savienojumi'), x('Keep working; each service is told', 'Продолжают работать; каждому сервису сообщают', 'Turpina darboties; katram pakalpojumam paziņo')],
-          [t.reason, x('Sent to both sides as you wrote it', 'Уходит обеим сторонам, как вы написали', 'Tiek nosūtīts abām pusēm, kā uzrakstījāt')],
           [x('Appeal', 'Апелляция', 'Apelācija'), x('Another moderator decides it', 'Её решает другой модератор', 'To izlemj cits moderators')],
         ],
+        field: sentReason,
       },
-      acts: {
-        confirm: { text: x('Record the decision', 'Записать решение', 'Ierakstīt lēmumu'), kind: 'ink' },
-        cancel: { text: x('Go back', 'Вернуться', 'Atgriezties'), kind: 'quiet', focus: true },
+      acts: { confirm: { text: x('Accept the complaint', 'Принять жалобу', 'Pieņemt sūdzību'), kind: 'ink' }, cancel: goBack },
+    }),
+    'reject-confirm': () => ({
+      ...theCase(),
+      dialog: {
+        title: x('Reject the complaint?', 'Отклонить жалобу?', 'Noraidīt sūdzību?'),
+        ends: [
+          [x('The publisher', 'Издатель', 'Izdevējs'), x('Keeps the mark “Domain confirmed”', 'Сохраняет отметку «Домен подтверждён»', 'Saglabā atzīmi «Domēns apstiprināts»')],
+          [x('The complainant', 'Жалобщик', 'Sūdzētājs'), x('May appeal to another moderator', 'Может обжаловать у другого модератора', 'Var pārsūdzēt citam moderatoram')],
+        ],
+        field: sentReason,
       },
+      acts: { confirm: { text: x('Reject the complaint', 'Отклонить жалобу', 'Noraidīt sūdzību'), kind: 'ink' }, cancel: goBack },
     }),
     'own-case': () => ({
       title: x('You cannot decide this case', 'Это дело вам решать нельзя', 'Šo lietu jūs izlemt nevarat'),
@@ -835,9 +891,9 @@ const moderation: AppBuild = (state, locale, w) => {
         {
           kind: 'facts',
           rows: [
-            [x('Disputed decision', 'Оспоренное решение', 'Apstrīdētais lēmums'), [x('Registrations of one organization were limited', 'Регистрации одной организации ограничены', 'Vienas organizācijas reģistrācijas ierobežotas'), id(CASES.abuse)]],
-            [x('Decided by', 'Кто решил', 'Kas izlēma'), [REVIEWER, x('you', 'вы', 'jūs')]],
-            [x('Handed on', 'Передано', 'Nodots'), [on(29, 'dec', 2026, '12:20'), x('by the system, without a choice of yours', 'системой, без вашего выбора', 'sistēma, bez jūsu izvēles')]],
+            [x('Disputed decision', 'Оспоренное решение', 'Apstrīdētais lēmums'), { text: x('Registrations of one organization were limited', 'Регистрации одной организации ограничены', 'Vienas organizācijas reģistrācijas ierobežotas'), note: CASES.abuse }],
+            [x('Decided by', 'Кто решил', 'Kas izlēma'), { text: REVIEWER, note: x('you', 'вы', 'jūs') }],
+            [x('Handed on', 'Передано', 'Nodots'), { text: on(29, 'dec', 2026, '12:20'), note: x('by the system, without a choice of yours', 'системой, без вашего выбора', 'sistēma, bez jūsu izvēles') }],
             [x('You may', 'Вам доступно', 'Jūs drīkstat'), x('Read the case', 'Читать дело', 'Lasīt lietu')],
             [x('You may not', 'Вам недоступно', 'Jūs nedrīkstat'), x('Decide, reassign or close it', 'Решить, переназначить или закрыть его', 'To izlemt, pārdalīt vai slēgt')],
             [x('The same holds', 'То же действует', 'Tas pats attiecas'), x('For the applicant of a case: nobody approves their own case', 'Для заявителя дела: никто не утверждает собственное дело', 'Uz lietas iesniedzēju: neviens neapstiprina pats savu lietu')],
@@ -898,12 +954,12 @@ const moderation: AppBuild = (state, locale, w) => {
         `Sūdzība pieņemta: ${CASES.publisher} vairs nav atzīmes «Domēns apstiprināts». Katrai pusei nosūtīts ziņojums; saņemšana vēl nav apstiprināta.`,
       ),
       marks: [
-        [t.decision, ring(x('Complaint accepted', 'Жалоба принята', 'Sūdzība pieņemta'), 'held')],
+        [t.decision, main(x('Complaint accepted', 'Жалоба принята', 'Sūdzība pieņemta'), 'held')],
         [x('Decided by', 'Решила', 'Izlēma'), REVIEWER],
         [x('Decided', 'Решено', 'Izlemts'), decidedAt],
       ],
       blocks: [
-        { kind: 'facts', rows: [...claim, [t.reason, x(`The DNS record that proved the domain has been absent since ${on(29, 'dec', 2026, '09:30')}.`, `Запись DNS, подтверждавшая домен, отсутствует с ${on(29, 'dec', 2026, '09:30')}.`, `DNS ieraksts, kas pierādīja domēnu, nav atrodams kopš ${on(29, 'dec', 2026, '09:30')}.`)]] },
+        { kind: 'facts', rows: [...claim, [t.reason, x(`The DNS record that proved the domain was absent when read on ${on(29, 'dec', 2026, '09:30')}.`, `Записи DNS, подтверждавшей домен, не было при чтении ${on(29, 'dec', 2026, '09:30')}.`, `DNS ieraksta, kas pierādīja domēnu, nebija, kad to nolasīja ${on(29, 'dec', 2026, '09:30')}.`)]] },
         {
           kind: 'table',
           caption: x('What was sent', 'Что отправлено', 'Kas nosūtīts'),
@@ -919,6 +975,33 @@ const moderation: AppBuild = (state, locale, w) => {
           rows: [
             [x('Appeal', 'Апелляция', 'Apelācija'), x(`Open to the publisher until ${on(12, 'jan', 2027)}. Another moderator decides it.`, `Доступна издателю до ${on(12, 'jan', 2027)}. Её решает другой модератор.`, `Izdevējam pieejama līdz ${on(12, 'jan', 2027, undefined, true)}. To izlemj cits moderators.`)],
             [x('If the decision was wrong', 'Если решение ошибочно', 'Ja lēmums bija kļūdains'), x('The mark returns and the same parties are told', 'Отметка возвращается, тем же сторонам сообщают', 'Atzīme atgriežas, un tām pašām pusēm paziņo')],
+          ],
+        },
+      ],
+      acts: { back: backQueue },
+    }),
+    'decided-rejected': () => ({
+      title: x('The complaint is rejected', 'Жалоба отклонена', 'Sūdzība ir noraidīta'),
+      crumb: CASES.domain,
+      frame,
+      lead: x(
+        `${CASES.publisher} keeps the mark “Domain confirmed”, and nothing changes for its agents.`,
+        `${CASES.publisher} сохраняет отметку «Домен подтверждён», для его агентов ничего не меняется.`,
+        `${CASES.publisher} saglabā atzīmi «Domēns apstiprināts», un tā aģentiem nekas nemainās.`,
+      ),
+      marks: [
+        [t.decision, main(x('Complaint rejected', 'Жалоба отклонена', 'Sūdzība noraidīta'), 'over')],
+        [x('Decided by', 'Решила', 'Izlēma'), REVIEWER],
+        [x('Decided', 'Решено', 'Izlemts'), decidedAt],
+      ],
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            ...claim,
+            [t.reason, x('One missing reading does not yet prove a lost domain. The record is read again every day.', 'Одно чтение без записи ещё не доказывает утрату домена. Запись читается заново каждый день.', 'Viena nolasīšana bez ieraksta vēl nepierāda, ka domēns zaudēts. Ierakstu nolasa no jauna katru dienu.')],
+            [x('The complainant', 'Жалобщик', 'Sūdzētājs'), x(`Was sent this reason and may appeal until ${on(12, 'jan', 2027)}. Another moderator decides.`, `Причина отправлена; обжаловать можно до ${on(12, 'jan', 2027)}. Решит другой модератор.`, `Iemesls nosūtīts; pārsūdzēt var līdz ${on(12, 'jan', 2027, undefined, true)}. Lems cits moderators.`)],
+            [x('The publisher', 'Издатель', 'Izdevējs'), { text: x('Was sent the decision, not who complained', 'Отправлено решение, но не кто жаловался', 'Nosūtīts lēmums, bet ne tas, kas sūdzējās'), withheld: true }],
           ],
         },
       ],
@@ -976,6 +1059,9 @@ const appeal: AppBuild = (state, locale, w) => {
     [x('It says', 'Что в нём сказано', 'Kas tajā teikts'), x(`${hotel.link} sent three requests for one stay`, `${hotel.link} отправил три запроса на одно проживание`, `${hotel.link} nosūtīja trīs pieprasījumus par vienu uzturēšanos`)],
     [x('What it decided', 'Что он определил', 'Ko tas noteica'), x(`The denial of ${denied}`, `Отказ от ${denied}`, `${denied} atteikumu`)],
   ];
+  // What the applicant wrote, the same to the applicant and to the reviewer.
+  const statement = x('Atlas sent one request. The hotel’s booking system answered late and counted its own retries as three requests.', 'Atlas отправил один запрос. Система бронирования отеля ответила с опозданием и засчитала собственные повторы как три запроса.', 'Atlas nosūtīja vienu pieprasījumu. Viesnīcas rezervāciju sistēma atbildēja ar kavēšanos un savus atkārtojumus ieskaitīja kā trīs pieprasījumus.');
+  const wrote: [string, Cell] = [x('You wrote', 'Вы написали', 'Jūs rakstījāt'), statement];
   const shop = SITES.shop;
   const filedTitle = x('The appeal is filed', 'Апелляция подана', 'Apelācija ir iesniegta');
   const lateFirst = on(31, 'dec', 2026, '12:20');
@@ -983,7 +1069,7 @@ const appeal: AppBuild = (state, locale, w) => {
   const toRevocation = { text: x('Open the revocation', 'Открыть отзыв', 'Atvērt atsaukumu'), kind: 'quiet' as const };
   // The appeal about the end of access that Paper Lantern confirmed late.
   const lateRows: Rows = [
-    [x('Disputed', 'Что оспорено', 'Kas apstrīdēts'), x(`${shop.name} confirmed the end of access late`, `${shop.name} поздно подтвердил закрытие доступа`, `${shop.name} vēlu apstiprināja piekļuves beigas`)],
+    [x('Disputed', 'Что оспорено', 'Kas apstrīdēts'), x(`The record does not say that ${shop.name} confirmed late`, `В записи не сказано, что ${shop.name} подтвердил с опозданием`, `Ierakstā nav teikts, ka ${shop.name} apstiprināja novēloti`)],
     [x('Access ended at PactLatch', 'Доступ закрыт в PactLatch', 'Piekļuve beigta PactLatch'), on(30, 'dec', 2026, '12:00')],
     [x(`Verified at ${shop.name}`, `Проверено в ${shop.name}`, `Pārbaudīts pakalpojumā ${shop.name}`), { text: on(30, 'dec', 2026, '12:14'), note: x('the limit is 30 seconds', 'предел — 30 секунд', 'robeža ir 30 sekundes') }],
     [x('Filed', 'Подана', 'Iesniegta'), on(30, 'dec', 2026, '12:20')],
@@ -993,12 +1079,13 @@ const appeal: AppBuild = (state, locale, w) => {
     title: x('File an appeal', 'Подать апелляцию', 'Iesniegt apelāciju'),
     lead: x('Choose what you dispute and say why it is wrong. Someone other than you reviews it.', 'Выберите, что вы оспариваете, и напишите, почему это неверно. Рассматривает не вы, а другой человек.', 'Izvēlieties, ko apstrīdat, un uzrakstiet, kāpēc tas ir nepareizi. Izskata cits cilvēks, nevis jūs.'),
   });
-  // why: what the person had written when no answer came.
+  const withdraw = { text: x('Withdraw the appeal', 'Отозвать апелляцию', 'Atsaukt apelāciju'), kind: 'quiet' as const };
+  // why: what the person had written when no answer came. Then leaving is not the same as never having filed.
   const appealForm = (why?: string): Block => ({
     kind: 'form',
     action: w.to('submit'),
     submit: x('File the appeal', 'Подать апелляцию', 'Iesniegt apelāciju'),
-    cancel: w.link('back', x('Do not file', 'Не подавать', 'Neiesniegt'), 'quiet'),
+    cancel: w.link('back', why ? withdraw.text : x('Do not file', 'Не подавать', 'Neiesniegt'), 'quiet'),
     note: x('The service is asked about its own record and is not told who appealed.', 'Сервис спрашивают о его собственной записи и не сообщают, кто подал апелляцию.', 'Pakalpojumam jautā par tā paša ierakstu un nepaziņo, kas iesniedza apelāciju.'),
     fields: [
       {
@@ -1010,6 +1097,7 @@ const appeal: AppBuild = (state, locale, w) => {
           ['', x('Choose one', 'Выберите', 'Izvēlieties')],
           ['fact', x(`${hotel.name}: the incident of 22 Dec 2026`, `${hotel.name}: инцидент от 22 декабря 2026`, `${hotel.name}: 2026. gada 22. decembra incidents`)],
           ['late', x(`${shop.name}: access ended late`, `${shop.name}: доступ закрыт поздно`, `${shop.name}: piekļuve beigta vēlu`)],
+          ['answer', x(`${hotel.name}: its answer about ended access`, `${hotel.name}: его ответ о закрытом доступе`, `${hotel.name}: tās atbilde par slēgto piekļuvi`)],
           ['recovery', x('A recovery that was not confirmed', 'Восстановление, которое не подтвердили', 'Atkopšana, kas netika apstiprināta')],
           ['decision', x('A refusal by a service', 'Отказ сервиса', 'Pakalpojuma atteikums')],
         ],
@@ -1026,7 +1114,13 @@ const appeal: AppBuild = (state, locale, w) => {
     [x('Closed meanwhile', 'Пока закрыто', 'Pagaidām slēgts'), x(`Sign-in, reading and drafts at ${forum.name}`, `Вход, чтение и черновики на ${forum.name}`, `Pierakstīšanās, lasīšana un melnraksti ${forum.name}`)],
     [x('Other services', 'Другие сервисы', 'Citi pakalpojumi'), x('Not affected and not told', 'Не затронуты и не уведомлены', 'Nav skarti un nav informēti')],
   ];
-  const withdraw = { text: x('Withdraw the appeal', 'Отозвать апелляцию', 'Atsaukt apelāciju'), kind: 'quiet' as const };
+  // The revocation of 30 Dec 2026 at the hotel: true while its answer is missing and after an answer that confirms nothing.
+  const hotelRows: Rows = [
+    [x('Revocation', 'Отзыв', 'Atsaukums'), [id(APPEAL.revocation), on(30, 'dec', 2026, '12:00')]],
+    [x('Name there', 'Имя там', 'Vārds tur'), id(hotel.link)],
+    [x('Disputed', 'Что оспорено', 'Kas apstrīdēts'), x(`${hotel.name} has not confirmed that access ended`, `${hotel.name} не подтвердил, что доступ закрыт`, `${hotel.name} nav apstiprinājusi, ka piekļuve ir slēgta`)],
+    [x('Until the decision', 'До решения', 'Līdz lēmumam'), x('PactLatch keeps refusing Atlas. Whether the hotel still accepts it is not known.', 'PactLatch по-прежнему отказывает Atlas. Принимает ли его ещё отель, неизвестно.', 'PactLatch joprojām atsaka Atlas. Vai viesnīca to vēl pieņem, nav zināms.')],
+  ];
   const inReview = (): AppSpec => ({
       title: x('In review by someone else', 'Рассматривает другой человек', 'Izskata cits cilvēks'),
       crumb,
@@ -1049,15 +1143,15 @@ const appeal: AppBuild = (state, locale, w) => {
               title: x('What you see', 'Что видите вы', 'Ko redzat jūs'),
               rows: [
                 [x('Applicant', 'Заявитель', 'Iesniedzējs'), x(`You, ${PEOPLE.owner}`, `Вы, ${PEOPLE.owner}`, `Jūs, ${PEOPLE.owner}`)],
-                [x('Subject', 'Предмет', 'Priekšmets'), [agent.name, id(agent.id)]],
-                [x('Evidence', 'Доказательства', 'Pierādījumi'), x('2 files', '2 файла', '2 faili')],
+                [x('Subject', 'Предмет', 'Priekšmets'), { text: agent.name, note: agent.id }],
+                [x('Your text', 'Ваш текст', 'Jūsu teksts'), statement],
               ],
             },
             {
               title: x(`What ${hotel.name} sees`, `Что видит ${hotel.name}`, `Ko redz ${hotel.name}`),
               rows: [
                 [x('Applicant', 'Заявитель', 'Iesniedzējs'), { text: x('Not shown', 'Не показан', 'Netiek rādīts'), withheld: true }],
-                [x('Subject', 'Предмет', 'Priekšmets'), [x('Its own record about', 'Его собственная запись про', 'Tās ieraksts par'), id(hotel.link)]],
+                [x('Subject', 'Предмет', 'Priekšmets'), x(`Its own record about ${hotel.link}`, `Его собственная запись про ${hotel.link}`, `Tās pašas ieraksts par ${hotel.link}`)],
                 [x('Evidence', 'Доказательства', 'Pierādījumi'), { text: x('Not shown: only a question about its record', 'Не показаны: только вопрос о его записи', 'Netiek rādīti: tikai jautājums par tās ierakstu'), withheld: true }],
               ],
             },
@@ -1089,14 +1183,104 @@ const appeal: AppBuild = (state, locale, w) => {
           kind: 'facts',
           rows: [
             ...disputed.slice(0, 2),
+            [x('The applicant wrote', 'Заявитель написал', 'Iesniedzējs rakstīja'), statement],
             [x('Applicant', 'Заявитель', 'Iesniedzējs'), { text: PEOPLE.owner, note: x('shown to you only, to rule out a conflict', 'виден только вам, чтобы исключить конфликт', 'redzams tikai jums, lai izslēgtu konfliktu') }],
-            [x(`Asked of ${hotel.name}`, `Вопрос к ${hotel.name}`, `Jautājums ${hotel.name}`), x(`Its log for ${hotel.link}, without the applicant’s name`, `Его журнал по ${hotel.link}, без имени заявителя`, `Tās žurnāls par ${hotel.link}, bez iesniedzēja vārda`)],
-            [x('Answer of the hotel', 'Ответ отеля', 'Viesnīcas atbilde'), [id('hotel-log-1800-1810.json'), { text: x('Three entries at 18:04 EET, each with its key', 'Три записи в 18:04 EET, у каждой указан ключ', 'Trīs ieraksti 18:04 EET, katram norādīta atslēga'), note: x(`received ${on(30, 'dec', 2026, '09:50')}`, `получено ${on(30, 'dec', 2026, '09:50')}`, `saņemts ${on(30, 'dec', 2026, '09:50')}`) }]],
+          ],
+        },
+        {
+          kind: 'table',
+          caption: x('Log of the hotel, 3 entries', 'Журнал отеля, 3 записи', 'Viesnīcas žurnāls, 3 ieraksti'),
+          head: [x('Arrived', 'Пришёл', 'Pienāca'), x('Key of the request', 'Ключ запроса', 'Pieprasījuma atslēga'), x('Answered', 'Отвечен', 'Atbildēts')],
+          rows: [
+            { cells: [x('22 Dec 2026, 18:04:05 EET', '22 декабря 2026, 18:04:05 EET', '2026. gada 22. decembrī, 18:04:05 EET'), id(APPEAL.key), t.none] },
+            { cells: ['18:04:20 EET', id(APPEAL.key), t.none] },
+            { cells: ['18:04:35 EET', id(APPEAL.key), '18:04:41 EET'] },
           ],
         },
         evidence(true),
       ],
   });
+  // One withdrawal, asked and confirmed in the same words for each case; what it leaves behind is said by the case.
+  const withdrawAsk = x('Withdraw this appeal?', 'Отозвать эту апелляцию?', 'Atsaukt šo apelāciju?');
+  const withdrawActs: AppSpec['acts'] = {
+    confirm: { text: withdraw.text, kind: 'ink' },
+    cancel: { text: x('Keep the appeal', 'Оставить апелляцию', 'Paturēt apelāciju'), kind: 'quiet', focus: true },
+  };
+  const caseCloses: [string, string] = [x('The case', 'Дело', 'Lieta'), x('Is closed without a decision', 'Закрывается без решения', 'Tiek slēgta bez lēmuma')];
+  const newAppeal = x('A new appeal', 'Новая апелляция', 'Jauna apelācija');
+  const factEnds: [string, string][] = [
+    caseCloses,
+    [x('The fact', 'Факт', 'Fakts'), x('Stays counted; the mark “disputed” goes', 'Продолжает учитываться; отметка «оспорен» снимается', 'Joprojām tiek skaitīts; atzīme «apstrīdēts» tiek noņemta')],
+    [newAppeal, x(`Possible until ${on(21, 'jan', 2027)}`, `Возможна до ${on(21, 'jan', 2027)}`, `Iespējama līdz ${on(21, 'jan', 2027, undefined, true)}`)],
+  ];
+  const fileLeft: [string, string] = [x('The file asked for', 'Запрошенный файл', 'Lūgtais fails'), x('No longer needed', 'Больше не нужен', 'Vairs nav vajadzīgs')];
+  const lateStays = x('Stays as it is, with no word about being late', 'Остаётся прежней, без слов об опоздании', 'Paliek, kā ir, bez norādes par nokavēšanos');
+  const withdrawnTitle = x('The appeal is withdrawn', 'Апелляция отозвана', 'Apelācija ir atsaukta');
+  const withdrawnMarks = (at: string): [string, Cell][] => [
+    [t.state, ring(x('Withdrawn', 'Отозвана', 'Atsaukta'), 'over')],
+    [x('Withdrawn by', 'Кто отозвал', 'Kas atsauca'), x('You', 'Вы', 'Jūs')],
+    [x('Withdrawn at', 'Отозвана', 'Atsaukta'), at],
+  ];
+  const withdrawnFact = (at: string, more: Rows = []): AppSpec => ({
+      title: withdrawnTitle,
+      crumb,
+      lead: x(
+        `Case ${APPEAL.id} is closed without a decision. The fact is counted and is no longer marked “disputed”.`,
+        `Дело ${APPEAL.id} закрыто без решения. Факт учитывается, отметка «оспорен» снята.`,
+        `Lieta ${APPEAL.id} ir slēgta bez lēmuma. Fakts tiek skaitīts, atzīme «apstrīdēts» ir noņemta.`,
+      ),
+      marks: withdrawnMarks(at),
+      blocks: [{ kind: 'facts', rows: [...disputed, ...more, [x('A new appeal', 'Новая апелляция', 'Jauna apelācija'), x(`Possible until ${on(21, 'jan', 2027)}`, `Возможна до ${on(21, 'jan', 2027)}`, `Iespējama līdz ${on(21, 'jan', 2027, undefined, true)}`)]] }],
+      acts: { trust: toCard },
+  });
+  const lateSubmitted = (): AppSpec => ({
+      title: filedTitle,
+      crumb: APPEAL.late,
+      lead: x(
+        `Case ${APPEAL.late} is registered. A reviewer who is not you makes a first assessment by ${lateFirst}.`,
+        `Дело ${APPEAL.late} зарегистрировано. Проверяющий — не вы — даст первую оценку до ${lateFirst}.`,
+        `Lieta ${APPEAL.late} ir reģistrēta. Izskatītājs, kas neesat jūs, sniegs pirmo vērtējumu līdz ${on(31, 'dec', 2026, '12:20', true)}.`,
+      ),
+      marks: [
+        [t.state, ring(x('Received', 'Получена', 'Saņemta'), 'open')],
+        [t.nextStep, x('First assessment', 'Первая оценка', 'Pirmais vērtējums')],
+        [t.due, lateFirst],
+      ],
+      blocks: [path(0), { kind: 'facts', rows: [...lateRows, [x('Decision due', 'Решение до', 'Lēmums līdz'), lateDue]] }],
+  });
+  const evidenceAsked = (): AppSpec => ({
+      title: x('The reviewer asks for one file', 'Проверяющий просит один файл', 'Izskatītājs lūdz vienu failu'),
+      crumb,
+      lead: x(
+        `${REVIEWER} needs the request log of Atlas for ${on(22, 'dec', 2026)}, 18:00 to 18:10 EET. Reply by ${on(2, 'jan', 2027, '13:05')}.`,
+        `${REVIEWER} нужен журнал запросов Atlas за ${on(22, 'dec', 2026)}, с 18:00 до 18:10 EET. Ответьте до ${on(2, 'jan', 2027, '13:05')}.`,
+        `${REVIEWER} vajadzīgs Atlas pieprasījumu žurnāls par ${on(22, 'dec', 2026)}, no 18:00 līdz 18:10 EET. Atbildiet līdz ${on(2, 'jan', 2027, '13:05', true)}.`,
+      ),
+      marks: [
+        [t.state, ring(x('Waits for you', 'Ждёт вас', 'Gaida jūs'), 'alert')],
+        [t.nextStep, x('Your reply', 'Ваш ответ', 'Jūsu atbilde')],
+        [t.due, on(2, 'jan', 2027, '13:05')],
+      ],
+      blocks: [
+        path(1),
+        {
+          kind: 'facts',
+          rows: [
+            [x('Asked', 'Запрошено', 'Lūgts'), on(29, 'dec', 2026, '16:30')],
+            [x('Why', 'Зачем', 'Kāpēc'), x('The first log covers the day, and the hotel’s record names a ten-minute window', 'Первый журнал охватывает день, а запись отеля называет окно в десять минут', 'Pirmais žurnāls aptver dienu, bet viesnīcas ieraksts nosauc desmit minūšu logu')],
+            [x('The decision term', 'Срок решения', 'Lēmuma termiņš'), x('Moves by the days you take to reply', 'Сдвигается на дни, которые займёт ваш ответ', 'Pārceļas par dienām, ko aizņem jūsu atbilde')],
+            [x('Without a reply', 'Без ответа', 'Bez atbildes'), x('The case is decided on what is already there', 'Дело решают по тому, что уже есть', 'Lietu izlemj pēc tā, kas jau ir')],
+          ],
+        },
+      ],
+  });
+  // The two refusals of Ledger on the operator's list of failed registrations.
+  const refusedRows = (at: string): Rows => [
+    [x('Agent', 'Агент', 'Aģents'), { text: x('Ledger, version 0.4', 'Ledger, версия 0.4', 'Ledger, versija 0.4'), note: ORG_IDP }],
+    [x('Refused by', 'Кто отказал', 'Kas atteica'), at],
+    [x('Its reason', 'Причина', 'Iemesls'), x('The publisher of the agent is not verified', 'Издатель агента не проверен', 'Aģenta izdevējs nav pārbaudīts')],
+    [x('Until the decision', 'До решения', 'Līdz lēmumam'), x('Ledger is not registered there, and nothing is tried again', 'Ledger там не зарегистрирован, повторных попыток нет', 'Ledger tur nav reģistrēts, un atkārtotu mēģinājumu nav')],
+  ];
   const states: Record<string, () => AppSpec> = {
     compose: () => ({
       ...asked(),
@@ -1106,7 +1290,22 @@ const appeal: AppBuild = (state, locale, w) => {
     'not-sent': () => ({
       ...asked(),
       top: unanswered(locale, w.pair),
-      blocks: [appealForm(x('Atlas sent one request. The hotel’s booking system answered late and counted its own retries as three requests.', 'Atlas отправил один запрос. Система бронирования отеля ответила с опозданием и засчитала собственные повторы как три запроса.', 'Atlas nosūtīja vienu pieprasījumu. Viesnīcas rezervāciju sistēma atbildēja ar kavēšanos un savus atkārtojumus ieskaitīja kā trīs pieprasījumus.'))],
+      blocks: [appealForm(statement)],
+    }),
+    // Nobody knows whether the appeal arrived, so the withdrawal holds in both cases and says so.
+    'taken-back': () => ({
+      title: x('Your withdrawal is recorded', 'Отзыв апелляции записан', 'Jūsu atsaukums ir ierakstīts'),
+      lead: x(
+        'If the appeal arrived, it is closed without a decision. If it did not, there is nothing to close.',
+        'Если апелляция дошла, она закрыта без решения. Если не дошла, закрывать нечего.',
+        'Ja apelācija pienāca, tā ir slēgta bez lēmuma. Ja nepienāca, nav ko slēgt.',
+      ),
+      marks: [
+        [x('Appeal', 'Апелляция', 'Apelācija'), ring(x('Withdrawn', 'Отозвана', 'Atsaukta'), 'over')],
+        [x('Disputed fact', 'Оспоренный факт', 'Apstrīdētais fakts'), x('Counted as before', 'Учитывается как раньше', 'Tiek skaitīts kā iepriekš')],
+      ],
+      blocks: [{ kind: 'facts', rows: [...disputed.slice(0, 1), [x('A new appeal', 'Новая апелляция', 'Jauna apelācija'), x(`Possible until ${on(21, 'jan', 2027)}`, `Возможна до ${on(21, 'jan', 2027)}`, `Iespējama līdz ${on(21, 'jan', 2027, undefined, true)}`)]] }],
+      acts: { trust: toCard },
     }),
     'compose-block': () => ({
       title: x('Dispute the block', 'Оспорить блокировку', 'Apstrīdēt bloķēšanu'),
@@ -1134,6 +1333,98 @@ const appeal: AppBuild = (state, locale, w) => {
         },
       ],
     }),
+    'compose-hotel': () => ({
+      title: x('Dispute the hotel’s record', 'Оспорить запись отеля', 'Apstrīdēt viesnīcas ierakstu'),
+      lead: x(
+        `Say what ${hotel.name} still lets Atlas do, or what its answer leaves out. Someone other than you reviews it.`,
+        `Напишите, что ${hotel.name} ещё позволяет Atlas или чего нет в его ответе. Рассматривает не вы, а другой человек.`,
+        `Uzrakstiet, ko ${hotel.name} vēl ļauj Atlas vai kā trūkst tās atbildē. Izskata cits cilvēks, nevis jūs.`,
+      ),
+      blocks: [
+        { kind: 'facts', rows: hotelRows },
+        {
+          kind: 'form',
+          action: w.to('submit'),
+          submit: x('File the appeal', 'Подать апелляцию', 'Iesniegt apelāciju'),
+          cancel: w.link('back', x('Do not file', 'Не подавать', 'Neiesniegt'), 'quiet'),
+          note: x('The hotel is asked about its own record and is not told who appealed.', 'Отель спрашивают о его собственной записи и не сообщают, кто подал апелляцию.', 'Viesnīcai jautā par tās pašas ierakstu un nepaziņo, kas iesniedza apelāciju.'),
+          fields: [
+            { name: 'why', label: x('What is wrong, and what should change', 'Что неверно и что изменить', 'Kas ir nepareizi un kas jāmaina'), area: true, required: true },
+            { name: 'evidence', label: x('Evidence', 'Доказательства', 'Pierādījumi'), type: 'file', hint: x('Up to 5 files. Leave out secrets and other people’s data.', 'До 5 файлов. Не прикладывайте секреты и чужие данные.', 'Līdz 5 failiem. Nepievienojiet noslēpumus un citu cilvēku datus.') },
+          ],
+        },
+      ],
+    }),
+    'hotel-submitted': () => ({
+      title: filedTitle,
+      crumb: APPEAL.hotel,
+      lead: x(
+        `Case ${APPEAL.hotel} asks ${hotel.name} for its own record. The appeal does not confirm that access ended there.`,
+        `В деле ${APPEAL.hotel} у ${hotel.name} запрошена его собственная запись. Апелляция не подтверждает, что доступ там закрыт.`,
+        `Lietā ${APPEAL.hotel} no ${hotel.name} pieprasīts tās pašas ieraksts. Apelācija neapstiprina, ka piekļuve tur ir slēgta.`,
+      ),
+      marks: [
+        [t.state, ring(x('Received', 'Получена', 'Saņemta'), 'open')],
+        [t.nextStep, x('First assessment', 'Первая оценка', 'Pirmais vērtējums')],
+        [t.due, on(31, 'dec', 2026, '12:25')],
+      ],
+      blocks: [path(0), { kind: 'facts', rows: [...hotelRows, [x('Filed', 'Подана', 'Iesniegta'), on(30, 'dec', 2026, '12:25')], [x('Decision due', 'Решение до', 'Lēmums līdz'), on(7, 'jan', 2027, '12:25')]] }],
+      acts: { revocation: toRevocation },
+    }),
+    // The refusal of Hotel Linden, not appealed so far. Its case is its own, apart from the one about the forum.
+    'compose-registration': () => ({
+      title: x('Appeal a refused registration', 'Обжаловать отказ в регистрации', 'Pārsūdzēt reģistrācijas atteikumu'),
+      lead: x(
+        `Say why the reason ${hotel.name} gave is wrong. Someone other than you reviews it.`,
+        `Напишите, почему причина, которую назвал ${hotel.name}, неверна. Рассматривает не вы, а другой человек.`,
+        `Uzrakstiet, kāpēc ${hotel.name} nosauktais iemesls ir nepareizs. Izskata cits cilvēks, nevis jūs.`,
+      ),
+      blocks: [
+        { kind: 'facts', rows: refusedRows(hotel.name) },
+        {
+          kind: 'form',
+          action: w.to('submit'),
+          submit: x('File the appeal', 'Подать апелляцию', 'Iesniegt apelāciju'),
+          cancel: w.link('back', x('Do not file', 'Не подавать', 'Neiesniegt'), 'quiet'),
+          fields: [
+            { name: 'why', label: x('Why the reason is wrong', 'Почему причина неверна', 'Kāpēc iemesls ir nepareizs'), area: true, required: true },
+            { name: 'evidence', label: x('Evidence', 'Доказательства', 'Pierādījumi'), type: 'file', hint: x('Up to 5 files. Leave out secrets and other people’s data.', 'До 5 файлов. Не прикладывайте секреты и чужие данные.', 'Līdz 5 failiem. Nepievienojiet noslēpumus un citu cilvēku datus.') },
+          ],
+        },
+      ],
+    }),
+    'registration-submitted': () => ({
+      title: filedTitle,
+      crumb: APPEAL.refusedHotel,
+      lead: x(
+        `Case ${APPEAL.refusedHotel} is registered. Ledger stays unregistered at ${hotel.name} while it is open.`,
+        `Дело ${APPEAL.refusedHotel} зарегистрировано. Пока оно открыто, Ledger в ${hotel.name} не зарегистрирован.`,
+        `Lieta ${APPEAL.refusedHotel} ir reģistrēta. Kamēr tā ir atvērta, Ledger pakalpojumā ${hotel.name} nav reģistrēts.`,
+      ),
+      marks: [
+        [t.state, ring(x('Received', 'Получена', 'Saņemta'), 'open')],
+        [t.nextStep, x('First assessment', 'Первая оценка', 'Pirmais vērtējums')],
+        [t.due, on(31, 'dec', 2026, '12:30')],
+      ],
+      blocks: [path(0), { kind: 'facts', rows: [...refusedRows(hotel.name), [x('Filed', 'Подана', 'Iesniegta'), on(30, 'dec', 2026, '12:30')], [x('Decision due', 'Решение до', 'Lēmums līdz'), on(7, 'jan', 2027, '12:30')]] }],
+      acts: { revocations: { text: x('Open revocations', 'К отзывам доступа', 'Atvērt atsaukumus'), kind: 'quiet' } },
+    }),
+    'registration-in-review': () => ({
+      title: x('A refused registration in review', 'Отказ в регистрации на проверке', 'Reģistrācijas atteikums tiek izskatīts'),
+      crumb: APPEAL.refusedForum,
+      lead: x(
+        `${REVIEWER} reviews case ${APPEAL.refusedForum}. She is neither the applicant nor ${forum.name}.`,
+        `Дело ${APPEAL.refusedForum} рассматривает ${REVIEWER}. Она не заявитель и не ${forum.name}.`,
+        `Lietu ${APPEAL.refusedForum} izskata ${REVIEWER}. Viņa nav ne iesniedzēja, ne ${forum.name}.`,
+      ),
+      marks: [
+        [t.state, ring(x('In review', 'На рассмотрении', 'Tiek izskatīta'), 'open')],
+        [t.nextStep, x('Decision with reasons', 'Решение с обоснованием', 'Lēmums ar pamatojumu')],
+        [t.due, on(5, 'jan', 2027, '11:30')],
+      ],
+      blocks: [path(1), { kind: 'facts', rows: [...refusedRows(forum.name), [x('Filed', 'Подана', 'Iesniegta'), on(28, 'dec', 2026, '11:30')]] }],
+      acts: { registrations: { text: x('Failed registrations', 'Несостоявшиеся регистрации', 'Neizdevušās reģistrācijas'), kind: 'quiet' } },
+    }),
     'block-submitted': () => ({
       title: x('The dispute is sent to the forum', 'Возражение отправлено форуму', 'Iebildums nosūtīts forumam'),
       crumb: APPEAL.block,
@@ -1151,21 +1442,34 @@ const appeal: AppBuild = (state, locale, w) => {
       acts: { block: { text: x('Back to the block', 'К блокировке', 'Atpakaļ pie bloķēšanas'), kind: 'quiet' } },
     }),
     'late-submitted': () => ({
-      title: filedTitle,
+      ...lateSubmitted(),
+      acts: { revocation: toRevocation, withdraw },
+      events: { review: x('A reviewer takes the case', 'Проверяющий берёт дело', 'Izskatītājs pieņem lietu') },
+    }),
+    // Before a reviewer took the case, at 13:05 of the same day.
+    'late-withdraw-confirm': () => ({
+      ...lateSubmitted(),
+      dialog: {
+        title: withdrawAsk,
+        ends: [
+          caseCloses,
+          [x('The record', 'Запись', 'Ieraksts'), lateStays],
+          [newAppeal, x(`Possible until ${on(29, 'jan', 2027)}`, `Возможна до ${on(29, 'jan', 2027)}`, `Iespējama līdz ${on(29, 'jan', 2027, undefined, true)}`)],
+        ],
+      },
+      acts: withdrawActs,
+    }),
+    'late-withdrawn': () => ({
+      title: withdrawnTitle,
       crumb: APPEAL.late,
       lead: x(
-        `Case ${APPEAL.late} is registered. A reviewer who is not you makes a first assessment by ${lateFirst}.`,
-        `Дело ${APPEAL.late} зарегистрировано. Проверяющий — не вы — даст первую оценку до ${lateFirst}.`,
-        `Lieta ${APPEAL.late} ir reģistrēta. Izskatītājs, kas neesat jūs, sniegs pirmo vērtējumu līdz ${on(31, 'dec', 2026, '12:20', true)}.`,
+        `Case ${APPEAL.late} is closed without a decision. The record stays as it was, and access stays ended.`,
+        `Дело ${APPEAL.late} закрыто без решения. Запись осталась прежней, доступ остаётся закрытым.`,
+        `Lieta ${APPEAL.late} ir slēgta bez lēmuma. Ieraksts palika, kā bija, un piekļuve paliek slēgta.`,
       ),
-      marks: [
-        [t.state, ring(x('Received', 'Получена', 'Saņemta'), 'open')],
-        [t.nextStep, x('First assessment', 'Первая оценка', 'Pirmais vērtējums')],
-        [t.due, lateFirst],
-      ],
-      blocks: [path(0), { kind: 'facts', rows: [...lateRows, [x('Decision due', 'Решение до', 'Lēmums līdz'), lateDue]] }],
+      marks: withdrawnMarks(on(30, 'dec', 2026, '12:40')),
+      blocks: [{ kind: 'facts', rows: [...lateRows.slice(0, 3), [newAppeal, x(`Possible until ${on(29, 'jan', 2027)}`, `Возможна до ${on(29, 'jan', 2027)}`, `Iespējama līdz ${on(29, 'jan', 2027, undefined, true)}`)]] }],
       acts: { revocation: toRevocation },
-      events: { review: x('A reviewer takes the case', 'Проверяющий берёт дело', 'Izskatītājs pieņem lietu') },
     }),
     'late-in-review': () => ({
       title: x('In review by someone else', 'Рассматривает другой человек', 'Izskata cits cilvēks'),
@@ -1192,6 +1496,38 @@ const appeal: AppBuild = (state, locale, w) => {
         },
       ],
       acts: { revocation: toRevocation },
+      events: { decided: x('The reviewer decides', 'Проверяющий принимает решение', 'Izskatītājs pieņem lēmumu') },
+    }),
+    'late-decided': () => ({
+      title: x('The appeal is accepted', 'Апелляция удовлетворена', 'Apelācija ir apmierināta'),
+      crumb: APPEAL.late,
+      lead: x(
+        `The confirmation of ${shop.name} now counts as late. Its time is not changed, and no access came back.`,
+        `Подтверждение ${shop.name} теперь считается запоздавшим. Его время не изменилось, доступ не вернулся.`,
+        `${shop.name} apstiprinājums tagad tiek uzskatīts par novēlotu. Tā laiks nav mainīts, un piekļuve nav atgriezusies.`,
+      ),
+      marks: [
+        [t.decision, main(x('Accepted', 'Удовлетворена', 'Apmierināta'), 'held')],
+        [x('Decided by', 'Решила', 'Izlēma'), REVIEWER],
+        [x('Decided', 'Решено', 'Izlemts'), on(31, 'dec', 2026, '11:00')],
+      ],
+      blocks: [
+        path(2),
+        {
+          kind: 'compare',
+          caption: x('The record before and after the decision', 'Запись до и после решения', 'Ieraksts pirms un pēc lēmuma'),
+          cols: [x('Before', 'До', 'Pirms'), x('Now', 'Теперь', 'Tagad')],
+          same: x('Unchanged', 'Без изменений', 'Nemainās'),
+          rows: [
+            { term: x('Confirmation', 'Подтверждение', 'Apstiprinājums'), a: x('Lateness not named', 'Об опоздании не сказано', 'Novēlošanās nav nosaukta'), b: ring(x('Late', 'С опозданием', 'Novēlots'), 'alert'), changed: true },
+            { term: x('Limit', 'Предел', 'Robeža'), both: x('30 Dec 2026, 12:00:30 EET', '30 декабря 2026, 12:00:30 EET', '2026. gada 30. decembrī, 12:00:30 EET') },
+            { term: x('Confirmed', 'Подтверждено', 'Apstiprināts'), both: on(30, 'dec', 2026, '12:14') },
+            { term: x('Access of Atlas', 'Доступ Atlas', 'Atlas piekļuve'), both: x('Ended at 3 of 3 services', 'Закрыт в 3 из 3 сервисов', 'Slēgta 3 no 3 pakalpojumos') },
+          ],
+        },
+        { kind: 'facts', rows: [[x('An independent review', 'Независимое рассмотрение', 'Neatkarīga izskatīšana'), x(`Can be asked for until ${on(14, 'jan', 2027)}, by you or by ${shop.name}`, `Можно запросить до ${on(14, 'jan', 2027)}: вам или ${shop.name}`, `Var lūgt līdz ${on(14, 'jan', 2027, undefined, true)}: jūs vai ${shop.name}`)]] },
+      ],
+      acts: { revocation: toRevocation },
     }),
     submitted: () => ({
       title: filedTitle,
@@ -1211,12 +1547,11 @@ const appeal: AppBuild = (state, locale, w) => {
         {
           kind: 'facts',
           rows: [
-            [t.case, id(APPEAL.id)],
             ...disputed.slice(0, 1),
+            wrote,
             [x('Filed', 'Подана', 'Iesniegta'), filed],
             [x('Decision due', 'Решение до', 'Lēmums līdz'), [decisionDue, x('or the reason of a delay by then', 'или к этому сроку причина задержки', 'vai līdz tam kavēšanās iemesls')]],
             [x('Until the decision', 'До решения', 'Līdz lēmumam'), x('The fact stays counted and is marked “disputed”. The denial stands.', 'Факт продолжает учитываться с отметкой «оспорен». Отказ остаётся в силе.', 'Fakts joprojām tiek skaitīts ar atzīmi «apstrīdēts». Atteikums paliek spēkā.')],
-            [x('Filing it', 'Сама подача', 'Pati iesniegšana'), x('Grants nothing and restores nothing', 'Ничего не выдаёт и ничего не возвращает', 'Neko nepiešķir un neko neatjauno')],
           ],
         },
         evidence(false),
@@ -1236,62 +1571,21 @@ const appeal: AppBuild = (state, locale, w) => {
     'withdraw-confirm': () => ({
       ...inReview(),
       dialog: {
-        title: x('Withdraw this appeal?', 'Отозвать эту апелляцию?', 'Atsaukt šo apelāciju?'),
-        ends: [
-          [x('The case', 'Дело', 'Lieta'), x('Is closed without a decision', 'Закрывается без решения', 'Tiek slēgta bez lēmuma')],
-          [x('The fact', 'Факт', 'Fakts'), x('Stays counted; the mark “disputed” goes', 'Продолжает учитываться; отметка «оспорен» снимается', 'Joprojām tiek skaitīts; atzīme «apstrīdēts» tiek noņemta')],
-          [x('A new appeal', 'Новая апелляция', 'Jauna apelācija'), x(`Possible until ${on(21, 'jan', 2027)}`, `Возможна до ${on(21, 'jan', 2027)}`, `Iespējama līdz ${on(21, 'jan', 2027, undefined, true)}`)],
-        ],
+        title: withdrawAsk,
+        ends: factEnds,
       },
-      acts: {
-        confirm: { text: x('Withdraw the appeal', 'Отозвать апелляцию', 'Atsaukt apelāciju'), kind: 'ink' },
-        cancel: { text: x('Keep the appeal', 'Оставить апелляцию', 'Paturēt apelāciju'), kind: 'quiet', focus: true },
-      },
+      acts: withdrawActs,
     }),
-    withdrawn: () => ({
-      title: x('The appeal is withdrawn', 'Апелляция отозвана', 'Apelācija ir atsaukta'),
-      crumb,
-      lead: x(
-        `Case ${APPEAL.id} is closed without a decision. The fact is counted and is no longer marked “disputed”.`,
-        `Дело ${APPEAL.id} закрыто без решения. Факт учитывается, отметка «оспорен» снята.`,
-        `Lieta ${APPEAL.id} ir slēgta bez lēmuma. Fakts tiek skaitīts, atzīme «apstrīdēts» ir noņemta.`,
-      ),
-      marks: [
-        [t.state, ring(x('Withdrawn', 'Отозвана', 'Atsaukta'), 'over')],
-        [x('Withdrawn by', 'Кто отозвал', 'Kas atsauca'), x('You', 'Вы', 'Jūs')],
-        [x('Withdrawn at', 'Отозвана', 'Atsaukta'), on(29, 'dec', 2026, '14:10')],
-      ],
-      blocks: [{ kind: 'facts', rows: [...disputed, [x('A new appeal', 'Новая апелляция', 'Jauna apelācija'), x(`Possible until ${on(21, 'jan', 2027)}`, `Возможна до ${on(21, 'jan', 2027)}`, `Iespējama līdz ${on(21, 'jan', 2027, undefined, true)}`)]] }],
-      acts: { trust: toCard },
-    }),
+    withdrawn: () => withdrawnFact(on(29, 'dec', 2026, '14:10')),
     'more-evidence': () => ({
-      title: x('The reviewer asks for one file', 'Проверяющий просит один файл', 'Izskatītājs lūdz vienu failu'),
-      crumb,
-      lead: x(
-        `${REVIEWER} needs the request log of Atlas for ${on(22, 'dec', 2026)}, 18:00 to 18:10 EET. Reply by ${on(2, 'jan', 2027, '13:05')}.`,
-        `${REVIEWER} нужен журнал запросов Atlas за ${on(22, 'dec', 2026)}, с 18:00 до 18:10 EET. Ответьте до ${on(2, 'jan', 2027, '13:05')}.`,
-        `${REVIEWER} vajadzīgs Atlas pieprasījumu žurnāls par ${on(22, 'dec', 2026)}, no 18:00 līdz 18:10 EET. Atbildiet līdz ${on(2, 'jan', 2027, '13:05', true)}.`,
-      ),
-      marks: [
-        [t.state, ring(x('Waits for you', 'Ждёт вас', 'Gaida jūs'), 'alert')],
-        [t.nextStep, x('Your reply', 'Ваш ответ', 'Jūsu atbilde')],
-        [t.due, on(2, 'jan', 2027, '13:05')],
-      ],
+      ...evidenceAsked(),
       blocks: [
-        path(1),
-        {
-          kind: 'facts',
-          rows: [
-            [x('Asked', 'Запрошено', 'Lūgts'), on(29, 'dec', 2026, '16:30')],
-            [x('Why', 'Зачем', 'Kāpēc'), x('The first log covers the day, and the hotel’s record names a ten-minute window', 'Первый журнал охватывает день, а запись отеля называет окно в десять минут', 'Pirmais žurnāls aptver dienu, bet viesnīcas ieraksts nosauc desmit minūšu logu')],
-            [x('The decision term', 'Срок решения', 'Lēmuma termiņš'), x('Moves by the days you take to reply', 'Сдвигается на дни, которые займёт ваш ответ', 'Pārceļas par dienām, ko aizņem jūsu atbilde')],
-            [x('Without a reply', 'Без ответа', 'Bez atbildes'), x('The case is decided on what is already there', 'Дело решают по тому, что уже есть', 'Lietu izlemj pēc tā, kas jau ir')],
-          ],
-        },
+        ...evidenceAsked().blocks,
         {
           kind: 'form',
           action: w.to('reply'),
           submit: x('Send the reply', 'Отправить ответ', 'Nosūtīt atbildi'),
+          cancel: w.link('withdraw', withdraw.text, 'quiet'),
           fields: [
             { name: 'file', label: x('The request log, 18:00 to 18:10 EET', 'Журнал запросов, 18:00–18:10 EET', 'Pieprasījumu žurnāls, 18:00–18:10 EET'), type: 'file', required: true },
             { name: 'note', label: x('Note to the reviewer', 'Заметка проверяющему', 'Piezīme izskatītājam'), area: true, hint: x('Optional. The hotel does not see it.', 'Необязательно. Отель её не видит.', 'Nav obligāti. Viesnīca to neredz.') },
@@ -1299,6 +1593,12 @@ const appeal: AppBuild = (state, locale, w) => {
         },
       ],
     }),
+    'evidence-withdraw-confirm': () => ({
+      ...evidenceAsked(),
+      dialog: { title: withdrawAsk, ends: [...factEnds, fileLeft] },
+      acts: withdrawActs,
+    }),
+    'evidence-withdrawn': () => withdrawnFact(on(29, 'dec', 2026, '17:05'), [fileLeft]),
     'reply-added': () => ({
       title: x('Your reply is added', 'Ваш ответ добавлен', 'Jūsu atbilde ir pievienota'),
       crumb,
@@ -1328,7 +1628,7 @@ const appeal: AppBuild = (state, locale, w) => {
         `Incidents vairs netiek pieskaitīts Atlas. ${hotel.name} apstiprināja, ka noildze radās tās pašas rezervāciju sistēmā.`,
       ),
       marks: [
-        [t.decision, ring(x('Accepted', 'Принято', 'Pieņemts'), 'held')],
+        [t.decision, main(x('Accepted', 'Принято', 'Pieņemts'), 'held')],
         [x('Decided by', 'Решила', 'Izlēma'), { text: REVIEWER, note: x('not the applicant', 'не заявитель', 'nav iesniedzēja') }],
         [x('Decided', 'Решено', 'Izlemts'), decided],
       ],
@@ -1337,8 +1637,8 @@ const appeal: AppBuild = (state, locale, w) => {
         {
           kind: 'facts',
           rows: [
-            [x('Basis', 'Основание', 'Pamats'), x('The three entries in the hotel’s log carry one key: it was one request, answered late', 'Все три записи в журнале отеля — с одним ключом: это один запрос с запоздалым ответом', 'Visiem trim viesnīcas žurnāla ierakstiem ir viena atslēga: tas bija viens pieprasījums ar novēlotu atbildi')],
-            [x('Correction', 'Исправление', 'Labojums'), [id(APPEAL.correction), x(`points to ${APPEAL.incident}, which is kept`, `ссылается на ${APPEAL.incident}, она сохранена`, `norāda uz ${APPEAL.incident}, kas ir saglabāts`)]],
+            [x('Basis', 'Основание', 'Pamats'), { text: x(`The three entries in the hotel’s log carry one key, ${APPEAL.key}: it was one request, answered late`, `Все три записи в журнале отеля — с одним ключом, ${APPEAL.key}: это один запрос с запоздалым ответом`, `Visiem trim viesnīcas žurnāla ierakstiem ir viena atslēga, ${APPEAL.key}: tas bija viens pieprasījums ar novēlotu atbildi`), note: x(`the hotel confirmed the timeout ${on(30, 'dec', 2026, '10:05')}`, `отель подтвердил тайм-аут ${on(30, 'dec', 2026, '10:05')}`, `viesnīca apstiprināja noildzi ${on(30, 'dec', 2026, '10:05')}`) }],
+            [x('Correction', 'Исправление', 'Labojums'), { text: APPEAL.correction, code: true, note: x(`points to ${APPEAL.incident}, which is kept`, `ссылается на ${APPEAL.incident}, она сохранена`, `norāda uz ${APPEAL.incident}, kas ir saglabāts`) }],
             [x('Window', 'Окно', 'Logs'), x('Counted again: 0 incidents, 1 before', 'Пересчитано: 0 инцидентов, раньше 1', 'Pārrēķināts: 0 incidentu, iepriekš 1')],
             [x('The earlier denial', 'Прежний отказ', 'Agrākais atteikums'), x('Stays as decided. A new request is decided on the new facts.', 'Остаётся как принят. Новый запрос решается по новым фактам.', 'Paliek, kā pieņemts. Jaunu pieprasījumu izlemj pēc jaunajiem faktiem.')],
             [x('This decision', 'Это решение', 'Šis lēmums'), x('Grants no access by itself', 'Само доступа не даёт', 'Pats piekļuvi nedod')],
@@ -1366,7 +1666,7 @@ const appeal: AppBuild = (state, locale, w) => {
         `Fakts paliek, kā ierakstīts, un neviena tiesība nav mainījusies. Līdz ${on(13, 'jan', 2027, undefined, true)} varat lūgt citu izskatītāju pārskatīt šo lēmumu.`,
       ),
       marks: [
-        [t.decision, ring(x('Rejected', 'Отклонено', 'Noraidīts'), 'over')],
+        [t.decision, main(x('Rejected', 'Отклонено', 'Noraidīts'), 'over')],
         [x('Decided by', 'Решила', 'Izlēma'), REVIEWER],
         [x('Decided', 'Решено', 'Izlemts'), decided],
       ],
@@ -1376,8 +1676,8 @@ const appeal: AppBuild = (state, locale, w) => {
           kind: 'parts',
           ordered: true,
           items: [
-            { title: x('Three keys, not one', 'Три ключа, а не один', 'Trīs atslēgas, nevis viena'), status: x('Reason', 'Причина', 'Iemesls'), by: hotel.name, note: x('The three entries in the hotel’s log each carry their own key.', 'У каждой из трёх записей в журнале отеля свой ключ.', 'Katram no trim viesnīcas žurnāla ierakstiem ir sava atslēga.') },
-            { title: x('Your log shows one request', 'В вашем журнале один запрос', 'Jūsu žurnālā ir viens pieprasījums'), status: x('Reason', 'Причина', 'Iemesls'), by: x('Your evidence', 'Ваше доказательство', 'Jūsu pierādījums'), note: x('It does not explain the two other keys, which were issued to the same instance.', 'Он не объясняет два других ключа, выданных тому же экземпляру.', 'Tas neizskaidro divas citas atslēgas, kas izdotas tam pašam eksemplāram.') },
+            { title: x('One key, three arrivals', 'Один ключ, три прихода', 'Viena atslēga, trīs pienākšanas'), status: x('Reason', 'Причина', 'Iemesls'), by: hotel.name, note: x(`The request with the key ${APPEAL.key} reached the hotel three times in 30 seconds.`, `Запрос с ключом ${APPEAL.key} пришёл в отель три раза за 30 секунд.`, `Pieprasījums ar atslēgu ${APPEAL.key} viesnīcā pienāca trīs reizes 30 sekundēs.`) },
+            { title: x('Your log shows one request', 'В вашем журнале один запрос', 'Jūsu žurnālā ir viens pieprasījums'), status: x('Reason', 'Причина', 'Iemesls'), by: x('Your evidence', 'Ваше доказательство', 'Jūsu pierādījums'), note: x('It does not show who sent the two others, and the hotel did not confirm that its own system did.', 'Он не показывает, кто отправил два других, а отель не подтвердил, что это сделала его система.', 'Tas nerāda, kas nosūtīja abus pārējos, un viesnīca neapstiprināja, ka to darīja tās sistēma.') },
           ],
         },
         {
@@ -1407,7 +1707,7 @@ const appeal: AppBuild = (state, locale, w) => {
         {
           kind: 'facts',
           rows: [
-            [x('Appeals', 'Что обжалуется', 'Ko pārsūdz'), [x('The rejection of', 'Отклонение дела', 'Lietas noraidījums'), id(APPEAL.id)]],
+            [x('Appeals', 'Что обжалуется', 'Ko pārsūdz'), x(`The rejection of ${APPEAL.id}`, `Отклонение ${APPEAL.id}`, `${APPEAL.id} noraidījums`)],
             [x('He reads', 'Он читает', 'Viņš lasa'), x('The same evidence and the reasons of the rejection', 'Те же доказательства и причины отклонения', 'Tos pašus pierādījumus un noraidījuma iemeslus')],
             [x('His decision', 'Его решение', 'Viņa lēmums'), x('Is the last one inside PactLatch', 'Последнее внутри PactLatch', 'Ir pēdējais PactLatch ietvaros')],
             [x('Until then', 'До тех пор', 'Līdz tam'), x('The fact is counted and the denial stands', 'Факт учитывается, отказ остаётся в силе', 'Fakts tiek skaitīts, un atteikums paliek spēkā')],
@@ -1534,14 +1834,16 @@ const packet: AppBuild = (state, locale, w) => {
     title: x('A downloaded copy cannot be recalled', 'Скачанную копию нельзя отозвать', 'Lejupielādētu kopiju nevar atsaukt'),
     text: x('Withdrawing the packet stops new downloads. A copy already taken stays with its holder.', 'Отзыв досье прекращает новые скачивания. Уже взятая копия остаётся у того, кто её получил.', 'Paketes atsaukšana pārtrauc jaunas lejupielādes. Jau paņemta kopija paliek pie tās turētāja.'),
   };
+  // The owner chooses from the owner's copy. The preview shows the recipient's copy, which names no other service.
   const lists = packetLists(locale, charged);
-  // The nine statements, the same in the choice of fields, in the recipient's view and in the export.
-  const inside: Block = {
+  const theirs = packetLists(locale, charged, 'recipient');
+  const statements = (all: Statement[]): Block => ({
     kind: 'table',
     caption: x('In the packet, 9 statements', 'В досье, 9 утверждений', 'Paketē, 9 apgalvojumi'),
     head: [x('Field', 'Поле', 'Lauks'), x('Stated by', 'Кто утверждает', 'Kas apgalvo'), x('Value', 'Значение', 'Vērtība')],
-    rows: lists.statements.map((each: Statement) => ({ cells: [each.name, each.by, { text: each.value, code: each.code, tone: each.disputed ? 'alert' : undefined, part: each.read }] })),
-  };
+    rows: all.map((each) => ({ cells: [each.name, each.by, { text: each.value, code: each.code, tone: each.disputed ? 'alert' : undefined, part: each.read }] })),
+  });
+  const inside = statements(lists.statements);
   const leftOut: Block = {
     kind: 'table',
     caption: x('Left out, 3 fields', 'Исключено, 3 поля', 'Izslēgts, 3 lauki'),
@@ -1549,13 +1851,17 @@ const packet: AppBuild = (state, locale, w) => {
     rows: lists.leftOut.map((each) => ({ cells: [{ text: each.name, withheld: true }, each.why] })),
   };
   const scope: Rows = [
-    [x('Recipient', 'Получатель', 'Saņēmējs'), [air, id(airline.domain)]],
+    [x('Recipient', 'Получатель', 'Saņēmējs'), { text: air, note: airline.domain }],
     [x('Purpose', 'Цель', 'Mērķis'), x('Settle this dispute', 'Разрешить этот спор', 'Atrisināt šo strīdu')],
     [x('Download open for', 'Выгрузка доступна', 'Lejupielāde pieejama'), x('24 hours after the export', '24 часа после выгрузки', '24 stundas pēc eksporta')],
   ];
   const toExport = { text: x('Back to the export', 'К выгрузке', 'Atpakaļ pie eksporta'), kind: 'quiet' as const };
   const toDispute = { text: x('Back to the dispute', 'Назад к спору', 'Atpakaļ pie strīda'), kind: 'quiet' as const };
-  const sent = (): AppSpec => ({
+  // What the owner states and may correct; every other statement belongs to its own source.
+  const mine = x(`The charge: ${charged} against ${agreed} agreed`, `Списание: ${charged} при согласованных ${agreed}`, `Maksājums: ${charged}, saskaņots ${agreed}`);
+  const corrected = x(`The charge: ${charged} against ${agreed} agreed. I never approved the ${money(DELTA, locale)}.`, `Списание: ${charged} при согласованных ${agreed}. ${money(DELTA, locale)} я не одобрял.`, `Maksājums: ${charged}, saskaņots ${agreed}. ${money(DELTA, locale)} es neapstiprināju.`);
+  // taken: the packet as it stands after the recipient downloaded it once.
+  const sent = (taken = false): AppSpec => ({
       title: x('The packet is exported', 'Досье выгружено', 'Pakete ir eksportēta'),
       crumb,
       lead: x(
@@ -1573,7 +1879,7 @@ const packet: AppBuild = (state, locale, w) => {
             [x('Inside', 'Внутри', 'Saturs'), x('manifest.json, 9 statements, 3 named omissions, what a check needs, and a page to read and print', 'manifest.json, 9 утверждений, 3 названных исключения, материалы для проверки и страница для чтения и печати', 'manifest.json, 9 apgalvojumi, 3 nosaukti izņēmumi, pārbaudes materiāli un lapa lasīšanai un drukai')],
             ...scope.slice(0, 2),
             [x('Exported', 'Выгружено', 'Eksportēts'), exportedAt],
-            [x('Downloads', 'Скачивания', 'Lejupielādes'), ring(x('None yet', 'Пока нет', 'Vēl nav'), 'open')],
+            [x('Downloads', 'Скачивания', 'Lejupielādes'), taken ? { text: '1', note: downloaded } : ring(x('None yet', 'Пока нет', 'Vēl nav'), 'open')],
             [x('Checked offline', 'Проверка без сети', 'Pārbaude bez tīkla'), x('Five verdicts, each on its own. The file is never uploaded.', 'Пять вердиктов, каждый отдельно. Файл никуда не загружается.', 'Pieci spriedumi, katrs atsevišķi. Fails nekur netiek augšupielādēts.')],
             signature,
           ],
@@ -1602,6 +1908,7 @@ const packet: AppBuild = (state, locale, w) => {
           fields: [
             { name: 'operation', label: x('Operation', 'Операция', 'Operācija'), value: IDS.operation, readonly: true, code: true, hint: x(`Set by the dispute ${IDS.dispute}.`, `Задана спором ${IDS.dispute}.`, `Nosaka strīds ${IDS.dispute}.`) },
             { name: 'recipient', label: x('Recipient', 'Получатель', 'Saņēmējs'), value: 'air', choices: [['air', air, x(`The service of this operation, at ${airline.domain}.`, `Сервис этой операции, ${airline.domain}.`, `Šīs operācijas pakalpojums, ${airline.domain}.`)], ['other', x('Another recipient', 'Другой получатель', 'Cits saņēmējs'), x('You name one address. The packet is made for that address only.', 'Вы называете один адрес. Досье готовится только для него.', 'Jūs nosaucat vienu adresi. Pakete tiek sagatavota tikai tai.')]] },
+            { name: 'address', label: x('Address of another recipient', 'Адрес другого получателя', 'Cita saņēmēja adrese'), type: 'email', hint: x(`Leave it empty for ${air}.`, `Для ${air} оставьте пустым.`, `Ja saņēmējs ir ${air}, atstājiet tukšu.`) },
             { name: 'purpose', label: x('Purpose', 'Цель', 'Mērķis'), value: 'dispute', choices: [['dispute', x('Settle this dispute', 'Разрешить этот спор', 'Atrisināt šo strīdu'), x(`The charge of ${charged} against ${agreed} agreed.`, `Списание ${charged} при согласованных ${agreed}.`, `Maksājums ${charged}, saskaņots ${agreed}.`)], ['refund', x('Ask for a refund', 'Запросить возврат', 'Lūgt atmaksu'), x('Adds the payment reference and nothing else.', 'Добавляет номер платежа и больше ничего.', 'Pievieno maksājuma atsauci un neko citu.')]] },
             { name: 'term', label: x('Download open for', 'Выгрузка доступна', 'Lejupielāde pieejama'), value: x('24 hours', '24 часа', '24 stundas'), readonly: true, hint: x('The default of this installation.', 'Значение по умолчанию для этой установки.', 'Šīs instalācijas noklusējums.') },
           ],
@@ -1628,26 +1935,38 @@ const packet: AppBuild = (state, locale, w) => {
       title: x(`What ${air} will get`, `Что получит ${air}`, `Ko saņems ${air}`),
       crumb,
       lead: x(
-        'This is the packet exactly as it will be exported. It covers one operation, and no other service appears in it.',
-        'Это досье в точности таким, каким оно будет выгружено. Оно охватывает одну операцию, и других сервисов в нём нет.',
-        'Šī ir pakete tieši tāda, kāda tā tiks eksportēta. Tā aptver vienu operāciju, un citu pakalpojumu tajā nav.',
+        'This is the packet exactly as it will be exported. It covers one operation and names no other service.',
+        'Это досье в точности таким, каким оно будет выгружено. Оно охватывает одну операцию и не называет других сервисов.',
+        'Šī ir pakete tieši tāda, kāda tā tiks eksportēta. Tā aptver vienu operāciju un nenosauc citus pakalpojumus.',
       ),
       blocks: [
         path(2),
         { kind: 'facts', rows: scope },
-        inside,
+        statements(theirs.statements),
         {
           kind: 'facts',
           rows: [
-            [x('Left out, 3', 'Исключено, 3', 'Izslēgts, 3'), [x('Other services', 'Другие сервисы', 'Citi pakalpojumi'), lists.leftOut[1].name, lists.leftOut[2].name]],
-            [x('Preview and export', 'Предпросмотр и выгрузка', 'Priekšskatījums un eksports'), [x('The same bytes', 'Одни и те же байты', 'Tie paši baiti'), id(PACKET.digest)]],
+            [x('Left out, 3', 'Исключено, 3', 'Izslēgts, 3'), theirs.leftOut.map((each) => each.name)],
+            [x('Preview and export', 'Предпросмотр и выгрузка', 'Priekšskatījums un eksports'), { text: x('The same bytes', 'Одни и те же байты', 'Tie paši baiti'), note: PACKET.digest }],
             [x('Your right to export', 'Ваше право на выгрузку', 'Jūsu tiesības eksportēt'), x('Checked now, and checked again at the export', 'Проверено сейчас и будет проверено снова при выгрузке', 'Pārbaudītas tagad un tiks pārbaudītas vēlreiz eksportējot')],
           ],
         },
         noRecall,
       ],
       acts: { export: { text: x(`Export for ${air}`, `Выгрузить для ${air}`, `Eksportēt ${air}`), kind: 'primary' }, back: { text: x('Back to the fields', 'К полям', 'Atpakaļ pie laukiem'), kind: 'quiet' } },
-      events: { 'right-closed': x('Your right was closed', 'Ваше право закрыто', 'Jūsu tiesības ir slēgtas') },
+      events: { 'right-closed': x('Your right was closed', 'Ваше право закрыто', 'Jūsu tiesības ir slēgtas'), 'not-sent': t.noReply },
+    }),
+    'not-sent': () => ({
+      title: x(`Export for ${air}`, `Выгрузка для ${air}`, `Eksports ${air}`),
+      crumb,
+      lead: x(
+        `If the export arrived, ${air} can already download the packet. If not, nothing left PactLatch.`,
+        `Если запрос на выгрузку дошёл, ${air} уже может скачать досье. Если нет, PactLatch ничего не передал.`,
+        `Ja eksporta pieprasījums pienāca, ${air} jau var lejupielādēt paketi. Ja nē, PactLatch neko nav nodevis.`,
+      ),
+      top: unanswered(locale, w.pair),
+      blocks: [path(2), { kind: 'facts', rows: [...scope, [x('Digest', 'Дайджест', 'Kontrolsumma'), id(PACKET.digest)]] }],
+      acts: { export: { text: x('Export it again', 'Выгрузить ещё раз', 'Eksportēt vēlreiz'), kind: 'primary' } },
     }),
     exported: () => ({
       ...sent(),
@@ -1661,7 +1980,7 @@ const packet: AppBuild = (state, locale, w) => {
       events: { expired: x('24 hours pass', 'Проходят 24 часа', 'Paiet 24 stundas') },
     }),
     'withdraw-confirm': () => ({
-      ...sent(),
+      ...sent(true),
       dialog: {
         title: x(`Stop the release of ${IDS.packet}?`, `Прекратить выдачу ${IDS.packet}?`, `Pārtraukt ${IDS.packet} izsniegšanu?`),
         ends: [
@@ -1686,18 +2005,33 @@ const packet: AppBuild = (state, locale, w) => {
       blocks: [
         {
           kind: 'form',
-          final: true,
           action: w.to('issue'),
-          submit: x('Issue the correction', 'Выпустить исправление', 'Izdot labojumu'),
+          submit: x('Go to the confirmation', 'К подтверждению', 'Uz apstiprinājumu'),
           cancel: w.link('back', toExport.text, 'quiet'),
-          note: x(`${air} is notified. An issued correction cannot be removed.`, `${air} получит уведомление. Выпущенное исправление нельзя удалить.`, `${air} saņems paziņojumu. Izdotu labojumu nevar dzēst.`),
+          note: x('You correct only what you stated yourself. The other 8 statements are read again from their sources.', 'Вы исправляете только собственное утверждение. Остальные 8 читаются заново из своих источников.', 'Jūs labojat tikai savu apgalvojumu. Pārējos 8 nolasa no jauna no to avotiem.'),
           fields: [
-            { name: 'statement', label: x('Statement to correct', 'Какое утверждение исправить', 'Kuru apgalvojumu labot'), required: true, value: 's8', options: lists.statements.map((each, n): [string, string] => [`s${n + 1}`, each.name]) },
-            { name: 'value', label: x('What it should say', 'Как должно быть', 'Kā jābūt'), required: true, area: true, value: x(`No original is missing: ${air} added the payment record.`, `Все оригиналы на месте: ${air} добавил платёжную запись.`, `Visi oriģināli ir: ${air} pievienoja maksājuma ierakstu.`) },
+            { name: 'statement', label: x('Your statement now', 'Ваше утверждение сейчас', 'Jūsu apgalvojums tagad'), readonly: true, value: mine },
+            { name: 'value', label: x('What it should say', 'Как должно быть', 'Kā jābūt'), required: true, area: true, value: corrected },
             { name: 'reason', label: t.reason, required: true, area: true, hint: x('The recipient reads it.', 'Её прочтёт получатель.', 'To izlasīs saņēmējs.') },
           ],
         },
       ],
+    }),
+    'correction-confirm': () => ({
+      ...sent(true),
+      dialog: {
+        title: x('Issue the correction?', 'Выпустить исправление?', 'Izdot labojumu?'),
+        ends: [
+          [x('Your statement', 'Ваше утверждение', 'Jūsu apgalvojums'), corrected],
+          [x('The other 8', 'Остальные 8', 'Pārējie 8'), x('Read again from their sources', 'Читаются заново из своих источников', 'Tiek nolasīti no jauna no avotiem')],
+          [IDS.packet, x('Stays as it is', 'Остаётся как есть', 'Paliek, kā ir')],
+          [air, x('Is notified. An issued correction cannot be removed.', 'Получает уведомление. Выпущенное исправление нельзя удалить.', 'Saņem paziņojumu. Izdotu labojumu nevar dzēst.')],
+        ],
+      },
+      acts: {
+        confirm: { text: x('Issue the correction', 'Выпустить исправление', 'Izdot labojumu'), kind: 'ink' },
+        cancel: { text: x('Go back', 'Вернуться', 'Atgriezties'), kind: 'quiet', focus: true },
+      },
     }),
     'no-rights': () => ({
       title: x('The export was refused', 'В выгрузке отказано', 'Eksports ir atteikts'),
@@ -1716,7 +2050,7 @@ const packet: AppBuild = (state, locale, w) => {
         {
           kind: 'facts',
           rows: [
-            [t.reason, [x('The records of the operation moved with the agent', 'Записи операции перешли вместе с агентом', 'Operācijas ieraksti pārgāja kopā ar aģentu'), id('scope_insufficient')]],
+            [t.reason, { text: x('The records of the operation moved with the agent', 'Записи операции перешли вместе с агентом', 'Operācijas ieraksti pārgāja kopā ar aģentu'), note: 'scope_insufficient' }],
             [x('The draft packet', 'Черновик досье', 'Paketes melnraksts'), x('Deleted. No file was made.', 'Удалён. Файл не создавался.', 'Dzēsts. Fails netika izveidots.')],
             [x('Who may export now', 'Кто может выгрузить теперь', 'Kas tagad drīkst eksportēt'), PEOPLE.receiver],
             [x('Recorded', 'Записано', 'Ierakstīts'), x('The refusal, without the content of the packet', 'Отказ, без содержимого досье', 'Atteikums, bez paketes satura')],
@@ -1741,7 +2075,7 @@ const packet: AppBuild = (state, locale, w) => {
         {
           kind: 'facts',
           rows: [
-            [x('Downloaded', 'Скачано', 'Lejupielādēts'), [downloaded, air]],
+            [x('Downloaded', 'Скачано', 'Lejupielādēts'), { text: downloaded, note: air }],
             [x('That copy', 'Эта копия', 'Šī kopija'), x(`Stays with ${air} and can still be checked offline`, `Остаётся у ${air}, её по-прежнему можно проверить без сети`, `Paliek pie ${air}, un to joprojām var pārbaudīt bez tīkla`)],
             [x('The link now', 'Ссылка сейчас', 'Saite tagad'), x('Says that the download expired, and nothing about the content', 'Сообщает, что срок истёк, и ничего о содержимом', 'Pasaka, ka termiņš beidzies, un neko par saturu')],
             [x('Recorded', 'Записано', 'Ierakstīts'), x('Each access, the download and the expiry, without the content', 'Каждое обращение, скачивание и истечение, без содержимого', 'Katra piekļuve, lejupielāde un termiņa beigas, bez satura')],
@@ -1767,7 +2101,7 @@ const packet: AppBuild = (state, locale, w) => {
           rows: [
             { cells: [x('Receipt', 'Квитанция', 'Kvīts'), ring(x('In the packet', 'В досье', 'Paketē'), 'held'), x('Its signature, by anyone', 'Её подпись, кем угодно', 'Tās paraksts, jebkurš')] },
             { cells: [x('Consent', 'Согласие', 'Piekrišana'), ring(x('In the packet', 'В досье', 'Paketē'), 'held'), x('Its signature, by anyone', 'Его подпись, кем угодно', 'Tās paraksts, jebkurš')] },
-            { cells: [x('Charge on record', 'Списание по записи', 'Maksājums pēc ieraksta'), ring(x(`Not available: held by ${air}`, `Недоступен: хранится у ${air}`, `Nav pieejams: glabā ${air}`), 'alert'), x(`Read back by PactLatch at 14:13 EET. Nobody outside ${air} saw the record itself.`, `Перечитано PactLatch в 14:13 EET. Саму запись никто вне ${air} не видел.`, `PactLatch nolasīja 14:13 EET. Pašu ierakstu ārpus ${air} neviens nav redzējis.`)] },
+            { cells: [x('Charge on record', 'Списание по записи', 'Maksājums pēc ieraksta'), ring(x(`Not available: held by ${air}`, `Недоступен: хранится у ${air}`, `Nav pieejams: glabā ${air}`), 'alert'), x('PactLatch read the amount at 14:13 EET, not the record itself.', 'PactLatch прочитал в 14:13 EET сумму, а не саму запись.', 'PactLatch 14:13 EET nolasīja summu, nevis pašu ierakstu.')] },
           ],
         },
         { kind: 'facts', rows: [[x('To close the gap', 'Чтобы закрыть пропуск', 'Lai novērstu iztrūkumu'), x(`${air} can add the record to its own reply. A correction then links the two.`, `${air} может приложить запись к своему ответу. Тогда исправление свяжет оба документа.`, `${air} var pievienot ierakstu savai atbildei. Tad labojums sasaistīs abus dokumentus.`)], signature] },
@@ -1795,15 +2129,15 @@ const packet: AppBuild = (state, locale, w) => {
           ],
         },
       ],
-      acts: { 'trust-set': { text: x('Choose trusted keys', 'Выбрать доверенные ключи', 'Izvēlēties uzticamās atslēgas'), kind: 'primary' }, verify: x('Check again', 'Проверить снова', 'Pārbaudīt vēlreiz') },
+      acts: { 'trust-set': { text: x('Choose trusted keys', 'Выбрать доверенные ключи', 'Izvēlēties atslēgas'), kind: 'primary' }, verify: x('Check again', 'Проверить снова', 'Pārbaudīt vēlreiz') },
     }),
     correction: () => ({
       title: x('A correction was issued', 'Выпущено исправление', 'Izdots labojums'),
       crumb: PACKET.correction,
       lead: x(
-        `Packet ${PACKET.correction} corrects one statement and points to ${IDS.packet}. The first packet is not changed, and its signature still holds.`,
-        `Досье ${PACKET.correction} исправляет одно утверждение и ссылается на ${IDS.packet}. Первое досье не изменено, его подпись по-прежнему верна.`,
-        `Pakete ${PACKET.correction} izlabo vienu apgalvojumu un norāda uz ${IDS.packet}. Pirmā pakete nav mainīta, un tās paraksts joprojām ir derīgs.`,
+        `Packet ${PACKET.correction} carries your corrected statement and points to ${IDS.packet}. The first packet is not changed, and its signature still holds.`,
+        `Досье ${PACKET.correction} содержит ваше исправленное утверждение и ссылается на ${IDS.packet}. Первое досье не изменено, его подпись по-прежнему верна.`,
+        `Pakete ${PACKET.correction} satur jūsu izlaboto apgalvojumu un norāda uz ${IDS.packet}. Pirmā pakete nav mainīta, un tās paraksts joprojām ir derīgs.`,
       ),
       marks: five({ complete: ring(x('No original missing', 'Все оригиналы на месте', 'Visi oriģināli ir'), 'held'), fresh: ring(x(`As of ${on(29, 'dec', 2026, '16:40')}`, `На ${on(29, 'dec', 2026, '16:40')}`, `Nolasīts ${on(29, 'dec', 2026, '16:40')}`), 'open') }),
       blocks: [
@@ -1813,8 +2147,9 @@ const packet: AppBuild = (state, locale, w) => {
           cols: [x('First packet', 'Первое досье', 'Pirmā pakete'), x('Correction', 'Исправление', 'Labojums')],
           same: x('The same', 'То же', 'Tas pats'),
           rows: [
-            { term: x('Gaps', 'Пропуски', 'Iztrūkumi'), a: x('1 original missing: the payment record', 'Нет 1 оригинала: платёжной записи', 'Trūkst 1 oriģināla: maksājuma ieraksta'), b: x('No original missing', 'Все оригиналы на месте', 'Visi oriģināli ir'), changed: true, why: x(`${air} added the payment record to its reply.`, `${air} приложил платёжную запись к своему ответу.`, `${air} pievienoja maksājuma ierakstu savai atbildei.`) },
-            { term: x('The other 8 statements', 'Остальные 8 утверждений', 'Pārējie 8 apgalvojumi'), both: x('Carried over unchanged', 'Перенесены без изменений', 'Pārnesti bez izmaiņām') },
+            { term: x('Disputed fields', 'Спорные поля', 'Apstrīdētie lauki'), a: mine, b: corrected, changed: true, why: x('You corrected your own statement.', 'Вы исправили собственное утверждение.', 'Jūs izlabojāt savu apgalvojumu.') },
+            { term: x('Gaps', 'Пропуски', 'Iztrūkumi'), a: x('1 original missing: the payment record', 'Нет 1 оригинала: платёжной записи', 'Trūkst 1 oriģināla: maksājuma ieraksta'), b: x('No original missing', 'Все оригиналы на месте', 'Visi oriģināli ir'), changed: true, why: x(`Read again at 16:40 EET: ${air} has added the payment record. Its signature is valid, and it says ${charged}.`, `Перечитано в 16:40 EET: ${air} добавил платёжную запись. Её подпись верна, в ней ${charged}.`, `Nolasīts no jauna 16:40 EET: ${air} pievienoja maksājuma ierakstu. Tā paraksts ir derīgs, tajā ir ${charged}.`) },
+            { term: x('The other 7 statements', 'Остальные 7 утверждений', 'Pārējie 7 apgalvojumi'), both: x('Read again, the same', 'Прочитаны заново, те же', 'Nolasīti no jauna, tie paši') },
           ],
         },
         {
@@ -1847,9 +2182,9 @@ const packet: AppBuild = (state, locale, w) => {
             { title: x('Ticket issue', 'Выпуск билета', 'Biļetes izdošana'), status: ring(x('Not known: ticketing did not answer', 'Неизвестно: система билетов не ответила', 'Nav zināms: biļešu sistēma neatbildēja'), 'open'), by: x(`${air} ticketing`, `Система выпуска билетов ${air}`, `${air} biļešu sistēma`), note: x('A confirmed payment is not an issued ticket.', 'Подтверждённая оплата — не выпущенный билет.', 'Apstiprināts maksājums nav izdota biļete.') },
           ],
         },
-        { kind: 'facts', rows: [[x('Packet', 'Досье', 'Pakete'), [id(PACKET.ticket), x('about another booking', 'о другом бронировании', 'par citu rezervāciju')]], signature, [t.nextStep, x('PactLatch keeps asking ticketing. When it answers, a correction adds the fact.', 'PactLatch продолжает запрашивать систему билетов. Когда она ответит, исправление добавит факт.', 'PactLatch turpina vaicāt biļešu sistēmai. Kad tā atbildēs, labojums pievienos faktu.')]] },
+        { kind: 'facts', rows: [[x('Packet', 'Досье', 'Pakete'), { text: PACKET.ticket, code: true, note: x('about another booking', 'о другом бронировании', 'par citu rezervāciju') }], signature, [t.nextStep, x('PactLatch keeps asking ticketing. When it answers, a correction adds the fact.', 'PactLatch продолжает запрашивать систему билетов. Когда она ответит, исправление добавит факт.', 'PactLatch turpina vaicāt biļešu sistēmai. Kad tā atbildēs, labojums pievienos faktu.')]] },
       ],
-      acts: { verify: x('See the five verdicts', 'Открыть пять вердиктов', 'Atvērt piecus spriedumus'), back: { text: x(`Open ${IDS.packet}`, `Открыть ${IDS.packet}`, `Atvērt ${IDS.packet}`), kind: 'quiet' } },
+      acts: { verify: x('Check a packet offline', 'Проверить досье без сети', 'Pārbaudīt paketi bez tīkla'), back: { text: x(`Open ${IDS.packet}`, `Открыть ${IDS.packet}`, `Atvērt ${IDS.packet}`), kind: 'quiet' } },
     }),
     'in-dispute': () => ({
       title: x('One field is disputed', 'Одно поле оспорено', 'Viens lauks ir apstrīdēts'),
@@ -1869,10 +2204,10 @@ const packet: AppBuild = (state, locale, w) => {
           rows: [
             { cells: [x('Total you approved', 'Одобренный вами итог', 'Jūsu apstiprinātā summa'), x('You and the receipt', 'Вы и квитанция', 'Jūs un kvīts'), agreed, x('Not disputed', 'Не оспорено', 'Nav apstrīdēts')] },
             { cells: [x('Charge on record', 'Списание по записи', 'Maksājums pēc ieraksta'), x(`${air} payments`, `Платёжная система ${air}`, `${air} maksājumu sistēma`), charged, ring(x('Disputed', 'Оспорено', 'Apstrīdēts'), 'alert')] },
-            { cells: [x('Difference', 'Разница', 'Starpība'), 'PactLatch', money(DELTA, locale), ring(x('Disputed', 'Оспорено', 'Apstrīdēts'), 'alert')] },
+            { cells: [x('Difference', 'Разница', 'Starpība'), 'PactLatch', money(DELTA, locale), x('Follows from the charge', 'Следует из списания', 'Izriet no maksājuma')] },
           ],
         },
-        { kind: 'facts', rows: [[x('Dispute', 'Спор', 'Strīds'), [id(IDS.dispute), x('open, in investigation', 'открыт, идёт разбор', 'atvērts, notiek izmeklēšana')]], [x('The mark', 'Отметка', 'Atzīme'), x('Says a field is contested. It changes none of the five verdicts.', 'Говорит, что поле оспаривается. Ни один из пяти вердиктов она не меняет.', 'Pasaka, ka lauks tiek apstrīdēts. Nevienu no pieciem spriedumiem tā nemaina.')]] },
+        { kind: 'facts', rows: [[x('Dispute', 'Спор', 'Strīds'), { text: IDS.dispute, code: true, note: x('open, in investigation', 'открыт, идёт разбор', 'atvērts, notiek izmeklēšana') }], [x('The mark', 'Отметка', 'Atzīme'), x('Says a field is contested. It changes none of the five verdicts.', 'Говорит, что поле оспаривается. Ни один из пяти вердиктов она не меняет.', 'Pasaka, ka lauks tiek apstrīdēts. Nevienu no pieciem spriedumiem tā nemaina.')]] },
       ],
       acts: { dispute: x('Open the dispute', 'Открыть спор', 'Atvērt strīdu'), back: toExport },
     }),
@@ -1906,8 +2241,8 @@ const packet: AppBuild = (state, locale, w) => {
 };
 
 export const d14: Record<string, Entry> = {
-  'D14-TRUST': { build: trust, frame: 'console', nav: 'trust', base: 'facts', noun: ['the trust facts', 'факты доверия', 'uzticamības fakti'], part: ['The history at each service', 'история в каждом сервисе', 'vēsture katrā pakalpojumā'] },
-  'D14-POLICY': { build: policy, frame: 'console', nav: 'admission', base: 'rules', noun: ['the admission rules', 'правила допуска', 'uzņemšanas noteikumi'], part: ['The author of the version in force', 'автор действующей версии', 'spēkā esošās versijas autors'] },
+  'D14-TRUST': { build: trust, frame: 'console', nav: 'trust', base: 'facts', noun: ['the trust facts', 'факты доверия', 'uzticamības fakti'], part: ['The history at each service', 'история в каждом сервисе', 'vēsture katrā pakalpojumā'], says: { reopen: ['These are the facts as they stand now, each with its own age.', 'Это факты на текущий момент, у каждого своя давность.', 'Šie ir pašreizējie fakti, katram savs vecums.'] } },
+  'D14-POLICY': { build: policy, frame: 'console', nav: 'admission', base: 'rules', noun: ['the admission rules', 'правила допуска', 'uzņemšanas noteikumi'], part: ['The author of the version in force', 'автор действующей версии', 'spēkā esošās versijas autors'], says: { reopen: ['Version 3 is in force. Nothing was published from the draft.', 'Действует версия 3. Из черновика ничего не опубликовано.', 'Spēkā ir 3. versija. No melnraksta nekas nav publicēts.'] } },
   'D14-MODERATION': { build: moderation, frame: 'console', nav: 'moderation', base: 'queue', noun: ['the moderation queue', 'очередь модерации', 'moderēšanas rinda'], part: ['The time of the next reply of each case', 'срок следующего ответа по каждому делу', 'katras lietas nākamās atbildes termiņš'] },
   'D14-APPEAL': {
     build: appeal,

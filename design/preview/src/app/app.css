@@ -7,7 +7,7 @@
 @import url("../site/blocks.css");
 
 /* The bar of a work screen: where you are (organization, environment) beside the name, who you are at the far end. */
-.appbar { border-bottom: var(--rule-hair) solid var(--color-rule); }
+header:has(> .appbar) { border-bottom: var(--rule-hair) solid var(--color-rule); }
 .appbar .wordmark { margin-inline-end: 0; }
 .appbar__where { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-md); margin-inline-end: auto; }
 .appbar__where .pick > ul { inset-inline: 0 auto; }
@@ -41,6 +41,7 @@
 :is(.console__main, .gate) .table { font-variant-numeric: normal; }
 :is(.console__main, .gate) .table tbody :is(th, td) { overflow-wrap: break-word; }
 :is(.console__main, .gate) .table .note { display: block; }
+:is(.console__main, .gate, .host) .facts dd .note { display: block; }
 /* The passport stands inside the work screen: the screen already gives it its room. */
 .console__main .pass { padding-block: 0; }
 /* A status, an identifier and a link in a table are never broken: the cell beside them gives way. */
@@ -48,6 +49,7 @@
 :is(.console__main, .gate) .table :is(.status, thead th) { white-space: normal; }
 @media (min-width: 64.01rem) { :is(.console__main, .gate) .table a { white-space: nowrap; } }
 :is(.console__main, .gate, .host) .status { align-items: baseline; white-space: normal; }
+:is(.console__main, .gate, .host) .status.status--short { white-space: nowrap; }
 .off { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs) var(--space-sm); }
 /* What the system does next, offered as links so that every transition of the prototype can be walked. */
 .next { display: grid; gap: var(--space-2xs); padding-block-start: var(--space-md); border-top: var(--rule-hair) dashed var(--color-rule); }
@@ -75,7 +77,7 @@ dialog.modal::backdrop { background: color-mix(in oklch, var(--color-paper) 82%,
 
 /* A page of somebody else's site. Its own parts are plain; the part that is PactLatch has an edge around it. */
 .host__name { font-size: var(--text-lg); font-weight: var(--weight-strong); }
-.host { display: grid; grid-template-columns: minmax(0, 24rem); gap: var(--space-lg); align-content: start; padding-block: var(--space-2xl) var(--section-gap); }
+.host { display: grid; grid-template-columns: minmax(0, 24rem); justify-content: center; gap: var(--space-lg); align-content: start; padding-block: var(--space-2xl) var(--section-gap); }
 .host .console__title { font-size: var(--text-title); }
 .host .pl-embed { border: var(--rule-hair) solid var(--color-ink); }
 .host .pl-embed[data-narrow] { max-width: 18rem; }
@@ -93,7 +95,7 @@ dialog.modal::backdrop { background: color-mix(in oklch, var(--color-paper) 82%,
 @media (max-width: 40rem) {
   .appbar { gap: 0 var(--space-sm); }
   .appbar .mast__tools { margin-inline-start: auto; gap: 0 var(--space-sm); }
-  .appbar__where { order: 3; flex-basis: 100%; }
+  .appbar__where { order: 3; flex-basis: 100%; padding-block-end: var(--space-sm); }
   .console .console__nav > :is(ul, h2) { display: none; }
   .console__menu { display: block; }
   .console__menu > ul { display: grid; }
@@ -163,7 +165,8 @@ table.cmp.cmp--pair, :is(.console__main, .gate) .history time { font-variant-num
 .term__out { box-sizing: content-box; width: 80ch; }
 [data-columns="120"] .term__out { width: 120ch; }
 /* A command inside a work screen is read on a phone too: only a page that is the terminal itself keeps its 80 columns. */
-@media (max-width: 40rem) { :is(.console__main, .gate) .term__out { box-sizing: border-box; width: auto; } }
+/* A command scrolls inside its own frame and is never broken in the middle of a code. */
+@media (max-width: 40rem) { :is(.console__main, .gate) .term__out { box-sizing: border-box; width: max-content; min-width: 100%; white-space: pre; } }
 .term__cmd, .term [data-mark="strong"] { font-weight: var(--weight-strong); }
 .term [data-mark="alert"] { color: var(--color-accent); font-weight: var(--weight-strong); }
 .term [data-mark="muted"] { color: var(--color-muted); }
@@ -277,6 +280,8 @@ table.cmp.cmp--pair, :is(.console__main, .gate) .history time { font-variant-num
 .sites[data-gone~="forum"] .band[data-site="forum"], .sites[data-gone~="hotel"] .band[data-site="hotel"], .sites[data-gone~="shop"] .band[data-site="shop"] { stroke: var(--color-ink); stroke-dasharray: 1 11; opacity: 0.35; }
 .sites figcaption { display: grid; gap: var(--space-sm); min-width: 0; }
 .sites__said { font-size: var(--text-title); line-height: 1.2; }
+.sites li { grid-template-columns: minmax(8rem, 2fr) minmax(0, 3fr); }
+@media (max-width: 30rem) { .sites li { grid-template-columns: minmax(0, 1fr); } }
 .sites li > span { grid-column: auto; font-size: inherit; color: inherit; }
 .sites li > .sites__rows { grid-column: 1 / -1; min-width: 0; }
 .sites li .facts { border: 0; font-size: var(--text-sm); }

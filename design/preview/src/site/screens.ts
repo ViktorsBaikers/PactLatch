@@ -13,13 +13,13 @@ import { abuse, accessibility, community, governance, license, privacy, security
 import { words } from './copy/verify';
 import { copy } from '../system/shared/copy';
 import { PAGES, to, type PageId } from './routes';
-import type { Build } from './spec';
+import type { Draw } from './figure';
 
 // lang: the page's text is in one language whatever the language of the site around it.
 // text: a text read from top to bottom, with a smaller head and one column of reading width.
-export const READ: Record<string, { build: Build; page?: PageId; docs?: boolean; lang?: Locale; text?: boolean }> = {
+export const READ: Record<string, { build: Draw; page?: PageId; docs?: boolean; lang?: Locale; text?: boolean }> = {
   'D02-SHELL': { build: chrome },
-  'D02-SECURITY': { build: security, page: 'security', text: true },
+  'D02-SECURITY': { build: security, page: 'security' },
   'D02-PRIVACY': { build: privacy, page: 'privacy', text: true },
   'D02-TERMS': { build: terms, page: 'terms', text: true },
   'D02-LICENSE': { build: license, page: 'license', text: true },
@@ -27,16 +27,16 @@ export const READ: Record<string, { build: Build; page?: PageId; docs?: boolean;
   'D02-CLOUD': { build: cloud, page: 'cloud' },
   'D02-RELEASES': { build: releases, page: 'releases' },
   'D02-STATUS': { build: status, page: 'status' },
-  'D02-COMMUNITY': { build: community, page: 'community', text: true },
+  'D02-COMMUNITY': { build: community, page: 'community' },
   'D02-OFFLINE': { build: offline },
   'D02-404': { build: missing },
   'D02-5XX': { build: down },
-  'D02-SUPPORT': { build: support, page: 'support', text: true },
+  'D02-SUPPORT': { build: support, page: 'support' },
   'D02-REPORT-ABUSE': { build: abuse, page: 'abuse' },
   'D02-ACCESSIBILITY': { build: accessibility, page: 'accessibility', text: true },
   'D02-SUBPROCESSORS': { build: subprocessors, page: 'subprocessors', text: true },
   'D02-GOVERNANCE': { build: governance, page: 'governance', text: true },
-  'D02-SUPPORT-POLICY': { build: policy, page: 'policy' },
+  'D02-SUPPORT-POLICY': { build: policy, page: 'policy', text: true },
   'D03-DOCS': { build: docs, page: 'docs', docs: true },
   'D03-QUICKSTART': { build: quickstart, page: 'quickstart', docs: true },
   'D03-API': { build: api, page: 'api', docs: true, lang: 'en' },
@@ -52,7 +52,7 @@ export const READ: Record<string, { build: Build; page?: PageId; docs?: boolean;
 // The tree of the docs: each part with the pages under it, in reading order.
 const TREE: [page: PageId, screen: string, states: string[]][] = [
   ['docs', 'D03-DOCS', ['article']],
-  ['quickstart', 'D03-QUICKSTART', ['steps', 'result', 'troubleshoot', 'l1-forum']],
+  ['quickstart', 'D03-QUICKSTART', ['l1-forum', 'steps', 'result', 'troubleshoot']],
   ['api', 'D03-API', ['endpoint', 'schema', 'errors']],
   ['protocol', 'D03-PROTOCOL', ['states', 'receipt', 'glossary']],
 ];

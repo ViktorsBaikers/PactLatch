@@ -31,6 +31,7 @@ const walk = Object.entries(PRESETS).map(([id, each]) => {
     <p class="lead">{state === 'text-walkthrough' ? c.walkLead : c.lead}</p>
     <p class="sim">{c.sim}</p>
     {state === 'offline' && <Blocks id="play" blocks={[{ kind: 'notice', text: c.offline }]} />}
+    {state === 'error' && <Blocks id="play" blocks={[{ kind: 'notice', alert: true, title: c.failed, text: c.failedHelp }]} />}
     <noscript><p class="note">{c.failedHelp} <a href={walkthrough}>{c.walkthrough}</a></p></noscript>
   </section>
   {
@@ -57,9 +58,9 @@ const walk = Object.entries(PRESETS).map(([id, each]) => {
                 <dd>
                   <Status tone={TONES[each.outcome.state]}>{c.states[each.outcome.state]}</Status>
                   <span class="note">
-                    {c.axes.verification}: {c.states[each.outcome.verification]}. {c.axes.effects}: {each.outcome.effects ?? c.states.unknown}. {c.charged}:{' '}
-                    {each.outcome.charged === null ? c.states.unknown : each.outcome.charged ? money(each.outcome.charged, locale) : c.nothing}.{' '}
-                    {c.delivered}: {each.outcome.delivery === 'pending' ? c.nothingYet : c.receipts[each.outcome.state]}.
+                    {c.axes.verification}: {c.states[each.outcome.verification]}. {c.axes.effects}: {each.outcome.effects}. {c.charged}:{' '}
+                    {each.outcome.charged ? money(each.outcome.charged, locale) : c.nothing}.{' '}
+                    {c.delivered}: {each.outcome.delivery === 'pending' ? c.unconfirmed : c.receipts[each.outcome.state]}.
                   </span>
                 </dd>
               </div>
@@ -79,13 +80,7 @@ const walk = Object.entries(PRESETS).map(([id, each]) => {
     ) : state === 'error' ? (
       <div class="container work">
         <div class="work__in">
-          <Blocks
-            id="play"
-            blocks={[
-              { kind: 'notice', alert: true, title: c.failed, text: c.failedHelp },
-              { kind: 'acts', links: [{ text: c.walkthrough, href: walkthrough, kind: 'primary' }, { text: c.retry, href: start, kind: 'quiet' }] },
-            ]}
-          />
+          <Blocks id="play-out" blocks={[{ kind: 'acts', links: [{ text: c.walkthrough, href: walkthrough, kind: 'primary' }, { text: c.retry, href: start, kind: 'quiet' }] }]} />
         </div>
       </div>
     ) : (

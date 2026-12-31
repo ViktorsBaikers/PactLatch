@@ -40,6 +40,8 @@ const kit = (locale: Locale) => {
   const x = say3(locale);
   const eur = (minor: number) => money(minor, locale);
   const day = (time: string, date = 29) => x(`${date} Dec 2026, ${time} EET`, `${date} декабря 2026, ${time} EET`, `2026. gada ${date}. decembrī, ${time} EET`);
+  // The first request of Quay Forum and the answer to it are of the day Atlas joined.
+  const first = (time: string) => x(`3 Nov 2026, ${time} EET`, `3 ноября 2026, ${time} EET`, `2026. gada 3. novembrī, ${time} EET`);
   const t = {
     right: x('Right', 'Право', 'Tiesības'),
     read: x('Read threads', 'Читать темы', 'Lasīt tēmas'),
@@ -81,11 +83,11 @@ const kit = (locale: Locale) => {
       'Ne no šīs lapas. Aģents prasa vēlreiz, un jūs lemjat par šo pieprasījumu ar tā mērķi un limitiem.',
     ),
   };
-  return { x, eur, day, t, until: x('28 Feb 2027, 23:59 EET', '28 февраля 2027, 23:59 EET', '2027. gada 28. februārim, 23:59 EET') };
+  return { x, eur, day, first, t, until: x('28 Feb 2027, 23:59 EET', '28 февраля 2027, 23:59 EET', '2027. gada 28. februārim, 23:59 EET') };
 };
 
 const consent: AppBuild = (state, locale, w) => {
-  const { x, eur, day, t, until } = kit(locale);
+  const { x, eur, day, first, t, until } = kit(locale);
   const forum = gate(locale, SITES.forum.name, SITES.forum.domain);
   const hotel = gate(locale, SITES.hotel.name, SITES.hotel.domain);
   const shop = gate(locale, FORUM_SHOP.name, FORUM_SHOP.domain);
@@ -95,37 +97,51 @@ const consent: AppBuild = (state, locale, w) => {
   const limit = eur(airline.limit);
   const asked = eur(ASKED);
   // The one list of what a service learns about the agent: the six facts of the passport (d10.ts), in its order, then what no service receives.
-  const disclosed = (site: Site): Block => ({ kind: 'facts', rows: [...shown(locale, site), kept(locale, site.name)] });
+  const disclosed = (site: Site): Block => ({ kind: 'facts', rows: [...shown(locale, site).slice(0, 5), [x('Version', 'Версия', 'Versija'), ring(x('As declared, not verified', 'Как заявлена, не проверена', 'Kā deklarēta, nav pārbaudīta'), 'open')], kept(locale, site.name)] });
   const pick = (name: string, label: string, hint: string, value?: string): Field => ({ name, label, hint, value, required: true, choices: [['grant', t.grant], ['no', t.noGrant]] });
   const perPost = x(
     'Cannot be a standing right. Quay Forum takes each post only with your approval of that post.',
     'Не может быть постоянным правом. Quay Forum принимает каждое сообщение только с вашим одобрением этого сообщения.',
     'Nevar būt pastāvīgas tiesības. Quay Forum pieņem katru ierakstu tikai ar jūsu apstiprinājumu šim ierakstam.',
   );
-  const knows = (site: Site): Cell[] => [mono(site.link), x('and five more facts: the issuer, the mark "Agent", a confirmed owner, the publisher, version 2.1', 'и ещё пять сведений: эмитент, отметка «Агент», подтверждённый владелец, издатель, версия 2.1', 'un vēl piecas ziņas: emitents, atzīme «Aģents», apstiprināts īpašnieks, izdevējs, versija 2.1')];
-  // The request of Quay Forum as one form: each right stands once, with its own answer. chosen: the answer kept after a send that got no reply.
-  const rights = (chosen?: string): Block => ({
+  const knows = (site: Site): Cell[] => [mono(site.link), x('and five more facts: the issuer, the mark "Agent", a confirmed owner, the publisher, the declared version', 'и ещё пять сведений: эмитент, отметка «Агент», подтверждённый владелец, издатель, заявленная версия', 'un vēl piecas ziņas: emitents, atzīme «Aģents», apstiprināts īpašnieks, izdevējs, deklarētā versija')];
+  // The request of Quay Forum as one form: each right stands once, with its own answer.
+  const rights = (): Block => ({
     kind: 'form',
     action: w.to('grant-selected'),
     submit: x('Grant what I chose', 'Выдать выбранное', 'Piešķirt izvēlēto'),
     cancel: { ...w.link('deny', x('Refuse all', 'Отказаться от всего', 'Atteikties no visa'), 'quiet'), decides: true },
     fields: [
-      pick('read', t.read, x('To find the threads you follow. Public sections only, until you revoke it.', 'Находить темы, за которыми вы следите. Только открытые разделы, пока вы не отзовёте.', 'Lai atrastu tēmas, kurām sekojat. Tikai publiskās sadaļas, līdz atsaucat.'), chosen),
-      pick('draft', t.draft, x('To prepare replies for you to check. Drafts of member-42 only, until you revoke it.', 'Готовить ответы, которые вы проверите. Только черновики member-42, пока вы не отзовёте.', 'Lai sagatavotu atbildes, ko pārbaudīsiet. Tikai member-42 melnraksti, līdz atsaucat.'), chosen),
+      pick('read', t.read, x('To find the threads you follow. Public sections only, until you revoke it.', 'Находить темы, за которыми вы следите. Только открытые разделы, пока вы не отзовёте.', 'Lai atrastu tēmas, kurām sekojat. Tikai publiskās sadaļas, līdz atsaucat.')),
+      pick('draft', t.draft, x('To prepare replies for you to check. Drafts of member-42 only, until you revoke it.', 'Готовить ответы, которые вы проверите. Только черновики member-42, пока вы не отзовёте.', 'Lai sagatavotu atbildes, ko pārbaudīsiet. Tikai member-42 melnraksti, līdz atsaucat.')),
+      { name: 'publish', label: t.publish, readonly: true, value: x('Cannot be granted here', 'Здесь выдать нельзя', 'Šeit piešķirt nevar'), hint: perPost },
+    ],
+  });
+  // The same answer after a send that got no reply. It may be in force already, so it is sent again as it was, or taken back.
+  const again = (): Block => ({
+    kind: 'form',
+    action: w.to('grant-selected'),
+    submit: x('Send my decision again', 'Отправить решение снова', 'Nosūtīt lēmumu vēlreiz'),
+    cancel: { ...w.link('deny', x('Withdraw my decision', 'Отозвать решение', 'Atsaukt lēmumu'), 'quiet'), decides: true },
+    note: x('If you withdraw: whatever arrived is taken back.', 'Если отозвать: всё, что дошло, будет снято.', 'Ja atsauksiet: viss, kas nonāca, tiks atņemts.'),
+    fields: [
+      { name: 'read', label: t.read, readonly: true, value: t.grant, hint: x('Your choice at 14:15 EET', 'Ваш выбор в 14:15 EET', 'Jūsu izvēle 14:15 EET') },
+      { name: 'draft', label: t.draft, readonly: true, value: t.grant, hint: x('Your choice at 14:15 EET', 'Ваш выбор в 14:15 EET', 'Jūsu izvēle 14:15 EET') },
       { name: 'publish', label: t.publish, readonly: true, value: x('Cannot be granted here', 'Здесь выдать нельзя', 'Šeit piešķirt nevar'), hint: perPost },
     ],
   });
   const threeRights = x('Quay Forum asks for three rights', 'Quay Forum просит три права', 'Quay Forum prasa trīs tiesības');
-  const atForum = (): Block => ({
+  // open: the page of every detail is one press away. After a send without an answer it is not, so nobody leaves with the outcome open.
+  const atForum = (open = true): Block => ({
     kind: 'facts',
     rows: [
-      [t.decideBy, day('14:40')],
-      [x('Quay Forum learns', 'Quay Forum узнаёт', 'Quay Forum uzzina'), [...knows(SITES.forum), { text: x('Each detail and its purpose', 'Каждое сведение и его цель', 'Katra ziņa un tās mērķis'), href: w.to('disclosure') }]],
+      [t.decideBy, first('14:45')],
+      [x('Quay Forum learns', 'Quay Forum узнаёт', 'Quay Forum uzzina'), [...knows(SITES.forum), ...(open ? [{ text: x('Each detail and its purpose', 'Каждое сведение и его цель', 'Katra ziņa un tās mērķis'), href: w.to('disclosure') }] : [])]],
       kept(locale, SITES.forum.name),
     ],
   });
   // A refusal is a record of its own: what was asked and by whom, what stays, and what was sent. A receipt of the service is never assumed.
-  const no = (frame: Frame, site: { name: string; link: string }, asked: string, stays: string, title = x('You refused', 'Вы отказались', 'Jūs atteicāties'), time = '14:10'): AppSpec => ({
+  const no = (frame: Frame, site: { name: string; link: string }, asked: string, stays: string, title = x('You refused', 'Вы отказались', 'Jūs atteicāties'), time = '14:10', on = day(time)): AppSpec => ({
     title,
     frame,
     lead: x(
@@ -134,7 +150,7 @@ const consent: AppBuild = (state, locale, w) => {
       'Nekas netika piešķirts. Atlas saņem galīgu atbildi un pats atkārtoti nejautā.',
     ),
     marks: [
-      [x('Your answer', 'Ваш ответ', 'Jūsu atbilde'), ring(x('Refused', 'Отказ', 'Atteikums'), 'over', day(time))],
+      [x('Your answer', 'Ваш ответ', 'Jūsu atbilde'), ring(x('Refused', 'Отказ', 'Atteikums'), 'over', on)],
       [x(`Answer to ${site.name}`, `Ответ для ${site.name}`, `Atbilde pakalpojumam ${site.name}`), ring(x('Sent', 'Отправлен', 'Nosūtīta'), 'open', x(`${time} EET, receipt not confirmed yet`, `${time} EET, получение пока не подтверждено`, `${time} EET, saņemšana vēl nav apstiprināta`))],
     ],
     blocks: [
@@ -144,11 +160,37 @@ const consent: AppBuild = (state, locale, w) => {
           [x('Who asked', 'Кто просил', 'Kas prasīja'), [agent.name, { text: '', note: x(`as ${site.link} at ${site.name}`, `как ${site.link} в ${site.name}`, `kā ${site.link} pakalpojumā ${site.name}`) }]],
           [x('Refused', 'В чём отказано', 'Kas atteikts'), asked],
           [x('Still works', 'Продолжает работать', 'Joprojām darbojas'), stays],
-          [x('To change your mind', 'Чтобы передумать', 'Lai pārdomātu'), x('Atlas must ask again. A refusal never turns into consent later.', 'Atlas должен запросить снова. Отказ никогда не превращается в согласие.', 'Atlas jāprasa vēlreiz. Atteikums nekad nekļūst par piekrišanu.')],
+          [x('To change your mind', 'Чтобы передумать', 'Lai pārdomātu'), x('A new request has to start with you. A refusal never turns into consent later.', 'Новый запрос должен начаться с вас. Отказ никогда не превращается в согласие.', 'Jauns pieprasījums jāsāk jums. Atteikums nekad nekļūst par piekrišanu.')],
         ],
       },
     ],
-    acts: { connections: { text: t.connections, kind: 'quiet' } },
+  });
+  // After a refusal that leaves the rights of Atlas as the list of connections shows them, the list is the way on. Every other refusal is an end.
+  const toList = { connections: { text: t.connections, kind: 'quiet' as const } };
+  // An answer that got no reply was taken back. The server knows both now: what had arrived, and that it is over.
+  const takenBack = (frame: Frame, had: string, sent: string, on: string, none: string, told?: [string, Cell]): AppSpec => ({
+    title: x('Your withdrawal is recorded', 'Ваш отзыв решения записан', 'Jūsu atsaukums ir ierakstīts'),
+    frame,
+    lead: x(
+      'Your earlier decision had arrived. It was in force for two minutes and is over now.',
+      'Ваше прежнее решение дошло. Оно действовало две минуты и теперь снято.',
+      'Jūsu iepriekšējais lēmums bija nonācis. Tas bija spēkā divas minūtes un tagad ir atņemts.',
+    ),
+    marks: [
+      [x('Your withdrawal', 'Ваш отзыв', 'Jūsu atsaukums'), ring(x('Recorded', 'Записан', 'Ierakstīts'), 'held', on)],
+      [x('In force now', 'Действует сейчас', 'Spēkā tagad'), ring(t.nothing, 'over')],
+    ],
+    blocks: [
+      {
+        kind: 'facts',
+        rows: [
+          [x('What had arrived', 'Что дошло', 'Kas bija nonācis'), [had, `${sent} EET`]],
+          [x('Done under it', 'Сделано по нему', 'Paveikts ar to'), none],
+          ...(told ? [told] : []),
+          [x('To change your mind', 'Чтобы передумать', 'Lai pārdomātu'), x('A new request has to start with you.', 'Новый запрос должен начаться с вас.', 'Jauns pieprasījums jāsāk jums.')],
+        ],
+      },
+    ],
   });
   // The four things a person is asked about are never one page with one button. Each decision names which of them it is.
   const kinds = (now: 0 | 1 | 2 | 3, said: [string, string, string, string]): Block => ({
@@ -175,7 +217,7 @@ const consent: AppBuild = (state, locale, w) => {
     [t.environment, t.test],
     [t.passing, t.off],
   ];
-  const confirming = (top: Block[] = []): AppSpec => ({
+  const confirming = (top: Block[], items: { link: Link; says: string }[]): AppSpec => ({
     title: x(`Grant Atlas up to ${limit} at ${airline.name}?`, `Выдать Atlas до ${limit} в ${airline.name}?`, `Piešķirt Atlas līdz ${limit} pie ${airline.name}?`),
     frame: air,
     top: [flow(2), ...top],
@@ -183,11 +225,7 @@ const consent: AppBuild = (state, locale, w) => {
       { kind: 'facts', rows: summary() },
       {
         kind: 'choices',
-        items: [
-          { link: w.link('grant', x('Grant', 'Выдать', 'Piešķirt'), 'primary'), says: x('Atlas books inside these limits without asking you. You can pause or revoke the grant at any moment.', 'Atlas бронирует в этих пределах, не спрашивая вас. Поручение можно приостановить или отозвать в любой момент.', 'Atlas rezervē šajās robežās, jums nejautājot. Pilnvarojumu var apturēt vai atsaukt jebkurā brīdī.') },
-          { link: w.link('back', x('Change the limits', 'Изменить лимиты', 'Mainīt limitus')), says: x('Nothing is granted yet.', 'Пока ничего не выдано.', 'Pagaidām nekas nav piešķirts.') },
-          { link: w.link('deny', t.refuse), says: x('Atlas keeps asking you about each booking.', 'Atlas продолжает спрашивать вас о каждой брони.', 'Atlas turpina jautāt jums par katru rezervāciju.') },
-        ],
+        items,
       },
     ],
   });
@@ -207,8 +245,12 @@ const consent: AppBuild = (state, locale, w) => {
       title: threeRights,
       frame: forum,
       top: unsent(locale, w.pair),
-      blocks: [rights('grant')],
+      blocks: [again(), atForum(false)],
     }),
+    withdrawn: () => takenBack(forum, x('Reading and drafts', 'Чтение и черновики', 'Lasīšana un melnraksti'), '14:15', first('14:17'), x('Nothing: Atlas read and wrote nothing at Quay Forum', 'Ничего: Atlas ничего не читал и не писал на Quay Forum', 'Nekas: Atlas neko nelasīja un nerakstīja Quay Forum'), [
+        x('Quay Forum is told', 'Quay Forum уведомляется', 'Quay Forum tiek paziņots'),
+        ring(x('Sent', 'Отправлено', 'Nosūtīts'), 'open', x('14:17 EET, receipt not confirmed yet', '14:17 EET, получение пока не подтверждено', '14:17 EET, saņemšana vēl nav apstiprināta')),
+      ]),
     'partial-grant': () => ({
       title: x('Read and draft are granted; publishing is not', 'Чтение и черновики выданы; публикация — нет', 'Lasīšana un melnraksti piešķirti; publicēšana nav'),
       frame: forum,
@@ -234,7 +276,7 @@ const consent: AppBuild = (state, locale, w) => {
           rows: [
             [x('If Atlas tries to publish', 'Если Atlas попытается опубликовать', 'Ja Atlas mēģinās publicēt'), x('Refused before any write. Atlas is told the reason: the right was not granted.', 'Отказ до любой записи. Atlas получает причину: право не выдано.', 'Atteikums pirms jebkādas rakstīšanas. Atlas uzzina iemeslu: tiesības nav piešķirtas.')],
             [x('To publish one post', 'Чтобы опубликовать одну запись', 'Lai publicētu vienu ierakstu'), x('Atlas asks, and you approve that post with its text in front of you', 'Atlas спрашивает, и вы одобряете эту запись, видя её текст', 'Atlas jautā, un jūs apstiprināt šo ierakstu, redzot tā tekstu')],
-            [x('Recorded', 'Записано', 'Ierakstīts'), day('14:10')],
+            [x('Recorded', 'Записано', 'Ierakstīts'), first('14:15')],
           ],
         },
       ],
@@ -278,11 +320,7 @@ const consent: AppBuild = (state, locale, w) => {
     extension: () => ({
       title: x('Hotel Linden asks for one more detail', 'Hotel Linden просит ещё одно сведение', 'Hotel Linden prasa vēl vienu ziņu'),
       frame: hotel,
-      lead: x(
-        'A new decision about one field. What you agreed on 12 Dec 2026 stays as it was, whatever you answer.',
-        'Новое решение об одном поле. То, что согласовано 12 декабря 2026, остаётся прежним при любом ответе.',
-        'Jauns lēmums par vienu lauku. Tas, kas saskaņots 2026. gada 12. decembrī, paliek nemainīts, lai ko jūs atbildētu.',
-      ),
+      lead: x('A new decision about one field. What you agreed before stays as it was, whatever you answer.', 'Новое решение об одном поле. То, на что вы согласились раньше, остаётся как было, что бы вы ни ответили.', 'Jauns lēmums par vienu lauku. Tas, kam piekritāt iepriekš, paliek kā bija, lai ko jūs atbildētu.'),
       blocks: [
         {
           kind: 'pairs',
@@ -297,7 +335,7 @@ const consent: AppBuild = (state, locale, w) => {
               ],
             },
             {
-              title: x('Agreed on 12 Dec 2026, unchanged', 'Согласовано 12 декабря 2026, без изменений', 'Saskaņots 2026. gada 12. decembrī, bez izmaiņām'),
+              title: x('Agreed before, unchanged', 'Согласовано раньше, без изменений', 'Saskaņots iepriekš, bez izmaiņām'),
               rows: [
                 [x('Hotel Linden knows', 'Hotel Linden знает', 'Hotel Linden zina'), knows(SITES.hotel)],
                 [x('Rights', 'Права', 'Tiesības'), x(`Search rooms; reserve a stay up to ${eur(HOTEL_LIMIT)}, only with free cancellation`, `Искать номера; бронировать проживание до ${eur(HOTEL_LIMIT)}, только с бесплатной отменой`, `Meklēt numurus; rezervēt uzturēšanos līdz ${eur(HOTEL_LIMIT)}, tikai ar bezmaksas atcelšanu`)],
@@ -322,11 +360,7 @@ const consent: AppBuild = (state, locale, w) => {
     'extension-granted': () => ({
       title: x('You agreed to share one more field', 'Вы согласились сообщить ещё одно поле', 'Jūs piekritāt paziņot vēl vienu lauku'),
       frame: hotel,
-      lead: x(
-        'Hotel Linden may see "What Atlas does". This is a separate record: the decision of 12 Dec 2026 is not rewritten.',
-        'Hotel Linden может видеть поле «Чем занимается Atlas». Это отдельная запись: решение от 12 декабря 2026 не переписано.',
-        'Hotel Linden drīkst redzēt lauku «Ko Atlas dara». Tas ir atsevišķs ieraksts: 2026. gada 12. decembra lēmums nav pārrakstīts.',
-      ),
+      lead: x('Hotel Linden may see "What Atlas does". This is a record of its own: your earlier decisions are not rewritten.', 'Hotel Linden может видеть «Чем занимается Atlas». Это отдельная запись: прежние решения не переписываются.', 'Hotel Linden drīkst redzēt «Ko Atlas dara». Šis ir atsevišķs ieraksts: iepriekšējie lēmumi netiek pārrakstīti.'),
       marks: [
         [x('Your decision', 'Ваше решение', 'Jūsu lēmums'), ring(x('Recorded', 'Записано', 'Ierakstīts'), 'held', day('14:10'))],
         [x('To Hotel Linden', 'Для Hotel Linden', 'Hotel Linden'), ring(x('Sent', 'Отправлено', 'Nosūtīts'), 'open', x('14:10 EET, receipt not confirmed yet', '14:10 EET, получение пока не подтверждено', '14:10 EET, saņemšana vēl nav apstiprināta'))],
@@ -351,23 +385,20 @@ const consent: AppBuild = (state, locale, w) => {
         hotel,
         SITES.hotel,
         x('The field "What Atlas does"', 'Поле «Чем занимается Atlas»', 'Lauks «Ko Atlas dara»'),
-        x('Everything you agreed on 12 Dec 2026: searching, and reserving inside both limits', 'Всё, что согласовано 12 декабря 2026: поиск и бронирование в пределах обоих лимитов', 'Viss, kas saskaņots 2026. gada 12. decembrī: meklēšana un rezervēšana abu limitu robežās'),
+        x('Everything you agreed before: searching, and reserving inside both limits', 'Всё, на что вы согласились раньше: поиск и бронирование в пределах обоих лимитов', 'Viss, kam piekritāt iepriekš: meklēšana un rezervēšana abu limitu robežās'),
       ),
       lead: x('Hotel Linden does not get this field. The rights of Atlas there are unchanged.', 'Hotel Linden не получает это поле. Права Atlas там не изменились.', 'Hotel Linden šo lauku nesaņem. Atlas tiesības tur nav mainījušās.'),
+      acts: toList,
     }),
     'version-change': () => ({
       title: x('Version 2.2 of Atlas asks for consent', 'Версия 2.2 агента Atlas просит согласия', 'Atlas versija 2.2 lūdz piekrišanu'),
       frame: forum,
-      lead: x(
-        'You agreed to version 2.1. Version 2.2 asks for more than you granted, so your consent does not pass to it by itself.',
-        'Вы дали согласие версии 2.1. Версия 2.2 просит больше, чем вы выдали, поэтому согласие само на неё не переходит.',
-        'Jūs piekritāt versijai 2.1. Versija 2.2 prasa vairāk, nekā piešķīrāt, tāpēc piekrišana uz to pati nepāriet.',
-      ),
+      lead: x('Version 2.1 works under your consent. Version 2.2 asks for more than you granted, so the consent does not pass to it by itself.', 'Версия 2.1 работает по вашему согласию. Версия 2.2 просит больше, чем вы выдали, поэтому согласие само на неё не переходит.', 'Versija 2.1 darbojas ar jūsu piekrišanu. Versija 2.2 prasa vairāk, nekā jūs piešķīrāt, tāpēc piekrišana pati uz to nepāriet.'),
       blocks: [
         {
           kind: 'compare',
           caption: x('What version 2.1 holds and what version 2.2 asks', 'Что есть у версии 2.1 и что просит версия 2.2', 'Kas ir versijai 2.1 un ko prasa versija 2.2'),
-          cols: [x('Version 2.1, agreed', 'Версия 2.1, согласовано', 'Versija 2.1, saskaņots'), x('Version 2.2, asked', 'Версия 2.2, запрошено', 'Versija 2.2, prasīts')],
+          cols: [x('Version 2.1 holds', 'Есть у версии 2.1', 'Ir versijai 2.1'), x('Version 2.2, asked', 'Версия 2.2, запрошено', 'Versija 2.2, prasīts')],
           same: x('The same in both', 'Одинаково в обеих', 'Vienādi abās'),
           rows: [
             { term: t.read, both: t.revoked },
@@ -395,6 +426,32 @@ const consent: AppBuild = (state, locale, w) => {
         },
       },
     }),
+    'version-granted': () => ({
+      title: x('Version 2.2 keeps both rights', 'Версия 2.2 сохраняет оба права', 'Versija 2.2 patur abas tiesības'),
+      frame: forum,
+      lead: x(
+        'Reading and drafts pass to version 2.2 when it replaces version 2.1. Publishing is still not granted.',
+        'Чтение и черновики перейдут к версии 2.2, когда она заменит версию 2.1. Публикация по-прежнему не выдана.',
+        'Lasīšana un melnraksti pāries versijai 2.2, kad tā aizstās versiju 2.1. Publicēšana joprojām nav piešķirta.',
+      ),
+      marks: [
+        [x('Your decision', 'Ваше решение', 'Jūsu lēmums'), ring(x('Recorded', 'Записано', 'Ierakstīts'), 'held', day('14:10'))],
+        [x('Works now', 'Работает сейчас', 'Darbojas tagad'), ring(x('Version 2.1', 'Версия 2.1', 'Versija 2.1'), 'lit')],
+      ],
+      blocks: [
+        {
+          kind: 'rights',
+          label: x('Rights of version 2.2 at Quay Forum', 'Права версии 2.2 на Quay Forum', 'Versijas 2.2 tiesības Quay Forum'),
+          items: [
+            { name: t.read, said: t.revoked },
+            { name: t.draft, said: t.revoked },
+            { name: t.publish, said: x('Not granted: each post needs your approval', 'Не выдано: каждое сообщение требует вашего одобрения', 'Nav piešķirts: katram ierakstam vajadzīgs jūsu apstiprinājums'), refused: true },
+          ],
+        },
+        { kind: 'facts', rows: [[x('Your consent of 3 Nov 2026', 'Ваше согласие от 3 ноября 2026', 'Jūsu piekrišana, 2026. gada 3. novembris'), x('Not rewritten: this decision is a record of its own', 'Не переписано: это решение записано отдельно', 'Nav pārrakstīta: šis lēmums ir atsevišķs ieraksts')]] },
+      ],
+      acts: toList,
+    }),
     'version-denied': () => ({
       ...no(
         forum,
@@ -404,6 +461,7 @@ const consent: AppBuild = (state, locale, w) => {
         x('You refused version 2.2', 'Вы отказались от версии 2.2', 'Jūs atteicāties no versijas 2.2'),
       ),
       lead: x('Nothing was granted to version 2.2.', 'Версии 2.2 ничего не выдано.', 'Versijai 2.2 nekas netika piešķirts.'),
+      acts: toList,
     }),
     'two-approvers': () => ({
       title: x('One of two approvals is recorded', 'Записано одно из двух одобрений', 'Ierakstīts viens no diviem apstiprinājumiem'),
@@ -426,7 +484,7 @@ const consent: AppBuild = (state, locale, w) => {
           kind: 'facts',
           rows: [
             [x('What is decided', 'О чём решение', 'Par ko ir lēmums'), x(`Courier writes drafts in Announcements at Quay Forum and books flights at ${airline.name}`, `Courier пишет черновики в разделе Announcements на Quay Forum и бронирует рейсы в ${airline.name}`, `Courier raksta melnrakstus Quay Forum sadaļā Announcements un rezervē lidojumus pie ${airline.name}`)],
-            [t.environment, t.live],
+            [t.environment, t.test],
             [x('Until both approve', 'Пока не одобрят оба', 'Kamēr nav apstiprinājuši abi'), ring(x('Courier can only read', 'Courier может только читать', 'Courier var tikai lasīt'), 'lit')],
             [x('A refusal, or no answer in time', 'Отказ или нет ответа в срок', 'Atteikums vai nav atbildes laikā'), x('Your approval lapses and nothing is granted', 'Ваше одобрение теряет силу, ничего не выдаётся', 'Jūsu apstiprinājums zaudē spēku, nekas netiek piešķirts')],
           ],
@@ -455,7 +513,7 @@ const consent: AppBuild = (state, locale, w) => {
             { title: PEOPLE.admin, status: ring(x('Refused', 'Отказ', 'Atteikums'), 'over', day('14:20')), by: x(`As the owner of ${ORG.name}`, `Как владелец ${ORG.name}`, `Kā ${ORG.name} īpašnieks`) },
           ],
         },
-        { kind: 'facts', rows: [[x('To ask again', 'Чтобы запросить снова', 'Lai lūgtu vēlreiz'), x('Start from Courier. Both people decide anew.', 'Начните со страницы Courier. Оба решают заново.', 'Sāciet no Courier lapas. Abi lemj no jauna.')]] },
+        { kind: 'facts', rows: [[x('Reason given', 'Указанная причина', 'Norādītais iemesls'), x('"Announcements needs no flights. Ask for drafts alone."', '«Разделу Announcements рейсы не нужны. Запросите только черновики».', '«Sadaļai Announcements lidojumi nav vajadzīgi. Lūdziet tikai melnrakstus.»')], [x('To ask again', 'Чтобы запросить снова', 'Lai lūgtu vēlreiz'), x('Start from Courier. Both people decide anew.', 'Начните со страницы Courier. Оба решают заново.', 'Sāciet no Courier lapas. Abi lemj no jauna.')]] },
       ],
       acts: { agents: { text: x('Agents of the organization', 'Агенты организации', 'Organizācijas aģenti'), kind: 'quiet' } },
     }),
@@ -503,6 +561,8 @@ const consent: AppBuild = (state, locale, w) => {
         SITES.hotel,
         x(`Search rooms, and reserve a stay up to ${eur(HOTEL_LIMIT)} with free cancellation`, `Искать номера и бронировать проживание до ${eur(HOTEL_LIMIT)} с бесплатной отменой`, `Meklēt numurus un rezervēt uzturēšanos līdz ${eur(HOTEL_LIMIT)} ar bezmaksas atcelšanu`),
         x('The connection, without any right, and your own account at Hotel Linden', 'Подключение без каких-либо прав и ваш собственный аккаунт в Hotel Linden', 'Savienojums bez jebkādām tiesībām un jūsu paša konts Hotel Linden'),
+        undefined,
+        '14:07',
       ),
     'shop-order': () => ({
       title: x(`Atlas asks to order at ${FORUM_SHOP.name}`, `Atlas просит заказывать в ${FORUM_SHOP.name}`, `Atlas prasa pasūtīt pie ${FORUM_SHOP.name}`),
@@ -551,18 +611,18 @@ const consent: AppBuild = (state, locale, w) => {
       acts: { 'open-grant': { text: x('Open the grant', 'Открыть поручение', 'Atvērt pilnvarojumu'), kind: 'quiet' } },
       events: { 'order-asked': x('Atlas asks for its first order', 'Atlas просит о первом заказе', 'Atlas lūdz pirmo pasūtījumu') },
     }),
-    'shop-denied': () => no(shop, FORUM_SHOP, orders, x('The connection, and reading and writing drafts at Quay Forum', 'Подключение, чтение и черновики на Quay Forum', 'Savienojums, lasīšana un melnraksti Quay Forum'), undefined, '13:23'),
+    'shop-denied': () => ({ ...no(shop, FORUM_SHOP, orders, x('The connection, and reading and writing drafts at Quay Forum', 'Подключение, чтение и черновики на Quay Forum', 'Savienojums, lasīšana un melnraksti Quay Forum'), undefined, '13:23'), acts: toList }),
     'policy-activation': () => ({
-      title: x(`Ask to activate version ${POLICY.draft} of ${POLICY.name}?`, `Запросить активацию версии ${POLICY.draft} политики «${POLICY.name}»?`, `Lūgt aktivizēt politikas «${POLICY.name}» versiju ${POLICY.draft}?`),
+      title: x(`Version ${POLICY.draft} of ${POLICY.name} can be published`, `Версию ${POLICY.draft} политики ${POLICY.name} можно опубликовать`, `Politikas ${POLICY.name} versiju ${POLICY.draft} var publicēt`),
       frame: { signed: true, user: STAFF.admin },
       lead: x(
-        `Version ${POLICY.published} stays in force until ${STAFF.owner} approves. Copying the dry run into a draft activated nothing.`,
-        `Версия ${POLICY.published} действует, пока активацию не одобрит ${STAFF.owner}. Копирование пробного прогона в черновик ничего не активировало.`,
-        `Versija ${POLICY.published} ir spēkā, līdz aktivizēšanu apstiprina ${STAFF.owner}. Izmēģinājuma kopēšana melnrakstā neko neaktivizēja.`,
+        `Version ${POLICY.published} stays in force until ${STAFF.owner} approves. Copying the dry run into a draft published nothing.`,
+        `Версия ${POLICY.published} действует, пока ${STAFF.owner} не одобрит новую. Копирование пробного прогона в черновик ничего не опубликовало.`,
+        `Versija ${POLICY.published} ir spēkā, līdz ${STAFF.owner} apstiprina jauno. Izmēģinājuma kopēšana melnrakstā neko nepublicēja.`,
       ),
       marks: [
         [x('In force', 'Действует', 'Spēkā'), ring(x(`Version ${POLICY.published}`, `Версия ${POLICY.published}`, `Versija ${POLICY.published}`), 'lit')],
-        [x('Draft', 'Черновик', 'Melnraksts'), ring(x(`Version ${POLICY.draft}, not active`, `Версия ${POLICY.draft}, не активна`, `Versija ${POLICY.draft}, nav aktīva`), 'open', STAFF.admin)],
+        [x('Draft', 'Черновик', 'Melnraksts'), ring(x(`Version ${POLICY.draft}, not published`, `Версия ${POLICY.draft}, не опубликована`, `Versija ${POLICY.draft}, nav publicēta`), 'open', STAFF.admin)],
       ],
       blocks: [
         {
@@ -577,7 +637,7 @@ const consent: AppBuild = (state, locale, w) => {
         },
       ],
       acts: {
-        approve: { text: x('Ask for activation', 'Запросить активацию', 'Lūgt aktivizēšanu'), kind: 'primary' },
+        approve: { text: x('Go to the request', 'Перейти к запросу', 'Doties uz pieprasījumu'), kind: 'primary' },
         back: { text: x('Back to the dry-run report', 'Назад к отчёту о прогоне', 'Pie izmēģinājuma pārskata'), kind: 'quiet' },
       },
     }),
@@ -595,7 +655,7 @@ const consent: AppBuild = (state, locale, w) => {
         {
           kind: 'facts',
           rows: [
-            [t.decideBy, day('14:40')],
+            [t.decideBy, first('14:45')],
             [x('Request', 'Запрос', 'Pieprasījums'), mono('req_3h8k2m5w')],
             [x('Scopes as the service names them', 'Права в записи сервиса', 'Tiesības pakalpojuma pierakstā'), mono('forum.read forum.draft forum.publish')],
           ],
@@ -609,17 +669,20 @@ const consent: AppBuild = (state, locale, w) => {
         SITES.forum,
         x('Reading, drafts and publishing', 'Чтение, черновики и публикация', 'Lasīšana, melnraksti un publicēšana'),
         x('The connection, without any right, and your own account at Quay Forum', 'Подключение без каких-либо прав и ваш собственный аккаунт на Quay Forum', 'Savienojums bez jebkādām tiesībām un jūsu paša konts Quay Forum'),
+        undefined,
+        '14:15',
+        first('14:15'),
       ),
     expired: () => ({
       title: x('The request expired', 'Запрос истёк', 'Pieprasījums ir beidzies'),
       frame: forum,
       lead: x(
-        'Nobody decided on the request of Quay Forum before 14:40 EET, so it ended by itself. Nothing was granted and nothing was disclosed.',
-        'По запросу Quay Forum никто не принял решения до 14:40 EET, поэтому он завершился сам. Ничего не выдано и ничего не раскрыто.',
-        'Par Quay Forum pieprasījumu neviens nelēma līdz 14:40 EET, tāpēc tas beidzās pats. Nekas nav piešķirts, un nekas nav atklāts.',
+        'Nobody decided on the request of Quay Forum before 14:45 EET, so it ended by itself. Nothing was granted and nothing was disclosed.',
+        'По запросу Quay Forum никто не принял решения до 14:45 EET, поэтому он завершился сам. Ничего не выдано и ничего не раскрыто.',
+        'Par Quay Forum pieprasījumu neviens nelēma līdz 14:45 EET, tāpēc tas beidzās pats. Nekas nav piešķirts, un nekas nav atklāts.',
       ),
       marks: [
-        [x('Request', 'Запрос', 'Pieprasījums'), ring(x('Expired', 'Истёк', 'Beidzies'), 'over', day('14:40'))],
+        [x('Request', 'Запрос', 'Pieprasījums'), ring(x('Expired', 'Истёк', 'Beidzies'), 'over', first('14:45'))],
         [x('Granted', 'Выдано', 'Piešķirts'), ring(t.nothing, 'held')],
       ],
       blocks: [
@@ -631,7 +694,6 @@ const consent: AppBuild = (state, locale, w) => {
           ],
         },
       ],
-      acts: { connections: { text: t.connections, kind: 'quiet' } },
     }),
     review: () => ({
       title: x('Atlas asks for a standing grant', 'Atlas просит постоянное поручение', 'Atlas prasa pastāvīgu pilnvarojumu'),
@@ -692,7 +754,7 @@ const consent: AppBuild = (state, locale, w) => {
             {
               name: 'until',
               label: x('Ends', 'Заканчивается', 'Beidzas'),
-              options: [['full', until], ['1d', day('14:10', 30)]],
+              options: [['full', until], ['1d', day('09:00', 30)]],
               value: 'full',
               hint: x(`Asked: until ${until}`, `Запрошено: до ${until}`, `Prasīts: līdz ${until}`),
             },
@@ -708,7 +770,7 @@ const consent: AppBuild = (state, locale, w) => {
           ],
         },
       ],
-      events: { 'policy-narrowed': x('The policy allows less', 'Политика разрешает меньше', 'Politika atļauj mazāk') },
+      events: { 'passed-on': x('You allow passing on', 'Вы разрешили передачу', 'Jūs atļāvāt nodošanu'), 'policy-narrowed': x('The policy allows less', 'Политика разрешает меньше', 'Politika atļauj mazāk') },
     }),
     'policy-narrowed': () => ({
       title: x(`The policy of ${ORG.name} lowered the amount`, `Политика ${ORG.name} уменьшила сумму`, `${ORG.name} politika samazināja summu`),
@@ -746,14 +808,37 @@ const consent: AppBuild = (state, locale, w) => {
         deny: { text: t.refuse, kind: 'quiet' },
       },
     }),
-    confirm: () => ({ ...confirming(), events: { 'not-sent': silence(locale) } }),
-    'grant-not-sent': () => confirming(unsent(locale, w.pair, false)),
+    confirm: () => ({
+      ...confirming([], [
+        { link: w.link('grant', x('Grant', 'Выдать', 'Piešķirt'), 'primary'), says: x('Atlas books inside these limits without asking you. You can pause or revoke the grant at any moment.', 'Atlas бронирует в этих пределах, не спрашивая вас. Поручение можно приостановить или отозвать в любой момент.', 'Atlas rezervē šajās robežās, jums nejautājot. Pilnvarojumu var apturēt vai atsaukt jebkurā brīdī.') },
+        { link: w.link('back', x('Change the limits', 'Изменить лимиты', 'Mainīt limitus')), says: x('Nothing is granted yet.', 'Пока ничего не выдано.', 'Pagaidām nekas nav piešķirts.') },
+        { link: w.link('deny', t.refuse), says: x('Atlas keeps asking you about each booking.', 'Atlas продолжает спрашивать вас о каждой брони.', 'Atlas turpina jautāt jums par katru rezervāciju.') },
+      ]),
+      events: { 'not-sent': silence(locale) },
+    }),
+    // The grant may already be in force. No way out of this page says otherwise, and the refusing way ends whatever arrived.
+    'grant-not-sent': () => ({
+      ...confirming(unsent(locale, w.pair, false), [
+        { link: w.link('grant', x('Send the grant again', 'Отправить снова', 'Nosūtīt vēlreiz'), 'primary'), says: x('The same grant is never recorded twice.', 'Одно и то же поручение дважды не записывается.', 'Viens un tas pats pilnvarojums divreiz netiek ierakstīts.') },
+        { link: w.link('deny', x('Withdraw the grant', 'Отозвать поручение', 'Atsaukt pilnvarojumu')), says: x('If it arrived, it is taken back, and Atlas asks you about each booking.', 'Если оно дошло, оно будет снято, и Atlas будет спрашивать вас о каждой брони.', 'Ja tas nonāca, tas tiks atņemts, un Atlas jautās jums par katru rezervāciju.') },
+        { link: w.link('connections', x('Check the connections', 'Проверить подключения', 'Pārbaudīt savienojumus')), says: x('The list shows whether the grant is in force.', 'Список показывает, действует ли поручение.', 'Saraksts rāda, vai pilnvarojums ir spēkā.') },
+      ]),
+      title: x('Is the grant in force?', 'Действует ли поручение?', 'Vai pilnvarojums ir spēkā?'),
+      lead: x(
+        `You sent a grant of up to ${limit} at ${airline.name}. Until an answer comes, Atlas may already be able to book under it.`,
+        `Вы отправили поручение до ${limit} в ${airline.name}. Пока ответа нет, Atlas, возможно, уже может бронировать по нему.`,
+        `Jūs nosūtījāt pilnvarojumu līdz ${limit} pie ${airline.name}. Kamēr atbildes nav, Atlas, iespējams, jau var rezervēt ar to.`,
+      ),
+    }),
+    'grant-withdrawn': () => takenBack(air, x(`The grant of up to ${limit}`, `Поручение до ${limit}`, `Pilnvarojums līdz ${limit}`), '09:00', day('09:02'), x('Nothing: no flight was booked or charged', 'Ничего: ни один рейс не забронирован и не оплачен', 'Nekas: neviens lidojums nav rezervēts vai apmaksāts')),
     'air-denied': () =>
       no(
         air,
         airline,
         x(`Booking flights without asking you, up to ${asked} in total`, `Бронирование рейсов, не спрашивая вас, всего до ${asked}`, `Lidojumu rezervēšana, jums nejautājot, kopā līdz ${asked}`),
         x('Atlas asks you about each booking, one by one', 'Atlas спрашивает вас о каждой брони отдельно', 'Atlas jautā jums par katru rezervāciju atsevišķi'),
+        undefined,
+        '09:00',
       ),
     granted: () => ({
       title: x('The grant is in force', 'Поручение действует', 'Pilnvarojums ir spēkā'),
@@ -787,10 +872,10 @@ const consent: AppBuild = (state, locale, w) => {
 };
 
 const grant: AppBuild = (state, locale, w) => {
-  const { x, eur, day, t, until } = kit(locale);
+  const { x, eur, day, first, t, until } = kit(locale);
   const limit = eur(airline.limit);
   const left = eur(LEFT);
-  const org: Frame = { org: ORG.name, env: 'live', user: STAFF.admin };
+  const org: Frame = { org: ORG.name, env: 'test', user: STAFF.admin };
   // The same end of the term where a sentence needs "on" and not "until".
   const last = x(until, until, '2027. gada 28. februārī, 23:59 EET');
   const air = x(`Flights at ${airline.name}`, `Рейсы в ${airline.name}`, `Lidojumi pie ${airline.name}`);
@@ -799,6 +884,7 @@ const grant: AppBuild = (state, locale, w) => {
   type Value = 'yes' | 'no' | 'unknown' | 'person';
   const mine = x('your decision of 3 Nov 2026', 'ваше решение от 3 ноября 2026', 'jūsu lēmums, 2026. gada 3. novembris');
   const fresh = x('Quay Forum, read 14:10 EET', 'Quay Forum, прочитано в 14:10 EET', 'Quay Forum, nolasīts 14:10 EET');
+  const later = x('Quay Forum, read 14:12 EET', 'Quay Forum, прочитано в 14:12 EET', 'Quay Forum, nolasīts 14:12 EET');
   const old = x('Quay Forum, read 13:23 EET, 47 minutes ago', 'Quay Forum, прочитано в 13:23 EET, 47 минут назад', 'Quay Forum, nolasīts 13:23 EET, pirms 47 minūtēm');
   const mineOf = (yes: boolean, source = mine): Cell => ({ text: yes ? t.granted : t.notGranted, note: source });
   const there = (value: Value, source = fresh): Cell =>
@@ -851,7 +937,7 @@ const grant: AppBuild = (state, locale, w) => {
     [t.state, cell],
     [x('Read from the forum', 'Прочитано с форума', 'Nolasīts no foruma'), read],
   ];
-  const role = x('The forum gave member-42 the role "Author" at 13:50 EET.', 'Форум выдал member-42 роль «Автор» в 13:50 EET.', 'Forums plkst. 13:50 EET piešķīra member-42 lomu «Autors».');
+  const role = x('The forum gave member-42 the role "Author".', 'Форум выдал member-42 роль «Автор».', 'Forums piešķīra member-42 lomu «Autors».');
   const acts = {
     stop: { text: t.stop, kind: 'ink' as const },
     refresh: (kind: Link['kind'] = 'quiet') => ({ text: x('Read the forum again', 'Перечитать форум', 'Nolasīt forumu vēlreiz'), kind }),
@@ -902,10 +988,14 @@ const grant: AppBuild = (state, locale, w) => {
     [t.agent, [COURIER.name, { text: '', note: x(`owned by ${ORG.name}`, `принадлежит ${ORG.name}`, `pieder ${ORG.name}`) }]],
     [x('Known at Quay Forum as', 'На Quay Forum известен как', 'Quay Forum pazīst kā'), mono(COURIER.subject)],
     [x('Project', 'Проект', 'Projekts'), x('Section Announcements, and no other section', 'Раздел Announcements и никакой другой', 'Sadaļa Announcements un neviena cita')],
-    [t.environment, [t.live, { text: '', note: x('a grant made in Test does not apply here', 'поручение из тестовой среды здесь не действует', 'testa vidē izdots pilnvarojums šeit nav spēkā') }]],
+    [t.environment, [t.test, { text: '', note: x('it does not apply in Live', 'в рабочей среде оно не действует', 'darba vidē tas nav spēkā') }]],
   ];
 
+  // Who may end what an agent of the organization holds: the pages that offer no stop of their own name the role.
+  const ender: Rows[number] = [x('Who can end it', 'Кто может прекратить', 'Kas var izbeigt'), x(`An owner or an administrator of ${ORG.name}`, `Владелец или администратор ${ORG.name}`, `${ORG.name} īpašnieks vai administrators`)];
   const byOrg = x('decision of the organization', 'решение организации', 'organizācijas lēmums');
+  // What the curator had delegated closed when the account of the curator was deactivated.
+  const closed = ring(x('Closed', 'Закрыто', 'Slēgts'), 'over', x(`delegated by ${STAFF.developer} until 13:23 EET`, `делегировал ${STAFF.developer} до 13:23 EET`, `deleģēja ${STAFF.developer} līdz 13:23 EET`));
   const suspended = ring(x('Suspended', 'Приостановлено', 'Apturēts'), 'alert', x('no curator answers for it', 'за него не отвечает куратор', 'par to neatbild kurators'));
 
   const states: Record<string, () => AppSpec> = {
@@ -934,12 +1024,12 @@ const grant: AppBuild = (state, locale, w) => {
             [x('Granted by', 'Кто выдал', 'Kas piešķīra'), [STAFF.developer, x('2 Dec 2026', '2 декабря 2026', '2026. gada 2. decembrī')]],
             [t.term, x('Until 31 Mar 2027, 23:59 EET', 'До 31 марта 2027, 23:59 EET', 'Līdz 2027. gada 31. martam, 23:59 EET')],
             [x('The last refused send', 'Последняя отклонённая отправка', 'Pēdējā noraidītā sūtīšana'), [day('11:20'), x('nothing was saved as a draft and nothing left the mailbox', 'ничего не сохранено в черновики, ничего не ушло из ящика', 'nekas nav saglabāts melnrakstos, nekas nav izsūtīts')]],
-            [t.environment, t.live],
-            [t.widen, t.widenSaid],
+            [t.environment, t.test],
+            ender,
           ],
         },
       ],
-      acts: { project: { text: x('Open the Quay Forum grant', 'К поручению Quay Forum', 'Uz Quay Forum pilnvarojumu'), kind: 'quiet' } },
+      acts: { project: { text: x('Open the Quay Forum grant', 'К поручению Quay Forum', 'Uz Quay Forum pilnvarojumu'), kind: 'quiet' }, agents: { text: x('Agents of the organization', 'Агенты организации', 'Organizācijas aģenti'), kind: 'plain' } },
     }),
     'draft-no-publish': () => ({
       title: x('Atlas drafts and cannot publish', 'Atlas пишет черновики и не может публиковать', 'Atlas raksta melnrakstus un nevar publicēt'),
@@ -962,7 +1052,7 @@ const grant: AppBuild = (state, locale, w) => {
         {
           kind: 'facts',
           rows: [
-            [x('Decided', 'Решено', 'Izlemts'), [PEOPLE.owner, x('3 Nov 2026', '3 ноября 2026', '2026. gada 3. novembrī')]],
+            [x('Decided', 'Решено', 'Izlemts'), [PEOPLE.owner, first('14:15')]],
             [x('The last draft', 'Последний черновик', 'Pēdējais melnraksts'), day('13:23')],
             [x('Attempts to publish', 'Попытки публикации', 'Publicēšanas mēģinājumi'), x('None', 'Нет', 'Nav')],
             [t.widen, t.widenSaid],
@@ -1003,6 +1093,7 @@ const grant: AppBuild = (state, locale, w) => {
             [x('Rule of the grant', 'Правило поручения', 'Pilnvarojuma noteikums'), x('Both limits must hold. One that holds does not make up for one that fails.', 'Должны соблюдаться оба ограничения. Соблюдённое не компенсирует нарушенное.', 'Jābūt spēkā abiem ierobežojumiem. Viens izpildītais neaizstāj neizpildīto.')],
             [x('Offer read', 'Предложение прочитано', 'Piedāvājums nolasīts'), day('14:07')],
             [x('Charged or held so far', 'Списано или удержано', 'Līdz šim iekasēts vai rezervēts'), t.nothing],
+            [t.granted, [PEOPLE.owner, day('14:07')]],
             [t.term, t.hotelTerm],
           ],
         },
@@ -1026,8 +1117,9 @@ const grant: AppBuild = (state, locale, w) => {
           kind: 'facts',
           rows: [
             [t.state, ring(t.active, 'lit')],
-            [x('Last booking', 'Последняя бронь', 'Pēdējā rezervācija'), [x(`Room, ${eur(29900)}`, `Номер, ${eur(29900)}`, `Numurs, ${eur(29900)}`), day('14:08')]],
-            [x('Decided', 'Решено', 'Izlemts'), x('By you, once: free cancellation was gone', 'Вами, разово: бесплатной отмены уже не было', 'Jūs, vienreiz: bezmaksas atcelšanas vairs nebija')],
+            [x('Used', 'Использовано', 'Izmantots'), [t.nothing, x(`The stay of ${eur(29900)} at 14:08 EET was your own one-time decision`, `Проживание за ${eur(29900)} в 14:08 EET — ваше отдельное разовое решение`, `Uzturēšanās par ${eur(29900)} 14:08 EET bija jūsu atsevišķs vienreizējs lēmums`)]],
+            [x('Left', 'Осталось', 'Atlicis'), x(`One booking up to ${eur(HOTEL_LIMIT)}`, `Одна бронь до ${eur(HOTEL_LIMIT)}`, `Viena rezervācija līdz ${eur(HOTEL_LIMIT)}`)],
+            [t.granted, [PEOPLE.owner, day('14:07')]],
             [t.term, t.hotelTerm],
             [t.environment, t.test],
           ],
@@ -1081,16 +1173,16 @@ const grant: AppBuild = (state, locale, w) => {
       acts: { revoke: acts.stop, connections: { text: t.connections, kind: 'plain' } },
     }),
     'project-scope': () => ({
-      title: x('Courier works in one section, in Live', 'Courier работает в одном разделе, в рабочей среде', 'Courier strādā vienā sadaļā, darba vidē'),
+      title: x('Courier works in one section, in Test', 'Courier работает в одном разделе, в тестовой среде', 'Courier strādā vienā sadaļā, testa vidē'),
       crumb: courier,
       frame: org,
       lead: x(
-        `The grant of ${ORG.name} covers the section Announcements of Quay Forum in the Live environment, and nothing else there.`,
-        `Поручение ${ORG.name} охватывает раздел Announcements на Quay Forum в рабочей среде и больше ничего на этом сайте.`,
-        `${ORG.name} pilnvarojums aptver Quay Forum sadaļu Announcements darba vidē un neko citu šajā vietnē.`,
+        `The grant of ${ORG.name} covers the section Announcements of Quay Forum in Test, and nothing else there.`,
+        `Поручение ${ORG.name} охватывает раздел Announcements на Quay Forum в тестовой среде и ничего больше там.`,
+        `${ORG.name} pilnvarojums aptver Quay Forum sadaļu Announcements testa vidē un neko citu tur.`,
       ),
       blocks: [
-        { kind: 'facts', rows: [...scope(), [x('Elsewhere', 'В других местах', 'Citur'), x(`Books flights at ${airline.name}, under a grant of its own`, `Бронирует рейсы в ${airline.name} по отдельному поручению`, `Rezervē lidojumus pie ${airline.name} ar atsevišķu pilnvarojumu`)]] },
+        { kind: 'facts', rows: [...scope(), [x('In effect', 'Действует', 'Spēkā'), x('Only while a curator answers for Courier. Drafts also need two approvals.', 'Только пока за Courier отвечает куратор. Для черновиков нужны также два одобрения.', 'Tikai kamēr par Courier atbild kurators. Melnrakstiem vajag arī divus apstiprinājumus.')], [x('Elsewhere', 'В других местах', 'Citur'), x(`Books flights at ${airline.name}, under a grant of its own`, `Бронирует рейсы в ${airline.name} по отдельному поручению`, `Rezervē lidojumus pie ${airline.name} ar atsevišķu pilnvarojumu`)]] },
         {
           kind: 'table',
           caption: x('2 roles of Courier in the section', '2 роли Courier в разделе', '2 Courier lomas sadaļā'),
@@ -1104,6 +1196,7 @@ const grant: AppBuild = (state, locale, w) => {
       acts: {
         mail: { text: x('The mailbox grant of Courier', 'Почтовое поручение Courier', 'Courier pasta pilnvarojums'), kind: 'quiet' },
         roles: { text: x('See who may decide', 'Кто может решать', 'Kas organizācijā drīkst lemt'), kind: 'quiet' },
+        stop: { text: x('End the role', 'Прекратить роль', 'Izbeigt lomu'), kind: 'ink' },
         agents: { text: x('Agents of the organization', 'Агенты организации', 'Organizācijas aģenti'), kind: 'plain' },
       },
       events: { 'curator-left': x('The curator was deactivated', 'Куратор Courier отключён', 'Courier kurators deaktivizēts') },
@@ -1133,21 +1226,21 @@ const grant: AppBuild = (state, locale, w) => {
         `${role} Эта роль может публиковать. Ваше поручение она не расширяет: публиковать Atlas по-прежнему не может.`,
         `${role} Šī loma drīkst publicēt. Jūsu pilnvarojumu tā nepaplašina: publicēt Atlas joprojām nevar.`,
       ),
-      marks: stateOf(ring(x('The site allows more', 'Сайт разрешает больше', 'Vietne atļauj vairāk'), 'open'), '14:10 EET'),
-      blocks: [forum('yes', 'yes'), rule()],
+      marks: stateOf(ring(x('The site allows more', 'Сайт разрешает больше', 'Vietne atļauj vairāk'), 'open'), '14:12 EET'),
+      blocks: [forum('yes', 'yes', later), rule()],
       acts: { 'request-review': acts.review('primary'), revoke: acts.stop },
     }),
     'site-narrower': () => ({
       title: x('Quay Forum allows less than you granted', 'Quay Forum разрешает меньше, чем вы выдали', 'Quay Forum atļauj mazāk, nekā jūs piešķīrāt'),
       crumb: crumbForum,
       lead: x(
-        'The forum took the draft right from member-42 at 13:50 EET. The narrower value applies at once: Atlas can only read, though your grant still says read and draft.',
-        'Форум забрал у member-42 право на черновики в 13:50 EET. Более узкое значение действует сразу: Atlas может только читать, хотя в вашем поручении по-прежнему чтение и черновики.',
-        'Forums plkst. 13:50 EET atņēma member-42 melnrakstu tiesības. Šaurākā vērtība ir spēkā uzreiz: Atlas var tikai lasīt, lai gan jūsu pilnvarojumā joprojām ir lasīšana un melnraksti.',
+        'The forum no longer lets member-42 write drafts. The narrower value applies at once: Atlas can only read, though your grant still says read and draft.',
+        'Форум больше не разрешает member-42 писать черновики. Более узкое значение действует сразу: Atlas может только читать, хотя в вашем поручении ещё значатся чтение и черновики.',
+        'Forums vairs neļauj member-42 rakstīt melnrakstus. Šaurākā vērtība stājas spēkā uzreiz: Atlas var tikai lasīt, lai gan jūsu pilnvarojumā joprojām ir lasīšana un melnraksti.',
       ),
-      marks: stateOf(ring(x('The site allows less', 'Сайт разрешает меньше', 'Vietne atļauj mazāk'), 'open'), '14:10 EET'),
-      blocks: [forum('no', 'person'), rule()],
-      acts: { 'request-review': acts.review('primary'), revoke: acts.stop },
+      marks: stateOf(ring(x('The site allows less', 'Сайт разрешает меньше', 'Vietne atļauj mazāk'), 'open'), '14:12 EET'),
+      blocks: [forum('no', 'person', later), rule()],
+      acts: { narrow: acts.narrow(), 'request-review': acts.review('primary'), revoke: acts.stop },
     }),
     diverged: () => ({
       title: x('Your grant and Quay Forum disagree', 'Ваше поручение и Quay Forum расходятся', 'Jūsu pilnvarojums un Quay Forum atšķiras'),
@@ -1164,7 +1257,17 @@ const grant: AppBuild = (state, locale, w) => {
     'narrow-confirm': () => ({
       title: x('Your grant and Quay Forum disagree', 'Ваше поручение и Quay Forum расходятся', 'Jūsu pilnvarojums un Quay Forum atšķiras'),
       crumb: crumbForum,
-      blocks: [forum('no', 'yes')],
+      // What stands behind the question is true of the version that was open and of the one that came after it.
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [x('You granted', 'Вы выдали', 'Jūs piešķīrāt'), x('Reading and drafts', 'Чтение и черновики', 'Lasīšana un melnraksti')],
+            [x('Drafts at Quay Forum', 'Черновики на Quay Forum', 'Melnraksti Quay Forum'), x('Not allowed by the forum', 'Форум не разрешает', 'Forums neatļauj')],
+            [x('In effect', 'Действует', 'Spēkā'), ring(x('Reading', 'Чтение', 'Lasīšana'), 'lit')],
+          ],
+        },
+      ],
       dialog: {
         title: x('Narrow your grant to reading?', 'Сузить поручение до чтения?', 'Sašaurināt pilnvarojumu līdz lasīšanai?'),
         text: x(
@@ -1202,9 +1305,9 @@ const grant: AppBuild = (state, locale, w) => {
           x('3 rights of Courier, three values each', '3 права Courier, по три значения', '3 Courier tiesības, katrai trīs vērtības'),
           COURIER.name,
           [
-            [x('Read the archive at Quay Forum', 'Читать архив Quay Forum', 'Lasīt Quay Forum arhīvu'), mineOf(true, byOrg), there('yes'), can(both)],
-            [x('Write drafts in Announcements', 'Писать черновики в Announcements', 'Rakstīt melnrakstus sadaļā Announcements'), mineOf(true, byOrg), there('yes'), suspended],
-            [x(`Book flights at ${airline.name}`, `Бронировать рейсы в ${airline.name}`, `Rezervēt lidojumus pie ${airline.name}`), mineOf(true, byOrg), there('yes', x(`${airline.name}, read 14:10 EET`, `${airline.name}, прочитано в 14:10 EET`, `${airline.name}, nolasīts 14:10 EET`)), suspended],
+            [x('Read the archive at Quay Forum', 'Читать архив Quay Forum', 'Lasīt Quay Forum arhīvu'), mineOf(true, byOrg), there('yes', x('Quay Forum, read 13:23 EET', 'Quay Forum, прочитано в 13:23 EET', 'Quay Forum, nolasīts 13:23 EET')), can(both)],
+            [x('Write drafts in Announcements', 'Писать черновики в Announcements', 'Rakstīt melnrakstus sadaļā Announcements'), closed, there('yes', x('Quay Forum, read 13:23 EET', 'Quay Forum, прочитано в 13:23 EET', 'Quay Forum, nolasīts 13:23 EET')), suspended],
+            [x(`Book flights at ${airline.name}`, `Бронировать рейсы в ${airline.name}`, `Rezervēt lidojumus pie ${airline.name}`), closed, there('yes', x(`${airline.name}, read 13:23 EET`, `${airline.name}, прочитано в 13:23 EET`, `${airline.name}, nolasīts 13:23 EET`)), suspended],
           ],
           x(`${ORG.name} granted`, `${ORG.name} выдал`, `${ORG.name} piešķīra`),
           x('The service allows now', 'Сервис разрешает сейчас', 'Pakalpojums pašlaik atļauj'),
@@ -1212,6 +1315,7 @@ const grant: AppBuild = (state, locale, w) => {
         {
           kind: 'facts',
           rows: [
+            ender,
             [x('To lift the suspension', 'Чтобы снять приостановку', 'Lai atceltu apturēšanu'), x('A new curator accepts Courier, then two different people approve writing and booking', 'Новый куратор принимает Courier, затем два разных человека одобряют запись и бронирование', 'Jauns kurators pieņem Courier, pēc tam divi dažādi cilvēki apstiprina rakstīšanu un rezervēšanu')],
             [x('Nobody inherits the rights', 'Права никто не наследует', 'Tiesības neviens nemanto'), x('The former curator and their manager decide nothing here', 'Прежний куратор и его руководитель здесь ничего не решают', 'Bijušais kurators un viņa vadītājs šeit neko nelemj')],
           ],
@@ -1271,18 +1375,30 @@ const grant: AppBuild = (state, locale, w) => {
       },
     }),
     'changed-meanwhile': () => ({
-      title: x('The rights changed while this page was open', 'Права изменились, пока страница была открыта', 'Tiesības mainījās, kamēr lapa bija atvērta'),
+      title: x('The rights changed while this page was open', 'Права изменились, пока эта страница была открыта', 'Tiesības mainījās, kamēr šī lapa bija atvērta'),
       crumb: crumbForum,
       lead: x(
-        'Quay Forum changed the role of member-42 at 14:09 EET. Your decision was made on the earlier version, so it was refused and nothing was recorded. This is the new version.',
-        'Quay Forum изменил роль member-42 в 14:09 EET. Ваше решение принималось по прежней версии, поэтому оно отклонено и ничего не записано. Ниже — новая версия.',
-        'Quay Forum plkst. 14:09 EET mainīja member-42 lomu. Jūsu lēmums tika pieņemts par iepriekšējo versiju, tāpēc tas tika noraidīts un nekas nav ierakstīts. Šī ir jaunā versija.',
+        'Quay Forum changed the role of member-42 at 14:11 EET. Your decision was about the earlier version, so it was refused and nothing was recorded.',
+        'Quay Forum изменил роль member-42 в 14:11 EET. Ваше решение относилось к прежней версии, поэтому оно отклонено и ничего не записано.',
+        'Quay Forum mainīja member-42 lomu 14:11 EET. Jūsu lēmums attiecās uz iepriekšējo versiju, tāpēc tas tika noraidīts un nekas nav ierakstīts.',
       ),
       marks: [
         [x('Your decision', 'Ваше решение', 'Jūsu lēmums'), ring(x('Refused: old version', 'Отклонено: старая версия', 'Noraidīts: veca versija'), 'over')],
-        [x('Shown now', 'Показано сейчас', 'Tagad parādīts'), ring(x('Version of 14:09 EET', 'Версия от 14:09 EET', 'Versija, 14:09 EET'), 'held')],
+        [x('Atlas can still', 'Atlas по-прежнему может', 'Atlas joprojām var'), ring(x('Only read', 'Только читать', 'Tikai lasīt'), 'lit')],
       ],
-      blocks: [forum('no', 'yes', x('Quay Forum, read 14:10 EET', 'Quay Forum, прочитано в 14:10 EET', 'Quay Forum, nolasīts 14:10 EET')), rule()],
+      blocks: [
+        {
+          kind: 'compare',
+          caption: x('What Quay Forum allows, before and after the change', 'Что разрешает Quay Forum до и после изменения', 'Ko Quay Forum atļauj pirms un pēc izmaiņas'),
+          cols: [x('You had open, read 14:10 EET', 'Было открыто, прочитано в 14:10 EET', 'Bija atvērts, nolasīts 14:10 EET'), x('Now, read 14:12 EET', 'Сейчас, прочитано в 14:12 EET', 'Tagad, nolasīts 14:12 EET')],
+          same: x('Not changed', 'Не изменилось', 'Nav mainījies'),
+          rows: [
+            { term: t.read, both: x('Allowed', 'Разрешено', 'Atļauts') },
+            { term: t.draft, both: x('Not allowed', 'Не разрешено', 'Nav atļauts') },
+            { term: t.publish, a: x('Allowed', 'Разрешено', 'Atļauts'), b: x('Only with a person', 'Только с человеком', 'Tikai ar cilvēku'), changed: true, why: x('The forum took back the role "Author"', 'Форум снял роль «Автор»', 'Forums atņēma lomu «Autors»') },
+          ],
+        },
+      ],
       acts: { review: { text: x('Decide on the new version', 'Решить по новой версии', 'Lemt par jauno versiju'), kind: 'primary' } },
     }),
     'review-requested': () => ({
@@ -1325,11 +1441,11 @@ const grant: AppBuild = (state, locale, w) => {
         {
           kind: 'facts',
           rows: [
-            [x('Decided by', 'Кто решил', 'Kas lēma'), [PEOPLE.owner, day('14:10')]],
+            [x('Decided by', 'Кто решил', 'Kas lēma'), [PEOPLE.owner, day('14:13')]],
             [x('Decision', 'Решение', 'Lēmums'), x('Drafts removed from the grant; reading stays', 'Черновики убраны из поручения; чтение остаётся', 'Melnraksti izņemti no pilnvarojuma; lasīšana paliek')],
             [x('Revision of the grant', 'Версия поручения', 'Pilnvarojuma versija'), x('4, after revision 3 of 3 Nov 2026', '4, после версии 3 от 3 ноября 2026', '4, pēc 3. versijas (2026. gada 3. novembris)')],
-            [x('Check after the decision', 'Сверка после решения', 'Pārbaude pēc lēmuma'), [ring(x('In effect: reading', 'Действует: чтение', 'Spēkā: lasīšana'), 'held'), x('Quay Forum, read 14:11 EET', 'Quay Forum, прочитано в 14:11 EET', 'Quay Forum, nolasīts 14:11 EET')]],
-            [x('The role at the forum', 'Роль на форуме', 'Loma forumā'), x('Still allows publishing. That stays without effect for Atlas.', 'По-прежнему разрешает публикацию. Для Atlas это остаётся без последствий.', 'Joprojām atļauj publicēšanu. Aģentam Atlas tas paliek bez sekām.')],
+            [x('Check after the decision', 'Сверка после решения', 'Pārbaude pēc lēmuma'), [ring(x('In effect: reading', 'Действует: чтение', 'Spēkā: lasīšana'), 'held'), x('Quay Forum, read 14:14 EET', 'Quay Forum, прочитано в 14:14 EET', 'Quay Forum, nolasīts 14:14 EET')]],
+            [x('The role at the forum', 'Роль на форуме', 'Loma forumā'), x('Whatever it allows beyond reading stays without effect for Atlas', 'Что бы она ни разрешала сверх чтения, для Atlas это не действует', 'Lai ko tā atļautu papildus lasīšanai, uz Atlas tas neattiecas')],
             [x('To give drafts back', 'Чтобы вернуть черновики', 'Lai atdotu melnrakstus'), t.widenSaid],
           ],
         },
@@ -1384,7 +1500,6 @@ const grant: AppBuild = (state, locale, w) => {
         pause: { text: x('Pause the grant', 'Приостановить поручение', 'Apturēt pilnvarojumu'), kind: 'quiet' },
         revoke,
         requested: { text: x('What was asked', 'Что было запрошено', 'Kas tika prasīts'), kind: 'plain' },
-        delegation: { text: x('A grant that was passed on', 'Переданное дальше поручение', 'Tālāk nodots pilnvarojums'), kind: 'plain' },
         history: { text: t.history, kind: 'plain' },
       },
       events: {
@@ -1503,7 +1618,7 @@ const grant: AppBuild = (state, locale, w) => {
         {
           kind: 'parts',
           items: [
-            { title: 'PactLatch', status: ring(x('Stopped', 'Остановлено', 'Apturēts'), 'held', day('14:13')), by: x('No new booking is sent under this grant. One that waited was stopped.', 'Новые брони по этому поручению не отправляются. Одна ожидавшая остановлена.', 'Jaunas rezervācijas ar šo pilnvarojumu netiek sūtītas. Viena gaidošā ir apturēta.') },
+            { title: 'PactLatch', status: ring(x('Stopped', 'Остановлено', 'Apturēts'), 'held', day('14:13')), by: x(`No new booking is sent under this grant. One that waited, ${eur(11800)}, was stopped.`, `По этому поручению новые брони не отправляются. Одна ожидавшая, ${eur(11800)}, остановлена.`, `Ar šo pilnvarojumu jaunas rezervācijas netiek sūtītas. Viena gaidošā, ${eur(11800)}, tika apturēta.`) },
             { title: airline.name, status: ring(x('Nothing to confirm', 'Подтверждать нечего', 'Nav ko apstiprināt'), 'held'), by: x('The grant is kept at PactLatch, not at the airline.', 'Поручение хранится в PactLatch, а не у авиакомпании.', 'Pilnvarojums glabājas PactLatch, nevis pie aviokompānijas.') },
             { title: x('Already sent', 'Уже отправлено', 'Jau nosūtīts'), status: ring(x('Outcome not known yet', 'Исход пока неизвестен', 'Iznākums vēl nav zināms'), 'open', x('sent 14:12 EET', 'отправлено в 14:12 EET', 'nosūtīts 14:12 EET')), by: x(`One flight booking, ${eur(ORDER)}. Revoking does not cancel it.`, `Одна бронь рейса, ${eur(ORDER)}. Отзыв её не отменяет.`, `Viena lidojuma rezervācija, ${eur(ORDER)}. Atsaukšana to neatceļ.`) },
           ],
@@ -1520,12 +1635,12 @@ const grant: AppBuild = (state, locale, w) => {
       acts: { result: { text: x('What was stopped and sent', 'Что остановлено и отправлено', 'Kas apturēts un kas nosūtīts'), kind: 'quiet' }, history: { text: t.history, kind: 'plain' } },
     }),
     delegated: () => ({
-      title: x('A grant that was passed on once', 'Поручение, переданное дальше один раз', 'Tālāk vienreiz nodots pilnvarojums'),
+      title: x('This grant was passed on once', 'Это поручение передано один раз', 'Šis pilnvarojums nodots vienreiz'),
       crumb: air,
       lead: x(
-        'Here you allowed passing on when you set the limits. Atlas gave its helper a narrower part: searching, never booking.',
-        'Здесь вы разрешили передачу дальше, когда задавали лимиты. Atlas отдал помощнику более узкую часть: поиск, но не бронирование.',
-        'Šeit jūs atļāvāt tālāknodošanu, kad iestatījāt limitus. Atlas nodeva palīgam šaurāku daļu: meklēšanu, nekad rezervēšanu.',
+        'You allowed passing on in the limits of this grant. Atlas gave its helper a narrower part: searching, never booking.',
+        'В лимитах этого поручения вы разрешили передачу. Atlas передал помощнику более узкую часть: поиск, но не бронирование.',
+        'Šī pilnvarojuma limitos jūs atļāvāt nodošanu. Atlas nodeva palīgam šaurāku daļu: meklēšanu, nekad rezervēšanu.',
       ),
       blocks: [
         {
@@ -1548,12 +1663,13 @@ const grant: AppBuild = (state, locale, w) => {
         {
           kind: 'facts',
           rows: [
+            [t.passing, x('Allowed, narrower only', 'Разрешена, только более узкая', 'Atļauta, tikai šaurāka')],
             [x('If you revoke this grant', 'Если вы отзовёте это поручение', 'Ja atsauksiet šo pilnvarojumu'), x('The helper loses its part at the same moment', 'Помощник теряет свою часть в тот же момент', 'Palīgs tajā pašā brīdī zaudē savu daļu')],
             [x('A wider part for the helper', 'Более широкая часть для помощника', 'Plašāka daļa palīgam'), x('Refused: a child never holds more than its parent', 'Отказ: дочернее поручение никогда не шире родительского', 'Atteikums: pakārtotais nekad nav plašāks par vecāku')],
           ],
         },
       ],
-      acts: { back: { text: x('Back to the grant', 'Назад к поручению', 'Atpakaļ pie pilnvarojuma'), kind: 'quiet' }, revoke },
+      acts: { back: { text: x('Back to connections', 'К подключениям', 'Atpakaļ pie savienojumiem'), kind: 'quiet' }, revoke },
     }),
     'org-suspended': () => ({
       title: x(`${ORG.name} suspended this grant`, `${ORG.name} приостановил это поручение`, `${ORG.name} apturēja šo pilnvarojumu`),
@@ -1593,9 +1709,9 @@ export const d12: Record<string, Entry> = {
     part: ['The list of rights asked', 'список запрошенных прав', 'prasīto tiesību saraksts'],
     says: {
       stale: [
-        'This request was read at 13:23 EET, 47 minutes ago, and may have changed or expired. Refresh before you decide: a decision on an old version is refused.',
-        'Этот запрос прочитан в 13:23 EET, 47 минут назад, и мог измениться или истечь. Обновите страницу перед решением: решение по старой версии отклоняется.',
-        'Šis pieprasījums nolasīts 13:23 EET, pirms 47 minūtēm, un varēja mainīties vai beigties. Atsvaidziniet pirms lēmuma: lēmums par vecu versiju tiek noraidīts.',
+        'This request was read 47 minutes ago and may have changed or expired. Refresh before you decide: a decision on an old version is refused.',
+        'Этот запрос прочитан 47 минут назад и мог измениться или истечь. Обновите страницу перед решением: решение по старой версии отклоняется.',
+        'Šis pieprasījums nolasīts pirms 47 minūtēm un varēja mainīties vai beigties. Atsvaidziniet pirms lēmuma: lēmums par vecu versiju tiek noraidīts.',
       ],
       offline: [
         'Nothing can be decided without a connection. The request waits, and nothing is granted or disclosed meanwhile.',
@@ -1624,9 +1740,9 @@ export const d12: Record<string, Entry> = {
         'Šis pilnvarojums nolasīts 13:23 EET, pirms 47 minūtēm. Atlikums tagad var būt mazāks: atsvaidziniet, lai to redzētu. Atsaukt var jebkurā gadījumā.',
       ],
       offline: [
-        'This is the grant as your device loaded it last, and it is not current. Nothing can be sent from here, a revocation included, until the connection returns.',
-        'Это поручение в том виде, в каком его в прошлый раз загрузило ваше устройство, и оно уже не актуально. Отсюда ничего нельзя отправить, включая отзыв, пока соединение не вернётся.',
-        'Šis ir pilnvarojums, kādu to iepriekš ielādēja jūsu ierīce, un tas vairs nav aktuāls. No šejienes neko nevar nosūtīt, arī atsaukšanu, līdz savienojums atgriežas.',
+        'This is the grant as your device loaded it at 14:10 EET, and it is not current. Nothing can be sent from here, a revocation included, until the connection returns.',
+        'Это поручение в том виде, в каком его загрузило ваше устройство в 14:10 EET, и оно уже не актуально. Отсюда ничего нельзя отправить, включая отзыв, пока соединение не вернётся.',
+        'Šis ir pilnvarojums, kādu to 14:10 EET ielādēja jūsu ierīce, un tas vairs nav aktuāls. No šejienes neko nevar nosūtīt, arī atsaukšanu, līdz savienojums atgriežas.',
       ],
       reopen: [
         'You signed in again and came back to this grant. It is the one the server holds: its limits were not changed while you were away.',

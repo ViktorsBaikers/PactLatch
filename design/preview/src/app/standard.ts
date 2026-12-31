@@ -61,7 +61,7 @@ export function standard(kind: Standard, base: AppSpec, links: Resolved, entry: 
   const waiting = [...links.acts, ...links.choices.map((choice) => choice.link)].filter((link) => link.kind !== 'plain' && !drawn.has(link.text)).map((link) => ({ ...link, focus: undefined }));
   const wait = (off: string): Block[] => (waiting.length ? [{ kind: 'acts', links: waiting, off }] : []);
   const part = tokens.part[0].toUpperCase() + tokens.part.slice(1);
-  if (kind === 'loading') return { ...unread, blocks: [{ kind: 'busy', text: fill(t.loading, tokens), rows: 5, shape: shape(base.blocks) }], acts };
+  if (kind === 'loading') return { ...unread, blocks: [{ kind: 'busy', text: fill(t.loading, tokens), rows: 5, shape: [...(base.marks?.length ? [['lines', 2] as Shape[number]] : []), ...shape(base.blocks)] }], acts };
   if (kind === 'partial') {
     // The part that did not load is marked where it stands: its cells say so, its block gives way to the message. Nothing of it is drawn as current.
     let marked = 0;
@@ -82,7 +82,8 @@ export function standard(kind: Standard, base: AppSpec, links: Resolved, entry: 
       bare: base.bare,
       actsAt: base.actsAt,
       top: [said(t.partial.title, fill(t.partial.text, tokens), true, t.acts['retry-part'])],
-      blocks: mark(base.blocks) as Block[],
+      // An action the inventory does not leave to a partial page stays in its place and says why it waits.
+      blocks: [...(mark(base.blocks) as Block[]), ...wait(t.partial.off)],
       acts: rest,
     };
     if (!marked) throw new Error(`${w.pair}: the base state "${entry.base}" marks no cell and no block with part: true, so the page cannot show what did not load`);
@@ -118,5 +119,5 @@ export function standard(kind: Standard, base: AppSpec, links: Resolved, entry: 
     };
   if (kind === 'offline') return { ...head, lead: base.lead, marks: base.marks, bare: base.bare, top: [said(t.offline.title, says ?? t.offline.text, false, t.acts.retry)], blocks: [...held(t.offline.off), ...wait(t.offline.off)], acts: rest };
   // Reopened: the same state with the same ways forward, which belong to the base state.
-  return { ...head, lead: base.lead, marks: base.marks, bare: base.bare, top: [{ kind: 'notice', title: t.reopen.title, text: says ?? t.reopen.text }], blocks: base.blocks, acts, extra: own ? [] : [...links.acts, ...links.choices.map((choice) => choice.link)] };
+  return { ...head, lead: base.lead, marks: base.marks, bare: base.bare, actsAt: base.actsAt, top: [{ kind: 'notice', title: t.reopen.title, text: says ?? t.reopen.text }], blocks: base.blocks, acts, extra: own ? [] : [...links.acts, ...links.choices.map((choice) => choice.link)] };
 }

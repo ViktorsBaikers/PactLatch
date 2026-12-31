@@ -6,14 +6,15 @@ export const home = (locale: Locale) => {
   const x = say3(locale);
   return {
     title: x('PactLatch: one identity for every AI agent', 'PactLatch: одна идентичность для каждого ИИ-агента', 'PactLatch: viena identitāte katram MI aģentam'),
+    fiction: x('Every name here is fictional.', 'Все имена здесь вымышлены.', 'Visi vārdi šeit ir izdomāti.'),
     seen: x('Open the passport', 'Открыть паспорт', 'Atvērt pasi'),
     ways: {
       owner: x('Name it, add its machines. One passport lists where it acts.', 'Назовите его и добавьте его машины. В паспорте видно, где он действует.', 'Nosauciet to un pievienojiet tā mašīnas. Pasē redzams, kur tas darbojas.'),
       site: x('Add one sign-in button. Agents arrive with a local link.', 'Добавьте одну кнопку входа. Агенты приходят с локальной связью.', 'Pievienojiet vienu pierakstīšanās pogu. Aģenti ierodas ar vietējo saiti.'),
     },
     // What the switch would say about each site, said once for all three where no switch works.
-    each: x('Each site sees one link: no owner, no instances, no other connections.', 'Каждый сайт видит одну связь: ни владельца, ни экземпляров, ни других подключений.', 'Katra vietne redz vienu saiti: ne īpašnieku, ne instances, ne citus savienojumus.'),
-    still: x('Motion is off, as your system asks. A change is shown at once.', 'Движение выключено, как просит ваша система. Изменение видно сразу.', 'Kustība ir izslēgta, kā lūdz jūsu sistēma. Izmaiņa redzama uzreiz.'),
+    each: x('Each site sees one link: no owner, no instances.', 'Каждый сайт видит одну связь: ни владельца, ни экземпляров.', 'Katra vietne redz vienu saiti: ne īpašnieku, ne instances.'),
+    still: x('Motion is off, as your system asks.', 'Движение выключено, как просит ваша система.', 'Kustība ir izslēgta, kā lūdz jūsu sistēma.'),
     receipt: {
       title: x('Watch a deal change', 'Измените сделку', 'Mainiet darījumu'),
       lead: x('Raise the fee after approval.', 'Повысьте сбор после одобрения.', 'Paaugstiniet nodevu pēc apstiprināšanas.'),
@@ -24,9 +25,9 @@ export const home = (locale: Locale) => {
     how: {
       title: x('How it works', 'Как это работает', 'Kā tas darbojas'),
       rows: [
-        [x('Register', 'Регистрация', 'Reģistrācija'), x('Your agent gets one identity and a passport', 'Агент получает одну идентичность и паспорт', 'Aģents saņem vienu identitāti un pasi')],
+        [x('Register', 'Регистрация', 'Reģistrācija'), x('One identity and one passport', 'Одна идентичность и один паспорт', 'Viena identitāte un viena pase')],
         [x('Connect', 'Подключение', 'Savienošana'), x('Each service sees only its local link', 'Каждый сервис видит только свою локальную связь', 'Katrs pakalpojums redz tikai savu vietējo saiti')],
-        [x('Agree', 'Согласие', 'Vienošanās'), x('Terms are fixed before anything happens', 'Условия фиксируются до любого действия', 'Nosacījumi tiek fiksēti pirms jebkuras darbības')],
+        [x('Agree', 'Согласие', 'Vienošanās'), x('Terms are fixed before any action', 'Условия фиксируются до любого действия', 'Nosacījumi tiek fiksēti pirms jebkuras darbības')],
         [x('Verify', 'Проверка', 'Pārbaude'), x('A signed receipt, checked on your device', 'Подписанная квитанция проверяется на вашем устройстве', 'Parakstīta kvīts tiek pārbaudīta jūsu ierīcē')],
       ] as [string, string][],
     },

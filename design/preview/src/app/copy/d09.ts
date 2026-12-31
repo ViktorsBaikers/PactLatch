@@ -6,18 +6,22 @@ import type { AppBuild, AppSpec, Entry, Frame } from '../spec';
 import { ORG, PEOPLE, noAnswer, standard as shared, trace, when } from './common';
 import { again } from './d04';
 
+// The version Atlas was registered with on 3 Nov; 2.1 was declared on 14 Dec, as D10-VERSIONS lists them.
+const FIRST = '1.9';
 // The code an installation prints for its owner, and the code this site gives for an installation: two directions, two codes.
 const CODE = 'K7QF-2M9X';
 const GIVEN = 'V3HN-6PKR';
 const REGAINED = 'V6HN-3RTC';
-// renewed: the key Server makes when it is recovered.
-const KEY = { laptop: 'SHA256:4f9a…c21e', server: 'SHA256:b07d…e3a9', renewed: 'SHA256:e52c…90d1' };
+// renewed, remade: the keys Server and Laptop make when they are recovered.
+const KEY = { laptop: 'SHA256:4f9a…c21e', server: 'SHA256:b07d…e3a9', renewed: 'SHA256:e52c…90d1', remade: 'SHA256:71af…d3b8' };
 const OTHER = 'agt_3p8d1n6v';
 // Who issues the identity of a personal agent.
 const ISSUER = 'pactlatch.example';
 const MAIL = 'alex@fernhill.example';
-// A moment of the day every scene is set on.
+// A moment of the day the recovery of Server is set on, of the day after, when every key is lost, and of the day Atlas is registered.
 const day = (locale: Locale, hm: string) => say3(locale)(`29 Dec 2026, ${hm} EET`, `29 декабря 2026, ${hm} EET`, `2026. gada 29. decembrī, ${hm} EET`);
+const dayAfter = (locale: Locale, hm: string) => say3(locale)(`30 Dec 2026, ${hm} EET`, `30 декабря 2026, ${hm} EET`, `2026. gada 30. decembrī, ${hm} EET`);
+const joined = (locale: Locale, hm: string) => say3(locale)(`3 Nov 2026, ${hm} EET`, `3 ноября 2026, ${hm} EET`, `2026. gada 3. novembrī, ${hm} EET`);
 
 const words = (locale: Locale) => {
   const x = say3(locale);
@@ -72,7 +76,7 @@ const printed = (locale: Locale): Block => {
       x('This installation is not registered. A request was started.', 'Эта установка не зарегистрирована. Заявка создана.', 'Šī instalācija nav reģistrēta. Pieteikums ir izveidots.'),
       x(`Address: ${ISSUER}/agents/claim`, `Адрес: ${ISSUER}/agents/claim`, `Adrese: ${ISSUER}/agents/claim`),
       { text: x(`Code: ${CODE}`, `Код: ${CODE}`, `Kods: ${CODE}`), mark: 'strong' },
-      x('Valid until 14:17 EET, 29 Dec 2026.', 'Действует до 14:17 EET, 29 декабря 2026.', 'Derīgs līdz 14:17 EET, 2026. gada 29. decembrim.'),
+      x('Valid until 14:15 EET, 3 Nov 2026.', 'Действует до 14:15 EET, 3 ноября 2026.', 'Derīgs līdz 14:15 EET, 2026. gada 3. novembrim.'),
       x('No rights until an owner confirms. To cancel: atlas enroll --cancel', 'Прав нет, пока владелец не подтвердит. Отмена: atlas enroll --cancel', 'Tiesību nav, līdz īpašnieks apstiprina. Atcelt: atlas enroll --cancel'),
     ],
     exit: 0,
@@ -93,7 +97,6 @@ const agents: AppBuild = (state, locale, w) => {
   const both = x('Laptop active, Server paused', 'Ноутбук активен, сервер приостановлен', 'Klēpjdators aktīvs, serveris apturēts');
   const one = x('Laptop active', 'Ноутбук активен', 'Klēpjdators aktīvs');
   const desktop = x('Desktop active', 'Настольный компьютер активен', 'Galddators aktīvs');
-  const nothing = x('Nothing waits', 'Ничего не ждёт', 'Nekas negaida');
   // off: why no row can be acted on now. next: what the last cell offers.
   const row = (id: string, env: string, publisher: Cell, installations: string, connections: Cell, next: string, off?: string): (Cell | Cell[])[] => [
     [{ text: agent.name, href: off ? undefined : w.to('open') }, { text: id, code: true }],
@@ -101,7 +104,7 @@ const agents: AppBuild = (state, locale, w) => {
     publisher,
     installations,
     connections,
-    next === nothing ? nothing : off ? { text: next, note: off } : { text: next, href: w.to('choose-service') },
+    off ? { text: next, note: off } : { text: next, href: w.to('choose-service') },
   ];
   const more = x('Connect another service', 'Подключить ещё сервис', 'Pievienot vēl pakalpojumu');
   const s = shared(locale);
@@ -126,8 +129,7 @@ const agents: AppBuild = (state, locale, w) => {
             'Здесь агент получает идентичность до того, как его увидит хоть один сервис. Создайте агента или подключите уже работающую установку.',
             'Šeit aģents iegūst identitāti, pirms to redz kāds pakalpojums. Izveidojiet aģentu vai pievienojiet jau strādājošu instalāciju.',
           ),
-          // The import belongs to an organization, so the label says that it leaves the personal workspace.
-          links: [w.link('create', create), w.link('connect-existing', connect, 'quiet'), w.link('import', x('Import for an organization', 'Импорт для организации', 'Imports organizācijai'), 'plain')],
+          links: [w.link('create', create), w.link('connect-existing', connect, 'quiet')],
         },
       ],
     }),
@@ -158,7 +160,7 @@ const agents: AppBuild = (state, locale, w) => {
           kind: 'table',
           caption: x('1 request waits for your decision', '1 заявка ждёт вашего решения', '1 pieteikums gaida jūsu lēmumu'),
           head: [x('Request', 'Заявка', 'Pieteikums'), t.installation, x('Publisher, as stated', 'Издатель, как заявлено', 'Izdevējs, kā norādīts'), x('Expires', 'Истекает', 'Beidzas')],
-          rows: [{ cells: [{ text: x('Review the request of Atlas', 'Рассмотреть заявку Atlas', 'Izskatīt Atlas pieteikumu'), href: w.to('review') }, t.laptop, agent.publisher, day(locale, '14:17')] }],
+          rows: [{ cells: [{ text: x('Review the request of Atlas', 'Рассмотреть заявку Atlas', 'Izskatīt Atlas pieteikumu'), href: w.to('review') }, t.laptop, agent.publisher, joined(locale, '14:15')] }],
         },
         { kind: 'text', text: x('No agent is registered yet.', 'Пока не зарегистрирован ни один агент.', 'Vēl nav reģistrēts neviens aģents.') },
       ],
@@ -182,7 +184,11 @@ const agents: AppBuild = (state, locale, w) => {
           caption: owned(x('2 agents', '2 агента', '2 aģenti')),
           head,
           num: [4],
-          rows: [{ cells: row(agent.id, t.test, known, both, '4', nothing) }, { cells: row(OTHER, t.live, known, desktop, '0', t.choose) }],
+          // Only the first Atlas has pages of its own here, so only its row leads anywhere.
+          rows: [
+            { cells: row(agent.id, t.test, known, both, '4', more) },
+            { cells: [[agent.name, { text: OTHER, code: true }], t.live, known, desktop, '0', x('No service chosen yet', 'Сервис ещё не выбран', 'Pakalpojums vēl nav izvēlēts')] },
+          ],
         },
       ],
     }),
@@ -193,7 +199,6 @@ const agents: AppBuild = (state, locale, w) => {
 const register: AppBuild = (state, locale, w) => {
   const x = say3(locale);
   const t = words(locale);
-  const d = when(locale);
   const s = shared(locale);
   const title = x('Register an agent', 'Регистрация агента', 'Aģenta reģistrācija');
   const next = x('Next', 'Далее', 'Tālāk');
@@ -206,7 +211,7 @@ const register: AppBuild = (state, locale, w) => {
   });
   const back = { text: t.back, kind: 'quiet' as const };
   const cancel = { text: t.cancel, kind: 'plain' as const };
-  const version: [string, Cell[]] = [t.version, [agent.version, { text: t.notVerified, tone: 'open' }]];
+  const version: [string, Cell[]] = [t.version, [FIRST, { text: t.notVerified, tone: 'open' }]];
   const restart = x('Start again', 'Начать заново', 'Sākt no jauna');
   const fields: Field[] = [
     { name: 'name', label: x('Display name', 'Отображаемое имя', 'Rādāmais nosaukums'), value: agent.name, required: true },
@@ -218,7 +223,7 @@ const register: AppBuild = (state, locale, w) => {
       code: true,
       hint: x('Checked against this domain. A publisher that cannot be checked is shown as unknown.', 'Проверяется по этому домену. Издатель, которого нельзя проверить, показан как неизвестный.', 'Tiek pārbaudīts pēc šī domēna. Izdevējs, kuru nevar pārbaudīt, tiek rādīts kā nezināms.'),
     },
-    { name: 'build', label: x('Build', 'Сборка', 'Būvējums'), value: `${agent.version} sha256:9c1e…7ab2`, code: true },
+    { name: 'build', label: x('Build', 'Сборка', 'Būvējums'), value: `${FIRST} sha256:4e07…d91b`, code: true },
     { name: 'env', label: t.cols.env, value: 'test', options: [['test', t.testEnv], ['live', t.liveEnv]] },
     {
       name: 'contact',
@@ -303,7 +308,7 @@ const register: AppBuild = (state, locale, w) => {
               title: x('Later, to one service you connect', 'Позже, одному подключённому сервису', 'Vēlāk, vienam pievienotam pakalpojumam'),
               rows: [
                 [x('A name made for that service', 'Имя, созданное для этого сервиса', 'Šim pakalpojumam izveidots vārds'), { text: SITES.forum.link, code: true }],
-                [t.shown, `${agent.name}, ${agent.publisher}, ${agent.version}`],
+                [t.shown, `${agent.name}, ${agent.publisher}, ${FIRST}`],
                 [x('What it does, who to write to', 'Что он делает, кому писать', 'Ko tas dara, kam rakstīt'), { text: x('Never', 'Никогда', 'Nekad'), withheld: true }],
                 [x('Your name', 'Ваше имя', 'Jūsu vārds'), { text: x('Never', 'Никогда', 'Nekad'), withheld: true }],
                 [x('The identifier of the agent', 'Идентификатор агента', 'Aģenta identifikators'), { text: x('Never', 'Никогда', 'Nekad'), withheld: true }],
@@ -363,7 +368,7 @@ const register: AppBuild = (state, locale, w) => {
             [t.installation, t.laptop],
             [x('Key it named when it opened', 'Ключ, который она назвала', 'Atslēga, ko tā nosauca'), { text: KEY.laptop, code: true, note: x('the challenge is made for this key only', 'вызов создан только для этого ключа', 'izaicinājums izveidots tikai šai atslēgai') }],
             [x('Challenge', 'Вызов', 'Izaicinājums'), x('Works once, for this installation and for PactLatch only', 'Действует один раз, только для этой установки и только для PactLatch', 'Der vienreiz, tikai šai instalācijai un tikai PactLatch')],
-            [x('Waits until', 'Ждём до', 'Gaida līdz'), day(locale, '14:20')],
+            [x('Waits until', 'Ждём до', 'Gaida līdz'), joined(locale, '14:15')],
             [
               t.discloses,
               x(
@@ -380,7 +385,7 @@ const register: AppBuild = (state, locale, w) => {
       events: {
         proved: x('The installation proved its key', 'Установка подтвердила ключ', 'Instalācija pierādīja atslēgu'),
         mismatch: x('Another installation answered', 'Ответила другая установка', 'Atbildēja cita instalācija'),
-        expired: x('No signature came by 14:20 EET', 'Подпись не пришла до 14:20 EET', 'Paraksts nepienāca līdz 14:20 EET'),
+        expired: x('No signature came by 14:15 EET', 'Подпись не пришла до 14:15 EET', 'Paraksts nepienāca līdz 14:15 EET'),
         'no-issuer': x('The issuer did not answer', 'Эмитент не ответил', 'Emitents neatbildēja'),
       },
     }),
@@ -397,7 +402,7 @@ const register: AppBuild = (state, locale, w) => {
           kind: 'device',
           address: `${ISSUER}/device`,
           code: GIVEN,
-          left: x('Valid until 14:20 EET today, 10 minutes from now', 'Действует до 14:20 EET сегодня, ещё 10 минут', 'Derīgs līdz 14:20 EET šodien, vēl 10 minūtes'),
+          left: x('Valid until 14:15 EET today, 25 minutes from now', 'Действует до 14:15 EET сегодня, ещё 25 минут', 'Derīgs līdz 14:15 EET šodien, vēl 25 minūtes'),
           alt: x(
             'A QR code is never required. If you make one, it holds this address and this code and nothing else.',
             'QR-код никогда не обязателен. Если вы его делаете, в нём только этот адрес и этот код.',
@@ -496,7 +501,7 @@ const register: AppBuild = (state, locale, w) => {
         [t.ownership, { text: t.byYou, tone: 'held' }],
         [t.installation, { text: x('Laptop, active', 'Ноутбук, активен', 'Klēpjdators, aktīvs'), tone: 'lit' }],
         [t.cols.publisher, { text: t.verified, tone: 'held' }],
-        [x(`Version ${agent.version}`, `Версия ${agent.version}`, `Versija ${agent.version}`), { text: t.notVerified, tone: 'open' }],
+        [x(`Version ${FIRST}`, `Версия ${FIRST}`, `Versija ${FIRST}`), { text: t.notVerified, tone: 'open' }],
         [t.access, { text: t.none, tone: 'open' }],
       ],
       blocks: [],
@@ -511,7 +516,7 @@ const register: AppBuild = (state, locale, w) => {
           kind: 'facts',
           rows: [
             [x('Request key', 'Ключ запроса', 'Pieprasījuma atslēga'), { text: 'idem_5q2c8r', code: true }],
-            [x('First result', 'Первый результат', 'Pirmais rezultāts'), [agent.name, { text: agent.id, code: true }, d.now]],
+            [x('First result', 'Первый результат', 'Pirmais rezultāts'), [agent.name, { text: agent.id, code: true }, joined(locale, '13:52')]],
             [
               x('The same key with other content', 'Тот же ключ с другим содержимым', 'Tā pati atslēga ar citu saturu'),
               x('Would be refused as a conflict. It has not happened.', 'Был бы отклонён как конфликт. Такого не было.', 'Tiktu noraidīts kā konflikts. Tā nav noticis.'),
@@ -528,7 +533,7 @@ const register: AppBuild = (state, locale, w) => {
         'Одноразовый вызов больше не действует, агент не создан. Заявка остаётся в вашей истории.',
         'Vienreizējais izaicinājums vairs nedarbojas, un aģents nav izveidots. Pieteikums paliek jūsu vēsturē.',
       ),
-      blocks: [{ kind: 'facts', rows: [[x('Expired', 'Истёк', 'Beidzās'), day(locale, '14:20')]] }],
+      blocks: [{ kind: 'facts', rows: [[x('Expired', 'Истёк', 'Beidzās'), joined(locale, '14:15')]] }],
       acts: { restart, agents: { text: t.toAgents, kind: 'quiet' } },
     }),
     'two-devices': () => ({
@@ -540,7 +545,7 @@ const register: AppBuild = (state, locale, w) => {
           text: x('Both devices show the same saved step. The first confirmation decides; the other device then shows that result.', 'Оба устройства показывают один сохранённый шаг. Решает первое подтверждение; второе устройство покажет этот результат.', 'Abas ierīces rāda vienu saglabāto soli. Izšķir pirmais apstiprinājums; otra ierīce pēc tam rāda šo rezultātu.'),
         },
       ],
-      blocks: [steps(5), { kind: 'facts', rows: [[x('Saved step', 'Сохранённый шаг', 'Saglabātais solis'), x('Confirmation', 'Подтверждение', 'Apstiprinājums')], [x('Saved', 'Сохранено', 'Saglabāts'), d.now]] }],
+      blocks: [steps(5), { kind: 'facts', rows: [[x('Saved step', 'Сохранённый шаг', 'Saglabātais solis'), x('Confirmation', 'Подтверждение', 'Apstiprinājums')], [x('Saved', 'Сохранено', 'Saglabāts'), joined(locale, '13:50')]] }],
       acts: { continue: x('Continue here', 'Продолжить здесь', 'Turpināt šeit') },
     }),
     'issuer-unavailable': () => ({
@@ -550,7 +555,11 @@ const register: AppBuild = (state, locale, w) => {
           kind: 'notice',
           alert: true,
           title: x('The issuer does not answer', 'Эмитент не отвечает', 'Emitents neatbild'),
-          text: x('No identity came back, and Atlas is not registered. Your answers are saved. A retry carries the same key, so nothing is issued twice.', 'Идентичность не пришла, и Atlas не зарегистрирован. Ваши ответы сохранены. Повтор идёт с тем же ключом, поэтому дважды ничего не выпускается.', 'Identitāte nepienāca, un Atlas nav reģistrēts. Jūsu atbildes ir saglabātas. Atkārtojums notiek ar to pašu atslēgu, tāpēc divreiz nekas netiek izdots.'),
+          text: x(
+            'Atlas is not registered yet. Whether the issuer made an identity is not known. A retry carries the same request key, so nothing is issued twice.',
+            'Atlas ещё не зарегистрирован. Выпустил ли эмитент идентичность, неизвестно. Повтор идёт с тем же ключом запроса, поэтому дважды ничего не выпускается.',
+            'Atlas vēl nav reģistrēts. Nav zināms, vai emitents izdeva identitāti. Atkārtojums notiek ar to pašu pieprasījuma atslēgu, tāpēc divreiz nekas netiek izdots.',
+          ),
         },
       ],
       blocks: [
@@ -559,7 +568,7 @@ const register: AppBuild = (state, locale, w) => {
           kind: 'facts',
           rows: [
             [x('Issuer', 'Эмитент', 'Emitents'), [{ text: ISSUER, code: true }, x('It issues the identity of your personal agents.', 'Он выпускает идентичность ваших личных агентов.', 'Tas izdod jūsu personīgo aģentu identitāti.')]],
-            [x('Last attempt', 'Последняя попытка', 'Pēdējais mēģinājums'), d.now],
+            [x('Last attempt', 'Последняя попытка', 'Pēdējais mēģinājums'), joined(locale, '13:51')],
             [x('Saved', 'Сохранено', 'Saglabāts'), x('Owner, details, privacy, method', 'Владелец, сведения, приватность, способ', 'Īpašnieks, ziņas, privātums, veids')],
           ],
         },
@@ -591,7 +600,7 @@ const register: AppBuild = (state, locale, w) => {
         {
           kind: 'notice',
           title: x('Three steps were saved', 'Сохранено три шага', 'Saglabāti trīs soļi'),
-          text: x('The connection was lost at 13:23 EET. Nothing has to be entered again.', 'Соединение пропало в 13:23 EET. Заново ничего вводить не нужно.', 'Savienojums pazuda 13:23 EET. Nekas nav jāievada vēlreiz.'),
+          text: x(`The connection was lost on ${joined(locale, '13:46')}. Nothing has to be entered again.`, `Соединение пропало ${joined(locale, '13:46')}. Заново ничего вводить не нужно.`, `Savienojums pazuda ${joined(locale, '13:46')}. Nekas nav jāievada vēlreiz.`),
         },
       ],
       blocks: [steps(3)],
@@ -627,7 +636,7 @@ const register: AppBuild = (state, locale, w) => {
               label: x('Code the installation printed', 'Код, который напечатала установка', 'Kods, ko izdrukāja instalācija'),
               code: true,
               required: true,
-              hint: x('Eight characters in two groups. It works once, for 15 minutes.', 'Восемь знаков в двух группах. Действует один раз, 15 минут.', 'Astoņas zīmes divās grupās. Der vienreiz, 15 minūtes.'),
+              hint: x('Eight characters in two groups. It works once, for 30 minutes.', 'Восемь знаков в двух группах. Действует один раз, 30 минут.', 'Astoņas zīmes divās grupās. Der vienreiz, 30 minūtes.'),
             },
           ],
         },
@@ -644,7 +653,7 @@ const register: AppBuild = (state, locale, w) => {
 const claim: AppBuild = (state, locale, w) => {
   const x = say3(locale);
   const t = words(locale);
-  const until = day(locale, '14:17');
+  const until = joined(locale, '14:15');
   const anew = x('Start a new request', 'Создать новую заявку', 'Izveidot jaunu pieteikumu');
   // What the installation itself is shown: it has no owner yet, so there is no workspace around it.
   const closed = (title: string, lead: string, command: string, line: string, means: string, exit: number): AppSpec => ({
@@ -662,7 +671,7 @@ const claim: AppBuild = (state, locale, w) => {
     [t.ownership, { text: t.byYou, tone: 'held' }],
     [t.installation, { text: installation, tone: 'lit' }],
     [t.cols.publisher, { text: t.verified, tone: 'held' }],
-    [x(`Version ${agent.version}`, `Версия ${agent.version}`, `Versija ${agent.version}`), { text: t.notVerified, tone: 'open' }],
+    [x(`Version ${FIRST}`, `Версия ${FIRST}`, `Versija ${FIRST}`), { text: t.notVerified, tone: 'open' }],
     [t.access, { text: t.none, tone: 'open' }],
   ];
   const stated = x('as the installation states it', 'как заявляет установка', 'kā norāda instalācija');
@@ -679,14 +688,14 @@ const claim: AppBuild = (state, locale, w) => {
           kind: 'device',
           address: `${ISSUER}/agents/claim`,
           code: CODE,
-          left: x('Valid until 14:17 EET today', 'Действует до 14:17 EET сегодня', 'Derīgs līdz 14:17 EET šodien'),
+          left: x('Valid until 14:15 EET today', 'Действует до 14:15 EET сегодня', 'Derīgs līdz 14:15 EET šodien'),
           alt: x('Give the owner this address and this code. No QR code is needed.', 'Передайте владельцу этот адрес и этот код. QR-код не нужен.', 'Nododiet īpašniekam šo adresi un šo kodu. QR kods nav vajadzīgs.'),
           copy: t.copy,
         },
         { kind: 'facts', rows: [[x('State', 'Состояние', 'Stāvoklis'), { text: x('Waiting for the owner', 'Ждёт владельца', 'Gaida īpašnieku'), tone: 'open' }], [x('Removed if nobody confirms', 'Удаляется, если никто не подтвердит', 'Tiek dzēsts, ja neviens neapstiprina'), until]] },
       ],
       acts: { cancel: { text: x('Cancel the request', 'Отменить заявку', 'Atcelt pieteikumu'), kind: 'quiet' } },
-      events: { expired: x('Nobody confirmed by 14:17 EET', 'До 14:17 EET никто не подтвердил', 'Līdz 14:17 EET neviens neapstiprināja') },
+      events: { expired: x('Nobody confirmed by 14:15 EET', 'До 14:15 EET никто не подтвердил', 'Līdz 14:15 EET neviens neapstiprināja') },
     }),
     review: () => ({
       title: x('An installation says it is yours', 'Установка называет вас владельцем', 'Instalācija jūs sauc par īpašnieku'),
@@ -699,8 +708,8 @@ const claim: AppBuild = (state, locale, w) => {
             [x('Purpose, as the installation states it', 'Назначение, как заявляет установка', 'Mērķis, kā norāda instalācija'), t.purpose],
             [t.installation, [t.laptop, { text: KEY.laptop, code: true }, { text: x('Key proved', 'Ключ подтверждён', 'Atslēga pierādīta'), tone: 'held' }]],
             [t.cols.publisher, [agent.publisher, { text: t.verified, tone: 'held' }]],
-            [t.version, [`${agent.version}, ${stated}`, { text: t.notVerified, tone: 'open' }]],
-            [x('Started', 'Начата', 'Sākts'), day(locale, '14:02')],
+            [t.version, [`${FIRST}, ${stated}`, { text: t.notVerified, tone: 'open' }]],
+            [x('Started', 'Начата', 'Sākts'), joined(locale, '13:45')],
             [x('Expires', 'Истекает', 'Beidzas'), until],
             [x('Confirming creates', 'Подтверждение создаёт', 'Apstiprinot tiek izveidots'), x('One agent, Atlas, with this installation', 'Одного агента Atlas с этой установкой', 'Viens aģents Atlas ar šo instalāciju')],
             [t.access, t.none],
@@ -719,7 +728,7 @@ const claim: AppBuild = (state, locale, w) => {
         later: {
           text: x('Decide later', 'Решить позже', 'Izlemt vēlāk'),
           kind: 'plain',
-          says: x('The request waits in your list of agents until 14:17 EET.', 'Заявка ждёт в списке агентов до 14:17 EET.', 'Pieteikums gaida jūsu aģentu sarakstā līdz 14:17 EET.'),
+          says: x('The request waits in your list of agents until 14:15 EET.', 'Заявка ждёт в списке агентов до 14:15 EET.', 'Pieteikums gaida jūsu aģentu sarakstā līdz 14:15 EET.'),
         },
       },
     }),
@@ -745,7 +754,7 @@ const claim: AppBuild = (state, locale, w) => {
         'Агент не создан, прав установка не получила. Ей сообщено только, что заявка отклонена.',
         'Aģents nav izveidots, un instalācija nav saņēmusi tiesības. Tai paziņots tikai tas, ka pieteikums ir noraidīts.',
       ),
-      blocks: [{ kind: 'facts', rows: [[t.installation, [t.laptop, { text: KEY.laptop, code: true }]], [x('Refused', 'Отклонена', 'Noraidīts'), when(locale).now]] }],
+      blocks: [{ kind: 'facts', rows: [[t.installation, [t.laptop, { text: KEY.laptop, code: true }]], [x('Refused', 'Отклонена', 'Noraidīts'), joined(locale, '13:52')]] }],
       acts: { agents: { text: t.toAgents, kind: 'quiet' } },
     }),
     cancelled: () =>
@@ -760,9 +769,9 @@ const claim: AppBuild = (state, locale, w) => {
     expired: () =>
       closed(
         x('The request expired', 'Срок заявки истёк', 'Pieteikuma termiņš beidzās'),
-        x('Nobody confirmed it in 15 minutes, so it was removed. Nothing was registered.', 'За 15 минут её никто не подтвердил, и она удалена. Ничего не зарегистрировано.', '15 minūtēs to neviens neapstiprināja, tāpēc tas ir dzēsts. Nekas nav reģistrēts.'),
+        x('Nobody confirmed it in 30 minutes, so it was removed. Nothing was registered.', 'За 30 минут её никто не подтвердил, и она удалена. Ничего не зарегистрировано.', '30 minūtēs to neviens neapstiprināja, tāpēc tas ir dzēsts. Nekas nav reģistrēts.'),
         'atlas enroll --status',
-        x('The request expired at 14:17 EET and was removed.', 'Заявка истекла в 14:17 EET и удалена.', 'Pieteikums beidzās 14:17 EET un ir dzēsts.'),
+        x('The request expired at 14:15 EET and was removed.', 'Заявка истекла в 14:15 EET и удалена.', 'Pieteikums beidzās 14:15 EET un ir dzēsts.'),
         x('The status was read. No request is open.', 'Состояние прочитано. Открытой заявки нет.', 'Stāvoklis nolasīts. Atvērta pieteikuma nav.'),
         0,
       ),
@@ -788,7 +797,7 @@ const claim: AppBuild = (state, locale, w) => {
           rows: [
             [x('Limit', 'Предел', 'Robeža'), x('5 requests without an owner per hour from one address', '5 заявок без владельца в час с одного адреса', '5 pieteikumi bez īpašnieka stundā no vienas adreses')],
             [x('Why', 'Почему', 'Kāpēc'), x('A request without an owner costs nothing to send, so their number is limited.', 'Заявку без владельца можно отправить бесплатно, поэтому их число ограничено.', 'Pieteikumu bez īpašnieka var nosūtīt bez maksas, tāpēc to skaits ir ierobežots.')],
-            [x('Try again', 'Повторить можно', 'Mēģināt vēlreiz'), x('after 29 Dec 2026, 15:10 EET', 'после 29 декабря 2026, 15:10 EET', 'pēc 2026. gada 29. decembra, 15:10 EET')],
+            [x('Try again', 'Повторить можно', 'Mēģināt vēlreiz'), x('after 3 Nov 2026, 14:50 EET', 'после 3 ноября 2026, 14:50 EET', 'pēc 2026. gada 3. novembra, 14:50 EET')],
           ],
         },
         { kind: 'head', text: t.example },
@@ -797,13 +806,13 @@ const claim: AppBuild = (state, locale, w) => {
           command: 'atlas enroll',
           lines: [
             { text: x('Too many requests without an owner from this address: 5 per hour.', 'Слишком много заявок без владельца с этого адреса: 5 в час.', 'Pārāk daudz pieteikumu bez īpašnieka no šīs adreses: 5 stundā.'), mark: 'alert' },
-            x('Nothing was created. Try again after 15:10 EET.', 'Ничего не создано. Повторите после 15:10 EET.', 'Nekas nav izveidots. Mēģiniet vēlreiz pēc 15:10 EET.'),
+            x('Nothing was created. Try again after 14:50 EET.', 'Ничего не создано. Повторите после 14:50 EET.', 'Nekas nav izveidots. Mēģiniet vēlreiz pēc 14:50 EET.'),
           ],
           exit: 5,
           means: x('Refused for now. Nothing was created.', 'Пока отказано. Ничего не создано.', 'Pagaidām atteikts. Nekas nav izveidots.'),
         },
       ],
-      acts: { restart: { text: anew, kind: 'quiet', off: x('Available after 15:10 EET', 'Доступно после 15:10 EET', 'Pieejams pēc 15:10 EET') } },
+      acts: { restart: { text: anew, kind: 'quiet', off: x('Available after 14:50 EET', 'Доступно после 14:50 EET', 'Pieejams pēc 14:50 EET') } },
     }),
   };
   return states[state]?.();
@@ -816,13 +825,13 @@ const bulk: AppBuild = (state, locale, w) => {
   const title = x('Import agents', 'Импорт агентов', 'Aģentu imports');
   // The import belongs to the organization: an administrator runs it, in the frame of the organization.
   // Mara Lind is that administrator. The second row is an agent the organization already has: the import leaves it as it is.
-  const frame: Frame = { org: ORG.name, env: 'live', user: PEOPLE.curator };
+  const frame: Frame = { org: ORG.name, env: 'test', user: PEOPLE.curator };
   const names = ['Tally', 'Courier', 'Pilot', 'Beacon'];
   const head = (last: string) => [x('Row', 'Строка', 'Rinda'), t.cols.agent, t.installation, t.cols.publisher, x('Access', 'Доступ', 'Piekļuve'), last];
   const notProved: Cell = { text: x('Key not proved yet', 'Ключ ещё не подтверждён', 'Atslēga vēl nav pierādīta'), tone: 'open' };
   const waits: Cell = { text: x('Waits for proof', 'Ждёт подтверждения ключа', 'Gaida atslēgas pierādījumu'), tone: 'open' };
   const kept = x('Not changed', 'Не меняется', 'Netiek mainīts');
-  const checked = (): Cell => (state === 'partial' ? { text: s.partial.missing, tone: 'alert' } : { text: t.verified, tone: 'held', note: ORG.domain });
+  const checked = (): Cell => (state === 'partial' ? { text: s.partial.missing, tone: 'open' } : { text: t.verified, tone: 'held', note: ORG.domain });
   const table = (caption: string, last: string, rows: [installation: Cell, publisher: Cell, access: string, result: Cell][]): Block => ({
     kind: 'table',
     caption,
@@ -844,6 +853,12 @@ const bulk: AppBuild = (state, locale, w) => {
   const toAgents = { text: x('Open service agents', 'Открыть служебных агентов', 'Atvērt dienesta aģentus'), kind: 'quiet' as const };
   const create = x('Create 3 records', 'Создать 3 записи', 'Izveidot 3 ierakstus');
   const another = x('Choose another file', 'Выбрать другой файл', 'Izvēlēties citu failu');
+  // A new record is not in the list of service agents until its key is proved, so this report is where it is found.
+  const where = x(
+    'A new record joins the list of service agents once its installation proves its key.',
+    'Новая запись появится в списке служебных агентов, когда её установка подтвердит ключ.',
+    'Jaunais ieraksts parādīsies dienesta aģentu sarakstā, kad tā instalācija pierādīs atslēgu.',
+  );
   const states: Record<string, () => AppSpec> = {
     stale: () => again(d09['D09-IMPORT'], 'stale', locale, w, states.preview()),
     offline: () => again(d09['D09-IMPORT'], 'offline', locale, w, states.preview()),
@@ -853,7 +868,7 @@ const bulk: AppBuild = (state, locale, w) => {
       const part = d09['D09-IMPORT'].part![{ en: 0, ru: 1, lv: 2 }[locale]];
       return {
         ...base,
-        top: [{ kind: 'notice', alert: true, title: s.partial.title, text: s.partial.text.replace('{part}', part), action: w.link('retry-part', s.acts['retry-part'], 'quiet'), button: true }],
+        top: [{ kind: 'notice', alert: true, title: s.partial.title, text: s.partial.text.replace('{part}', part.replace(/^The /, 'the ')), action: w.link('retry-part', s.acts['retry-part'], 'quiet'), button: true }],
         acts: { ...base.acts, run: { text: create, kind: 'primary', off: x('Needs the publisher checks', 'Нужны проверки издателей', 'Vajadzīgas izdevēju pārbaudes') } },
       };
     },
@@ -922,9 +937,9 @@ const bulk: AppBuild = (state, locale, w) => {
       title,
       frame,
       lead: x(
-        '2 records created, 1 row skipped, 1 failed. No new agent is active yet: each installation still proves its own key, and none has access anywhere.',
-        'Создано 2 записи, 1 строка пропущена, 1 с ошибкой. Ни один новый агент ещё не активен: каждая установка ещё подтверждает свой ключ, и доступа нет ни у одной.',
-        'Izveidoti 2 ieraksti, 1 rinda izlaista, 1 neizdevās. Neviens jaunais aģents vēl nav aktīvs: katra instalācija vēl pierāda savu atslēgu, un piekļuves nav nevienai.',
+        `2 records created, 1 row skipped, 1 failed. No new agent is active or has access. ${where}`,
+        `Создано 2 записи, 1 строка пропущена, 1 с ошибкой. Ни один новый агент не активен и не имеет доступа. ${where}`,
+        `Izveidoti 2 ieraksti, 1 rinda izlaista, 1 neizdevās. Neviens jaunais aģents nav aktīvs, un piekļuves tam nav. ${where}`,
       ),
       blocks: [
         table(x('Report for 4 rows', 'Отчёт по 4 строкам', 'Pārskats par 4 rindām'), x('Result', 'Результат', 'Rezultāts'), [
@@ -940,6 +955,38 @@ const bulk: AppBuild = (state, locale, w) => {
         ]),
       ],
       acts: { 'retry-unfinished': x('Retry 1 row', 'Повторить 1 строку', 'Atkārtot 1 rindu'), agents: toAgents },
+    }),
+    retrying: () => ({
+      title,
+      frame,
+      lead: x('Only the failed row runs again. The three finished rows stay as they are.', 'Повторно выполняется только строка с ошибкой. Три завершённые строки остаются как есть.', 'Atkārtoti izpildās tikai neizdevusies rinda. Trīs pabeigtās rindas paliek, kā ir.'),
+      blocks: [
+        table(x('3 of 4 rows finished', 'Завершено 3 строки из 4', 'Pabeigtas 3 no 4 rindām'), x('State', 'Состояние', 'Stāvoklis'), [
+          [waits, checked(), t.none, created],
+          [kept, checked(), kept, skipped],
+          [waits, checked(), t.none, created],
+          [notProved, checked(), t.none, { text: x('Running', 'Выполняется', 'Izpildās'), tone: 'lit' }],
+        ]),
+      ],
+      events: { done: x('The row finished', 'Строка завершена', 'Rinda pabeigta') },
+    }),
+    'report-complete': () => ({
+      title,
+      frame,
+      lead: x(
+        `3 records created, 1 row skipped, none failed. No new agent is active or has access. ${where}`,
+        `Создано 3 записи, 1 строка пропущена, ошибок нет. Ни один новый агент не активен и не имеет доступа. ${where}`,
+        `Izveidoti 3 ieraksti, 1 rinda izlaista, kļūdu nav. Neviens jaunais aģents nav aktīvs, un piekļuves tam nav. ${where}`,
+      ),
+      blocks: [
+        table(x('Report for 4 rows', 'Отчёт по 4 строкам', 'Pārskats par 4 rindām'), x('Result', 'Результат', 'Rezultāts'), [
+          [waits, checked(), t.none, created],
+          [kept, checked(), kept, skipped],
+          [waits, checked(), t.none, created],
+          [waits, checked(), t.none, created],
+        ]),
+      ],
+      acts: { agents: toAgents },
     }),
     invalid: () => ({
       title,
@@ -985,19 +1032,23 @@ const recovery: AppBuild = (state, locale, w) => {
   const sent: [string, Cell] = [x('Already sent', 'Уже отправлено', 'Jau nosūtīts'), x('Nothing: Server was paused before it was lost', 'Ничего: сервер был приостановлен ещё до потери', 'Nekas: serveris bija apturēts jau pirms zaudēšanas')];
   const none = x('Nothing to confirm: it holds no account of Atlas', 'Подтверждать нечего: учётной записи Atlas там нет', 'Nav ko apstiprināt: Atlas konta tur nav');
   const notYet: Cell = { text: x('Not yet: may still accept the old key', 'Ещё нет: может принимать старый ключ', 'Vēl nav: var pieņemt veco atslēgu'), tone: 'open' };
-  // hotel: the moment Hotel Linden confirmed, once it has.
-  const stops = (hotel?: string): Block[] => {
+  const keysOf = x('Keys of Laptop and Server', 'Ключи ноутбука и сервера', 'Klēpjdatora un servera atslēgas');
+  const bothRevoked: Cell = { text: x('Revoked at PactLatch for good', 'Отозваны в PactLatch навсегда', 'Atsauktas PactLatch uz visiem laikiem'), tone: 'over', note: dayAfter(locale, '12:00') };
+  // hotel: the moment Hotel Linden confirmed, once it has. every: both keys were lost, a day later.
+  const stops = (hotel?: string, every = false): Block[] => {
     const at = (hm: string): Cell => ({ text: x(`Confirmed ${hm} EET`, `Подтверждено в ${hm} EET`, `Apstiprināts ${hm} EET`), tone: 'held' });
     return [
-      { kind: 'facts', rows: [[keyOf, revoked], sent, ['Linnet Air', none]] },
+      { kind: 'facts', rows: every ? [[keysOf, bothRevoked], ['Linnet Air', none]] : [[keyOf, revoked], sent, ['Linnet Air', none]] },
       {
         kind: 'sites',
         label: x('What each service confirmed', 'Что подтвердил каждый сервис', 'Ko apstiprināja katrs pakalpojums'),
-        said: hotel ? x('Old key: end confirmed at 2 of 3 sites', 'Старый ключ: конец подтвердили 2 из 3 сайтов', 'Vecā atslēga: beigas apstiprinātas 2 no 3 vietnēm') : x('Old key: end confirmed at 1 of 3 sites', 'Старый ключ: конец подтвердил 1 из 3 сайтов', 'Vecā atslēga: beigas apstiprinātas 1 no 3 vietnēm'),
+        said: every
+          ? x('Old keys: end confirmed at 2 of 3 sites', 'Старые ключи: конец подтвердили 2 из 3 сайтов', 'Vecās atslēgas: beigas apstiprinātas 2 no 3 vietnēm')
+          : hotel ? x('Old key: end confirmed at 2 of 3 sites', 'Старый ключ: конец подтвердили 2 из 3 сайтов', 'Vecā atslēga: beigas apstiprinātas 2 no 3 vietnēm') : x('Old key: end confirmed at 1 of 3 sites', 'Старый ключ: конец подтвердил 1 из 3 сайтов', 'Vecā atslēga: beigas apstiprinātas 1 no 3 vietnēm'),
         items: [
-          { site: 'forum', name: SITES.forum.name, status: at('14:10'), ring: 'on' },
+          { site: 'forum', name: SITES.forum.name, status: at(every ? '12:01' : '14:10'), ring: 'on' },
           { site: 'hotel', name: SITES.hotel.name, status: hotel ? at(hotel) : notYet, ring: hotel ? 'on' : 'asked' },
-          { site: 'shop', name: SITES.shop.name, status: notYet, ring: 'asked' },
+          { site: 'shop', name: SITES.shop.name, status: every ? { text: x('Not yet: may still accept the old keys', 'Ещё нет: может принимать старые ключи', 'Vēl nav: var pieņemt vecās atslēgas'), tone: 'open' } : notYet, ring: 'asked' },
         ],
       },
     ];
@@ -1046,13 +1097,134 @@ const recovery: AppBuild = (state, locale, w) => {
     hint: x('From the mail. You have 3 attempts.', 'Из письма. У вас 3 попытки.', 'No vēstules. Jums ir 3 mēģinājumi.'),
     ...(error ? { error } : {}),
   });
-  const mailed: [string, Cell] = [
+  const mailed = (at: string): [string, Cell] => [
     x('Recovery code', 'Код восстановления', 'Atkopšanas kods'),
-    x(`Mailed as text to ${MAIL} on ${d.now}. It is never shown here and never said by voice.`, `Отправлен текстом на ${MAIL} ${d.now}. Здесь он не показан и голосом не сообщается.`, `Nosūtīts kā teksts uz ${MAIL} ${d.now}. Šeit tas netiek rādīts un ar balsi netiek paziņots.`),
+    x(`Mailed as text to ${MAIL} on ${at}. It is never shown here and never said by voice.`, `Отправлен текстом на ${MAIL} ${at}. Здесь он не показан и голосом не сообщается.`, `Nosūtīts kā teksts uz ${MAIL} ${at}. Šeit tas netiek rādīts un ar balsi netiek paziņots.`),
   ];
   const confirmOwnership = x('Confirm ownership', 'Подтвердить владение', 'Apstiprināt īpašumtiesības');
   const withdraw = { text: x('Withdraw the request', 'Отозвать заявку', 'Atsaukt pieteikumu'), kind: 'quiet' as const };
   const anew = x('Ask for a new code', 'Запросить новый код', 'Pieprasīt jaunu kodu');
+  const deadline = x('Deadline', 'Срок', 'Termiņš');
+  const keysUntil = x('6 Jan 2027, 12:10 EET', '6 января 2027, 12:10 EET', '2027. gada 6. janvārī, 12:10 EET');
+  // The same request in two scenes: the key of Server alone on 29 Dec, or every key on 30 Dec. every tells them apart.
+  const on = (one: string, two: string, every: boolean) => (every ? dayAfter(locale, two) : day(locale, one));
+  const mismatched = (every: boolean): AppSpec => ({
+    title: every ? x('Both keys are lost', 'Потеряны оба ключа', 'Zaudētas abas atslēgas') : title,
+    crumb,
+    lead: x('The code did not match. The request stays open, and no right is restored.', 'Код не совпал. Заявка остаётся открытой, и ни одно право не восстановлено.', 'Kods nesakrita. Pieteikums paliek atvērts, un neviena tiesība nav atjaunota.'),
+    blocks: [
+      {
+        kind: 'facts',
+        rows: [
+          [x('Attempts left', 'Осталось попыток', 'Atlikuši mēģinājumi'), x('2 of 3', '2 из 3', '2 no 3')],
+          mailed(on('14:10', '12:10', every)),
+          [deadline, every ? keysUntil : d.until],
+          every ? [keysOf, bothRevoked] : [keyOf, revoked],
+        ],
+      },
+      {
+        kind: 'form',
+        action: w.to('check'),
+        submit: confirmOwnership,
+        fields: [codeField(x('This is not the code from the mail. Enter it again: 2 of 3 attempts are left.', 'Это не код из письма. Введите его ещё раз: осталось 2 попытки из 3.', 'Tas nav kods no vēstules. Ievadiet to vēlreiz: atlikuši 2 no 3 mēģinājumiem.'))],
+      },
+    ],
+    acts: { withdraw },
+    events: { rejected: x('The third attempt did not match', 'Третья попытка не совпала', 'Trešais mēģinājums nesakrita') },
+  });
+  const takenBack = (every: boolean): AppSpec => ({
+    title: x('The request is withdrawn', 'Заявка отозвана', 'Pieteikums ir atsaukts'),
+    crumb,
+    lead: every
+      ? x(
+          'Nothing was restored. Both keys stay revoked: withdrawing the request does not bring them back.',
+          'Ничего не восстановлено. Оба ключа остаются отозванными: отзыв заявки их не возвращает.',
+          'Nekas nav atjaunots. Abas atslēgas paliek atsauktas: pieteikuma atsaukšana tās neatgriež.',
+        )
+      : x(
+          'Nothing was restored. The key of Server stays revoked: withdrawing the request does not bring it back.',
+          'Ничего не восстановлено. Ключ сервера остаётся отозванным: отзыв заявки его не возвращает.',
+          'Nekas nav atjaunots. Servera atslēga paliek atsaukta: pieteikuma atsaukšana to neatgriež.',
+        ),
+    blocks: [{ kind: 'facts', rows: [[x('Withdrawn', 'Отозвана', 'Atsaukts'), on('14:12', '12:12', every)]] }, ...(every ? stops('12:06', true) : stops('14:11'))],
+    acts: { restart: anew },
+  });
+  const failed = (every: boolean): AppSpec => ({
+    title: x('Ownership was not confirmed', 'Владение не подтверждено', 'Īpašumtiesības nav apstiprinātas'),
+    crumb,
+    lead: x('No right was granted. Nobody else was told who applied.', 'Ни одно право не выдано. Никому не сообщено, кто подавал заявку.', 'Neviena tiesība nav piešķirta. Nevienam nav paziņots, kas iesniedza pieteikumu.'),
+    blocks: [
+      {
+        kind: 'facts',
+        rows: [
+          [x('Reason', 'Причина', 'Iemesls'), x('The recovery code did not match in 3 attempts.', 'Код восстановления не совпал за 3 попытки.', 'Atkopšanas kods nesakrita 3 mēģinājumos.')],
+          [x('Decided', 'Решено', 'Izlemts'), on('14:13', '12:13', every)],
+        ],
+      },
+      ...(every ? stops('12:06', true) : stops('14:11')),
+    ],
+    acts: { restart: anew, appeal: { text: x('Appeal the decision', 'Обжаловать решение', 'Pārsūdzēt lēmumu'), kind: 'quiet' } },
+  });
+  // Ownership is proved by the person, a key by the installation: the code alone never makes an installation active.
+  const command = `atlas enroll --recover --code ${REGAINED}`;
+  const proven = (every: boolean): AppSpec => ({
+    title: x('Ownership is confirmed', 'Владение подтверждено', 'Īpašumtiesības ir apstiprinātas'),
+    crumb,
+    lead: every
+      ? x('Neither installation has a key yet. Run this command on each: it makes a new key of its own and proves it.', 'Ни у одной установки ещё нет ключа. Запустите команду на каждой: она создаст собственный новый ключ и подтвердит его.', 'Nevienai instalācijai vēl nav atslēgas. Palaidiet komandu katrā: tā izveidos savu jaunu atslēgu un to pierādīs.')
+      : x('Server has no key yet, so it is not active. Run this command on it: it makes a new key and proves it.', 'У сервера ещё нет ключа, поэтому он не активен. Запустите на нём эту команду: он создаст новый ключ и подтвердит его.', 'Serverim vēl nav atslēgas, tāpēc tas nav aktīvs. Palaidiet tajā šo komandu: tas izveidos jaunu atslēgu un to pierādīs.'),
+    marks: [
+      [t.ownership, { text: x('Confirmed by the mailed code', 'Подтверждено кодом из письма', 'Apstiprinātas ar kodu no vēstules'), tone: 'held' }],
+      [every ? x('New keys', 'Новые ключи', 'Jaunās atslēgas') : x('New key of Server', 'Новый ключ сервера', 'Jaunā servera atslēga'), { text: every ? x('Not proved yet', 'Ещё не подтверждены', 'Vēl nav pierādītas') : x('Not proved yet', 'Ещё не подтверждён', 'Vēl nav pierādīta'), tone: 'open' }],
+    ],
+    blocks: [
+      {
+        kind: 'code',
+        label: every ? x('Command for each installation', 'Команда для каждой установки', 'Komanda katrai instalācijai') : x('Command for Server', 'Команда для сервера', 'Komanda serverim'),
+        text: command,
+        copy: {
+          action: x('Copy the command', 'Скопировать команду', 'Kopēt komandu'),
+          done: t.copy.done,
+          failed: x('Not copied. The command is selected: press Ctrl+C.', 'Не скопировано. Команда выделена: нажмите Ctrl+C.', 'Nav nokopēts. Komanda ir iezīmēta: nospiediet Ctrl+C.'),
+        },
+      },
+      {
+        kind: 'facts',
+        rows: [
+          [
+            x('The command works', 'Команда действует', 'Komanda darbojas'),
+            every ? x('15 minutes, once on each installation', '15 минут, один раз на каждой установке', '15 minūtes, vienreiz katrā instalācijā') : x('15 minutes, once', '15 минут, один раз', '15 minūtes, vienreiz'),
+          ],
+          every ? [keysOf, bothRevoked] : [keyOf, revoked],
+        ],
+      },
+      { kind: 'head', text: every ? x('What Laptop prints (example)', 'Что печатает ноутбук (пример)', 'Ko klēpjdators izdrukā (piemērs)') : x('What Server prints (example)', 'Что печатает сервер (пример)', 'Ko serveris izdrukā (piemērs)') },
+      {
+        kind: 'term',
+        command,
+        lines: [
+          every ? x(`New key made here: ${KEY.remade}.`, `Новый ключ создан здесь: ${KEY.remade}.`, `Jaunā atslēga izveidota šeit: ${KEY.remade}.`) : x(`New key made here: ${KEY.renewed}.`, `Новый ключ создан здесь: ${KEY.renewed}.`, `Jaunā atslēga izveidota šeit: ${KEY.renewed}.`),
+          x('One-time challenge signed with it.', 'Им подписан одноразовый вызов.', 'Ar to parakstīts vienreizējs izaicinājums.'),
+        ],
+        exit: 0,
+        means: x('The signature was sent. PactLatch checks it.', 'Подпись отправлена. PactLatch её проверяет.', 'Paraksts nosūtīts. PactLatch to pārbauda.'),
+      },
+    ],
+    acts: { cancel: every ? { ...toAtlas, text: x('Back to the installations', 'Назад к установкам', 'Atpakaļ pie instalācijām') } : toAtlas },
+    events: {
+      proved: every ? x('Both prove their new keys', 'Обе подтверждают новые ключи', 'Abas pierāda jaunās atslēgas') : x('Server proves its new key', 'Сервер подтверждает новый ключ', 'Serveris pierāda jauno atslēgu'),
+      expired: x('The command expired', 'Срок команды истёк', 'Komandas termiņš beidzās'),
+    },
+  });
+  const lapsed = (every: boolean): AppSpec => ({
+    title: x('The command expired', 'Срок команды истёк', 'Komandas termiņš beidzās'),
+    crumb,
+    lead: every
+      ? x('No installation proved a new key in 15 minutes, so none is active. Your ownership stays confirmed.', 'За 15 минут ни одна установка не подтвердила новый ключ, поэтому ни одна не активна. Владение остаётся подтверждённым.', '15 minūtēs neviena instalācija nepierādīja jaunu atslēgu, tāpēc neviena nav aktīva. Īpašumtiesības paliek apstiprinātas.')
+      : x('Server proved no new key in 15 minutes, so it is not active. Your ownership stays confirmed.', 'За 15 минут сервер не подтвердил новый ключ, поэтому он не активен. Владение остаётся подтверждённым.', '15 minūtēs serveris nepierādīja jaunu atslēgu, tāpēc tas nav aktīvs. Īpašumtiesības paliek apstiprinātas.'),
+    blocks: [{ kind: 'facts', rows: [[t.ownership, { text: x('Confirmed by the mailed code', 'Подтверждено кодом из письма', 'Apstiprinātas ar kodu no vēstules'), tone: 'held', note: on('14:14', '12:14', every) }], every ? [keysOf, bothRevoked] : [keyOf, revoked]] }],
+    acts: { renew: { text: x('Get a new command', 'Получить новую команду', 'Saņemt jaunu komandu'), kind: 'primary' } },
+  });
   const states: Record<string, () => AppSpec> = {
     start: () => ({
       title,
@@ -1098,17 +1270,29 @@ const recovery: AppBuild = (state, locale, w) => {
         {
           kind: 'notice',
           alert: true,
-          ...noAnswer(locale),
+          title: noAnswer(locale).title,
+          text: x('It is not known whether PactLatch received the request to revoke the key of Server.', 'Неизвестно, получил ли PactLatch запрос на отзыв ключа сервера.', 'Nav zināms, vai PactLatch saņēma pieprasījumu atsaukt servera atslēgu.'),
         },
       ],
-      blocks: [{ kind: 'facts', rows: [[keyOf, { text: x('Not known: it may be revoked already', 'Неизвестно: возможно, уже отозван', 'Nav zināms: varbūt jau atsaukta'), tone: 'open' }], [s.error.trace, { text: trace(w.pair), code: true }]] }, ...body(w.to('submit')).slice(1)],
-      acts: { cancel: toAtlas },
+      blocks: [{ kind: 'facts', rows: [[keyOf, { text: x('Not known: it may be revoked already', 'Неизвестно: возможно, уже отозван', 'Nav zināms: varbūt jau atsaukta'), tone: 'open' }], [s.error.trace, { text: trace(w.pair), code: true }]] }],
+      acts: {
+        submit: {
+          text: x('Send it again', 'Отправить ещё раз', 'Nosūtīt vēlreiz'),
+          kind: 'ink',
+          says: x('The key is revoked once, and one recovery code is mailed to you.', 'Ключ отзывается один раз, и вам отправляется один код восстановления.', 'Atslēga tiek atsaukta vienreiz, un jums tiek nosūtīts viens atkopšanas kods.'),
+        },
+        cancel: {
+          text: withdraw.text,
+          kind: 'quiet',
+          says: x('If it arrived, the recovery closes and the key stays revoked. If it did not, it will not be carried out.', 'Если запрос дошёл, заявка закроется, а ключ останется отозванным. Если не дошёл, он не будет выполнен.', 'Ja pieprasījums pienāca, atkopšana tiks slēgta, un atslēga paliks atsaukta. Ja nepienāca, tas netiks izpildīts.'),
+        },
+      },
     }),
     pending: () => ({
       title,
       crumb,
       lead: x('The key of Server is stopped at PactLatch. Enter the code from the mail to prove that Atlas is yours.', 'Ключ сервера остановлен в PactLatch. Введите код из письма, чтобы подтвердить, что Atlas ваш.', 'Servera atslēga PactLatch ir apturēta. Ievadiet kodu no vēstules, lai pierādītu, ka Atlas ir jūsu.'),
-      blocks: [{ kind: 'facts', rows: [mailed, [x('Deadline', 'Срок', 'Termiņš'), d.until]] }, { kind: 'form', action: w.to('check'), submit: confirmOwnership, fields: [codeField()] }, ...stops()],
+      blocks: [{ kind: 'facts', rows: [mailed(d.now), [deadline, d.until]] }, { kind: 'form', action: w.to('check'), submit: confirmOwnership, fields: [codeField()] }, ...stops()],
       acts: { withdraw },
       events: {
         'wrong-code': x('The code did not match', 'Код не совпал', 'Kods nesakrita'),
@@ -1124,69 +1308,47 @@ const recovery: AppBuild = (state, locale, w) => {
         {
           kind: 'facts',
           rows: [
-            [x('Keys of Laptop and Server', 'Ключи ноутбука и сервера', 'Klēpjdatora un servera atslēgas'), { text: x('Revoked at PactLatch for good', 'Отозваны в PactLatch навсегда', 'Atsauktas PactLatch uz visiem laikiem'), tone: 'over' }],
+            [keysOf, bothRevoked],
             [x('What the services confirmed', 'Что подтвердили сервисы', 'Ko apstiprināja pakalpojumi'), { text: x('Follow the confirmations', 'Следить за подтверждениями', 'Sekot apstiprinājumiem'), href: w.to('revocation') }],
-            [x('Recovery code', 'Код восстановления', 'Atkopšanas kods'), x(`Mailed as text to ${MAIL}. It works for 7 days.`, `Отправлен текстом на ${MAIL}. Действует 7 дней.`, `Nosūtīts kā teksts uz ${MAIL}. Darbojas 7 dienas.`)],
+            mailed(dayAfter(locale, '12:10')),
+            [deadline, keysUntil],
           ],
         },
         { kind: 'form', action: w.to('check'), submit: confirmOwnership, fields: [codeField()] },
       ],
+      acts: { withdraw },
       events: {
         'wrong-code': x('The code did not match', 'Код не совпал', 'Kods nesakrita'),
       },
     }),
-    'code-wrong': () => ({
-      title,
+    'code-wrong': () => mismatched(false),
+    'keys-code-wrong': () => mismatched(true),
+    withdrawn: () => takenBack(false),
+    'keys-withdrawn': () => takenBack(true),
+    'ownership-confirmed': () => proven(false),
+    'keys-confirmed': () => proven(true),
+    'command-expired': () => lapsed(false),
+    'keys-command-expired': () => lapsed(true),
+    'keys-restored': () => ({
+      title: x('Laptop and Server have new keys', 'У ноутбука и сервера новые ключи', 'Klēpjdatoram un serverim ir jaunas atslēgas'),
       crumb,
-      lead: x('The code did not match. The request stays open, and no right is restored.', 'Код не совпал. Заявка остаётся открытой, и ни одно право не восстановлено.', 'Kods nesakrita. Pieteikums paliek atvērts, un neviena tiesība nav atjaunota.'),
-      blocks: [
-        { kind: 'facts', rows: [[x('Attempts left', 'Осталось попыток', 'Atlikuši mēģinājumi'), x('2 of 3', '2 из 3', '2 no 3')], mailed, [x('Deadline', 'Срок', 'Termiņš'), d.until], [keyOf, revoked]] },
-        {
-          kind: 'form',
-          action: w.to('check'),
-          submit: confirmOwnership,
-          fields: [codeField(x('This is not the code from the mail. Enter it again: 2 of 3 attempts are left.', 'Это не код из письма. Введите его ещё раз: осталось 2 попытки из 3.', 'Tas nav kods no vēstules. Ievadiet to vēlreiz: atlikuši 2 no 3 mēģinājumiem.'))],
-        },
-      ],
-      acts: { withdraw },
-      events: { rejected: x('The third attempt did not match', 'Третья попытка не совпала', 'Trešais mēģinājums nesakrita') },
-    }),
-    withdrawn: () => ({
-      title: x('The request is withdrawn', 'Заявка отозвана', 'Pieteikums ir atsaukts'),
-      crumb,
-      lead: x(
-        'Nothing was restored. The key of Server stays revoked: withdrawing the request does not bring it back.',
-        'Ничего не восстановлено. Ключ сервера остаётся отозванным: отзыв заявки его не возвращает.',
-        'Nekas nav atjaunots. Servera atslēga paliek atsaukta: pieteikuma atsaukšana to neatgriež.',
-      ),
-      blocks: [{ kind: 'facts', rows: [[x('Withdrawn', 'Отозвана', 'Atsaukts'), day(locale, '14:12')]] }, ...stops('14:11')],
-      acts: { restart: anew },
-    }),
-    // Ownership is proved by the person, a key by the installation: the code alone never makes an installation active.
-    'ownership-confirmed': () => ({
-      title: x('Ownership is confirmed', 'Владение подтверждено', 'Īpašumtiesības ir apstiprinātas'),
-      crumb,
-      lead: x('Server has no key yet, so it is not active. Run this command on it: it makes a new key and proves it.', 'У сервера ещё нет ключа, поэтому он не активен. Запустите на нём эту команду: он создаст новый ключ и подтвердит его.', 'Serverim vēl nav atslēgas, tāpēc tas nav aktīvs. Palaidiet tajā šo komandu: tas izveidos jaunu atslēgu un to pierādīs.'),
+      lead: x('You proved ownership with the mailed code, and each installation proved its own new key. Neither has access to services yet.', 'Вы подтвердили владение кодом из письма, и каждая установка подтвердила свой новый ключ. Доступа к сервисам пока нет ни у одной.', 'Jūs pierādījāt īpašumtiesības ar kodu no vēstules, un katra instalācija pierādīja savu jauno atslēgu. Piekļuves pakalpojumiem vēl nav nevienai.'),
       marks: [
-        [t.ownership, { text: x('Confirmed by the mailed code', 'Подтверждено кодом из письма', 'Apstiprinātas ar kodu no vēstules'), tone: 'held' }],
-        [x('New key of Server', 'Новый ключ сервера', 'Jaunā servera atslēga'), { text: x('Not proved yet', 'Ещё не подтверждён', 'Vēl nav pierādīta'), tone: 'open' }],
+        [t.laptop, { text: x('Active', 'Активен', 'Aktīvs'), tone: 'lit' }],
+        [t.server, { text: x('Active', 'Активен', 'Aktīvs'), tone: 'lit' }],
+        [x('Consents', 'Согласия', 'Piekrišanas'), { text: x('Not carried over', 'Не перенесены', 'Nav pārnestas'), tone: 'open' }],
       ],
       blocks: [
-        { kind: 'head', text: t.example },
         {
-          kind: 'term',
-          command: `atlas enroll --recover --code ${REGAINED}`,
-          lines: [
-            x(`New key made here: ${KEY.renewed}.`, `Новый ключ создан здесь: ${KEY.renewed}.`, `Jaunā atslēga izveidota šeit: ${KEY.renewed}.`),
-            x('One-time challenge signed with it.', 'Им подписан одноразовый вызов.', 'Ar to parakstīts vienreizējs izaicinājums.'),
+          kind: 'facts',
+          rows: [
+            [x('New key of Laptop', 'Новый ключ ноутбука', 'Jaunā klēpjdatora atslēga'), { text: KEY.remade, code: true, note: dayAfter(locale, '12:16') }],
+            [x('New key of Server', 'Новый ключ сервера', 'Jaunā servera atslēga'), { text: KEY.renewed, code: true, note: dayAfter(locale, '12:18') }],
           ],
-          exit: 0,
-          means: x('The signature was sent. PactLatch checks it.', 'Подпись отправлена. PactLatch её проверяет.', 'Paraksts nosūtīts. PactLatch to pārbauda.'),
         },
-        { kind: 'facts', rows: [[x('Command valid until', 'Команда действует до', 'Komanda derīga līdz'), day(locale, '14:29')], [keyOf, revoked]] },
+        ...stops('12:06', true),
       ],
-      acts: { cancel: toAtlas },
-      events: { proved: x('Server proves its new key', 'Сервер подтверждает новый ключ', 'Serveris pierāda jauno atslēgu') },
+      acts: { 'choose-service': { text: t.choose, kind: 'primary' } },
     }),
     restored: () => ({
       title: x('Server has a new key', 'У сервера новый ключ', 'Serverim ir jauna atslēga'),
@@ -1208,22 +1370,8 @@ const recovery: AppBuild = (state, locale, w) => {
       ],
       acts: { 'choose-service': { text: t.choose, kind: 'primary' } },
     }),
-    unconfirmed: () => ({
-      title: x('Ownership was not confirmed', 'Владение не подтверждено', 'Īpašumtiesības nav apstiprinātas'),
-      crumb,
-      lead: x('No right was granted. Nobody else was told who applied.', 'Ни одно право не выдано. Никому не сообщено, кто подавал заявку.', 'Neviena tiesība nav piešķirta. Nevienam nav paziņots, kas iesniedza pieteikumu.'),
-      blocks: [
-        {
-          kind: 'facts',
-          rows: [
-            [x('Reason', 'Причина', 'Iemesls'), x('The recovery code did not match in 3 attempts.', 'Код восстановления не совпал за 3 попытки.', 'Atkopšanas kods nesakrita 3 mēģinājumos.')],
-            [x('Decided', 'Решено', 'Izlemts'), day(locale, '14:13')],
-          ],
-        },
-        ...stops('14:11'),
-      ],
-      acts: { restart: anew, appeal: { text: x('Appeal the decision', 'Обжаловать решение', 'Pārsūdzēt lēmumu'), kind: 'quiet' } },
-    }),
+    unconfirmed: () => failed(false),
+    'keys-unconfirmed': () => failed(true),
     'deadline-passed': () => ({
       title: x('The deadline passed', 'Срок прошёл', 'Termiņš ir pagājis'),
       crumb,
@@ -1255,9 +1403,9 @@ const recovery: AppBuild = (state, locale, w) => {
               {
                 forum: x('Sign in at the forum again', 'Войти на форум заново', 'Pierakstīties forumā vēlreiz'),
                 hotel: x('A code sent by the hotel', 'Код, присланный отелем', 'Viesnīcas atsūtīts kods'),
-                shop: x('No local procedure', 'Местной процедуры нет', 'Vietējās kārtības nav'),
+                shop: x('Its own rules, not asked yet', 'Свои правила, ещё не спрошены', 'Savi noteikumi, vēl nav pajautāts'),
               }[id],
-              id === 'shop' ? { text: x('Cannot be moved', 'Перенести нельзя', 'Nevar pārcelt'), tone: 'over' as const } : { text: x('Not started', 'Не начато', 'Nav sākts'), tone: 'open' as const },
+              { text: x('Not started', 'Не начато', 'Nav sākts'), tone: 'open' as const },
             ],
           })),
         },
@@ -1329,9 +1477,9 @@ export const d09: Record<string, Entry> = {
     part: ['The check of the publisher', 'проверка издателя', 'izdevēja pārbaude'],
     says: {
       stale: [
-        'The limit is 15 minutes, and a request lives 15 minutes: it may have expired. Refresh before you decide.',
-        'Предел — 15 минут, и заявка живёт 15 минут: она могла истечь. Обновите страницу, прежде чем решать.',
-        'Robeža ir 15 minūtes, un pieteikums dzīvo 15 minūtes: tas var būt beidzies. Atsvaidziniet, pirms lemjat.',
+        'The limit is 15 minutes, and a request lives 30 minutes: it may have expired. Refresh before you decide.',
+        'Предел — 15 минут, и заявка живёт 30 минут: она могла истечь. Обновите страницу, прежде чем решать.',
+        'Robeža ir 15 minūtes, un pieteikums dzīvo 30 minūtes: tas var būt beidzies. Atsvaidziniet, pirms lemjat.',
       ],
       offline: [
         'A decision cannot be sent without a connection. The request keeps its own deadline meanwhile.',

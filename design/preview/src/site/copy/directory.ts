@@ -39,23 +39,23 @@ export const directory: Build = (state, locale) => {
   if (state === 'card')
     return {
       title: agent.name,
-      lead: x('What fernhill.example chose to publish, and how each fact is known.', 'То, что решил опубликовать fernhill.example, и откуда известен каждый факт.', 'Tas, ko izvēlējās publicēt fernhill.example, un kā katrs fakts ir zināms.'),
+      lead: x('What is published about this agent, who states it and how each fact is known.', 'Что опубликовано об этом агенте, кто это утверждает и откуда известен каждый факт.', 'Kas par šo aģentu publicēts, kas to apgalvo un kā katrs fakts ir zināms.'),
       acts: [back, report],
       more: [sim],
       sections: [
         {
           id: 'published',
-          title: x('What the publisher published', 'Что опубликовал издатель', 'Ko izdevējs publicēja'),
+          title: x('Published fields', 'Опубликованные поля', 'Publicētie lauki'),
           blocks: [
             {
               kind: 'table',
-              caption: x('Published fields, their source and their age', 'Опубликованные поля, их источник и давность', 'Publicētie lauki, to avots un vecums'),
+              caption: x('Each field with its source and its date', 'Каждое поле с источником и датой', 'Katrs lauks ar avotu un datumu'),
               head: [x('Field', 'Поле', 'Lauks'), x('Value', 'Значение', 'Vērtība'), x('Source', 'Источник', 'Avots'), x('As of', 'По состоянию на', 'Stāvoklis uz')],
               rows: [
                 { cells: [x('Name', 'Имя', 'Vārds'), agent.name, stated, since] },
                 { cells: [x('What it does', 'Что делает', 'Ko dara'), x('Errands for one person: travel, stays and small orders', 'Поручения одного человека: поездки, проживание и мелкие заказы', 'Viena cilvēka uzdevumi: ceļojumi, naktsmītnes un nelieli pasūtījumi'), stated, since] },
                 { cells: [x('Publisher', 'Издатель', 'Izdevējs'), domain, x('A DNS record of the domain', 'DNS-запись домена', 'Domēna DNS ieraksts'), since] },
-                { cells: [x('Version', 'Версия', 'Versija'), agent.version, stated, since] },
+                { cells: [x('Version', 'Версия', 'Versija'), agent.version, x('Statement of the owner', 'Заявление владельца', 'Īpašnieka apgalvojums'), x('14 Dec 2026', '14 декабря 2026', '2026. gada 14. decembrī')] },
               ],
             },
           ],

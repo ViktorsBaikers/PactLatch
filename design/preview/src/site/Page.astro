@@ -4,7 +4,8 @@ import Icon from '../system/Icon.astro';
 import type { Locale } from '../system/shared/fixture';
 import Act from './Act.astro';
 import Blocks from './Blocks.astro';
-import type { PageSpec } from './spec';
+import Figure from './Figure.astro';
+import type { Drawn } from './figure';
 
 // One page in the tree of the docs.
 interface Leaf {
@@ -15,7 +16,7 @@ interface Leaf {
   sub?: Leaf[];
 }
 interface Props {
-  spec: PageSpec;
+  spec: Drawn;
   // The language of the text, when it is not the language of the site around it.
   lang?: string;
   locale?: Locale;
@@ -85,7 +86,7 @@ const here = docs?.items.flatMap((item) => [item, ...(item.sub ?? [])]).find((le
     </article>
   ) : (
     <>
-      <section class:list={[box, 'top', spec.figure && 'top--fig', text && 'top--text']} lang={lang}>
+      <section class:list={[box, 'top', spec.figure && 'top--fig', spec.object && 'top--obj', text && 'top--text']} lang={lang}>
         <h1>{spec.title}</h1>
         <p class="lead">{spec.lead}</p>
         {spec.acts && (
@@ -101,6 +102,11 @@ const here = docs?.items.flatMap((item) => [item, ...(item.sub ?? [])]).find((le
         {spec.figure && (
           <div class="top__fig">
             <Blocks blocks={[spec.figure]} id="figure" locale={locale} />
+          </div>
+        )}
+        {spec.object && (
+          <div class="top__obj">
+            <Figure figure={spec.object} locale={locale} />
           </div>
         )}
         {more.length > 0 && (

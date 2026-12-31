@@ -61,13 +61,13 @@ export const proof = (locale: Locale) => {
     left: x('Left out of the report', 'Исключено из отчёта', 'Izlaists no pārskata'),
     secrets: x('Secrets, private addresses, user data', 'Секреты, закрытые адреса, данные пользователей', 'Noslēpumi, privātas adreses, lietotāju dati'),
     yours: x('This site runs', 'На этом сайте', 'Šajā vietnē darbojas'),
+    copy: x('The copy runs', 'На копии', 'Kopijā darbojas'),
     last: x('Last verified', 'Последняя проверенная', 'Pēdējā pārbaudītā'),
     lastLevel: x('Evidence of the last verified', 'Доказательство последней проверенной', 'Pēdējās pārbaudītās pierādījums'),
     never: x('A pass is never carried over to a version that was not run.', 'Проход не переносится на версию, которая не запускалась.', 'Veiksme netiek pārnesta uz versiju, kas nav palaista.'),
     expiry: x('When a card expires, accounts keep working: only the promise ends.', 'Когда срок карточки истекает, учётные записи продолжают работать: заканчивается только обещание.', 'Kad kartītes termiņš beidzas, konti turpina darboties: beidzas tikai solījums.'),
     models: { member: x('Separate member', 'Отдельный участник', 'Atsevišķs dalībnieks'), linked: x('Link to an existing account', 'Привязка к существующему аккаунту', 'Saite ar esošu kontu'), service: x('Service role', 'Служебная роль', 'Dienesta loma') },
     matrix: x('Profiles and subject models on this host', 'Профили и модели субъекта на этом хосте', 'Profili un subjekta modeļi šajā resursdatorā'),
-    notOffered: x('Not offered', 'Не предлагается', 'Netiek piedāvāts'),
   };
   const dates = {
     tested: x('3 Nov 2026', '3 ноября 2026', '2026. gada 3. novembrī'),
@@ -107,7 +107,7 @@ export const proof = (locale: Locale) => {
       ...(host.db ? ([[labels.db, host.db]] as [string, Cell][]) : []),
       [labels.operation, pick3(locale, host.operation)],
       [labels.profile, host.profile],
-      [labels.model, host.profile === 'L1' ? labels.models.member : labels.models.linked],
+      [labels.model, host.id === 'PRIVATE' ? labels.models.service : labels.models.member],
       [labels.guarantee, { text: 'remote', code: true }],
       [labels.source, x('The stored object, read back through the host', 'Сохранённый объект, перечитанный через хост', 'Saglabātais objekts, nolasīts caur resursdatoru')],
       [labels.method, x('Conformance set in CI', 'Набор проверок соответствия в CI', 'Atbilstības komplekts CI')],
@@ -123,13 +123,11 @@ export const proof = (locale: Locale) => {
   // L1 to L4 and observe against the three subject models: each cell is an evidence level or says why it is not offered.
   const matrix = (host: Host, stale = false): Block => {
     const own = level(host);
-    const lower: Cell = host.proof === 'reference' ? levels['contract-only'] : own;
-    const no = (why: string): Cell => ({ text: labels.notOffered, tone: 'over', note: why });
+    const lower = host.proof === 'reference' ? levels['contract-only'] : own;
+    // A shop has a member of its own that orders, with the local role the host gives an agent.
     const shop = ['WOO', 'MAGENTO', 'PRESTA', 'SHOPIFY', 'WHMCS'].includes(host.id);
-    const noMember = x('An order needs a customer account', 'Заказу нужен аккаунт покупателя', 'Pasūtījumam vajag klienta kontu');
-    const noRead = x('Offered only where the stored object can be read back', 'Предлагается только там, где сохранённый объект можно перечитать', 'Piedāvā tikai tur, kur saglabāto objektu var nolasīt');
-    // The WooCommerce shop has a member of its own that orders; the other shops of the list need the account of a customer.
-    const order: Cell = host.id === 'WOO' ? { ...(typeof lower === 'string' ? { text: lower } : lower), note: x('A separate member with a customer role', 'Отдельный участник с ролью покупателя', 'Atsevišķs dalībnieks ar klienta lomu') } : shop ? no(noMember) : lower;
+    const role = pick3(locale, host.agentRole);
+    const order: Cell = shop ? { ...lower, note: x(`With the role "${role}"`, `С ролью «${role}»`, `Ar lomu «${role}»`) } : lower;
     const row = (name: string, cells: Cell[]): Row => ({ cells: [name, ...cells] });
     return {
       kind: 'table',
@@ -139,8 +137,8 @@ export const proof = (locale: Locale) => {
         row('L1 Identity', [own, own, own]),
         row('L2 Access', [lower, own, lower]),
         row('L3 Actions', [order, lower, lower]),
-        row('L4 Verification', [order, lower, host.id === 'CMS' ? no(noRead) : lower]),
-        row('observe', [lower, lower, lower]),
+        row('L4 Verification', [order, lower, lower]),
+        row(profiles.observe.name, [lower, lower, lower]),
       ],
     };
   };
@@ -177,7 +175,7 @@ export const proof = (locale: Locale) => {
       {
         kind: 'facts',
         rows: [
-          [labels.yours, `${host.platform} ${host.newer}`],
+          [labels.copy, `${host.platform} ${host.newer}`],
           [labels.last, `${host.platform} ${host.version}, ${pick3(locale, host.pkg)} ${PKG_VERSION}, ${dates.tested}`],
           [labels.lastLevel, level(host)],
           [labels.limit, labels.never],

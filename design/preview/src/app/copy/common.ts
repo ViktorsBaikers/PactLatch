@@ -172,6 +172,7 @@ export const standard = (locale: Locale) => {
     partial: {
       title: x('Part of this page did not load', 'Часть страницы не загрузилась', 'Daļa lapas netika ielādēta'),
       missing: x('Did not load', 'Не загружено', 'Nav ielādēts'),
+      off: x('Load the missing part first', 'Сначала загрузите недостающее', 'Vispirms ielādējiet trūkstošo'),
       text: x('Did not load: {part}. The place is marked; the rest of this page is current.', 'Не загрузилось: {part}. Место отмечено; остальное на странице актуально.', 'Netika ielādēts: {part}. Vieta ir atzīmēta; pārējais šajā lapā ir aktuāls.'),
     },
     stale: {

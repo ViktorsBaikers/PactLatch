@@ -32,7 +32,8 @@ const c = words(locale);
 const ch = channels(locale);
 // The other ways one message is rendered: each is the same page with the rendering named in the address.
 const views: [string, string][] =
-  channel === 'email'
+  // The record of an address that takes no mail is a page and has one rendering.
+  channel === 'email' && !pair.endsWith('/not-delivered')
     ? [['?rendering=html', ch.html], ['?rendering=text', ch.text]]
     : channel === 'print'
       ? [['?paper=A4', 'A4'], ['?paper=Letter', 'Letter']]

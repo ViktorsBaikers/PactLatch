@@ -3,9 +3,10 @@
 import { agent, money, SITES, type Locale } from '../../system/shared/fixture';
 import { say3, type Block, type Cell } from '../../site/spec';
 import type { AppBuild, AppSpec, Entry } from '../spec';
+import { ORG_IDP } from '../ids';
 import { PEOPLE, when } from './common';
 import { clock, disclosed, silence, unsent, withheld } from './d10';
-import { HOSTS, HOST_UI, PKG_VERSION, pick3 } from './hosts';
+import { HOSTS, HOST_UI, PERSONAL_ISSUER, PKG_VERSION, pick3 } from './hosts';
 import { ops, ORG, POLICY, REPLAY, SERVICES, STAFF } from './ops';
 import { proof } from './proof';
 
@@ -25,10 +26,12 @@ const DOC = `{
   "base_path": "/forum",
   "version": "1.0",
   "profiles": ["L1"],
-  "issuers": ["${ISSUER}"],
+  "issuers": ["${PERSONAL_ISSUER}", "${ISSUER}"],
   "sign_in_methods": ["passport"]
 }`;
-const CLI = ['pactlatch connector init --from openapi.yaml --name merchant', 'pactlatch connector test merchant --sandbox', 'pactlatch doctor'].join('\n');
+// The system nobody listed: the stores desk of Fernhill Labs, the same file, secret and issuer as in its import.
+const DESK = { name: SERVICES.stores.name, slug: SERVICES.stores.id, domain: SERVICES.stores.domain, file: 'stores-desk-openapi.yaml', secret: 'stores/api-token' };
+const CLI = [`pactlatch connector init --from ${DESK.file} --name ${DESK.slug}`, `pactlatch connector test ${DESK.slug} --sandbox`, 'pactlatch doctor'].join('\n');
 
 type Rows = [string, Cell | Cell[]][];
 type Ring = 'on' | 'asked' | 'off' | 'none';
@@ -89,6 +92,8 @@ const wizard: AppBuild = (state, locale, w) => {
     at: n,
   });
   const back = { text: t.back, kind: 'plain' as const };
+  // The connector belongs to Fernhill Labs, not to the site of the wizard.
+  const desk = { org: ORG.name, user: STAFF.admin, bare: true };
   const toResult = { text: x('Back to the result', 'К результату', 'Atpakaļ pie rezultāta'), kind: 'plain' as const };
   const day = (time: string) => `${d.registered}, ${time} EET`;
   const member: Cell = { text: TEST, code: true };
@@ -153,7 +158,7 @@ const wizard: AppBuild = (state, locale, w) => {
       [x('Site in scope', 'Сайт в области действия', 'Vietne tvērumā'), x(`${WP.site}. Quay Notes is not touched.`, `${WP.site}. Quay Notes не затрагивается.`, `${WP.site}. Quay Notes netiek skarta.`)],
     ],
   };
-  const trial = { text: x('Try it in the sandbox first', 'Попробовать в песочнице', 'Vispirms izmēģināt smilškastē'), kind: 'plain' as const };
+  const trial = { text: x('Try it in the sandbox first', 'Попробовать в песочнице', 'Izmēģināt smilškastē'), kind: 'plain' as const };
   // K05: the card of the combination this site runs, opened from the package step and from the result.
   const card = (): AppSpec => {
     const p = proof(locale);
@@ -180,7 +185,7 @@ const wizard: AppBuild = (state, locale, w) => {
           ],
         },
         p.matrix(WP),
-        { kind: 'text', text: x('The registry holds the whole key of this card: the database, the method, the commit and the digests.', 'Полный ключ этой карточки хранится в реестре: СУБД, метод, коммит и дайджесты.', 'Pilna šīs kartītes atslēga ir reģistrā: datubāze, metode, iesniegums un īssavilkumi.') },
+        { kind: 'text', text: x('The registry holds the whole key of this card: the database, the method, the commit and the digests. It lists this product under an invented name, Example CMS, because nothing was run on the real one.', 'Полный ключ этой карточки хранится в реестре: СУБД, метод, коммит и дайджесты. Этот продукт записан там под вымышленным именем Example CMS: на настоящем ничего не запускалось.', 'Pilna šīs kartītes atslēga ir reģistrā: datubāze, metode, iesniegums un īssavilkumi. Šis produkts tur ierakstīts ar izdomātu nosaukumu Example CMS, jo uz īstā nekas nav palaists.') },
       ],
     };
   };
@@ -220,10 +225,11 @@ const wizard: AppBuild = (state, locale, w) => {
             [x('SDK middleware', 'SDK middleware', 'SDK starpprogrammatūra'), x('Inside the code of your own application', 'Внутри кода вашего приложения', 'Jūsu lietotnes kodā')],
             ['Sidecar', x('A separate process beside an application you cannot change', 'Отдельный процесс рядом с приложением, которое нельзя менять', 'Atsevišķs process blakus lietotnei, ko nevar mainīt')],
             ['REST', x('Calls from your own code, in any language', 'Вызовы из вашего кода на любом языке', 'Izsaukumi no jūsu koda jebkurā valodā')],
+            [x('A system not listed', 'Системы нет в списке', 'Sistēmas nav sarakstā'), x('A connector made from its own schema, in the services of your organization', 'Коннектор по её собственной схеме, в сервисах вашей организации', 'Savienotājs pēc tās pašas shēmas, jūsu organizācijas pakalpojumos')],
           ],
         },
       ],
-      acts: { next: again, unlisted: { text: x('My system is not listed', 'Системы нет в списке', 'Sistēmas nav sarakstā'), kind: 'plain' }, back },
+      acts: { next: again, back },
     }),
     'package-ready': () => ({
       title: x(`Ready for ${WP.platform} ${WP.version}`, `Готово для ${WP.platform} ${WP.version}`, `Gatavs platformai ${WP.platform} ${WP.version}`),
@@ -253,10 +259,11 @@ const wizard: AppBuild = (state, locale, w) => {
             [x('Address', 'Адрес', 'Adrese'), { text: META, code: true }],
             [x('Base path', 'Базовый путь', 'Bāzes ceļš'), [{ text: '/forum', code: true }, x('The root of the domain belongs to somebody else and is not needed.', 'Корень домена принадлежит другому владельцу и не нужен.', 'Domēna sakne pieder citam un nav vajadzīga.')]],
             [x('Origin', 'Источник (origin)', 'Izcelsme (origin)'), [{ text: `https://${forum.domain}`, code: true }, { text: x('Matches the settings', 'Совпадает с настройками', 'Sakrīt ar iestatījumiem'), tone: 'held' }]],
-            [x('Issuers', 'Эмитенты', 'Emitenti'), [{ text: ISSUER, code: true }, { text: x('In the trusted list', 'В списке доверенных', 'Uzticamo sarakstā'), tone: 'held' }]],
+            [x('Issuers', 'Эмитенты', 'Emitenti'), [{ text: PERSONAL_ISSUER, code: true }, { text: ISSUER, code: true }, { text: x('Both in the trusted list', 'Оба в списке доверенных', 'Abi uzticamo sarakstā'), tone: 'held' }]],
             [x('Versions', 'Версии', 'Versijas'), [x(`Document 1.0, ${t.pkg} ${PKG_VERSION}`, `Документ 1.0, ${t.pkg} ${PKG_VERSION}`, `Dokuments 1.0, ${t.pkg} ${PKG_VERSION}`), { text: x('Being checked', 'Проверяются', 'Tiek pārbaudītas'), tone: 'open' }]],
           ],
         },
+        { kind: 'head', text: x('The published document', 'Опубликованный документ', 'Publicētais dokuments') },
         { kind: 'code', label: x('The published document', 'Опубликованный документ', 'Publicētais dokuments'), text: DOC, copy: t.copy },
         { kind: 'text', text: x('The document holds no secrets, no member names and no history.', 'В документе нет секретов, имён участников и истории.', 'Dokumentā nav noslēpumu, dalībnieku vārdu un vēstures.') },
       ],
@@ -278,9 +285,9 @@ const wizard: AppBuild = (state, locale, w) => {
           alert: true,
           title: x('The issuer is not in the trusted list', 'Эмитента нет в списке доверенных', 'Emitenta nav uzticamo sarakstā'),
           text: x(
-            `The document names ${ISSUER}, and the trusted list of this site does not hold it. Add it in the connection settings, then check again.`,
-            `В документе указан ${ISSUER}, а в списке доверенных этого сайта его нет. Добавьте его в настройках подключения и проверьте снова.`,
-            `Dokumentā norādīts ${ISSUER}, bet šīs vietnes uzticamo sarakstā tā nav. Pievienojiet to savienojuma iestatījumos un pārbaudiet vēlreiz.`,
+            `The document names two issuers, and the trusted list of this site holds only one. ${ISSUER} is missing. Add it, then check again.`,
+            `В документе указаны два эмитента, а в списке доверенных этого сайта только один. Нет ${ISSUER}. Добавьте его и проверьте снова.`,
+            `Dokumentā norādīti divi emitenti, bet šīs vietnes uzticamo sarakstā ir tikai viens. Trūkst ${ISSUER}. Pievienojiet to un pārbaudiet vēlreiz.`,
           ),
         },
       ],
@@ -298,7 +305,7 @@ const wizard: AppBuild = (state, locale, w) => {
           ],
         },
       ],
-      acts: { trust: x('Open the connection settings', 'К настройкам подключения', 'Uz savienojuma iestatījumiem'), recheck: { text: again, kind: 'quiet' }, back },
+      acts: { trust: x('Open the trusted issuers', 'К доверенным эмитентам', 'Uz uzticamajiem emitentiem'), recheck: { text: again, kind: 'quiet' }, back },
       actsAt: 'head',
     }),
     'first-agent': () => ({
@@ -489,11 +496,11 @@ const wizard: AppBuild = (state, locale, w) => {
     }),
     'unknown-system': () => ({
       title: x('Connect an unlisted system', 'Подключение системы не из списка', 'Sarakstā neesošas sistēmas pieslēgšana'),
-      frame,
+      frame: desk,
       lead: x(
-        'No package exists for it, so a connector is generated from its own schema. Nothing is forked, and a new connection can only read.',
-        'Пакета для неё нет, поэтому коннектор создаётся по её собственной схеме. Форк не нужен, а новое подключение умеет только читать.',
-        'Pakotnes tai nav, tāpēc savienotāju ģenerē no tās pašas shēmas. Nekas netiek atzarots, un jauns savienojums var tikai lasīt.',
+        `No package exists for ${DESK.name}, so a connector is generated from its own schema. Nothing is forked, and a new connection can only read.`,
+        `Пакета для ${DESK.name} нет, поэтому коннектор создаётся по собственной схеме системы. Форк не нужен, а новое подключение умеет только читать.`,
+        `Pakotnes sistēmai ${DESK.name} nav, tāpēc savienotāju ģenerē no tās pašas shēmas. Nekas netiek atzarots, un jauns savienojums var tikai lasīt.`,
       ),
       blocks: [
         {
@@ -501,11 +508,11 @@ const wizard: AppBuild = (state, locale, w) => {
           action: w.to('check'),
           submit: x('Check the schema', 'Проверить схему', 'Pārbaudīt shēmu'),
           fields: [
-            { name: 'schema', label: x('Schema file', 'Файл схемы', 'Shēmas fails'), type: 'file', required: true, hint: x('OpenAPI or JSON Schema.', 'OpenAPI или JSON Schema.', 'OpenAPI vai JSON Schema.') },
+            { name: 'schema', label: x('Schema file', 'Файл схемы', 'Shēmas fails'), type: 'file', value: DESK.file, required: true, hint: x('OpenAPI or JSON Schema.', 'OpenAPI или JSON Schema.', 'OpenAPI vai JSON Schema.') },
             {
               name: 'secret',
               label: x('Name of the secret', 'Имя секрета', 'Noslēpuma nosaukums'),
-              value: 'MERCHANT_API_TOKEN',
+              value: DESK.secret,
               code: true,
               required: true,
               hint: x('Only its name is kept here, never the value.', 'Здесь хранится только имя, но не значение.', 'Šeit glabājas tikai nosaukums, nevis vērtība.'),
@@ -518,16 +525,17 @@ const wizard: AppBuild = (state, locale, w) => {
           rows: [
             [x('Read', 'Чтение', 'Lasīšana'), { text: x('On, in Test', 'Включено, в среде Тест', 'Ieslēgta, vidē Tests'), tone: 'lit' }],
             [x('Write', 'Запись', 'Rakstīšana'), [{ text: x('Off', 'Выключена', 'Izslēgta'), tone: 'open' }, x('Needs the owner and passing contract tests', 'Нужны владелец и пройденные контрактные тесты', 'Vajag īpašnieku un izturētus līguma testus')]],
-            [x('Issuer', 'Эмитент', 'Emitents'), x('Private: your own, inside your network', 'Частный: ваш собственный, внутри вашей сети', 'Privāts: jūsu paša, jūsu tīklā')],
+            [x('Issuer', 'Эмитент', 'Emitents'), [{ text: ORG_IDP, code: true }, x('Private: your own, inside your network', 'Частный: ваш собственный, внутри вашей сети', 'Privāts: jūsu paša, jūsu tīklā')]],
           ],
         },
+        { kind: 'head', text: x('The same path in a terminal', 'Тот же путь в терминале', 'Tas pats ceļš terminālī') },
         { kind: 'code', label: x('The same path in a terminal', 'Тот же путь в терминале', 'Tas pats ceļš terminālī'), text: CLI, copy: t.copy },
       ],
-      acts: { back },
+      acts: { back: { text: x('Back to the services', 'К сервисам', 'Atpakaļ pie pakalpojumiem'), kind: 'plain' } },
     }),
     'system-checked': () => ({
-      title: x('The system can be read', 'Систему можно читать', 'Sistēmu var lasīt'),
-      frame,
+      title: x(`${DESK.name} can be read`, `${DESK.name}: чтение работает`, `${DESK.name} var lasīt`),
+      frame: desk,
       lead: x(
         'The schema was read and the connector passed its local test in the sandbox. Writing stays off until the owner allows it.',
         'Схема прочитана, коннектор прошёл локальный тест в песочнице. Запись выключена, пока её не разрешит владелец.',
@@ -539,9 +547,9 @@ const wizard: AppBuild = (state, locale, w) => {
           caption: x('Checks of the connector', 'Проверки коннектора', 'Savienotāja pārbaudes'),
           head: [x('Check', 'Проверка', 'Pārbaude'), x('Found', 'Найдено', 'Atrasts'), x('Result', 'Результат', 'Rezultāts')],
           rows: [
-            { cells: [x('Schema', 'Схема', 'Shēma'), { text: 'openapi.yaml', code: true }, passed] },
-            { cells: [x('Operation', 'Операция', 'Darbība'), x('One, in Test', 'Одна, в среде Тест', 'Viena, vidē Tests'), passed] },
-            { cells: [x('Secret', 'Секрет', 'Noslēpums'), { text: 'MERCHANT_API_TOKEN', code: true }, passed] },
+            { cells: [x('Schema', 'Схема', 'Shēma'), { text: DESK.file, code: true }, passed] },
+            { cells: [x('Operations', 'Операции', 'Darbības'), x('Five found, read only in Test', 'Найдено пять, только чтение в среде Тест', 'Atrastas piecas, tikai lasīšana vidē Tests'), passed] },
+            { cells: [x('Secret', 'Секрет', 'Noslēpums'), { text: DESK.secret, code: true }, passed] },
             { cells: [x('Fields', 'Поля', 'Lauki'), x('Expected fields matched to observed ones', 'Ожидаемые поля сопоставлены с наблюдаемыми', 'Gaidītie lauki sasaistīti ar novērotajiem'), passed] },
             { cells: [x('Correlation', 'Корреляция', 'Korelācija'), x('A key and an event after the commit', 'Ключ и событие после фиксации', 'Atslēga un notikums pēc fiksācijas'), passed] },
             { cells: [x('Local test', 'Локальный тест', 'Lokāls tests'), x('On your machine, against the sandbox', 'На вашей машине, против песочницы', 'Jūsu datorā, pret smilškasti'), passed] },
@@ -550,7 +558,7 @@ const wizard: AppBuild = (state, locale, w) => {
         {
           kind: 'facts',
           rows: [
-            [x('Manifest', 'Манифест', 'Manifests'), [{ text: 'merchant', code: true }, x('version 1', 'версия 1', '1. versija')]],
+            [x('Manifest', 'Манифест', 'Manifests'), { text: DESK.slug, code: true }],
             [x('Generated files', 'Созданные файлы', 'Ģenerētie faili'), x('Shown as a diff before they are written', 'Показаны как diff до записи', 'Parādīti kā diff pirms ierakstīšanas')],
             [x('Consent', 'Согласие', 'Piekrišana'), x('Not needed to read. Writing asks the owner each time.', 'Для чтения не нужно. Запись каждый раз спрашивает владельца.', 'Lasīšanai nav vajadzīga. Rakstot īpašniekam jautā katru reizi.')],
             [x('Write', 'Запись', 'Rakstīšana'), { text: x('Off', 'Выключена', 'Izslēgta'), tone: 'open' }],
@@ -560,6 +568,30 @@ const wizard: AppBuild = (state, locale, w) => {
         t.demo,
       ],
       acts: { next: x('Check the metadata', 'Проверить метаданные', 'Pārbaudīt metadatus'), back },
+    }),
+    // The same check as for a site, for the system of the connector: its own address and the private issuer.
+    'metadata-connector': () => ({
+      title: x(`Metadata of ${DESK.name}`, `Метаданные ${DESK.name}`, `${DESK.name} metadati`),
+      frame: desk,
+      lead: x(
+        `The document of ${DESK.name} matches the settings of ${ORG.name}. It is read inside your network, and nothing is allowed by it.`,
+        `Документ ${DESK.name} совпадает с настройками ${ORG.name}. Он читается внутри вашей сети и сам ничего не разрешает.`,
+        `${DESK.name} dokuments sakrīt ar ${ORG.name} iestatījumiem. To nolasa jūsu tīklā, un tas pats neko neatļauj.`,
+      ),
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [x('Address', 'Адрес', 'Adrese'), { text: `${DESK.domain}/.well-known/pactlatch.json`, code: true }],
+            [x('Origin', 'Источник (origin)', 'Izcelsme (origin)'), [{ text: `https://${DESK.domain}`, code: true }, { text: x('Matches the settings', 'Совпадает с настройками', 'Sakrīt ar iestatījumiem'), tone: 'held' }]],
+            [x('Issuer', 'Эмитент', 'Emitents'), [{ text: ORG_IDP, code: true }, { text: x('Private, in the trusted list', 'Частный, в списке доверенных', 'Privāts, uzticamo sarakstā'), tone: 'held' }]],
+            [x('Version', 'Версия', 'Versija'), { text: x('Document 1.0, supported', 'Документ 1.0, поддерживается', 'Dokuments 1.0, atbalstīts'), tone: 'held' }],
+            [x('Write', 'Запись', 'Rakstīšana'), { text: x('Off', 'Выключена', 'Izslēgta'), tone: 'open' }],
+          ],
+        },
+        t.demo,
+      ],
+      acts: { next: x('Look at the operations', 'Посмотреть операции', 'Apskatīt operācijas'), back },
     }),
     'compat-check': () => ({ ...card(), acts: { open: registry, newer: { text: x(`Test copy on ${WP.platform} ${WP.newer}`, `Копия на ${WP.platform} ${WP.newer}`, `Kopija ar ${WP.platform} ${WP.newer}`), kind: 'plain' }, back } }),
     'compat-after': () => ({ ...card(), acts: { open: registry, back: toResult } }),
@@ -609,7 +641,7 @@ const wizard: AppBuild = (state, locale, w) => {
         'Testa kopijas versija tiek nolasīta vēlreiz un meklēta reģistrā. Pa to laiku nekas netiek ieslēgts vai izslēgts.',
       ),
       blocks: [
-        { kind: 'facts', rows: [[proof(locale).labels.yours, `${WP.platform} ${WP.newer}`], [x('Started', 'Начато', 'Sākts'), d.now]] },
+        { kind: 'facts', rows: [[proof(locale).labels.copy, `${WP.platform} ${WP.newer}`], [x('Started', 'Начато', 'Sākts'), d.now]] },
         { kind: 'busy', text: x('Looking the version up in the registry.', 'Ищем версию в реестре.', 'Meklē versiju reģistrā.'), rows: 1 },
       ],
       events: { same: x('No result for this version yet', 'Результата для этой версии пока нет', 'Šai versijai rezultāta vēl nav') },
@@ -623,6 +655,7 @@ const profiles: AppBuild = (state, locale, w) => {
   const t = words(locale);
   const d = when(locale);
   const frame = t.frame;
+  const p = proof(locale);
   const title = x(`Profiles of ${WP.site}`, `Профили ${WP.site}`, `${WP.site} profili`);
   const subject: Cell = { text: forum.link, code: true };
   const right = x(`Order up to ${money(5000, locale)}`, `Заказывать до ${money(5000, locale)}`, `Pasūtīt līdz ${money(5000, locale)}`);
@@ -682,6 +715,15 @@ const profiles: AppBuild = (state, locale, w) => {
       ),
       blocks: [
         t.levels('on', 'asked', 'asked', 'asked', 'none'),
+        // K05: what is proven for the added profiles and where it ends stands before the button that adds them.
+        {
+          kind: 'facts',
+          rows: [
+            [x('Evidence for L2, L3 and L4', 'Доказательства для L2, L3 и L4', 'L2, L3 un L4 pierādījumi'), p.levels['contract-only']],
+            [x(`Limit of ${WP.platform} ${WP.version}`, `Ограничение ${WP.platform} ${WP.version}`, `${WP.platform} ${WP.version} ierobežojums`), pick3(locale, WP.limit)],
+            [x('The shop needs its own package', 'Магазину нужен свой пакет', 'Veikalam vajag savu pakotni'), [`${WOO.platform} ${WOO.version}, ${pick3(locale, WOO.pkg)} ${PKG_VERSION}`, pick3(locale, WOO.limit)]],
+          ],
+        },
         {
           kind: 'form',
           action: w.to('apply'),
@@ -708,7 +750,6 @@ const profiles: AppBuild = (state, locale, w) => {
             [x('The test member', 'Тестовый участник', 'Testa dalībnieks'), [{ text: TEST, code: true }, x('Stayed in the test environment, not carried over', 'Остался в тестовой среде, не перенесён', 'Palika testa vidē, netika pārnests')]],
             [x('New right, asked after this step', 'Новое право, запрашивается после шага', 'Jaunas tiesības, prasa pēc soļa'), [right, x(`${its}. The name is not disclosed to this site.`, `${its}. Имя этому сайту не раскрывается.`, `${its}. Vārds šai vietnei netiek atklāts.`), { text: x('Not asked yet', 'Ещё не запрошено', 'Vēl nav prasīts'), tone: 'open' }]],
             [x('Clients for the new levels', 'Клиенты для новых профилей', 'Klienti jaunajiem profiliem'), x('Agent SDK and MCP clients: L2, L3 and L4. Poppy clients: L2, and L3 with the Operations extension.', 'SDK агента и клиенты MCP: L2, L3 и L4. Клиенты Poppy: L2, а L3 с расширением Operations.', 'Aģenta SDK un MCP klienti: L2, L3 un L4. Poppy klienti: L2, bet L3 ar paplašinājumu Operations.')],
-            [x('Added package', 'Добавляемый пакет', 'Pievienojamā pakotne'), [`${WOO.platform} ${WOO.version}, ${pick3(locale, WOO.pkg)} ${PKG_VERSION}`, pick3(locale, WOO.limit)]],
           ],
         },
       ],
@@ -733,6 +774,7 @@ const profiles: AppBuild = (state, locale, w) => {
           kind: 'facts',
           rows: [
             [connection, [version(2), added, d.yesterday]],
+            [x('Evidence for L2, L3 and L4', 'Доказательства для L2, L3 и L4', 'L2, L3 un L4 pierādījumi'), p.levels['contract-only']],
             [t.subject, [subject, x(`${registered}, not created again`, `${registered}, заново не создавался`, `${registered}, nav izveidots no jauna`)]],
             [right, [{ text: x('Not asked yet', 'Ещё не запрошено', 'Vēl nav prasīts'), tone: 'open' }, x(`${its} is asked when ${forum.link} signs in at the shop`, `${its} получит запрос, когда ${forum.link} войдёт в магазин`, `${its} saņems pieprasījumu, kad ${forum.link} pierakstīsies veikalā`)]],
           ],
@@ -1165,9 +1207,9 @@ const simulation: AppBuild = (state, locale, w) => {
       crumb,
       frame,
       lead: x(
-        `Version ${POLICY.draft} holds exactly the rules of this dry run. To put it into force you ask for activation, and ${STAFF.owner} approves it.`,
-        `В версии ${POLICY.draft} ровно те правила, которые прошли прогон. Чтобы она вступила в силу, запросите активацию; её одобряет ${STAFF.owner}.`,
-        `${POLICY.draft}. versijā ir tieši šī izmēģinājuma noteikumi. Lai tā stātos spēkā, lūdziet aktivizēšanu; to apstiprina ${STAFF.owner}.`,
+        `Version ${POLICY.draft} holds exactly the rules of this dry run. To put it into force you ask to publish it, and ${STAFF.owner} approves it.`,
+        `В версии ${POLICY.draft} ровно те правила, которые прошли прогон. Чтобы она вступила в силу, запросите публикацию; её одобряет ${STAFF.owner}.`,
+        `${POLICY.draft}. versijā ir tieši šī izmēģinājuma noteikumi. Lai tā stātos spēkā, lūdziet publicēšanu; to apstiprina ${STAFF.owner}.`,
       ),
       top: [calm],
       blocks: [
@@ -1182,16 +1224,16 @@ const simulation: AppBuild = (state, locale, w) => {
         },
         o.demo,
       ],
-      acts: { activate: x('Ask for activation', 'Запросить активацию', 'Lūgt aktivizēšanu'), back: toReport },
+      acts: { activate: x('Ask to publish', 'Запросить публикацию', 'Lūgt publicēšanu'), back: toReport },
     }),
     stale: () => ({
       title: x('This report is out of date', 'Этот отчёт устарел', 'Šis pārskats ir novecojis'),
       crumb,
       frame,
       lead: x(
-        `It compares draft ${POLICY.draft} with version ${POLICY.published}, which is no longer in force. Recalculate it before you rely on a figure.`,
-        `Он сравнивает черновик ${POLICY.draft} с версией ${POLICY.published}, которая больше не действует. Пересчитайте его, прежде чем опираться на цифры.`,
-        `Tas salīdzina ${POLICY.draft}. melnrakstu ar ${POLICY.published}. versiju, kas vairs nav spēkā. Pārrēķiniet to, pirms paļaujaties uz skaitļiem.`,
+        `It compares draft ${POLICY.draft} with version ${POLICY.published}. Version ${POLICY.draft} was published since then and rolled back. Recalculate before you rely on a figure.`,
+        `Он сравнивает черновик ${POLICY.draft} с версией ${POLICY.published}. С тех пор версию ${POLICY.draft} опубликовали и откатили. Пересчитайте отчёт, прежде чем опираться на цифры.`,
+        `Tas salīdzina ${POLICY.draft}. melnrakstu ar ${POLICY.published}. versiju. Kopš tā laika ${POLICY.draft}. versija tika publicēta un atcelta. Pārrēķiniet, pirms paļaujaties uz skaitļiem.`,
       ),
       top: [
         {
@@ -1205,15 +1247,15 @@ const simulation: AppBuild = (state, locale, w) => {
         {
           kind: 'facts',
           rows: [
-            [version(8), [live, clock(locale, '13:55'), x(`approved by ${STAFF.owner}`, `одобрил ${STAFF.owner}`, `apstiprināja ${STAFF.owner}`)]],
-            [version(POLICY.draft), draft],
+            [version(8), [live, clock(locale, '14:20'), x(`the rules of version ${POLICY.published}, rolled back by ${STAFF.owner}`, `правила версии ${POLICY.published}, откат выполнил ${STAFF.owner}`, `${POLICY.published}. versijas noteikumi, atcelšanu veica ${STAFF.owner}`)]],
+            [version(POLICY.draft), [{ text: x('Not in force', 'Не действует', 'Nav spēkā'), tone: 'over' }, x(`published ${clock(locale, '14:10')}`, `опубликована ${clock(locale, '14:10')}`, `publicēta ${clock(locale, '14:10')}`)]],
             ran,
             [x('Copying the draft', 'Копирование черновика', 'Melnraksta kopēšana'), x('Unavailable until recalculated', 'Недоступно до пересчёта', 'Nav pieejama līdz pārrēķinam')],
           ],
         },
         o.demo,
       ],
-      acts: { recalculate: x('Recalculate', 'Пересчитать', 'Pārrēķināt') },
+      acts: { recalculate: { text: x('Recalculate', 'Пересчитать', 'Pārrēķināt'), kind: 'primary' }, delete: { text: x('Delete the report', 'Удалить отчёт', 'Dzēst pārskatu'), kind: 'quiet' } },
     }),
     deleted: () => ({
       title: x('The report was deleted', 'Отчёт удалён', 'Pārskats ir dzēsts'),
@@ -1342,7 +1384,7 @@ const sandbox: AppBuild = (state, locale) => {
           rows: [
             [x('Document', 'Документ', 'Dokuments'), [{ text: META, code: true }, ok(x('Read and valid', 'Прочитан и корректен', 'Nolasīts un derīgs'))]],
             [x('Origin', 'Источник (origin)', 'Izcelsme (origin)'), ok(x('Matches the settings', 'Совпадает с настройками', 'Sakrīt ar iestatījumiem'))],
-            [x('Issuers', 'Эмитенты', 'Emitenti'), ok(x('1, in the trusted list', '1, в списке доверенных', '1, uzticamo sarakstā'))],
+            [x('Issuers', 'Эмитенты', 'Emitenti'), ok(x('2, both in the trusted list', '2, оба в списке доверенных', '2, abi uzticamo sarakstā'))],
             [x('Versions', 'Версии', 'Versijas'), ok(x('Document 1.0, supported', 'Документ 1.0, поддерживается', 'Dokuments 1.0, atbalstīts'))],
             [x('Profiles announced', 'Объявленные профили', 'Izziņotie profili'), 'L1'],
             [x('Checked', 'Проверено', 'Pārbaudīts'), clock(locale, '14:05')],

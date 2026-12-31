@@ -83,6 +83,7 @@ html:not(.js) :is(.reader, .work__out > .latch, .themes) { display: none; }
 .drop { display: grid; gap: var(--space-sm); justify-items: start; justify-self: stretch; padding: var(--space-xl) var(--space-lg); border: var(--rule-hair) dashed var(--color-ink); }
 /* What a file says about itself after it failed its check: muted, under a head that says so. */
 .work .claimed { font-family: var(--font-body); font-size: var(--text-sm); font-weight: var(--weight-medium); letter-spacing: 0; color: var(--color-muted); }
+.drop > .loading { justify-self: stretch; }
 .facts[data-claimed] { color: var(--color-muted); }
 /* On a narrow screen the decision is below the controls: its state is repeated under the control that changed it. */
 .work__now { display: none; align-items: center; gap: var(--space-md); font-size: var(--text-sm); }
@@ -175,6 +176,100 @@ html:not(.js) :is(.reader, .work__out > .latch, .themes) { display: none; }
 @media (min-width: 56.01rem) { body:has(.docs) .docnav > ul { display: none; } }
 /* A text read from top to bottom: a head smaller than a landing page's, and each part under its own head in one column of reading width. */
 .container.top--text { padding-block-start: var(--space-2xl); }
-.container.top--text h1 { font-size: calc(var(--text-display) * 0.8); }
 .container.ledger--text { grid-template-columns: minmax(0, 46rem); gap: var(--space-md); }
 .container.ledger--text .sec__say h2 { font-size: var(--text-name); line-height: 1.1; }
+/* Legal and policy text is read quietly: a small head, and each fact as its name with the sentence under it, without rules between them. */
+.container.top--text h1 { font-size: var(--text-section); }
+.ledger--text .ledger__obj .facts { border: 0; }
+.ledger--text .ledger__obj .facts > div { grid-template-columns: minmax(0, 1fr); gap: 0; padding-block: var(--space-xs); border: 0; }
+.ledger--text .ledger__obj .facts dt { font-size: var(--text-md); font-weight: var(--weight-medium); color: var(--color-ink); }
+.ledger--text .ledger__obj .facts dd { max-width: var(--measure); color: var(--color-muted); }
+
+/* A page people come to for a reason has one object beside its head, drawn from its own content. The rows of the first column keep their distance: only the last one takes the height the object adds. */
+.container.top--obj { grid-template-columns: minmax(0, 6fr) minmax(0, 6fr); grid-template-rows: repeat(4, auto) 1fr; column-gap: var(--space-2xl); padding-block-start: var(--space-2xl); }
+.container.top--obj > * { grid-column: 1; }
+.container.top--obj > .top__obj { grid-column: 2; grid-row: 1 / span 5; align-self: start; justify-self: stretch; min-width: 0; }
+.container.top--obj h1 { font-size: calc(var(--text-display) * 0.72); }
+.docs .docs__body .top__obj { justify-self: stretch; margin-block-start: var(--space-sm); }
+@media (max-width: 56rem) {
+  .container.top--obj { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; padding-block-start: var(--space-xl); }
+  .container.top--obj > .top__obj { grid-column: 1; grid-row: auto; margin-block-start: var(--space-sm); }
+}
+/* A long word of a head stays whole on a phone. */
+@media (max-width: 40rem) { .top h1 { font-size: calc(var(--text-display) * 0.72); } }
+@media (max-width: 24rem) { .top h1, .container:is(.top--text, .top--obj) h1, .docs .docs__body .top h1 { font-size: var(--text-name); } }
+
+.fig { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-lg); min-width: 0; }
+.fig figcaption { min-width: 0; }
+.fig__said { font-size: var(--text-md); font-weight: var(--weight-medium); }
+.fig figcaption > .fig__said + .facts { margin-block-start: var(--space-sm); }
+.fig .status { white-space: normal; align-items: baseline; }
+/* The figures are still. A ring in force is lit, one that holds is solid, one that is waited for is open, the others are faint. */
+.fig .seal .band { animation: none; stroke: var(--color-ink); stroke-dasharray: none; opacity: 0.28; }
+:is(.fig--rings, .fig__stamp)[data-lit~="1"] .band:nth-child(1), :is(.fig--rings, .fig__stamp)[data-lit~="2"] .band:nth-child(2), :is(.fig--rings, .fig__stamp)[data-lit~="3"] .band:nth-child(3), :is(.fig--rings, .fig__stamp)[data-lit~="4"] .band:nth-child(4), :is(.fig--rings, .fig__stamp)[data-lit~="5"] .band:nth-child(5) { stroke: var(--color-accent); opacity: 0.9; }
+:is(.fig--rings, .fig__stamp)[data-held~="1"] .band:nth-child(1), :is(.fig--rings, .fig__stamp)[data-held~="2"] .band:nth-child(2), :is(.fig--rings, .fig__stamp)[data-held~="3"] .band:nth-child(3), :is(.fig--rings, .fig__stamp)[data-held~="4"] .band:nth-child(4), :is(.fig--rings, .fig__stamp)[data-held~="5"] .band:nth-child(5) { opacity: 0.7; }
+:is(.fig--rings, .fig__stamp)[data-open~="1"] .band:nth-child(1), :is(.fig--rings, .fig__stamp)[data-open~="2"] .band:nth-child(2), :is(.fig--rings, .fig__stamp)[data-open~="3"] .band:nth-child(3), :is(.fig--rings, .fig__stamp)[data-open~="4"] .band:nth-child(4), :is(.fig--rings, .fig__stamp)[data-open~="5"] .band:nth-child(5) { stroke-dasharray: 2 7; opacity: 0.7; }
+.fig--rings .seal { width: min(100%, 20rem); justify-self: center; }
+.fig--whole .seal { width: min(100%, 32rem); }
+@media (max-width: 40rem) { .fig--rings:not(.fig--whole) .seal { width: min(100%, 15rem); } }
+
+/* A record is one sheet under the band drawn from its name. */
+.fig--record, .fig--call { gap: 0; border: var(--rule-hair) solid var(--color-ink); }
+.fig__weave { width: 100%; height: var(--space-xl); fill: none; stroke: var(--color-ink); stroke-width: var(--line); border-bottom: var(--rule-hair) solid var(--color-ink); }
+.fig__weave path { vector-effect: non-scaling-stroke; opacity: 0.6; }
+.fig--record > figcaption { display: grid; gap: var(--space-md); justify-items: start; padding: var(--space-lg); }
+.fig--record > figcaption > :is(.facts, .fig__head, .fig__serial) { justify-self: stretch; }
+.fig__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-lg); }
+.fig__head > div:first-child { display: grid; gap: var(--space-2xs); justify-items: start; min-width: 0; }
+.fig__name { font-size: var(--text-name); line-height: 1.15; overflow-wrap: anywhere; }
+.fig__name.code { font-size: var(--text-xl); line-height: 1.3; }
+.fig__stamp { flex: none; width: 8rem; }
+.fig__serial .code { display: grid; grid-template-columns: repeat(auto-fit, minmax(9ch, 1fr)); gap: var(--space-2xs) var(--space-sm); font-size: var(--text-lg); line-height: 1.5; }
+.fig__serial .code span { overflow-wrap: normal; }
+.fig__serial .code[data-blank] span { min-height: 1.5em; border-bottom: var(--rule-hair) dashed var(--color-muted); }
+@media (max-width: 40rem) {
+  .fig--record > figcaption { padding: var(--space-md); }
+  .fig__stamp { width: 5rem; }
+  .fig__serial .code { font-size: var(--text-md); }
+}
+
+/* Each step of the ladder has one ring more than the one before it; the last one has them all and its core is lit. */
+.fig--ladder ol { display: grid; border-block: var(--rule-hair) solid var(--color-rule); }
+.fig--ladder li { display: grid; grid-template-columns: 5rem minmax(0, 1fr); gap: var(--space-lg); align-items: center; padding-block: var(--space-xs); border-bottom: var(--rule-hair) solid var(--color-rule); }
+.fig--ladder li:last-child { border-bottom: 0; }
+.fig--ladder li b, .fig--ladder li .note { display: block; }
+.fig--ladder li .seal .band { opacity: 0.5; }
+.fig--ladder li:first-child .seal .band { stroke-dasharray: 2 7; }
+.fig--ladder li:last-child .seal .band:last-child { stroke: var(--color-accent); opacity: 0.9; }
+
+/* The rule of a limit: the first mark is named above it, the second under it, so two names never meet on a phone. */
+.fig__rule { position: relative; padding-block: var(--space-xl); font-size: var(--text-sm); }
+.fig__rule p { position: absolute; font-variant-numeric: tabular-nums; }
+.fig__rule p:nth-of-type(1) { inset-block-start: 0; inset-inline-start: calc(var(--at) * 100%); }
+.fig__rule p:nth-of-type(2) { inset-block-end: 0; inset-inline-end: calc((1 - var(--at)) * 100%); }
+.fig--scale svg { width: 100%; height: var(--space-lg); fill: none; stroke: var(--color-ink); stroke-width: var(--rule-hair); overflow: visible; }
+.fig--scale svg path { vector-effect: non-scaling-stroke; }
+.fig--scale svg .fig__lit { stroke: var(--color-accent); stroke-width: var(--rule-strong); }
+.fig__pairs .fig__lit.fig__lit { stroke-width: var(--rule-hair); }
+.fig__pairs .fig__rest { opacity: 0.35; }
+.fig__pairs { display: grid; gap: var(--space-2xs); }
+
+/* An index: the need, a dotted line, the channel. */
+.fig--index dl { display: grid; border-block: var(--rule-hair) solid var(--color-ink); }
+.fig--index dl > div { display: flex; align-items: baseline; gap: var(--space-sm); padding-block: var(--space-sm); font-size: var(--text-lg); line-height: 1.35; }
+.fig--index dt { flex: none; max-width: 60%; }
+.fig--index dd { display: flex; flex: 1; align-items: baseline; gap: var(--space-sm); min-width: 0; }
+.fig--index dd::before { content: ""; flex: 1 1 1.5rem; border-bottom: var(--rule-hair) dotted var(--color-ink); }
+.fig--index dd a { display: inline-flex; align-items: center; min-height: var(--target); }
+@media (max-width: 40rem) {
+  .fig--index dl > div { display: grid; gap: 0; }
+  .fig--index dt { max-width: none; font-size: var(--text-sm); color: var(--color-muted); }
+  .fig--index dd::before { content: none; }
+}
+
+/* A call and its answers, parted as a slip is torn. */
+.fig--call > * { display: grid; gap: var(--space-2xs); padding: var(--space-md) var(--space-lg); }
+.fig--call > figcaption { border-top: var(--rule-hair) dashed var(--color-ink); }
+.fig--call .facts { border: 0; }
+.fig--call .facts > div { grid-template-columns: 4rem minmax(0, 1fr); padding-block: var(--space-2xs); border: 0; }
+.fig--call .facts dt { font-family: var(--font-outlier); }

@@ -3,23 +3,13 @@
 import { proof } from '../../app/copy/proof';
 import type { Locale } from '../../system/shared/fixture';
 import { to } from '../routes';
-import { facts, say3, type Block, type Build, type Cell, type Link, type PageSpec, type Section } from '../spec';
+import type { Draw, Drawn } from '../figure';
+import { CMS } from './catalog';
+import { facts, say3, type Cell, type Link, type Section } from '../spec';
 
 type Say = ReturnType<typeof say3>;
-type Item = Extract<Block, { kind: 'levels' }>['items'][number];
-type LevelId = Item['id'];
 const SCREEN = 'D16-AGENT-LOGIN';
-const LEVELS: LevelId[] = ['l1', 'l2', 'l3', 'l4', 'observe'];
-
-// The seal of the five rings. A page says which of them it is about: a ring that is on is lit, every other one is waited for.
-const seal = (x: Say, profiles: Record<LevelId, { name: string; says: string }>, each: (id: LevelId) => [Item['ring'], string]): Block => ({
-  kind: 'levels',
-  label: x('Profiles', 'Профили', 'Profili'),
-  items: LEVELS.map((id): Item => {
-    const [ring, text] = each(id);
-    return { id, ...profiles[id], status: { text, tone: ring === 'on' ? 'lit' : 'open' }, ring };
-  }),
-});
+const LEVELS = ['l1', 'l2', 'l3', 'l4', 'observe'] as const;
 
 // The first page leads to the other four, and each of them leads back to it.
 const others = (x: Say, locale: Locale): Section => {
@@ -35,7 +25,7 @@ const others = (x: Say, locale: Locale): Section => {
   });
 };
 
-export const login: Build = (state, locale) => {
+export const login: Draw = (state, locale) => {
   const x = say3(locale);
   const p = proof(locale);
   const start: Link = { text: x('Start the setup', 'Начать настройку', 'Sākt iestatīšanu'), href: to(locale, 'D16-WIZARD/goal') };
@@ -45,21 +35,33 @@ export const login: Build = (state, locale) => {
   const back: Link = { text: x('Choose a profile', 'Выбрать профиль', 'Izvēlēties profilu'), href: to(locale, `${SCREEN}/choose`) };
   const readOnly = x('Read only', 'Только чтение', 'Tikai lasīšana');
 
-  const pages: Record<string, () => PageSpec> = {
+  const pages: Record<string, () => Drawn> = {
     choose: () => ({
       title: x('Let agents sign in to your site', 'Вход агентов на вашем сайте', 'Aģentu pierakstīšanās jūsu vietnē'),
-      lead: x('Each of five profiles works alone, and most sites start with L1.', 'Каждый из пяти профилей работает отдельно, чаще начинают с L1.', 'Katrs no pieciem profiliem darbojas atsevišķi, parasti sāk ar L1.'),
+      lead: x('Each profile works alone, and most sites start with L1.', 'Каждый профиль работает отдельно, чаще начинают с L1.', 'Katrs profils darbojas atsevišķi, parasti sāk ar L1.'),
       acts: [start, sandbox, { text: x('Change profiles', 'Сменить профили', 'Mainīt profilus'), href: to(locale, 'D16-PROFILES/current') }],
-      figure: seal(x, p.profiles, (id) => (id === 'l1' ? ['on', x('Most start here', 'Чаще начинают здесь', 'Parasti sāk šeit')] : ['asked', x('Works alone', 'Работает отдельно', 'Darbojas atsevišķi')])),
+      // From the rim inward: observe, L4 to L2, and L1 at the core.
+      object: { kind: 'rings', seal: 'levels', whole: true, rings: ['asked', 'asked', 'asked', 'asked', 'on'], said: x('The lit core is L1. The open rings are profiles you may add later.', 'Светящееся ядро — L1. Открытые кольца — профили, которые можно добавить позже.', 'Izgaismotais kodols ir L1. Atvērtie gredzeni ir profili, ko var pievienot vēlāk.') },
       sections: [
+        facts('list', { title: x('Five profiles', 'Пять профилей', 'Pieci profili'), rows: LEVELS.map((id): [string, Cell] => [p.profiles[id].name, p.profiles[id].says]) }),
         facts('profiles', {
-          title: x('First success and needs', 'Первый успех и что нужно', 'Pirmais panākums un kas vajadzīgs'),
+          title: x('First success', 'Первый успех', 'Pirmais panākums'),
           rows: [
-            ['L1', [x('One member marked agent', 'Один участник с отметкой «агент»', 'Viens dalībnieks ar atzīmi «aģents»'), x('Needs nothing else', 'Больше ничего не нужно', 'Nekas cits nav vajadzīgs')]],
-            ['L2', [x('A revocation that holds', 'Отзыв, который действует', 'Atsaukšana, kas ir spēkā'), x('Needs your roles or accounts', 'Нужны ваши роли или аккаунты', 'Vajadzīgas jūsu lomas vai konti')]],
-            ['L3', [x('Approved action, run once', 'Одобренное действие, один раз', 'Apstiprināta darbība, vienreiz'), x('Needs one described action', 'Нужно одно описанное действие', 'Vajadzīga viena aprakstīta darbība')]],
-            ['L4', [x('A receipt, acknowledged', 'Квитанция с подтверждением', 'Kvīts ar apstiprinājumu'), x('Needs a way to read back', 'Нужен способ обратного чтения', 'Vajadzīgs nolasīšanas veids')]],
-            ['observe', [x('Receipt for an existing order', 'Квитанция для готового заказа', 'Kvīts esošam pasūtījumam'), x('Needs read access only', 'Нужен только доступ на чтение', 'Vajadzīga tikai lasīšanas piekļuve')]],
+            ['L1', x('One member marked agent', 'Один участник с отметкой «агент»', 'Viens dalībnieks ar atzīmi «aģents»')],
+            ['L2', x('A revocation that holds', 'Отзыв, который действует', 'Atsaukšana, kas ir spēkā')],
+            ['L3', x('Approved action, run once', 'Одобренное действие, один раз', 'Apstiprināta darbība, vienreiz')],
+            ['L4', x('A receipt, acknowledged', 'Квитанция с подтверждением', 'Kvīts ar apstiprinājumu')],
+            ['observe', x('Receipt for an existing order', 'Квитанция для готового заказа', 'Kvīts esošam pasūtījumam')],
+          ],
+        }),
+        facts('needs', {
+          title: x('What it needs', 'Что нужно', 'Kas vajadzīgs'),
+          rows: [
+            ['L1', x('Nothing else', 'Больше ничего', 'Nekas cits')],
+            ['L2', x('Your roles or accounts', 'Ваши роли или аккаунты', 'Jūsu lomas vai konti')],
+            ['L3', x('One described action', 'Одно описанное действие', 'Viena aprakstīta darbība')],
+            ['L4', x('A way to read back', 'Способ обратного чтения', 'Nolasīšanas veids')],
+            ['observe', x('Read access only', 'Только доступ на чтение', 'Tikai lasīšanas piekļuve')],
           ],
         }),
         others(x, locale),
@@ -96,20 +98,30 @@ export const login: Build = (state, locale) => {
       title: x('Three account models', 'Три модели учётной записи', 'Trīs konta modeļi'),
       lead: x('Your site decides how an agent appears.', 'Сайт сам решает, как выглядит агент.', 'Vietne pati izlemj, kā aģents izskatās.'),
       acts: [start, compat('quiet'), back],
-      figure: seal(x, p.profiles, (id) =>
-        id === 'l1'
-          ? ['on', p.labels.models.member]
-          : id === 'l2'
-            ? ['on', x('Link or service role', 'Привязка или служебная роль', 'Saite vai dienesta loma')]
-            : ['none', x('Any model', 'Любая модель', 'Jebkurš modelis')],
-      ),
+      object: { kind: 'rings', seal: 'levels', whole: true, rings: ['none', 'none', 'none', 'on', 'on'], said: x('The two lit rings, L1 and L2, decide the account.', 'Аккаунт определяют два светящихся кольца: L1 и L2.', 'Kontu nosaka divi izgaismotie gredzeni: L1 un L2.') },
       sections: [
         facts('models', {
-          title: x('Who answers, limits and needs', 'Кто отвечает, предел, что нужно', 'Kas atbild, robeža, kas vajadzīgs'),
+          title: x('Who answers for it', 'Кто за него отвечает', 'Kas par to atbild'),
           rows: [
-            [p.labels.models.member, [x('Its owner', 'Его владелец', 'Tā īpašnieks'), x('Only the rights of the agent role', 'Только права роли агента', 'Tikai aģenta lomas tiesības'), x('Needs L1', 'Нужен L1', 'Vajadzīgs L1')]],
-            [x('Linked account', 'Привязанный аккаунт', 'Saistīts konts'), [x('The person whose account it is', 'Человек, чей это аккаунт', 'Cilvēks, kuram pieder konts'), x('Never more than that person may do', 'Не больше, чем может сам человек', 'Ne vairāk, kā drīkst pats cilvēks'), x("Needs L2 and the person's consent", 'Нужны L2 и согласие человека', 'Vajadzīgs L2 un cilvēka piekrišana')]],
-            [p.labels.models.service, [x('The organization, through a curator', 'Организация в лице куратора', 'Organizācija ar savu kuratoru'), x('Not offered to a personal agent', 'Личному агенту не предлагается', 'Personīgam aģentam netiek piedāvāta'), x('Needs L2 and an organization', 'Нужны L2 и организация', 'Vajadzīgs L2 un organizācija')]],
+            [p.labels.models.member, x('Its owner', 'Его владелец', 'Tā īpašnieks')],
+            [x('Linked account', 'Привязанный аккаунт', 'Saistīts konts'), x('The person whose account it is', 'Человек, чей это аккаунт', 'Cilvēks, kuram pieder konts')],
+            [p.labels.models.service, x('The organization, through a curator', 'Организация в лице куратора', 'Organizācija ar savu kuratoru')],
+          ],
+        }),
+        facts('reach', {
+          title: x('How far it goes', 'Что ему доступно', 'Kas tam pieejams'),
+          rows: [
+            [p.labels.models.member, x('Only the rights of the agent role', 'Только права роли агента', 'Tikai aģenta lomas tiesības')],
+            [x('Linked account', 'Привязанный аккаунт', 'Saistīts konts'), x('Never more than that person may do', 'Не больше, чем может сам человек', 'Ne vairāk, kā drīkst pats cilvēks')],
+            [p.labels.models.service, x('Not offered to a personal agent', 'Личному агенту не предлагается', 'Personīgam aģentam netiek piedāvāta')],
+          ],
+        }),
+        facts('needs', {
+          title: x('What it needs', 'Что нужно', 'Kas vajadzīgs'),
+          rows: [
+            [p.labels.models.member, 'L1'],
+            [x('Linked account', 'Привязанный аккаунт', 'Saistīts konts'), x("L2 and the person's consent", 'L2 и согласие человека', 'L2 un cilvēka piekrišana')],
+            [p.labels.models.service, x('L2 and an organization', 'L2 и организация', 'L2 un organizācija')],
           ],
         }),
         facts('same', {
@@ -154,7 +166,7 @@ export const login: Build = (state, locale) => {
               caption: x('Ready plugins and their limits', 'Готовые плагины и их ограничения', 'Gatavie spraudņi un to ierobežojumi'),
               head: [x('Plugin', 'Плагин', 'Spraudnis'), x('Level', 'Уровень', 'Līmenis'), x('Limit', 'Ограничение', 'Ierobežojums')],
               rows: [
-                { cells: [{ text: 'Example CMS', href: to(locale, 'D03-INTEGRATION/verified-local') }, 'L1', x('Sign-in only: no transactions', 'Только вход: без транзакций', 'Tikai pierakstīšanās: bez transakcijām')] },
+                { cells: [{ text: CMS, href: to(locale, 'D03-INTEGRATION/verified-local') }, 'L1', x('Sign-in only: no transactions', 'Только вход: без транзакций', 'Tikai pierakstīšanās: bez transakcijām')] },
                 { cells: [{ text: 'Example Shop', href: to(locale, 'D03-INTEGRATION/partial-operations') }, 'L3', x('Orders and refunds. No direct change of stock', 'Заказы и возвраты. Без прямой правки остатков', 'Pasūtījumi un atmaksas. Bez tiešas atlikumu maiņas')] },
               ],
             },

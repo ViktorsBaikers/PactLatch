@@ -88,7 +88,8 @@ type Piece =
   | { kind: 'passport'; view: 'owner' | 'forum' | 'hotel' }
   // What a host site embeds beside its own sign-in. line: a single status line in place of the buttons.
   // title, rows, parts: a summary, a status or a receipt inside the host's page. origin: the block is a frame served from this origin, which the host's scripts cannot reach.
-  | { kind: 'embed'; buttons: { text: string; href: string; quiet?: boolean }[]; note?: string; line?: Cell; narrow?: boolean; title?: string; status?: Cell; rows?: [string, Cell | Cell[]][]; parts?: { title: string; status: Cell; rows?: [string, Cell | Cell[]][] }[]; origin?: string }
+  // A quiet button beside another one is an outline, so a refusal is as easy to reach as an approval; ink: the final action.
+  | { kind: 'embed'; buttons: { text: string; href: string; quiet?: boolean; ink?: boolean }[]; note?: string; line?: Cell; narrow?: boolean; title?: string; status?: Cell; rows?: [string, Cell | Cell[]][]; parts?: { title: string; status: Cell; rows?: [string, Cell | Cell[]][] }[]; origin?: string }
   // The four profiles and the observe mode as the rings of one seal, with what each ring is beside it. ring: lit when on, dashed when asked for or switched off.
   | { kind: 'levels'; label: string; items: { id: 'l1' | 'l2' | 'l3' | 'l4' | 'observe'; name: string; says: string; status: Cell; ring: 'on' | 'asked' | 'off' | 'none' }[] }
   // A head inside the body, for a second group of facts on one work screen.
@@ -163,9 +164,14 @@ export const breaks = (text: string, whole = true) =>
     .map((part) => {
       const safe = escape(part);
       const soft = safe.replace(/([\/._\-?=:]|&amp;)(?=.)/g, '$1<wbr>');
-      if (part.length <= 20) return whole && part.trim() ? `<span class="code--whole">${soft}</span>` : safe;
+      if (part.length <= 20) return whole && part.trim() ? `<span class="code--whole${part.length <= 12 ? ' code--short' : ''}">${soft}</span>` : safe;
       return soft;
     })
     .join('');
-// A time keeps its zone on its line: the space between them does not break.
-export const tie = (text: string) => text.replace(/(\d{1,2}:\d{2}(?::\d{2})?) (?=[A-Z]{2,5}\b)/g, '$1\u00a0');
+// A time keeps its zone on its line, a number its unit, and the name of an agent at a service (member-42) its number: none of them breaks.
+export const tie = (text: string) =>
+  text
+    .replace(/(\d{1,2}:\d{2}(?::\d{2})?) (?=[A-Z]{2,5}\b)/g, '$1\u00a0')
+    .replace(/(\d) (?=kg|кг|EUR)/g, '$1\u00a0')
+    .replace(/\b([a-z]+)-(?=\d{1,3}\b)/g, '$1-\u2060')
+    .replace(/\b([Ee])-(?=pas)/g, '$1-\u2060');

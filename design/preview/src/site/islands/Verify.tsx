@@ -1,6 +1,6 @@
 // The verifier: a file or a sample goes in, verify.ts checks it here, and the verdict comes out. Nothing is sent anywhere.
 import { useEffect, useState } from 'react';
-import type { Locale } from '../../system/shared/fixture';
+import { money, type Locale } from '../../system/shared/fixture';
 import { words } from '../copy/verify';
 import { LIMIT, tooLarge, verify, type Key, type Result } from '../verify';
 import { Icon, Status } from './Status';
@@ -46,6 +46,8 @@ export default function Verify({ locale, files, keys, first, sample: firstSample
     if (!file) return;
     // The size is read from the file's entry; an oversized file is never opened.
     if (file.size > LIMIT) return setResult(tooLarge());
+    // shortcut: a ZIP is refused and never read here, until the product's packet reader exists.
+    if (/\.zip$/i.test(file.name)) return setResult({ ...tooLarge(), verdict: 'error', reason: 'zip' });
     await run(await file.text());
   };
   const trust = async (file: File | undefined) => {
@@ -61,6 +63,10 @@ export default function Verify({ locale, files, keys, first, sample: firstSample
     }
   };
   const p = result?.payload ?? null;
+  const sums = result?.packet ? (p?.amounts as { agreed: number; charged: number } | undefined) : undefined;
+  const amounts = Number.isInteger(sums?.agreed) && Number.isInteger(sums?.charged) ? sums : undefined;
+  // An outcome is read from the packet only after its signature held.
+  const differs = result?.verdict === 'valid' && result.packet && p?.outcome === 'mismatch';
   const signed = result && ['valid', 'invalid'].includes(result.verdict);
   const said = busy
     ? c.busy
@@ -68,16 +74,18 @@ export default function Verify({ locale, files, keys, first, sample: firstSample
       ? c.idle
       : result.verdict === 'valid'
         ? result.packet
-          ? result.missing.length
-            ? c.said.incomplete
-            : c.said.packet
+          ? differs && result.missing.length === 1
+            ? c.said.dispute
+            : result.missing.length
+              ? c.said.incomplete
+              : c.said.packet
           : result.stale
             ? c.said.stale
             : result.archived
               ? c.said.archived
               : c.said.valid
         : result.verdict === 'error'
-          ? c.said[result.reason === 'unsupported_schema' || result.reason === 'no_ed25519' ? result.reason : 'not_a_receipt']
+          ? c.said[result.reason === 'unsupported_schema' || result.reason === 'no_ed25519' || result.reason === 'zip' ? result.reason : 'not_a_receipt']
           : c.said[result.verdict];
   const signature: [string, Tone] = !result
     ? ['', 'open']
@@ -100,9 +108,9 @@ export default function Verify({ locale, files, keys, first, sample: firstSample
       ? [
           [c.axes.integrity, ok ? [c.values.intact, 'held'] : signature],
           [c.axes.source, key],
-          [c.axes.completeness, result.missing.length ? [c.values.incomplete, 'alert'] : [c.values.complete, 'held']],
+          [c.axes.completeness, result.missing.length ? [differs && result.missing.length === 1 ? c.values.original : c.values.incomplete, 'alert'] : [c.values.complete, 'held']],
           [c.axes.freshness, fresh],
-          ok && !result.missing.length ? [c.axes.outcome, [c.values.recorded, 'held'], text(p.outcome)] : [c.axes.outcome, [c.values.unknown, 'open']],
+          differs ? [c.axes.outcome, [c.values.differs, 'alert']] : ok && !result.missing.length ? [c.axes.outcome, [c.values.recorded, 'held'], text(p.outcome)] : [c.axes.outcome, [c.values.unknown, 'open']],
         ]
       : [
           [c.axes.signature, signature],
@@ -120,7 +128,7 @@ export default function Verify({ locale, files, keys, first, sample: firstSample
               className="visually-hidden"
               id="verify-file"
               type="file"
-              accept=".json,application/json"
+              accept=".json,application/json,.zip,application/zip"
               onChange={(event) => {
                 const file = event.target.files?.[0];
                 setName(file ? sized(file) : '');
@@ -147,7 +155,10 @@ export default function Verify({ locale, files, keys, first, sample: firstSample
           </select>
         </div>
         <div className="acts">
-          <button className="btn" type="button" onClick={() => run(files[sample])}>
+          <button className="btn" type="button" onClick={() => {
+              setName('');
+              run(files[sample]);
+            }}>
             {c.check}
           </button>
           {result && (
@@ -283,6 +294,12 @@ export default function Verify({ locale, files, keys, first, sample: firstSample
                   <dt>{c.facts.limit}</dt>
                   <dd className="code">{c.facts.limitValue.replace('{n}', text(p.freshness_s)).replace('{at}', text(p.facts_as_of))}</dd>
                 </div>
+                {amounts && (
+                  <div>
+                    <dt>{c.facts.diff}</dt>
+                    <dd>{c.facts.amounts.replace('{a}', money(amounts.agreed, locale)).replace('{b}', money(amounts.charged, locale))}</dd>
+                  </div>
+                )}
                 {result.packet ? (
                   <div>
                     <dt>{c.facts.missing}</dt>
@@ -301,7 +318,9 @@ export default function Verify({ locale, files, keys, first, sample: firstSample
             </p>
           </>
         )}
-        <p className="sim">{c.prototype}</p>
+        <p className="sim">
+          {c.prototype} {!name && result?.packet && c.packetNote}
+        </p>
       </div>
     </div>
   );

@@ -4,7 +4,7 @@ import { say3, type Block, type Cell, type Link, type Row } from '../../site/spe
 import type { Locale } from '../../system/shared/fixture';
 import type { AppBuild, AppSpec, Entry, Say } from '../spec';
 import { standard as shared, trace, when } from './common';
-import { held, unsent } from './d05c';
+import { held, silent, takenBack, unsent } from './d05c';
 import { IDS, deal, mark } from './deal';
 import { OPS_IDS, ORG, POLICY, SERVICES, STAFF, UNIT, ops } from './ops';
 import { proof } from './proof';
@@ -23,7 +23,7 @@ const lost = (locale: Locale, pair: string, head: Pick<AppSpec, 'title' | 'crumb
 const A = SERVICES.air;
 const H = SERVICES.hotel;
 // The name of the secret. Its value is never part of a page, a manifest or a log.
-const SECRET = 'STORES_API_TOKEN';
+const SECRET = 'stores/api-token';
 const FILE = 'stores-desk-openapi.yaml';
 const SANDBOX = 'https://sandbox.stores.fernhill.example';
 const API = { resolve: 'GET /stock/{sku}', execute: 'POST /issues', readback: 'GET /issues/{id}', lookup: 'GET /requests/{request_id}', revoke: 'POST /issues/{id}/revoke' };
@@ -56,7 +56,7 @@ const MANIFEST = `manifest: stores-desk
 environment: test
 auth:
   type: bearer
-  secret_ref: STORES_API_TOKEN
+  secret_ref: stores/api-token
 actions:
   issue_equipment:
     profile: remote
@@ -94,8 +94,9 @@ const words = (locale: Locale) => {
   const steps = (label: string, items: string[], at: number): Block => ({ kind: 'steps', label, items, at });
   return {
     o,
-    dev: o.frame(STAFF.developer),
+    admin: o.frame(STAFF.admin),
     owner: o.frame(STAFF.owner),
+    silence: { 'not-sent': x('No answer came', 'Ответа не было', 'Atbildes nebija') },
     code: (text: string): Cell => ({ text, code: true }),
     day: (n: number) => x(`${n} Dec 2026`, `${n} декабря 2026`, `2026. gada ${n}. decembrī`),
     at: (n: number, time: string) => x(`${n} Dec 2026, ${time} EET`, `${n} декабря 2026, ${time} EET`, `2026. gada ${n}. decembrī, ${time} EET`),
@@ -143,7 +144,7 @@ const words = (locale: Locale) => {
 const actions: AppBuild = (state, locale, w) => {
   const x = say3(locale);
   const t = words(locale);
-  const frame = t.dev;
+  const frame = t.admin;
   const title = x('Actions', 'Действия', 'Darbības');
   const back = x('Back to actions', 'К списку действий', 'Atpakaļ pie darbībām');
   const states: Record<string, () => AppSpec> = {
@@ -188,9 +189,9 @@ const actions: AppBuild = (state, locale, w) => {
       title: x(`${S.action}, version 2`, `${S.action}, версия 2`, `${S.action}, 2. versija`),
       frame,
       lead: x(
-        `Issues one unit of equipment to an employee at ${S.name}. Published in manifest version ${S.manifest}; version 1 stays readable.`,
-        `Выдаёт сотруднику одну единицу оборудования в ${S.name}. Опубликовано в манифесте версии ${S.manifest}; версия 1 остаётся доступной для чтения.`,
-        `Izsniedz darbiniekam vienu aprīkojuma vienību pakalpojumā ${S.name}. Publicēts manifesta ${S.manifest}. versijā; 1. versija paliek lasāma.`,
+        `Issues one unit of equipment to an employee at ${S.name}. Published in Test; version 1 stays readable.`,
+        `Выдаёт сотруднику одну единицу оборудования в ${S.name}. Опубликовано в тестовой среде; версия 1 остаётся доступной для чтения.`,
+        `Izsniedz darbiniekam vienu aprīkojuma vienību pakalpojumā ${S.name}. Publicēts testa vidē; 1. versija paliek lasāma.`,
       ),
       blocks: [
         {
@@ -268,10 +269,11 @@ const services: AppBuild = (state, locale, w) => {
   const x = say3(locale);
   const t = words(locale);
   const p = proof(locale);
-  const frame = t.dev;
+  const frame = t.admin;
   const title = x('Services', 'Сервисы', 'Pakalpojumi');
   // The health of a service is read apart from the list, so it is the part that can fail to load; each value says when it was read.
-  const checked = x('checked 29 Dec 2026, 14:09 EET', 'проверено 29 декабря 2026 в 14:09 EET', 'pārbaudīts 2026. gada 29. decembrī 14:09 EET');
+  const read = state === 'stale' ? '13:23' : '14:09';
+  const checked = x(`checked 29 Dec 2026, ${read} EET`, `проверено 29 декабря 2026 в ${read} EET`, `pārbaudīts 2026. gada 29. decembrī ${read} EET`);
   const ready: Cell = { text: x('Ready', 'Готов', 'Gatavs'), tone: 'held', note: checked, part: true };
   const limited: Cell = { text: x('Limited', 'С ограничениями', 'Ar ierobežojumiem'), tone: 'alert', note: checked, part: true };
   const toList = [{ text: t.toServices, href: w.state('list'), kind: 'quiet' as const }];
@@ -286,20 +288,22 @@ const services: AppBuild = (state, locale, w) => {
       { cells: [{ text: H.name, note: H.domain }, x('Plugin', 'Плагин', 'Spraudnis'), t.code('observe'), t.off, ready] },
     ],
   });
+  // open: where the first service leads; a page that is old opens none.
+  const listed = (open?: string): AppSpec => ({
+    title,
+    frame,
+    lead: x(
+      `Three services are connected in Test. Two may write; ${H.name} is read only.`,
+      `В среде «Тест» подключено три сервиса. Двум разрешена запись; ${H.name} только читает.`,
+      `Vidē «Tests» ir pievienoti trīs pakalpojumi. Diviem ir atļauta rakstīšana; ${H.name} tikai lasa.`,
+    ),
+    actsAt: 'head',
+    acts: { add: t.connect, admission: { text: x('Agent admission', 'Приём агентов', 'Aģentu uzņemšana'), kind: 'plain' } },
+    blocks: [table(ready, t.on, open)],
+    extra: [{ text: x('Proven combinations', 'Проверенные сочетания', 'Pārbaudītās kombinācijas'), href: w.state('compatibility'), kind: 'quiet' }],
+  });
   const states: Record<string, () => AppSpec> = {
-    list: () => ({
-      title,
-      frame,
-      lead: x(
-        `Three services are connected in Test. Two may write; ${H.name} is read only.`,
-        `В среде «Тест» подключено три сервиса. Двум разрешена запись; ${H.name} только читает.`,
-        `Vidē «Tests» ir pievienoti trīs pakalpojumi. Diviem ir atļauta rakstīšana; ${H.name} tikai lasa.`,
-      ),
-      actsAt: 'head',
-      acts: { add: t.connect, admission: { text: x('Agent admission', 'Приём агентов', 'Aģentu uzņemšana'), kind: 'plain' }, cabinet: { text: x('Your personal workspace', 'Ваш личный кабинет', 'Jūsu personīgais kabinets'), kind: 'quiet' } },
-      blocks: [table(ready, t.on, w.to('open'))],
-      extra: [{ text: x('Proven combinations', 'Проверенные сочетания', 'Pārbaudītās kombinācijas'), href: w.state('compatibility'), kind: 'quiet' }],
-    }),
+    list: () => listed(w.to('open')),
     'health-limited': () => ({
       title: x(`${S.name} reports limits`, `${S.name} сообщает об ограничениях`, `${S.name} ziņo par ierobežojumiem`),
       frame,
@@ -355,10 +359,10 @@ const services: AppBuild = (state, locale, w) => {
             },
             {
               cells: [
-                { text: H.name, note: x(`Plugin, manifest version ${H.manifest}, ${H.action}`, `Плагин, манифест версии ${H.manifest}, ${H.action}`, `Spraudnis, manifesta ${H.manifest}. versija, ${H.action}`) },
+                { text: H.name, note: x(`Plugin 2.1.0 on Example CMS 6.7, manifest version ${H.manifest}`, `Плагин 2.1.0 на Example CMS 6.7, манифест версии ${H.manifest}`, `Spraudnis 2.1.0 uz Example CMS 6.7, manifesta ${H.manifest}. versija`) },
                 p.levels.reference,
                 p.dates.tested,
-                [x('Run before write was removed on 9 Dec 2026. Reading only is what holds now.', 'Запуск был до того, как 9 декабря 2026 убрали запись. Сейчас подтверждено только чтение.', 'Palaists, pirms 2026. gada 9. decembrī noņēma rakstīšanu. Tagad apstiprināta tikai lasīšana.'), { text: x('Open the cleaned report', 'Открыть очищенный отчёт', 'Atvērt attīrīto pārskatu'), href: w.to('open') }],
+                [x('Run before write was removed on 9 Dec 2026. Reading only is what holds now.', 'Запуск был до того, как 9 декабря 2026 убрали запись. Сейчас подтверждено только чтение.', 'Palaists, pirms 2026. gada 9. decembrī noņēma rakstīšanu. Tagad apstiprināta tikai lasīšana.'), { text: x('No public report', 'Публичного отчёта нет', 'Publiska ziņojuma nav') }],
               ],
             },
           ],
@@ -372,7 +376,7 @@ const services: AppBuild = (state, locale, w) => {
         },
         t.o.demo,
       ],
-      acts: { recheck: { text: x('Run the tests again', 'Запустить тесты ещё раз', 'Palaist testus vēlreiz'), kind: 'plain' } },
+      acts: { open: { text: x('Open the whole registry', 'Открыть весь реестр', 'Atvērt visu reģistru'), kind: 'quiet' }, recheck: { text: x(`Test ${S.name} again`, `Проверить ${S.name} снова`, `Vēlreiz testēt ${S.name}`), kind: 'plain' } },
       extra: toList,
     }),
     // The rules are the ones in force on D14-POLICY/rules; every other row names whose setting its page shows.
@@ -423,7 +427,6 @@ const services: AppBuild = (state, locale, w) => {
             },
           ],
         },
-        t.o.demo,
       ],
       extra: toList,
     }),
@@ -444,13 +447,15 @@ const services: AppBuild = (state, locale, w) => {
       ],
     }),
   };
+  if (state === 'stale') return held(locale, w, 'stale', listed(), SAID['D05-SERVICES']);
   return states[state]?.();
 };
 
 const connect: AppBuild = (state, locale, w) => {
   const x = say3(locale);
   const t = words(locale);
-  const frame = t.dev;
+  // D04-ONBOARD opens these pages, so its person is signed in here too: a frame that names no user shows Alex Morgan.
+  const frame: AppSpec['frame'] = { org: ORG.name, env: 'test' };
   // way: where each way of connecting leads, or why it cannot be taken now.
   const ways = (way: (id: string, text: string) => Link): AppSpec => ({
     title: t.connect,
@@ -466,6 +471,7 @@ const connect: AppBuild = (state, locale, w) => {
         kind: 'choices',
         items: [
           { link: way('plugin', x('Use a plugin', 'Использовать плагин', 'Izmantot spraudni')), says: x('For a site on a platform that has a ready package. You leave for the list of integrations.', 'Для сайта на платформе, у которой есть готовый пакет. Вы перейдёте к списку интеграций.', 'Vietnei uz platformas, kurai ir gatava pakotne. Jūs pāriesiet uz integrāciju sarakstu.') },
+          { link: way('unlisted', x('My system is not in the list', 'Моей системы нет в списке', 'Manas sistēmas nav sarakstā')), says: x('For a system without a ready package. You leave for the setup, which makes a connector from its schema.', 'Для системы без готового пакета. Вы перейдёте к настройке, где по схеме системы создаётся коннектор.', 'Sistēmai bez gatavas pakotnes. Jūs pāriesiet uz iestatīšanu, kur no tās shēmas tiek izveidots savienotājs.') },
           { link: way('sdk', x('Use the SDK', 'Использовать SDK', 'Izmantot SDK')), says: x('For a service whose code you can change. You leave for the documentation.', 'Для сервиса, код которого вы можете менять. Вы перейдёте к документации.', 'Pakalpojumam, kura kodu varat mainīt. Jūs pāriesiet uz dokumentāciju.') },
           { link: way('import', x('Import a schema', 'Импортировать схему', 'Importēt shēmu')), says: x(
           'For a REST service nobody described in advance. You bring its OpenAPI or JSON Schema, and nothing in PactLatch itself is changed.',
@@ -518,7 +524,7 @@ const connect: AppBuild = (state, locale, w) => {
 const schema: AppBuild = (state, locale, w) => {
   const x = say3(locale);
   const t = words(locale);
-  const frame = t.dev;
+  const frame = t.admin;
   const file = x('File', 'Файл', 'Fails');
   // chosen: the file that is in the control already.
   const form = (action: string, chosen?: string): AppSpec => ({
@@ -607,7 +613,6 @@ const schema: AppBuild = (state, locale, w) => {
             [t.sandbox, t.code(SANDBOX)],
           ],
         },
-        t.o.demo,
       ],
       acts: { next: { text: x('Map an operation', 'Сопоставить операцию', 'Sasaistīt operāciju'), kind: 'primary' } },
     }),
@@ -660,7 +665,6 @@ const schema: AppBuild = (state, locale, w) => {
             [x('What helps', 'Что поможет', 'Kas palīdz'), x('Keep only the paths you want to connect and the schemas they use.', 'Оставьте только пути, которые хотите подключить, и схемы, которые они используют.', 'Atstājiet tikai ceļus, kurus vēlaties pievienot, un shēmas, ko tie izmanto.')],
           ],
         },
-        t.o.demo,
       ],
       acts: { fix: { text: x('Choose a smaller file', 'Выбрать файл меньше', 'Izvēlēties mazāku failu'), kind: 'primary' } },
     }),
@@ -674,7 +678,7 @@ const map: AppBuild = (state, locale, w) => {
   const t = words(locale);
   const d = when(locale);
   const dl = deal(locale);
-  const frame = t.dev;
+  const frame = t.admin;
   const crumb = S.name;
   const top = (n: number): Block[] => [t.path(2), t.mapping(n)];
   const required = x('Required', 'Обязательное', 'Obligāts');
@@ -956,7 +960,7 @@ const map: AppBuild = (state, locale, w) => {
           action: w.to('save'),
           submit: x('Save and run the tests', 'Сохранить и к тестам', 'Saglabāt un uz testiem'),
           cancel: { text: x('Back to the errors', 'Назад к ошибкам', 'Atpakaļ pie kļūdām'), href: w.state('errors'), kind: 'quiet' },
-          note: x('Saving changes the draft only. Nothing is published.', 'Сохранение меняет только черновик. Ничего не публикуется.', 'Saglabāšana maina tikai melnrakstu. Nekas netiek publicēts.'),
+          note: x('This is a setting of the connection in Test. It is kept apart from the manifest, so the difference does not list it.', 'Это настройка подключения в тестовой среде. Она хранится отдельно от манифеста, поэтому в различиях её нет.', 'Tas ir savienojuma iestatījums testa vidē. To glabā atsevišķi no manifesta, tāpēc atšķirībās tā nav.'),
           fields: [
             { name: 'seen', label: x('Answer in the last run', 'Ответ при последнем запуске', 'Atbilde pēdējā palaidumā'), value: '409 {"code": "out_of_stock"}', readonly: true, code: true },
             { name: 'field', label: x('Read the code from', 'Читать код из поля', 'Lasīt kodu no lauka'), value: 'code', options: [['error.code', x('error.code, as the schema says', 'error.code, как в схеме', 'error.code, kā shēmā')], ['code', x('code, as the sandbox answers', 'code, как отвечает песочница', 'code, kā atbild smilškaste')]], hint: x('An answer whose code is not found there gives Outcome unknown.', 'Ответ, в котором кода там нет, даёт «Исход неизвестен».', 'Atbilde, kurā koda tur nav, dod «Iznākums nav zināms».') },
@@ -1153,9 +1157,9 @@ const map: AppBuild = (state, locale, w) => {
       crumb,
       frame,
       lead: x(
-        `${STAFF.admin} published version ${S.manifest} while your draft was open. Your draft is kept as it is, and nothing of it was published.`,
-        `Пока ваш черновик был открыт, ${STAFF.admin} опубликовала версию ${S.manifest}. Черновик сохранён без изменений, и ничего из него не опубликовано.`,
-        `Kamēr jūsu melnraksts bija atvērts, ${STAFF.admin} publicēja ${S.manifest}. versiju. Melnraksts ir saglabāts nemainīts, un nekas no tā nav publicēts.`,
+        `You published version ${S.manifest} in another window while this draft was open. Your draft is kept as it is, and nothing of it was published.`,
+        `Пока этот черновик был открыт, вы опубликовали версию ${S.manifest} в другом окне. Черновик сохранён без изменений, и ничего из него не опубликовано.`,
+        `Kamēr šis melnraksts bija atvērts, jūs citā logā publicējāt ${S.manifest}. versiju. Melnraksts ir saglabāts nemainīts, un nekas no tā nav publicēts.`,
       ),
       top: [t.path(2)],
       blocks: [
@@ -1178,7 +1182,9 @@ const test: AppBuild = (state, locale, w) => {
   const x = say3(locale);
   const t = words(locale);
   const dl = deal(locale);
-  const frame = t.dev;
+  const frame = t.admin;
+  // An issue is revoked by an operator, as the audit log has it.
+  const operator = t.o.frame(STAFF.operator);
   const crumb = S.name;
   const top = [t.path(3)];
   const ran = t.at(29, '13:41');
@@ -1202,7 +1208,7 @@ const test: AppBuild = (state, locale, w) => {
   const lastUnit = (to?: Record<'soldOut' | 'lost' | 'agents', string>): AppSpec => ({
     title: x('The last unit is issued once', 'Последняя единица выдана один раз', 'Pēdējā vienība izsniegta vienreiz'),
     crumb,
-    frame,
+    frame: operator,
     lead: x(
       `Two requests asked for the last ${UNIT.item} at the same moment. One got it, the other was told that none is left, and the stock went from 1 to 0 exactly once.`,
       `Два запроса одновременно попросили последний ${UNIT.item}. Один его получил, другому сообщили, что единиц не осталось, а остаток изменился с 1 до 0 ровно один раз.`,
@@ -1216,7 +1222,7 @@ const test: AppBuild = (state, locale, w) => {
         head: [x('Request', 'Запрос', 'Pieprasījums'), x('For', 'Для кого', 'Kam'), dl.axes.action, dl.axes.check, x('Stock left', 'Остаток', 'Atlikums')],
         num: [4],
         rows: [
-          { cells: [t.code(UNIT.request), STAFF.employee, mark(dl.action.committed), mark(dl.check.match), '0'] },
+          { cells: [t.code(UNIT.request), { text: x('An employee, name hidden', 'Сотрудник, имя скрыто', 'Darbinieks, vārds slēpts'), withheld: true }, mark(dl.action.committed), mark(dl.check.match), '0'] },
           { cells: [t.code(UNIT.competing), x('Another employee', 'Другой сотрудник', 'Cits darbinieks'), mark(dl.action.sold_out), mark(dl.check.none), '0'] },
         ],
       },
@@ -1266,7 +1272,6 @@ const test: AppBuild = (state, locale, w) => {
             [x('The receipt goes to', 'Квитанция уходит на', 'Kvīts tiek sūtīta uz'), t.code(OPS_IDS.recipientOk)],
           ],
         },
-        t.o.demo,
       ],
       acts: { run: { text: x('Run the tests', 'Запустить тесты', 'Palaist testus'), kind: 'primary' } },
     }),
@@ -1282,11 +1287,11 @@ const test: AppBuild = (state, locale, w) => {
           caption: x('Steps of this run, in order', 'Шаги этого запуска по порядку', 'Šī palaiduma soļi pēc kārtas'),
           head: [x('Step', 'Шаг', 'Solis'), x('State', 'Состояние', 'Stāvoklis')],
           rows: [
-            { cells: [t.tests, { text: x('7 of 12 passed', 'Пройдено 7 из 12', 'Izturēti 7 no 12'), tone: 'lit' }] },
+            { cells: [t.tests, { text: x('6 of 12 passed', 'Пройдено 6 из 12', 'Izturēti 6 no 12'), tone: 'lit' }] },
             ...[x('Test operation', 'Тестовая операция', 'Testa operācija'), dl.axes.check, t.receipt, ack].map((step): Row => ({ cells: [step, { text: x('Not started', 'Не начат', 'Nav sākts'), tone: 'open' }] })),
           ],
         },
-        { kind: 'busy', text: x('Test 8 of 12 is running.', 'Идёт тест 8 из 12.', 'Notiek 8. tests no 12.'), rows: 1 },
+        { kind: 'busy', text: x('Test 7 of 12 is running.', 'Идёт тест 7 из 12.', 'Notiek 7. tests no 12.'), rows: 1 },
         t.o.demo,
       ],
       acts: { cancel: { text: x('Stop the run', 'Остановить запуск', 'Apturēt palaidumu'), kind: 'quiet' } },
@@ -1313,8 +1318,8 @@ const test: AppBuild = (state, locale, w) => {
         [ack, mark(dl.delivery.acknowledged)],
       ],
       top,
-      blocks: [sources(x('Acknowledged by the recipient: the digest matches', 'Получена получателем: дайджест совпал', 'Saņēmējs saņēma: īssavilkums sakrīt')), t.o.demo],
-      acts: { manifest: { text: t.draft, kind: 'primary' }, verify: { text: x('Verify the receipt', 'Проверить квитанцию', 'Pārbaudīt kvīti'), kind: 'plain' }, 'last-unit': { text: x('Two requests, one unit', 'Два запроса, одна единица', 'Divi lūdz pēdējo vienību'), kind: 'quiet' } },
+      blocks: [sources(x('Acknowledged by the recipient: the digest matches', 'Получена получателем: дайджест совпал', 'Saņēmējs saņēma: īssavilkums sakrīt'))],
+      acts: { manifest: { text: t.draft, kind: 'primary' }, verify: { text: x('Verify the receipt', 'Проверить квитанцию', 'Pārbaudīt kvīti'), kind: 'plain' }, operation: { text: x('Open the operation', 'Открыть операцию', 'Atvērt operāciju'), kind: 'plain' }, 'last-unit': { text: x('Two requests, one unit', 'Два запроса, одна единица', 'Divi lūdz pēdējo vienību'), kind: 'quiet' } },
     }),
     'ack-pending': () => ({
       title: x('Verified, the ACK is not here', 'Проверено, ACK ещё не пришёл', 'Pārbaudīts, ACK vēl nav'),
@@ -1378,7 +1383,6 @@ const test: AppBuild = (state, locale, w) => {
             { term: x('Stock left', 'Остаток', 'Atlikums'), both: '0' },
           ],
         },
-        t.o.demo,
       ],
       acts: { fix: { text: x('Open the mapping', 'Открыть сопоставление', 'Atvērt sasaisti'), kind: 'primary' } },
     }),
@@ -1411,7 +1415,6 @@ const test: AppBuild = (state, locale, w) => {
             },
           ],
         },
-        t.o.demo,
       ],
       acts: { fix: { text: x('Fix the field mapping', 'Исправить сопоставление', 'Labot lauku sasaisti'), kind: 'primary' } },
     }),
@@ -1463,11 +1466,23 @@ const test: AppBuild = (state, locale, w) => {
         confirm: { text: x('Revoke the issue', 'Отозвать выдачу', 'Atsaukt izsniegumu'), kind: 'ink', says: x(`The issue ends at once and the unit returns to stock. The revocation is a new linked operation with its own receipt.`, `Выдача прекращается сразу, единица возвращается на склад. Отзыв — новая связанная операция со своей квитанцией.`, `Izsniegums beidzas uzreiz, un vienība atgriežas krājumā. Atsaukums ir jauna saistīta operācija ar savu kvīti.`) },
         keep: { text: x('Keep the issue', 'Оставить выдачу', 'Paturēt izsniegumu'), says: x(`Nothing changes. The unit stays issued.`, `Ничего не меняется. Единица остаётся выданной.`, `Nekas nemainās. Vienība paliek izsniegta.`), focus: true },
       },
+      events: t.silence,
     }),
+    'revoke-not-sent': () =>
+      silent(locale, w, {
+        object: UNIT.issue,
+        crumb,
+        frame: operator,
+        request: x('Revoke the issue', 'Отозвать выдачу', 'Atsaukt izsniegumu'),
+        by: STAFF.operator,
+        known: [x('Issue', 'Выдача', 'Izsniegums'), x('In force, stock left 0', 'Действует, остаток 0', 'Spēkā, atlikums 0')],
+        back: x('If it arrived and is not carried out yet, it is taken back. An issue already revoked stays revoked.', 'Если запрос дошёл, но ещё не выполнен, он отменяется. Уже отозванная выдача остаётся отозванной.', 'Ja tas ir saņemts, bet vēl nav izpildīts, tas tiek atcelts. Jau atsaukts izsniegums paliek atsaukts.'),
+      }),
+    'revoke-withdrawn': () => ({ ...takenBack(locale, lastUnit(), false), acts: { 'revoke-issue': { text: x('Revoke the issue', 'Отозвать выдачу', 'Atsaukt izsniegumu'), kind: 'ink' } } }),
     'issue-revoked': () => ({
       title: x('The issue is revoked', 'Выдача отозвана', 'Izsniegums ir atsaukts'),
       crumb,
-      frame,
+      frame: operator,
       lead: x(
         `Issue ${UNIT.issue} was revoked through revoke_issue, the same contract that made it. The readback confirms it, and the audit log has the entry.`,
         `Выдача ${UNIT.issue} отозвана действием revoke_issue, тем же контрактом, которым она была сделана. Независимое чтение это подтверждает, запись в журнале аудита есть.`,
@@ -1482,13 +1497,12 @@ const test: AppBuild = (state, locale, w) => {
         {
           kind: 'facts',
           rows: [
-            [x('Revoked by', 'Отозвал', 'Atsauca'), [STAFF.developer, t.at(29, '11:40')]],
+            [x('Revoked by', 'Кто отозвал', 'Kas atsauca'), [STAFF.operator, t.at(29, '14:05')]],
             [x('Read back', 'Прочитано у источника', 'Nolasīts pie avota'), x(`The issue is revoked, and the stock of ${UNIT.sku} is 1 again.`, `Выдача отозвана, остаток ${UNIT.sku} снова равен 1.`, `Izsniegums ir atsaukts, un ${UNIT.sku} atlikums atkal ir 1.`)],
             [x('Audit entry', 'Запись аудита', 'Audita ieraksts'), [t.code('issue.revoked'), x('with who, when and the request it answers', 'кто, когда и на какой запрос', 'kas, kad un uz kuru pieprasījumu')]],
             [x('History', 'История', 'Vēsture'), x('The issue and its receipt stay. A revocation is a new linked operation and erases nothing.', 'Выдача и её квитанция остаются. Отзыв — новая связанная операция, он ничего не стирает.', 'Izsniegums un tā kvīts paliek. Atsaukums ir jauna saistīta operācija un neko neizdzēš.')],
           ],
         },
-        t.o.demo,
       ],
       acts: { manifest: { text: t.draft, kind: 'primary' } },
     }),
@@ -1500,8 +1514,7 @@ const manifest: AppBuild = (state, locale, w) => {
   const x = say3(locale);
   const t = words(locale);
   const d = when(locale);
-  const dl = deal(locale);
-  const frame = t.dev;
+  const frame = t.admin;
   const crumb = S.name;
   const top = [t.path(4)];
   const now = S.manifest;
@@ -1511,7 +1524,7 @@ const manifest: AppBuild = (state, locale, w) => {
   // The authors are read from the members, apart from the versions: the part that can fail to load.
   const who = (name: string, time: string): Cell => ({ text: name, note: time, part: true });
   const replaced: Cell = { text: x('Replaced', 'Заменена', 'Aizstāta'), tone: 'over' };
-  const inForce: Cell = { text: x('In force', 'Действует', 'Spēkā'), tone: 'lit' };
+  const inForce = { text: x('In force', 'Действует', 'Spēkā'), tone: 'lit' } satisfies Cell;
   // The versions as the base state shows them: the draft and the version in force open.
   const listed = (to: { open?: string; draft?: string } = {}): AppSpec => ({
     title: x('Manifest versions', 'Версии манифеста', 'Manifesta versijas'),
@@ -1558,6 +1571,17 @@ const manifest: AppBuild = (state, locale, w) => {
       acts: { actions: x('Open the actions', 'Открыть действия', 'Atvērt darbības'), write: { text: x('Write settings', 'Настройки записи', 'Rakstīšanas iestatījumi'), kind: 'quiet' } },
     };
   };
+
+  // A publication or a rollback of the manifest that got no answer.
+  const unanswered = (request: string): AppSpec =>
+    silent(locale, w, {
+      object: x(`Manifest of ${S.name}`, `Манифест ${S.name}`, `${S.name} manifests`),
+      frame,
+      request,
+      by: STAFF.admin,
+      known: [inForce.text, t.version(now)],
+      back: x(`If it arrived, it is taken back and version ${now} is in force.`, `Если запрос дошёл, он отменяется и действует версия ${now}.`, `Ja tas ir saņemts, tas tiek atcelts un spēkā ir ${now}. versija.`),
+    });
 
   const states: Record<string, () => AppSpec> = {
     versions: () => ({
@@ -1623,13 +1647,12 @@ const manifest: AppBuild = (state, locale, w) => {
           rows: [
             [x('Author', 'Автор', 'Autors'), [STAFF.developer, drafted]],
             [x('Started from', 'Начат с', 'Sākts no'), t.version(now)],
-            [x('Change 1', 'Изменение 1', '1. izmaiņa'), [x('A new optional fact', 'Новый необязательный факт', 'Jauns neobligāts fakts'), t.code('cost_centre')]],
-            [x('Change 2', 'Изменение 2', '2. izmaiņa'), [t.code('422 unit_reserved'), x('now gives the outcome', 'теперь даёт исход', 'tagad dod iznākumu'), { text: x('Not accepted', 'Не принято', 'Nav pieņemts'), tone: 'open' }, x('The request is sent again with the same key. Before, it gave Outcome unknown.', 'Запрос отправляется снова с тем же ключом. Раньше ответ давал «Исход неизвестен».', 'Pieprasījumu sūta vēlreiz ar to pašu atslēgu. Agrāk atbilde deva «Iznākums nav zināms».')]],
+            [x('Change 1', 'Изменение 1', '1. izmaiņa'), x('A new optional fact, cost_centre', 'Новый необязательный факт cost_centre', 'Jauns neobligāts fakts cost_centre')],
+            [x('Change 2', 'Изменение 2', '2. izmaiņa'), x('The answer 422 unit_reserved now means Not accepted, and the request is sent again with the same key. Before, it meant Outcome unknown.', 'Ответ 422 unit_reserved теперь означает «Не принято», и запрос отправляется снова с тем же ключом. Раньше он означал «Исход неизвестен».', 'Atbilde 422 unit_reserved tagad nozīmē „Nav pieņemts”, un pieprasījumu sūta vēlreiz ar to pašu atslēgu. Agrāk tā nozīmēja „Iznākums nav zināms”.')],
             [x('After another change', 'После нового изменения', 'Pēc jaunas izmaiņas'), x('The tests must pass again before publishing.', 'Перед публикацией тесты нужно пройти заново.', 'Pirms publicēšanas testi jāiztur vēlreiz.')],
             [t.write, x('Not changed by publishing: it stays on for the same two actions.', 'Публикация её не меняет: она остаётся включённой для тех же двух действий.', 'Publicēšana to nemaina: tā paliek ieslēgta tām pašām divām darbībām.')],
           ],
         },
-        t.o.demo,
       ],
       acts: {
         test: { text: x('Run the tests again', 'Запустить тесты снова', 'Palaist testus vēlreiz'), kind: 'plain' },
@@ -1658,13 +1681,16 @@ const manifest: AppBuild = (state, locale, w) => {
         publish: { text: x(`Publish version ${next}`, `Опубликовать версию ${next}`, `Publicēt ${next}. versiju`), kind: 'ink', says: x(`Version ${next} is in force in Test at once. Operations already accepted finish under version ${now}.`, `Версия ${next} сразу действует в тестовой среде. Уже принятые операции завершаются по версии ${now}.`, `${next}. versija uzreiz ir spēkā testa vidē. Jau pieņemtās operācijas tiek pabeigtas ar ${now}. versiju.`) },
         keep: { text: x('Keep the draft', 'Оставить черновиком', 'Atstāt melnrakstu'), says: x(`Nothing is published. Version ${now} stays in force and the draft is kept.`, `Ничего не публикуется. Версия ${now} продолжает действовать, черновик сохраняется.`, `Nekas netiek publicēts. ${now}. versija paliek spēkā, un melnraksts saglabājas.`), focus: true },
       },
+      events: t.silence,
     }),
+    'publish-not-sent': () => unanswered(x(`Publish version ${next}`, `Опубликовать версию ${next}`, `Publicēt ${next}. versiju`)),
+    'publish-withdrawn': () => takenBack(locale, states.draft()),
     published: () =>
       after(
         x(`Version ${next} is published`, `Версия ${next} опубликована`, `${next}. versija ir publicēta`),
-        x(`Published by ${STAFF.developer} on ${d.now}. Write stays on for the same two actions.`, `Публикация: ${STAFF.developer}, ${d.now}. Запись остаётся включённой для тех же двух действий.`, `Publicēja ${STAFF.developer}, ${d.now}. Rakstīšana paliek ieslēgta tām pašām divām darbībām.`),
+        x(`Published by ${STAFF.admin} on ${d.now}. Write stays on for the same two actions.`, `Публикация: ${STAFF.admin}, ${d.now}. Запись остаётся включённой для тех же двух действий.`, `Publicēja ${STAFF.admin}, ${d.now}. Rakstīšana paliek ieslēgta tām pašām divām darbībām.`),
         x('An optional fact, and one answer mapped', 'Необязательный факт и один сопоставленный ответ', 'Neobligāts fakts un viena sasaistīta atbilde'),
-        STAFF.developer,
+        STAFF.admin,
       ),
     compare: () => ({
       title: x(`Version ${now} and the draft`, `Версия ${now} и черновик`, `${now}. versija un melnraksts`),
@@ -1743,9 +1769,9 @@ const manifest: AppBuild = (state, locale, w) => {
       dialog: {
         title: x(`Publish version ${next} with the content of version 3?`, `Опубликовать версию ${next} с содержимым версии 3?`, `Publicēt ${next}. versiju ar 3. versijas saturu?`),
         text: x(
-          'A published version is never edited or withdrawn. To undo this you publish one more version.',
-          'Опубликованную версию не правят и не отзывают. Чтобы это отменить, придётся опубликовать ещё одну версию.',
-          'Publicētu versiju nelabo un neatsauc. Lai to atceltu, būs jāpublicē vēl viena versija.',
+          'A published version is never edited. To undo this you publish one more version.',
+          'Опубликованную версию не правят. Чтобы это отменить, придётся опубликовать ещё одну версию.',
+          'Publicētu versiju nelabo. Lai to atceltu, būs jāpublicē vēl viena versija.',
         ),
         ends: [
           [t.version(now), x('Replaced at once for every new check in Test', 'Сразу заменяется для каждой новой проверки в среде «Тест»', 'Uzreiz tiek aizstāta katrai jaunai pārbaudei vidē «Tests»')],
@@ -1755,22 +1781,27 @@ const manifest: AppBuild = (state, locale, w) => {
           [t.write, x('Stays on for the same two actions', 'Остаётся включённой для тех же двух действий', 'Paliek ieslēgta tām pašām divām darbībām')],
           [t.tests, x(`Run again on version ${next} before the first new issue`, `Проходят снова на версии ${next} до первой новой выдачи`, `Tiek izpildīti vēlreiz uz ${next}. versijas pirms pirmā jaunā izsnieguma`)],
           [x('Your draft', 'Ваш черновик', 'Jūsu melnraksts'), x(`Kept. It becomes the draft of version ${next + 1}.`, `Сохраняется. Он становится черновиком версии ${next + 1}.`, `Paliek. Tas kļūst par ${next + 1}. versijas melnrakstu.`)],
-          [x('Right needed', 'Нужное право', 'Vajadzīgās tiesības'), x('services.manage: you have it as a developer', 'services.manage: оно у вас есть как у разработчика', 'services.manage: jums tās ir kā izstrādātājam')],
+          [x('Right needed', 'Нужное право', 'Vajadzīgās tiesības'), x('services.manage: you have it as an administrator', 'services.manage: оно у вас есть как у администратора', 'services.manage: jums tās ir kā administratoram')],
         ],
       },
       acts: {
         confirm: { text: x(`Publish as version ${next}`, `Опубликовать версию ${next}`, `Publicēt ${next}. versiju`), kind: 'ink', says: x(`Version ${next} replaces version ${now} for every new check in Test. Commands already sent are not sent again.`, `Версия ${next} заменяет версию ${now} для каждой новой проверки в тестовой среде. Уже отправленные команды повторно не отправляются.`, `${next}. versija aizstāj ${now}. versiju katrai jaunai pārbaudei testa vidē. Jau nosūtītās komandas netiek sūtītas vēlreiz.`) },
         keep: { text: x(`Keep version ${now}`, `Оставить версию ${now}`, `Paturēt ${now}. versiju`), says: x(`Nothing is published. Version ${now} stays in force.`, `Ничего не публикуется. Версия ${now} продолжает действовать.`, `Nekas netiek publicēts. ${now}. versija paliek spēkā.`), focus: true },
       },
+      events: t.silence,
     }),
-    'rolled-back': () =>
-      after(
+    'rollback-not-sent': () => unanswered(x('Roll back to the content of version 3', 'Откат к содержанию версии 3', 'Atritināšana uz 3. versijas saturu')),
+    'rollback-withdrawn': () => takenBack(locale, states['blocked-mapping']()),
+    'rolled-back': () => {
+      const list = after(
         x(`Version ${next} is published`, `Версия ${next} опубликована`, `${next}. versija ir publicēta`),
         x('It has the content of version 3. The contract tests run on it once more, and new issues are sent again after they pass.', 'В ней содержание версии 3. Контрактные тесты проходят на ней ещё раз, и после этого новые выдачи снова отправляются.', 'Tajā ir 3. versijas saturs. Līguma testi uz tās tiek izpildīti vēlreiz, un pēc tam jauni izsniegumi atkal tiek sūtīti.'),
         x('Rollback: the content of version 3 again', 'Откат: снова содержание версии 3', 'Atritināšana: atkal 3. versijas saturs'),
-        STAFF.developer,
+        STAFF.admin,
         { cells: [x(`Draft of version ${next + 1}`, `Черновик версии ${next + 1}`, `${next + 1}. versijas melnraksts`), who(STAFF.developer, drafted), { text: x('Not published', 'Не опубликован', 'Nav publicēts'), tone: 'open' }, x('An optional fact, and one answer mapped', 'Необязательный факт и один сопоставленный ответ', 'Neobligāts fakts un viena sasaistīta atbilde')] },
-      ),
+      );
+      return { ...list, acts: { tests: { text: x('Run the contract tests', 'Запустить контрактные тесты', 'Palaist līguma testus'), kind: 'primary' }, ...list.acts } };
+    },
     empty: () => ({
       title: x('Manifest versions', 'Версии манифеста', 'Manifesta versijas'),
       crumb,
@@ -1871,7 +1902,6 @@ const write: AppBuild = (state, locale, w) => {
             [x('Who enables write', 'Кто включает запись', 'Kas ieslēdz rakstīšanu'), [x('Only you, as the owner', 'Только вы как владелец', 'Tikai jūs kā īpašnieks'), right]],
           ],
         },
-        t.o.demo,
       ],
       acts: { tests: { text: x('Open the contract tests', 'К контрактным тестам', 'Atvērt līguma testus'), kind: 'primary' } },
     }),
@@ -1928,7 +1958,18 @@ const write: AppBuild = (state, locale, w) => {
         enable: { text: x('Enable write', 'Включить запись', 'Ieslēgt rakstīšanu'), kind: 'ink', says: x(`Agents can issue equipment in Test, each time after an approval. Production is not touched.`, `Агенты смогут выдавать оборудование в тестовой среде, каждый раз после одобрения. Рабочая среда не затрагивается.`, `Aģenti varēs izsniegt aprīkojumu testa vidē, katru reizi pēc apstiprinājuma. Darba vide netiek skarta.`) },
         keep: { text: x('Keep it read only', 'Оставить только чтение', 'Atstāt tikai lasīšanu'), says: x(`Nothing changes. The service stays read only.`, `Ничего не меняется. Сервис остаётся только для чтения.`, `Nekas nemainās. Pakalpojums paliek tikai lasāms.`), focus: true },
       },
+      events: t.silence,
     }),
+    'enable-not-sent': () =>
+      silent(locale, w, {
+        object: x(`Write for ${S.name}`, `Запись для ${S.name}`, `${S.name} rakstīšana`),
+        frame,
+        request: x('Enable write', 'Включить запись', 'Ieslēgt rakstīšanu'),
+        by: STAFF.owner,
+        known: [t.write, x('Off, read only', 'Выключена, только чтение', 'Izslēgta, tikai lasīšana')],
+        back: x('If it arrived, write is switched off again.', 'Если запрос дошёл, запись снова выключается.', 'Ja tas ir saņemts, rakstīšana atkal tiek izslēgta.'),
+      }),
+    'enable-withdrawn': () => takenBack(locale, states.ready()),
     enabled: () => ({ ...enabled(), acts: { disable: { text: x('Disable write', 'Выключить запись', 'Izslēgt rakstīšanu'), kind: 'plain' } } }),
     'disable-confirm': () => ({
       ...enabled(),
@@ -1948,6 +1989,41 @@ const write: AppBuild = (state, locale, w) => {
         disable: { text: x('Disable write', 'Выключить запись', 'Izslēgt rakstīšanu'), kind: 'ink', says: x(`New commands stop at once. Commands already sent are read back as before, and receipts are still delivered.`, `Новые команды сразу останавливаются. Исход уже отправленных читается, как и раньше, квитанции по-прежнему доставляются.`, `Jaunas komandas apstājas uzreiz. Jau nosūtīto iznākums tiek nolasīts kā līdz šim, un kvītis joprojām tiek piegādātas.`) },
         keep: { text: x('Keep write on', 'Оставить включённой', 'Atstāt ieslēgtu'), says: x(`Nothing changes. Write stays on.`, `Ничего не меняется. Запись остаётся включённой.`, `Nekas nemainās. Rakstīšana paliek ieslēgta.`), focus: true },
       },
+      events: t.silence,
+    }),
+    'disable-not-sent': () =>
+      silent(locale, w, {
+        object: x(`Write for ${S.name}`, `Запись для ${S.name}`, `${S.name} rakstīšana`),
+        frame,
+        request: x('Disable write', 'Выключить запись', 'Izslēgt rakstīšanu'),
+        by: STAFF.owner,
+        known: [t.write, x('On', 'Включена', 'Ieslēgta')],
+        back: x('If it arrived, write is on again. Commands refused in between are not repeated.', 'Если запрос дошёл, запись снова включается. Отклонённые за это время команды не повторяются.', 'Ja tas ir saņemts, rakstīšana atkal ir ieslēgta. Pa to laiku atteiktās komandas netiek atkārtotas.'),
+      }),
+    'disable-withdrawn': () => takenBack(locale, states.enabled()),
+    // Right after a rollback of the manifest: write is on, and its first command waits for the tests of the new version.
+    'held-tests': () => ({
+      title: x('Write waits for the tests', 'Запись ждёт тестов', 'Rakstīšana gaida testus'),
+      crumb,
+      frame,
+      lead: x(`Write is on, but no new issue is sent until the contract tests pass on version ${S.manifest + 1} of the manifest.`, `Запись включена, но новые выдачи не отправляются, пока на версии ${S.manifest + 1} манифеста не пройдут контрактные тесты.`, `Rakstīšana ir ieslēgta, bet jauni izsniegumi netiek sūtīti, līdz ar manifesta ${S.manifest + 1}. versiju ir izturēti līguma testi.`),
+      marks: [
+        [t.write, { text: x('On, waiting', 'Включена, ждёт', 'Ieslēgta, gaida'), tone: 'open' }],
+        [t.tests, { text: x('Not run on this version', 'На этой версии не запускались', 'Ar šo versiju nav palaisti'), tone: 'open' }],
+      ],
+      top,
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [x('Manifest in force', 'Действующий манифест', 'Spēkā esošais manifests'), [t.version(S.manifest + 1), x(`a rollback by ${STAFF.admin}, ${when(locale).now}`, `откат: ${STAFF.admin}, ${when(locale).now}`, `atritināšana: ${STAFF.admin}, ${when(locale).now}`)]],
+            [x('Waits', 'Ждёт', 'Gaida'), t.code(S.action)],
+            [x('Works', 'Работает', 'Darbojas'), [t.code('revoke_issue'), x('Readback and receipts too', 'Независимое чтение и квитанции тоже', 'Arī nolasīšana un kvītis')]],
+            [x('Starts again', 'Возобновится', 'Atsāksies'), x('By itself, when all 12 tests pass', 'Само, когда пройдут все 12 тестов', 'Pati, kad izturēti visi 12 testi')],
+          ],
+        },
+      ],
+      acts: { tests: { text: x('Open the contract tests', 'К контрактным тестам', 'Atvērt līguma testus'), kind: 'primary' }, disable: { text: x('Disable write', 'Выключить запись', 'Izslēgt rakstīšanu'), kind: 'plain' } },
     }),
     disabled: () => ({
       title: x('Write is disabled', 'Запись отключена', 'Rakstīšana ir izslēgta'),
@@ -2008,11 +2084,11 @@ const write: AppBuild = (state, locale, w) => {
     },
     forbidden: () => ({
       title: x('Only the owner can enable write', 'Включить запись может только владелец', 'Rakstīšanu var ieslēgt tikai īpašnieks'),
-      frame: t.dev,
+      frame: t.admin,
       lead: x(
-        'You are signed in as a developer. The right to enable write belongs to the owner of the organization alone and cannot be handed to another role.',
-        'Вы вошли как разработчик. Право включать запись есть только у владельца организации и другой роли не передаётся.',
-        'Jūs esat pierakstījies kā izstrādātājs. Tiesība ieslēgt rakstīšanu ir tikai organizācijas īpašniekam, un citai lomai to nevar nodot.',
+        'You are signed in as an administrator. The right to enable write belongs to the owner of the organization alone and cannot be handed to another role.',
+        'Вы вошли как администратор. Право включать запись есть только у владельца организации и другой роли не передаётся.',
+        'Jūs esat pierakstījusies kā administratore. Tiesība ieslēgt rakstīšanu ir tikai organizācijas īpašniekam, un citai lomai to nevar nodot.',
       ),
       blocks: [
         {

@@ -263,7 +263,8 @@ export interface HostUi {
   staff: string;
   keeps: Three;
   // The host's own page that lists its packages, in the host's own columns. under: the actions of a row stand under its first cell; otherwise they are its last cell. byName: a row opens by its name.
-  list: { page: Three; head: [Three, Three, Three]; ops: Three[]; under?: boolean; byName?: boolean; mid?: Three; other: Three };
+  // menu: the item of the host's menu that page stands under, when it is not the item of the package's own page.
+  list: { menu?: number; page: Three; head: [Three, Three, Three]; ops: Three[]; under?: boolean; byName?: boolean; mid?: Three; other: Three };
   fact: [name: Three, short: Three, full: Three];
 }
 
@@ -278,7 +279,7 @@ export const HOST_UI: Record<HostId, HostUi> = {
     log: ['Log', 'Журнал', 'Žurnāls'],
     staff: 'quay-admin',
     keeps: ['The options table of this site', 'Таблица настроек этого сайта', 'Šīs vietnes opciju tabula'],
-    list: { page: ['Plugins', 'Плагины', 'Spraudņi'], head: [['Plugin', 'Плагин', 'Spraudnis'], ['Description', 'Описание', 'Apraksts'], ['Version', 'Версия', 'Versija']], ops: [['Settings', 'Настройки', 'Iestatījumi'], ['Deactivate', 'Деактивировать', 'Deaktivēt']], under: true, other: ['Contact form', 'Форма связи', 'Saziņas veidlapa'] },
+    list: { menu: 6, page: ['Plugins', 'Плагины', 'Spraudņi'], head: [['Plugin', 'Плагин', 'Spraudnis'], ['Description', 'Описание', 'Apraksts'], ['Version', 'Версия', 'Versija']], ops: [['Settings', 'Настройки', 'Iestatījumi'], ['Deactivate', 'Деактивировать', 'Deaktivēt']], under: true, other: ['Contact form', 'Форма связи', 'Saziņas veidlapa'] },
     fact: [['Network', 'Сеть', 'Tīkls'], ['2 sites', '2 сайта', '2 vietnes'], ['A multisite network of 2 sites. PactLatch is set up for each site on its own.', 'Сеть из 2 сайтов. PactLatch настраивается для каждого сайта отдельно.', '2 vietņu tīkls. PactLatch tiek iestatīts katrai vietnei atsevišķi.']],
   },
   WOO: {
@@ -291,7 +292,7 @@ export const HOST_UI: Record<HostId, HostUi> = {
     log: ['Logs', 'Журналы', 'Žurnāli'],
     staff: 'shop-manager-2',
     keeps: ['The settings of this shop', 'Настройки этого магазина', 'Šī veikala iestatījumi'],
-    list: { page: ['Plugins', 'Плагины', 'Spraudņi'], head: [['Plugin', 'Плагин', 'Spraudnis'], ['Description', 'Описание', 'Apraksts'], ['Version', 'Версия', 'Versija']], ops: [['Settings', 'Настройки', 'Iestatījumi'], ['Logs', 'Журналы', 'Žurnāli'], ['Deactivate', 'Деактивировать', 'Deaktivēt']], under: true, other: ['Parcel labels', 'Этикетки посылок', 'Sūtījumu uzlīmes'] },
+    list: { menu: 7, page: ['Plugins', 'Плагины', 'Spraudņi'], head: [['Plugin', 'Плагин', 'Spraudnis'], ['Description', 'Описание', 'Apraksts'], ['Version', 'Версия', 'Versija']], ops: [['Settings', 'Настройки', 'Iestatījumi'], ['Logs', 'Журналы', 'Žurnāli'], ['Deactivate', 'Деактивировать', 'Deaktivēt']], under: true, other: ['Parcel labels', 'Этикетки посылок', 'Sūtījumu uzlīmes'] },
     fact: [['Order storage', 'Хранение заказов', 'Pasūtījumu glabāšana'], ['HPOS', 'HPOS', 'HPOS'], ['High-performance order storage (HPOS). An order is read from the order tables, not from posts.', 'Высокопроизводительное хранение заказов (HPOS). Заказ читается из таблиц заказов, а не из записей.', 'Augstas veiktspējas pasūtījumu glabāšana (HPOS). Pasūtījumu lasa no pasūtījumu tabulām, nevis no ierakstiem.']],
   },
   DRUPAL: {
@@ -304,7 +305,7 @@ export const HOST_UI: Record<HostId, HostUi> = {
     log: ['Recent log messages', 'Последние записи журнала', 'Jaunākie žurnāla ziņojumi'],
     staff: 'library-admin',
     keeps: ['The configuration of the module', 'Конфигурация модуля', 'Moduļa konfigurācija'],
-    list: { page: ['Extend', 'Расширения', 'Paplašināt'], head: [['Module', 'Модуль', 'Modulis'], ['Version', 'Версия', 'Versija'], ['Operations', 'Операции', 'Darbības']], ops: [['Configure', 'Настроить', 'Konfigurēt'], ['Permissions', 'Права доступа', 'Atļaujas']], other: ['Reading rooms', 'Читальные залы', 'Lasītavas'] },
+    list: { menu: 3, page: ['Extend', 'Расширения', 'Paplašināt'], head: [['Module', 'Модуль', 'Modulis'], ['Version', 'Версия', 'Versija'], ['Operations', 'Операции', 'Darbības']], ops: [['Configure', 'Настроить', 'Konfigurēt'], ['Permissions', 'Права доступа', 'Atļaujas']], other: ['Reading rooms', 'Читальные залы', 'Lasītavas'] },
     fact: [['Configuration sync', 'Синхронизация конфигурации', 'Konfigurācijas sinhronizācija'], ['Without the secret', 'Без секрета', 'Bez noslēpuma'], ['The settings are exported with the configuration of the site. The secret is not: each environment enters its own.', 'Настройки экспортируются вместе с конфигурацией сайта. Секрет — нет: каждая среда вводит свой.', 'Iestatījumi tiek eksportēti kopā ar vietnes konfigurāciju. Noslēpums netiek: katra vide ievada savu.']],
   },
   JOOMLA: {
@@ -317,7 +318,7 @@ export const HOST_UI: Record<HostId, HostUi> = {
     log: ['Action logs', 'Журнал действий', 'Darbību žurnāls'],
     staff: 'club-admin',
     keeps: ['The options of the component', 'Параметры компонента', 'Komponentes opcijas'],
-    list: { page: ['System, Manage, Extensions', 'Система, Управление, Расширения', 'Sistēma, Pārvaldība, Paplašinājumi'], head: [['Name', 'Название', 'Nosaukums'], ['Version', 'Версия', 'Versija'], ['Status', 'Состояние', 'Statuss']], ops: [['Enabled', 'Включено', 'Ieslēgts']], byName: true, other: ['Tide calendar', 'Календарь приливов', 'Paisuma kalendārs'] },
+    list: { menu: 5, page: ['System, Manage, Extensions', 'Система, Управление, Расширения', 'Sistēma, Pārvaldība, Paplašinājumi'], head: [['Name', 'Название', 'Nosaukums'], ['Version', 'Версия', 'Versija'], ['Status', 'Состояние', 'Statuss']], ops: [['Enabled', 'Включено', 'Ieslēgts']], byName: true, other: ['Tide calendar', 'Календарь приливов', 'Paisuma kalendārs'] },
     fact: [['Access', 'Доступ', 'Piekļuve'], ['By access levels', 'По уровням доступа', 'Pēc piekļuves līmeņiem'], ['Who may configure the extension is decided by the access levels of this site, in the permissions of the component.', 'Кто может настраивать расширение, решают уровни доступа этого сайта, в правах компонента.', 'To, kurš drīkst konfigurēt paplašinājumu, nosaka šīs vietnes piekļuves līmeņi komponentes atļaujās.']],
   },
   WHMCS: {
@@ -414,6 +415,20 @@ export const HOST_MEMBER: Record<HostId, string> = {
   PRIVATE: 'clerk-03',
 };
 
+// Where each site answers after the move of the story. Shopify: the shop's new primary domain. A name is short enough to stand in a sentence on a phone.
+export const NEW_DOMAIN: Record<HostId, string> = {
+  WP: 'quayharbour.example',
+  WOO: 'quayharbour.example',
+  DRUPAL: 'library.marlow.example',
+  JOOMLA: 'brindlesailing.example',
+  WHMCS: 'my.northgate.example',
+  MAGENTO: 'shop.saltmarsh.example',
+  PRESTA: 'atelier-rowan.example',
+  SHOPIFY: 'shop.ternandtide.example',
+  CMS: 'news.oakham.example',
+  PRIVATE: 'stores2.fernhill.example',
+};
+
 // An order or an invoice gets its number when it is placed: what waits for a decision has none yet and is named by what is asked for.
 const ASKED: Partial<Record<HostId, Three>> = {
   WOO: ['New test order: Tide tables 2027', 'Новый тестовый заказ: Tide tables 2027', 'Jauns testa pasūtījums: Tide tables 2027'],
@@ -431,7 +446,16 @@ export const askedObject = (host: Host): Three => ASKED[host.id] ?? testObject(h
 // A sum of the story is a test payment: no money moved.
 export const testSum = (locale: Locale, sum: string) => pick3(locale, [`${sum}, test payment`, `${sum}, тестовый платёж`, `${sum}, testa maksājums`]);
 // When the agent of the story registered at its first site, in full.
-export const REGISTERED = (locale: Locale) => pick3(locale, ['3 Nov 2026, 10:20 EET', '3 ноября 2026, 10:20 EET', '2026. gada 3. novembrī, 10:20 EET']);
+export const REGISTERED = (locale: Locale) => pick3(locale, ['3 Nov 2026, 14:11 EET', '3 ноября 2026, 14:11 EET', '2026. gada 3. novembrī, 14:11 EET']);
+// The last draft of the agent of the story. At the forum it is the one its owner sees too; elsewhere it is the draft of the test operation.
+export const DRAFTED = (locale: Locale, id: HostId) => pick3(locale, id === 'WP' ? ['29 Dec 2026, 13:23 EET', '29 декабря 2026, 13:23 EET', '2026. gada 29. decembrī, 13:23 EET'] : ['29 Dec 2026, 14:02 EET', '29 декабря 2026, 14:02 EET', '2026. gada 29. decembrī, 14:02 EET']);
+// When the local role changed (K03). At the forum the owner's page names the same minute: the role lost drafting and publishing came with the role "Author". Elsewhere a right was added.
+export const ROLE_CHANGED = (locale: Locale, id: HostId) => pick3(locale, id === 'WP' ? ['29 Dec 2026, 13:50 EET', '29 декабря 2026, 13:50 EET', '2026. gada 29. decembrī, 13:50 EET'] : ['28 Dec 2026, 16:30 EET', '28 декабря 2026, 16:30 EET', '2026. gada 28. decembrī, 16:30 EET']);
+// The site's own PactLatch installation and issuer. The stores desk uses the issuer of its organization.
+export const issuerOf = (host: Host) => `https://id.${host.id === 'PRIVATE' ? 'fernhill.example' : host.domain}`;
+// Personal agents, the agent of the story among them, carry a passport of this issuer. Every site trusts it beside its own; at the stores desk its own is for the service agents of the organization.
+export const PERSONAL_ISSUER = 'https://pactlatch.example';
+export const trustedBy = (host: Host) => [PERSONAL_ISSUER, issuerOf(host)];
 // Beside the agent of the story each site has a few others: how the site names them, never whose they are.
 export const other = (host: Host, n: number) => `${HOST_MEMBER[host.id].split('-')[0]}-${n}`;
 
@@ -451,8 +475,8 @@ const QUERY: Record<HostPart, string> = { SETUP: 'setup', AGENTS: 'agents', OP: 
 export const hostPath = (host: Host, part: HostPart) => `${host.address}${host.address.includes('?') ? '&' : '?'}tab=${QUERY[part]}`;
 
 // What stands around every screen of the package: the host's site, the package's place in the host's menu, its five tabs, the site in scope and the environment.
-// o: what the state of the page makes different, so the head never contradicts the body: the environment, the installed version, the host's own fact, the tabs that exist.
-export function hostFrame(locale: Locale, id: HostId, part: HostPart, o: { env?: 'test' | 'live'; version?: string; fact?: string; tabs?: HostPart[] } = {}): Frame {
+// o: what the state of the page makes different, so the head never contradicts the body: the environment, the installed version (an empty one names none), the host's own fact, the tabs that exist.
+export function hostFrame(locale: Locale, id: HostId, part: HostPart, o: { env?: 'test' | 'live'; version?: string; fact?: string; tabs?: HostPart[]; menu?: number } = {}): Frame {
   const host = HOSTS[id];
   const ui = HOST_UI[id];
   const p = (three: Three) => pick3(locale, three);
@@ -463,7 +487,7 @@ export function hostFrame(locale: Locale, id: HostId, part: HostPart, o: { env?:
     host: host.site,
     admin: {
       where: `${p([`${host.platform} admin`, `Панель управления ${host.platform}`, `${host.platform} administrācija`])}: ${p(host.where)}`,
-      pkg: `${p(host.pkgCap)} ${o.version ?? PKG_VERSION}`,
+      pkg: `${p(host.pkgCap)} ${o.version ?? PKG_VERSION}`.trim(),
       label: p(['Sections of PactLatch', 'Разделы PactLatch', 'PactLatch sadaļas']),
       tabs: (o.tabs ?? (['SETUP', 'AGENTS', 'OP', 'LOG', 'LIFE'] as const)).map(tab),
       facts: [
@@ -471,7 +495,7 @@ export function hostFrame(locale: Locale, id: HostId, part: HostPart, o: { env?:
         [p(['Environment', 'Среда', 'Vide']), o.env !== 'live' ? p(['Test', 'Тест', 'Tests']) : p(['Live', 'Рабочая среда', 'Darba vide'])],
         [p(ui.fact[0]), o.fact ?? p(ui.fact[1])],
       ],
-      menu: { place: ui.menu.place, items: ui.menu.items.map(p), current: ui.menu.current },
+      menu: { place: ui.menu.place, items: ui.menu.items.map(p), current: o.menu ?? ui.menu.current },
     },
   };
 }
@@ -500,8 +524,15 @@ export function shopPath(locale: Locale, pair: string): Block[] {
 
 // One part of the package's page for every host: the same builder, given the host it is drawn for.
 // What is old, what is held and what can still be done, said for each part of a host in its own words.
+// The copy a page without a connection shows says when it was loaded.
+const copyOf = (time: string): Three => [
+  `This is the copy loaded at ${time} EET, before the connection was lost. Nothing is sent until the connection returns.`,
+  `Это копия, загруженная в ${time} EET, до потери соединения. Пока соединение не вернётся, ничего не отправляется.`,
+  `Šī ir kopija, kas ielādēta plkst. ${time} EET, pirms savienojuma zuduma. Nekas netiek sūtīts, līdz savienojums atgriežas.`,
+];
 const SAID: Record<HostPart, NonNullable<Entry['says']>> = {
   'SETUP': {
+    offline: copyOf('14:10'),
     stale: [
       'The limit is 15 minutes. The connection may have been checked or changed since; refresh before you go on with the setup.',
       'Предел — 15 минут. За это время связь могли проверить или изменить; обновите страницу, прежде чем продолжать настройку.',
@@ -514,6 +545,7 @@ const SAID: Record<HostPart, NonNullable<Entry['says']>> = {
     ],
   },
   'AGENTS': {
+    offline: copyOf('14:10'),
     stale: [
       'The limit is 15 minutes. An agent may have registered, or been blocked or revoked, since; refresh before you decide on one.',
       'Предел — 15 минут. За это время агент мог зарегистрироваться, его могли заблокировать или отозвать; обновите страницу, прежде чем принимать решение.',
@@ -526,6 +558,7 @@ const SAID: Record<HostPart, NonNullable<Entry['says']>> = {
     ],
   },
   'OP': {
+    offline: copyOf('14:10'),
     stale: [
       'The limit is 15 minutes. The stored state may have moved on since; refresh before you send anything.',
       'Предел — 15 минут. За это время сохранённое состояние могло измениться; обновите страницу, прежде чем что-либо отправлять.',
@@ -538,6 +571,7 @@ const SAID: Record<HostPart, NonNullable<Entry['says']>> = {
     ],
   },
   'LOG': {
+    offline: copyOf('14:16'),
     stale: [
       'The limit is 15 minutes. Newer entries are not shown; refresh to see them. The entries listed here do not change.',
       'Предел — 15 минут. Более новые записи не показаны; обновите страницу, чтобы их увидеть. Записи, которые здесь есть, не меняются.',
@@ -550,6 +584,7 @@ const SAID: Record<HostPart, NonNullable<Entry['says']>> = {
     ],
   },
   'LIFE': {
+    offline: copyOf('14:10'),
     stale: [
       'The limit is 15 minutes. A newer version may have been published since; refresh before you update or remove anything.',
       'Предел — 15 минут. За это время могла выйти более новая версия; обновите страницу, прежде чем что-либо обновлять или удалять.',

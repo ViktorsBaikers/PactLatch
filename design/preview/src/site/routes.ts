@@ -26,7 +26,8 @@ export const PAGES = {
   cloud: { path: '/cloud', pair: 'D02-CLOUD/default' },
   releases: { path: '/releases', pair: 'D02-RELEASES/list' },
   policy: { path: '/releases/support-policy', pair: 'D02-SUPPORT-POLICY/policy' },
-  status: { path: '/status', pair: 'D02-STATUS/operational' },
+  // No managed cloud is deployed, so every link to the status opens the page that says it reports nothing.
+  status: { path: '/status', pair: 'D02-STATUS/empty' },
   community: { path: '/community', pair: 'D02-COMMUNITY/default' },
   governance: { path: '/governance', pair: 'D02-GOVERNANCE/overview' },
   support: { path: '/support', pair: 'D02-SUPPORT/channels' },

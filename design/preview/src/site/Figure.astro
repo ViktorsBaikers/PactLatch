@@ -1,0 +1,152 @@
+---
+// Draws the object of a public page. The lines repeat what the words beside them say, so they are hidden from assistive technology; the words are the content.
+import Seal from '../system/scenes/Seal.astro';
+import { bands, brandBands, levelBands } from '../system/scenes/seal';
+import type { Locale } from '../system/shared/fixture';
+import Act from './Act.astro';
+import Blocks from './Blocks.astro';
+import Cell from './Cell.astro';
+import { weave, type Figure, type Ring } from './figure';
+
+interface Props {
+  figure: Figure;
+  locale: Locale;
+}
+const { figure: f, locale } = Astro.props;
+const at = (rings: Ring[], want: Ring) => rings.flatMap((ring, n) => (ring === want ? [n + 1] : [])).join(' ') || undefined;
+const rings = (list: Ring[] = []) => ({ 'data-lit': at(list, 'on'), 'data-held': at(list, 'held'), 'data-open': at(list, 'asked') });
+const seals = { brand: brandBands, agent: bands, levels: levelBands };
+const band = f.kind === 'record' ? weave(f.name) : { d: '', shifts: [] };
+const groups = f.kind === 'record' && f.serial !== undefined ? (f.serial?.match(/.{1,8}/g) ?? Array.from({ length: 8 }, () => '')) : [];
+const ticks = f.kind === 'scale' ? Array.from({ length: f.max / 10 + 1 }, (_, n) => `M${((n * 10000) / f.max).toFixed(1)} ${n % 5 ? 14 : 4}V24`).join('') : '';
+const strokes = (from: number, to: number, of: number) => Array.from({ length: to - from }, (_, n) => `M${((from + n + 0.5) * 1000) / of} 4V20`).join('');
+---
+
+{
+  f.kind === 'rings' && (
+    <figure class:list={['fig', 'fig--rings', f.whole && 'fig--whole']} {...rings(f.rings)}>
+      <Seal id="figure-seal" bands={seals[f.seal]} />
+      {(f.said || f.rows) && (
+        <figcaption>
+          {f.said && <p class="fig__said">{f.said}</p>}
+          {f.rows && <Blocks blocks={[{ kind: 'facts', rows: f.rows }]} id="figure" locale={locale} />}
+        </figcaption>
+      )}
+    </figure>
+  )
+}
+{
+  f.kind === 'record' && (
+    <figure class="fig fig--record">
+      <svg class="fig__weave" viewBox="0 0 1000 40" preserveAspectRatio="none" aria-hidden="true">
+        {band.shifts.map((shift) => (
+          <path d={band.d} transform={`translate(${shift})`} />
+        ))}
+      </svg>
+      <figcaption>
+        <div class="fig__head">
+          <div>
+            <p class:list={['fig__name', f.code && 'code']}>{f.name}</p>
+            {f.sub && <p class="note">{f.sub}</p>}
+            {f.status && <Cell value={f.status} />}
+          </div>
+          {f.lit && (
+            <div class="fig__stamp" {...rings(f.lit)}>
+              <Seal id="figure-stamp" bands={levelBands} />
+            </div>
+          )}
+        </div>
+        {f.serial !== undefined && (
+          <div class="fig__serial">
+            {f.serialName && <p class="note">{f.serialName}</p>}
+            <p class="code" data-blank={f.serial === null ? '' : undefined} aria-hidden={f.serial === null ? 'true' : undefined}>
+              {groups.map((group) => (
+                <span>{group}</span>
+              ))}
+            </p>
+          </div>
+        )}
+        <Blocks blocks={[{ kind: 'facts', rows: f.rows }]} id="figure" locale={locale} />
+        {f.link && <Act link={f.link} />}
+        {f.mark && <Blocks blocks={[{ kind: 'text', text: f.mark, sim: true }]} id="figure-mark" locale={locale} />}
+      </figcaption>
+    </figure>
+  )
+}
+{
+  f.kind === 'ladder' && (
+    <figure class="fig fig--ladder">
+      <figcaption class="fig__said">{f.said}</figcaption>
+      <ol>
+        {f.steps.map(([name, says], n) => (
+          <li>
+            <Seal id={`figure-step-${n}`} bands={levelBands.slice(0, n + 1)} from={`figure-step-${f.steps.length - 1}`} />
+            <p>
+              <b>{name}</b>
+              <span class="note">{says}</span>
+            </p>
+          </li>
+        ))}
+      </ol>
+    </figure>
+  )
+}
+{
+  f.kind === 'scale' && (
+    <figure class="fig fig--scale">
+      <figcaption class="fig__said">{f.said}</figcaption>
+      <div class="fig__rule">
+        {f.marks.map(([name, value]) => (
+          <p style={`--at:${value / f.max}`}>
+            {name} <b>{`${value}\u00a0${f.unit}`}</b>
+          </p>
+        ))}
+        <svg viewBox="0 0 1000 24" preserveAspectRatio="none" aria-hidden="true">
+          <path d={`M0 24H1000${ticks}`} />
+          <path class="fig__lit" d={`M0 24H${((f.marks[0][1] * 1000) / f.max).toFixed(1)}${f.marks.map(([, value]) => `M${((value * 1000) / f.max).toFixed(1)} 0V24`).join('')}`} />
+        </svg>
+      </div>
+      <p class="fig__said">{f.won.said}</p>
+      <div class="fig__pairs" aria-hidden="true">
+        {Array.from({ length: f.won.series }, () => (
+          <svg viewBox="0 0 1000 24" preserveAspectRatio="none">
+            <path class="fig__lit" d={strokes(0, f.won.need, f.won.of)} />
+            <path class="fig__rest" d={strokes(f.won.need, f.won.of, f.won.of)} />
+          </svg>
+        ))}
+      </div>
+      <Blocks blocks={[{ kind: 'facts', rows: f.rows }]} id="figure" locale={locale} />
+    </figure>
+  )
+}
+{
+  f.kind === 'index' && (
+    <figure class="fig fig--index">
+      <figcaption class="fig__said">{f.said}</figcaption>
+      <dl>
+        {f.rows.map(([name, value]) => (
+          <div>
+            <dt>{name}</dt>
+            <dd>
+              <Cell value={value} />
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </figure>
+  )
+}
+{
+  f.kind === 'call' && (
+    <figure class="fig fig--call">
+      <div>
+        <p class="fig__name code">{f.line}</p>
+        <p class="code">{f.head}</p>
+      </div>
+      <figcaption>
+        <p class="note">{f.said}</p>
+        <Blocks blocks={[{ kind: 'facts', rows: f.answers }]} id="figure" locale={locale} />
+      </figcaption>
+    </figure>
+  )
+}

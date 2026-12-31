@@ -59,7 +59,7 @@ export const deal = (locale: Locale) => {
       decided: x('29 Dec 2026, 14:12 EET', '29 декабря 2026, 14:12 EET', '2026. gada 29. decembrī, 14:12 EET'),
       sent: x('29 Dec 2026, 14:12 EET', '29 декабря 2026, 14:12 EET', '2026. gada 29. decembrī, 14:12 EET'),
       observed: x('29 Dec 2026, 14:13 EET', '29 декабря 2026, 14:13 EET', '2026. gada 29. decembrī, 14:13 EET'),
-      acked: x('29 Dec 2026, 14:13 EET', '29 декабря 2026, 14:13 EET', '2026. gada 29. decembrī, 14:13 EET'),
+      acked: x('29 Dec 2026, 14:15 EET', '29 декабря 2026, 14:15 EET', '2026. gada 29. decembrī, 14:15 EET'),
       issued: x('29 Dec 2026, 14:14 EET', '29 декабря 2026, 14:14 EET', '2026. gada 29. decembrī, 14:14 EET'),
       decideBy: x('29 Dec 2026, 14:40 EET', '29 декабря 2026, 14:40 EET', '2026. gada 29. decembrī, 14:40 EET'),
       left: x('30 minutes left', 'осталось 30 минут', 'atlikušas 30 minūtes'),

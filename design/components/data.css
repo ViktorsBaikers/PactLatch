@@ -11,6 +11,8 @@
 
 /* A status is a word. The ring before it repeats the word for a scanning eye: whole when the fact holds, lit when it is in force, open when it is waited for, faint when it is over, struck through the middle when someone has to act. */
 .status { display: inline-flex; align-items: center; gap: var(--space-xs); font-size: var(--text-sm); font-weight: var(--weight-medium); white-space: nowrap; }
+/* A word or two is never split from its ring. */
+.status--short.status { white-space: nowrap; }
 .status__ring { flex: none; width: 0.875em; height: 0.875em; fill: none; stroke: currentColor; stroke-width: 1.75; }
 .status__dot { display: none; fill: currentColor; stroke: none; }
 .status[data-tone="lit"] .status__ring { stroke: var(--color-accent); }
@@ -78,6 +80,11 @@
 /* A link in a record is pressed like a button, so its target is 44 px. In a table, and alone in a fact, it takes that room from the padding of its own row. */
 .table tbody a, .facts dd a { display: inline-flex; align-items: center; min-height: var(--target); }
 .table tbody a, .facts dd > span:only-child > a { margin-block: calc((var(--target) - 1lh) / -2); }
+/* Every value of a cell stands on a line of its own; two links in one cell keep the whole of their targets apart. */
+.table :is(th, td) > span { display: block; }
+.table tbody :is(th, td) > span:has(> a):is(:has(+ span > a), span:has(> a) + span) > a { margin-block: 0; }
+/* What is known beside a state is a line under it, never the end of its sentence. */
+.status + .note { display: block; }
 /* The value that holds at present is the heavier one beside the value that was agreed. */
 [data-now] { font-weight: var(--weight-strong); }
 .table__sort { display: inline-flex; align-items: center; gap: var(--space-2xs); min-height: var(--target); padding: 0; border: 0; background: none; cursor: pointer; }
@@ -98,14 +105,22 @@ th[aria-sort="descending"] .table__sort .icon { transform: rotate(180deg); }
   .table--stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .table--stack, .table--stack :is(caption, tbody, tfoot, tr, th, td) { display: block; }
   .table--stack tr { padding-block: var(--space-sm); border-bottom: var(--rule-hair) solid var(--color-rule); }
-  .table--stack :is(tbody, tfoot) :is(th, td) { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: var(--space-md); align-items: center; padding: var(--space-3xs) 0; border: 0; text-align: start; }
+  .table--stack :is(tbody, tfoot) :is(th, td) { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: 0 var(--space-md); align-items: baseline; padding: var(--space-3xs) 0; border: 0; text-align: start; }
   .table--stack :is(th, td)[data-num] { text-align: start; }
   /* A cell with no label is the name of the row and takes its whole width. */
   .table--stack :is(tbody, tfoot) :is(th, td):not([data-label]) { grid-template-columns: minmax(0, 1fr); }
   .table--stack :is(th, td)[data-label]::before { content: attr(data-label); font-size: var(--text-sm); font-weight: var(--weight-body); color: var(--color-muted); }
+  /* Every value of a cell stands in the column of values, the second as well as the first. */
+  .table--stack :is(tbody, tfoot) :is(th, td)[data-label] > * { grid-column: 2; }
   .table--stack :is(.table__detail, .table__state) > td { display: block; }
   /* In a stacked record the lines stand close, so a link has the room of its target itself. */
   .table--stack tbody a { margin-block: 0; }
+}
+/* On a small phone a link takes the width of the record, under its label, and two values of a comparison stand closer. */
+@media (max-width: 26rem) {
+  .table--stack :is(tbody, tfoot) td[data-label]:has(a) { grid-template-columns: minmax(0, 1fr); gap: 0; justify-items: start; }
+  .table--stack :is(tbody, tfoot) td[data-label]:has(a) > * { grid-column: 1; }
+  .cmp th, .cmp td { padding-inline-start: var(--space-2xs); }
 }
 @media (max-width: 56rem) {
   .links li { grid-template-columns: minmax(0, 1fr) auto; }

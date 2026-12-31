@@ -3,7 +3,7 @@
 import { say3, type Block, type Cell, type Field, type Link } from '../../site/spec';
 import type { AppBuild, AppSpec, Entry, Three } from '../spec';
 import { ORG, noAnswer, trace, when } from './common';
-import { HOST_UI, PKG_VERSION, askedObject, hostEntries, hostFrame, pick3, testObject, type Host, type HostId } from './hosts';
+import { HOST_UI, NEW_DOMAIN, PKG_NEXT, PKG_VERSION, askedObject, hostEntries, hostFrame, issuerOf, pick3, testObject, trustedBy, type Host, type HostId } from './hosts';
 import { proof } from './proof';
 
 // What the descriptor of a host does not hold. All of it is invented for the preview.
@@ -36,7 +36,7 @@ const LOCAL: Record<HostId, Local> = {
   PRESTA: { secret: 'pactlatch_client_secret', place: ['A parameter in app/config/parameters.php', 'Параметр в app/config/parameters.php', 'Parametrs failā app/config/parameters.php'], approver: ['Salesman', 'Продавец', 'Pārdevējs'], reader: ['Logistician', 'Логист', 'Loģistiķis'], old: '1.7.8' },
   SHOPIFY: { secret: '', place: ['', '', ''], approver: ORDERS_STAFF, reader: ORDERS_STAFF, old: 'Admin API 2025-10' },
   CMS: { secret: 'pactlatch-client-secret', place: ['A named secret in the site settings', 'Именованный секрет в настройках сайта', 'Nosaukts noslēpums vietnes iestatījumos'], approver: PUBLISHER, reader: PUBLISHER, old: '3.9' },
-  PRIVATE: { secret: 'PACTLATCH_CLIENT_SECRET', place: ['An environment variable of the runtime', 'Переменная окружения runtime', 'Izpildvides vides mainīgais'], approver: ['stores-leads', 'stores-leads', 'stores-leads'], reader: ['stores-audit', 'stores-audit', 'stores-audit'], old: '3.1' },
+  PRIVATE: { secret: 'stores/api-token', place: ['A named secret of the runtime', 'Именованный секрет среды выполнения', 'Nosaukts izpildvides noslēpums'], approver: ['stores-leads', 'stores-leads', 'stores-leads'], reader: ['stores-audit', 'stores-audit', 'stores-audit'], old: '3.1' },
 };
 
 // The access the Shopify app asks for, in plain words, and what each is for.
@@ -59,6 +59,9 @@ const OFFLINE: { file: string; holds: Three; digest: string }[] = [
   { file: `pactlatch-trust-${PKG_VERSION}.json`, holds: ['Trusted keys and the manifest of the release', 'Доверенные ключи и манифест выпуска', 'Uzticamās atslēgas un laidiena manifests'], digest: 'sha256:7d2c9e4f1a6b3c8d0e5f2a7b9c4d1e6f3a8b5c0d2e7f4a9b6c1d3e8f5a0b7c2d' },
 ];
 
+// The states that follow an update: the head names the new version. After a move or a pause it names none, because both happen with either version.
+const SINCE_UPDATE = ['mapping', 'mapping-not-saved', 'check-updated'];
+
 const build =
   (host: Host): AppBuild =>
   (state, locale, w) => {
@@ -71,7 +74,8 @@ const build =
     const admin = pick3(locale, host.adminRole);
     const approver = pick3(locale, L.approver ?? host.adminRole);
     const reader = pick3(locale, L.reader ?? host.adminRole);
-    const url = `https://id.${host.domain}`;
+    const url = issuerOf(host);
+    const trusted = trustedBy(host);
     const oauth = host.id === 'SHOPIFY';
     const need = L.old ? `${host.platform} ${host.version}` : 'PHP 8.2';
     const found = L.old ? `${host.platform} ${L.old}` : 'PHP 7.4';
@@ -82,6 +86,10 @@ const build =
       live: x('Live', 'Рабочая среда', 'Darba vide'),
       env: x('Environment', 'Среда', 'Vide'),
       issuer: x('Issuer', 'Эмитент', 'Emitents'),
+      trusted: x('Trusted issuers', 'Доверенные эмитенты', 'Uzticamie emitenti'),
+      missing: x('Missing field', 'Недостающее поле', 'Trūkstošais lauks'),
+      writes: x('New writes', 'Новые операции записи', 'Jaunas rakstīšanas darbības'),
+      blocked: x('Blocked', 'Заблокированы', 'Bloķētas'),
       version: x('Installation version', 'Версия сервера', 'Servera versija'),
       clock: x('Clock difference', 'Расхождение часов', 'Pulksteņu starpība'),
       signin: x("People's sign-in", 'Вход людей', 'Cilvēku pierakstīšanās'),
@@ -112,7 +120,7 @@ const build =
     const steps = (n: number): Block => ({
       kind: 'steps',
       label: x('Steps of the setup', 'Шаги настройки', 'Iestatīšanas soļi'),
-      items: [x('Install', 'Установка', 'Instalēšana'), x('Connect', 'Подключение', 'Savienojums'), x('Permissions', 'Права', 'Tiesības'), x('Check', 'Проверка', 'Pārbaude')],
+      items: [x('Install', 'Установка', 'Instalēšana'), x('Connect', 'Подключение', 'Savienojums'), x('Permissions', 'Права', 'Tiesības'), x('Check', 'Проверка', 'Pārbaude'), x('First test', 'Первый тест', 'Pirmais tests')],
       at: n,
     });
     const rootLink = x('Limited root access', 'Доступ к корню ограничен', 'Ierobežota saknes piekļuve');
@@ -131,19 +139,19 @@ const build =
       {
         name: 'url',
         label: x('Address of your PactLatch installation', 'Адрес вашего сервера PactLatch', 'Jūsu PactLatch servera adrese'),
-        value: bad ? `http://id.${host.domain}` : url,
+        value: bad ? url.replace('https://', 'http://') : url,
         code: true,
         required: true,
         hint: x('The installation you run or chose yourself. Nothing is registered anywhere else.', 'Сервер, который вы держите или выбрали сами. Больше нигде ничего не регистрируется.', 'Serveris, ko uzturat vai izvēlējāties pats. Nekur citur nekas netiek reģistrēts.'),
         ...(bad ? { error: x('This address does not start with https://. Nothing was saved and nothing was sent.', 'Этот адрес начинается не с https://. Ничего не сохранено и никуда не отправлено.', 'Šī adrese nesākas ar https://. Nekas nav saglabāts, un nekas nav nosūtīts.') } : {}),
       },
       {
-        name: 'issuer',
-        label: t.issuer,
-        value: url,
-        code: true,
+        name: 'issuers',
+        label: t.trusted,
+        value: trusted.join('\n'),
+        area: true,
         required: true,
-        hint: x('A passport is accepted only when this issuer signed it.', 'Паспорт принимается, только если его подписал этот эмитент.', 'Pase tiek pieņemta tikai tad, ja to parakstījis šis emitents.'),
+        hint: x('One on a line. A passport is accepted only when one of these issuers signed it.', 'По одному в строке. Паспорт принимается, только если его подписал один из них.', 'Pa vienam rindā. Pase tiek pieņemta tikai tad, ja to parakstījis kāds no tiem.'),
       },
       {
         name: 'env',
@@ -181,6 +189,37 @@ const build =
             ),
           },
     ];
+    // The field the update asks for, chosen from the times this host stores with an object.
+    const readBack: Field = {
+      name: 'observed_at',
+      label: x('Time of the reading back', 'Время перечитывания', 'Nolasīšanas laiks'),
+      value: 'read',
+      options: [
+        ['read', x('Time PactLatch read it', 'Время чтения PactLatch', 'PactLatch nolasīšanas laiks')],
+        ['changed', x('Time of the last change', 'Время последнего изменения', 'Pēdējo izmaiņu laiks')],
+      ],
+      required: true,
+      hint: x('It says when the stored object was read, not when it was changed.', 'Говорит, когда сохранённый объект прочитан, а не когда изменён.', 'Norāda, kad saglabātais objekts nolasīts, nevis kad mainīts.'),
+    };
+    const rechecked = (o: { lead: string; rows: [string, Cell | Cell[]][] }): AppSpec => ({
+      title: x(`Connection checked again: ${host.platform}`, `Подключение проверено снова: ${host.platform}`, `Savienojums pārbaudīts vēlreiz: ${host.platform}`),
+      lead: o.lead,
+      marks: [
+        [t.clock, { text: x('2 seconds', '2 секунды', '2 sekundes'), tone: 'held', note: x('limit 60 seconds', 'предел 60 секунд', 'robeža 60 sekundes') }],
+        [t.issuer, { text: x('Matches', 'Совпадает', 'Sakrīt'), tone: 'held' }],
+      ],
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            ...o.rows,
+            [x('PactLatch installation', 'Сервер PactLatch', 'PactLatch serveris'), { text: url, code: true }],
+            [x('Checked', 'Проверено', 'Pārbaudīts'), state === 'check-enabled' ? when(locale).now.replace('14:10', '14:25') : when(locale).now],
+          ],
+        },
+      ],
+      acts: { agents: x('Open the agents', 'Открыть агентов', 'Atvērt aģentus') },
+    });
     const connectLead = (second: string) => `${x(`Tell ${host.site} which PactLatch installation to trust.`, `Укажите, какому серверу PactLatch доверяет ${host.site}.`, `Norādiet, kuram PactLatch serverim uzticas ${host.site}.`)} ${second}`;
     const roles = Array.from(new Set([admin, approver, reader])).map((role): [string, string] => [role, role]);
 
@@ -211,26 +250,26 @@ const build =
       }),
       // The host's own list of packages, in its own columns and with its own row actions: the one page of this admin that is not PactLatch's.
       'in-admin': () => {
-        const { page, head, ops, under, byName, mid, other } = ui.list;
+        const { page, head, ops, under, byName, mid } = ui.list;
         const p3 = (three: Three) => pick3(locale, three);
         const open = w.state('connect');
-        const row = (name: string, version: string, about: string, ours: boolean) => {
-          const link = (text: string): Cell => (ours ? { text, href: open } : text);
+        // Only the package's own row stands inside the box that marks PactLatch: the other packages of the list are the host's.
+        const row = (name: string, version: string, about: string) => {
+          const link = (text: string): Cell => ({ text, href: open });
           const all: Cell[] = byName ? ops.map(p3) : [link(p3(ops[0])), ...ops.slice(1).map(p3)];
           return { cells: under ? [[name, ...all], about, version] : [byName ? link(name) : name, mid ? p3(mid) : version, all] };
         };
         return {
           title: x(`PactLatch in the admin of ${host.platform}`, `PactLatch в панели управления ${host.platform}`, `PactLatch ${host.platform} administrācijā`),
-          lead: x(`${p3(page)}: the ${pkg} is listed with the others.`, `${p3(page)}: ${pkg} стоит в общем списке.`, `${p3(page)}: PactLatch ir kopējā sarakstā.`),
+          lead: x(`${p3(page)}: the ${pkg} is listed there. Only its own row is shown here.`, `${p3(page)}: ${pkg} есть в этом списке. Здесь показана только его строка.`, `${p3(page)}: PactLatch ir šajā sarakstā. Šeit redzama tikai tā rinda.`),
           blocks: [
             { kind: 'notice', text: x(`PactLatch ${PKG_VERSION} is installed. Set up the connection to use it.`, `PactLatch ${PKG_VERSION} установлен. Чтобы им пользоваться, настройте подключение.`, `PactLatch ${PKG_VERSION} ir instalēts. Lai to lietotu, izveidojiet savienojumu.`) },
             {
               kind: 'table',
-              caption: p3(page),
+              caption: x(`${p3(page)}: the row of PactLatch`, `${p3(page)}: строка PactLatch`, `${p3(page)}: PactLatch rinda`),
               head: head.map(p3),
               rows: [
-                row('PactLatch', PKG_VERSION, x('Admits agents as local members of their own', 'Допускает агентов как отдельных местных участников', 'Pielaiž aģentus kā atsevišķus vietējos dalībniekus'), true),
-                row(p3(other), '3.1', x('Demonstration entry', 'Пример для демонстрации', 'Demonstrācijas ieraksts'), false),
+                row('PactLatch', PKG_VERSION, x('Admits agents as local members of their own', 'Допускает агентов как отдельных местных участников', 'Pielaiž aģentus kā atsevišķus vietējos dalībniekus')),
               ],
             },
             {
@@ -510,7 +549,7 @@ const build =
             kind: 'facts',
             rows: [
               [x('PactLatch installation', 'Сервер PactLatch', 'PactLatch serveris'), { text: url, code: true }],
-              [t.issuer, { text: url, code: true }],
+              [t.trusted, trusted.map((each): Cell => ({ text: each, code: true }))],
               [x('Checked', 'Проверено', 'Pārbaudīts'), x('29 Dec 2026, 13:58 EET', '29 декабря 2026, 13:58 EET', '2026. gada 29. decembrī, 13:58 EET')],
               [t.env, t.test],
               [t.changed, t.nothing],
@@ -528,6 +567,60 @@ const build =
         ],
         acts: { test: x('Run a test operation', 'Начать тестовую операцию', 'Sākt testa darbību') },
       }),
+      // The way out of a stop of writes: the one field version 2.2.0 needs, and where this host keeps it.
+      mapping: () => ({
+        title: x('Map the missing field', 'Сопоставьте недостающее поле', 'Sasaistiet trūkstošo lauku'),
+        lead: x(
+          `Version ${PKG_NEXT} needs one more field. New writes stay blocked until it is mapped and checked.`,
+          `Версии ${PKG_NEXT} нужно ещё одно поле. Новые операции записи заблокированы, пока оно не сопоставлено и не проверено.`,
+          `Versijai ${PKG_NEXT} vajag vēl vienu lauku. Jaunas rakstīšanas darbības ir bloķētas, līdz tas ir sasaistīts un pārbaudīts.`,
+        ),
+        blocks: [
+          { kind: 'facts', rows: [[t.missing, { text: 'observed_at', code: true }], [t.writes, { text: t.blocked, tone: 'alert' }]] },
+          {
+            kind: 'form',
+            action: w.to('save'),
+            submit: x('Save and check', 'Сохранить и проверить', 'Saglabāt un pārbaudīt'),
+            fields: [readBack],
+            note: x('The check that follows reads one stored object and writes nothing.', 'Проверка после этого читает один сохранённый объект и ничего не записывает.', 'Sekojošā pārbaude nolasa vienu saglabātu objektu un neko neraksta.'),
+          },
+        ],
+        events: { 'not-saved': x('The field could not be sent', 'Поле не удалось отправить', 'Lauku neizdevās nosūtīt') },
+      }),
+      'mapping-not-saved': () => ({
+        title: x('Map the missing field', 'Сопоставьте недостающее поле', 'Sasaistiet trūkstošo lauku'),
+        lead: x('Whether the field was saved is not known yet. New writes were blocked when last read, 14:10 EET.', 'Сохранено ли поле, пока неизвестно. По последним данным, 14:10 EET, новые операции записи заблокированы.', 'Vai lauks ir saglabāts, vēl nav zināms. Pēc pēdējiem datiem, 14:10 EET, jaunas rakstīšanas darbības ir bloķētas.'),
+        top: unsent,
+        blocks: [{ kind: 'form', action: w.to('save'), submit: t.again, fields: [readBack] }],
+      }),
+      // The check after a change of the package or of the site: what was changed stands first, and no step of a first setup is named.
+      'check-updated': () =>
+        rechecked({
+          lead: x(`The ${pkg} was updated to ${PKG_NEXT}, and the connection was checked again.`, `Обновлено до версии ${PKG_NEXT}, подключение проверено снова.`, `Atjaunināts uz versiju ${PKG_NEXT}, un savienojums pārbaudīts vēlreiz.`),
+          rows: [
+            [x('Installed version', 'Установленная версия', 'Instalētā versija'), PKG_NEXT],
+            [x('Mapping of the fields', 'Сопоставление полей', 'Lauku sasaiste'), { text: x('Complete', 'Полное', 'Pilnīga'), tone: 'held' }],
+            [t.writes, x('Accepted', 'Принимаются', 'Tiek pieņemtas')],
+          ],
+        }),
+      'check-moved': () =>
+        rechecked({
+          lead: x(`${host.site} answers at its new address, and the connection was checked there.`, `${host.site} отвечает по новому адресу, подключение проверено там.`, `${host.site} atbild jaunajā adresē, un savienojums ir pārbaudīts tajā.`),
+          rows: [
+            [x('Address of this site', 'Адрес этого сайта', 'Šīs vietnes adrese'), { text: NEW_DOMAIN[host.id], code: true }],
+            [x('Published metadata', 'Опубликованные метаданные', 'Publicētie metadati'), { text: x('Match the new address', 'Совпадают с новым адресом', 'Sakrīt ar jauno adresi'), tone: 'held' }],
+            [x('Earlier address', 'Прежний адрес', 'Iepriekšējā adrese'), [{ text: host.domain, code: true }, x('No longer answers agents', 'Агентам больше не отвечает', 'Aģentiem vairs neatbild')]],
+          ],
+        }),
+      'check-enabled': () =>
+        rechecked({
+          lead: x('PactLatch is on again. The connection was checked before any agent was admitted.', 'PactLatch снова включён. Подключение проверено до того, как агенты были допущены.', 'PactLatch atkal ir ieslēgts. Savienojums pārbaudīts, pirms aģenti tika pielaisti.'),
+          rows: [
+            [x("Agents' sign-in", 'Вход агентов', 'Aģentu pierakstīšanās'), { text: x('Open again', 'Снова открыт', 'Atkal atvērta'), tone: 'lit' }],
+            [x('Local members and their rights', 'Локальные участники и их права', 'Lokālie dalībnieki un to tiesības'), x('In force again, unchanged', 'Снова действуют, без изменений', 'Atkal spēkā, bez izmaiņām')],
+            [pick3(locale, askedObject(host)), x('Still waits for a decision', 'Всё ещё ждёт решения', 'Joprojām gaida lēmumu')],
+          ],
+        }),
       'check-failed': () => ({
         title: x(`Check failed: ${host.platform}`, `Проверка не прошла: ${host.platform}`, `Pārbaude neizdevās: ${host.platform}`),
         lead: x(
@@ -563,7 +656,7 @@ const build =
                 rows: oauth
                   ? [
                       [t.means, x('The installation answered and did not accept this store', 'Сервер ответил, но не принял этот магазин', 'Serveris atbildēja, bet nepieņēma šo veikalu')],
-                      [t.fix, x('Compare the issuer in the Connect step with the one your installation shows', 'Сравните эмитента на шаге «Подключение» с тем, что показывает ваш сервер', 'Salīdziniet emitentu solī «Savienojums» ar to, ko rāda jūsu serveris')],
+                      [t.fix, x('Compare the issuers in the Connect step with the one your installation shows', 'Сравните эмитентов на шаге «Подключение» с тем, что показывает ваш сервер', 'Salīdziniet emitentus solī «Savienojums» ar to, ko rāda jūsu serveris')],
                     ]
                   : [
                       [t.means, x(`The secret behind ${L.secret} is not the one the installation expects`, `Секрет под именем ${L.secret} не тот, которого ждёт сервер`, `Noslēpums ar nosaukumu ${L.secret} nav tas, ko serveris gaida`)],
@@ -626,7 +719,7 @@ const build =
                 ],
               },
             ],
-            acts: { connect: t.setUp, 'base-path': { text: x('See an address under a path', 'Адрес с путём', 'Skatīt adresi ar ceļu'), kind: 'quiet' }, back: t.toSetup },
+            acts: { connect: t.setUp, 'base-path': { text: x('See a path address', 'Адрес с путём', 'Skatīt adresi ar ceļu'), kind: 'quiet' }, back: t.toSetup },
           }),
           'base-path': () => ({
             title: x('Trusted address under a path', 'Доверенный адрес с путём', 'Uzticama adrese ar ceļu'),
@@ -657,6 +750,40 @@ const build =
 
     const extra: Partial<Record<HostId, Record<string, () => AppSpec>>> = {
       WP: {
+        // Reached from the wizard when the document names an issuer this site does not trust yet.
+        issuers: () => ({
+          title: x('Trusted issuers', 'Доверенные эмитенты', 'Uzticamie emitenti'),
+          lead: x(
+            `${host.site} trusts one issuer. Its published document names a second one that is missing here.`,
+            `${host.site} доверяет одному эмитенту. В опубликованном документе назван второй, которого здесь нет.`,
+            `${host.site} uzticas vienam emitentam. Publicētajā dokumentā nosaukts otrs, kura šeit nav.`,
+          ),
+          blocks: [
+            {
+              kind: 'facts',
+              rows: [
+                [x('Trusted now', 'Доверенный сейчас', 'Uzticams tagad'), [{ text: trusted[0], code: true }, x('Issuer of personal agents', 'Эмитент личных агентов', 'Personīgo aģentu emitents')]],
+                [x('Missing', 'Не хватает', 'Trūkst'), { text: url, tone: 'alert' }],
+              ],
+            },
+            {
+              kind: 'form',
+              action: w.to('save'),
+              submit: x('Add and check again', 'Добавить и проверить', 'Pievienot un pārbaudīt'),
+              fields: [
+                {
+                  name: 'issuer',
+                  label: x('Issuer to add', 'Добавляемый эмитент', 'Pievienojamais emitents'),
+                  value: url,
+                  code: true,
+                  required: true,
+                  hint: x('Taken from the document. A passport this issuer signed is accepted once you add it.', 'Взят из документа. Паспорта, подписанные этим эмитентом, принимаются после добавления.', 'Ņemts no dokumenta. Šī emitenta parakstītās pases tiek pieņemtas pēc pievienošanas.'),
+                },
+              ],
+            },
+          ],
+          acts: { back: { text: x('Do not add it', 'Не добавлять', 'Nepievienot'), kind: 'quiet' } },
+        }),
         network: () => ({
           title: x(`${host.site} network: two sites`, `Сеть ${host.site}: два сайта`, `${host.site} tīkls: divas vietnes`),
           lead: x(
@@ -942,20 +1069,21 @@ const build =
         'no-ingress': () => ({
           title: x(`${host.platform}: no public ingress`, `${host.platform}: без входа извне`, `${host.platform}: bez ieejas no ārpuses`),
           lead: x(
-            `The ${pkg} runs inside your network and opens no port to the internet. It only sends outgoing requests, through your proxy, to the issuer you name.`,
-            `${cap} работает внутри вашей сети и не открывает наружу ни одного порта. Он отправляет только исходящие запросы: через ваш прокси, к эмитенту, которого вы назвали.`,
-            `${cap} darbojas jūsu tīklā un neatver internetam nevienu portu. Tā sūta tikai izejošus pieprasījumus: caur jūsu starpniekserveri, pie jūsu norādītā emitenta.`,
+            `The ${pkg} runs inside your network and opens no port to the internet. It only sends outgoing requests, through your proxy, to the two issuers you name.`,
+            `${cap} работает внутри вашей сети и не открывает наружу ни одного порта. Он отправляет только исходящие запросы: через ваш прокси, к двум эмитентам, которых вы назвали.`,
+            `${cap} darbojas jūsu tīklā un neatver internetam nevienu portu. Tā sūta tikai izejošus pieprasījumus: caur jūsu starpniekserveri, pie diviem jūsu norādītajiem emitentiem.`,
           ),
           blocks: [
             {
               kind: 'facts',
               rows: [
                 [x('Public ingress', 'Вход извне', 'Ieeja no ārpuses'), x('None: no port is open to the internet', 'Нет: наружу не открыт ни один порт', 'Nav: internetam nav atvērts neviens ports')],
-                [x('Outgoing requests', 'Исходящие запросы', 'Izejošie pieprasījumi'), x('Only to the issuer below, through the proxy', 'Только к эмитенту ниже, через прокси', 'Tikai pie zemāk norādītā emitenta, caur starpniekserveri')],
-                [x('Custom issuer', 'Свой эмитент', 'Pašu emitents'), [{ text: url, code: true }, x(`Run by ${ORG.name}`, `Ведёт ${ORG.name}`, `Uztur ${ORG.name}`)]],
+                [x('Outgoing requests', 'Исходящие запросы', 'Izejošie pieprasījumi'), x('Only to the two issuers below, through the proxy', 'Только к двум эмитентам ниже, через прокси', 'Tikai pie diviem zemāk norādītajiem emitentiem, caur starpniekserveri')],
+                [x('Custom issuer', 'Свой эмитент', 'Pašu emitents'), [{ text: url, code: true }, x(`Service agents of ${ORG.name}`, `Служебные агенты ${ORG.name}`, `${ORG.name} dienesta aģenti`)]],
+                [x('Issuer of personal agents', 'Эмитент личных агентов', 'Personīgo aģentu emitents'), [{ text: trusted[0], code: true }, x(`Agents of the members of ${ORG.name}`, `Агенты участников ${ORG.name}`, `${ORG.name} dalībnieku aģenti`)]],
                 [x('Proxy', 'Прокси', 'Starpniekserveris'), { text: PROXY, code: true }],
                 [x('Trusted roots', 'Доверенные корни', 'Uzticamās saknes'), [{ text: ROOTS, code: true }, x(`1 root: ${ORG.name} Internal CA`, `1 корень: ${ORG.name} Internal CA`, `1 sakne: ${ORG.name} Internal CA`)]],
-                [x('Public certificate authorities', 'Публичные центры сертификации', 'Publiskās sertifikācijas iestādes'), x('Not trusted here', 'Здесь не считаются доверенными', 'Šeit netiek uzskatītas par uzticamām')],
+                [x('Public certificate authorities', 'Публичные центры сертификации', 'Publiskās sertifikācijas iestādes'), x('Not trusted here: the proxy answers with the internal root', 'Здесь не доверены: прокси отвечает с внутренним корнем', 'Šeit nav uzticamas: starpniekserveris atbild ar iekšējo sakni')],
                 [x('Metadata', 'Метаданные', 'Metadati'), x('Private and approved by hand: nothing is published at a public address', 'Закрытые, утверждены вручную: по публичному адресу ничего не публикуется', 'Privāti un apstiprināti ar roku: publiskā adresē nekas netiek publicēts')],
                 [x('Registered at an outside cloud', 'Зарегистрировано во внешнем облаке', 'Reģistrēts ārējā mākonī'), t.nothing],
               ],
@@ -1010,7 +1138,7 @@ const build =
       'oauth-denied': x('Refused', 'Отклонён', 'Atteikta'),
       'oauth-interrupted': x('Not granted yet', 'Ещё не выдан', 'Vēl nav piešķirta'),
     };
-    const frame = hostFrame(locale, host.id, 'SETUP', { env: state === 'live' ? 'live' : 'test', fact: odd[state], tabs: state === 'requirements-failed' ? ['SETUP'] : undefined });
+    const frame = hostFrame(locale, host.id, 'SETUP', { env: state === 'live' ? 'live' : 'test', fact: odd[state], version: SINCE_UPDATE.includes(state) ? PKG_NEXT : state === 'check-moved' || state === 'check-enabled' ? '' : undefined, menu: state === 'in-admin' ? ui.list.menu : undefined, tabs: state === 'requirements-failed' ? ['SETUP'] : undefined });
     // The page about the whole network names the network where every other page names one site.
     if (state === 'network' && frame.admin?.facts) frame.admin.facts = [[pick3(locale, ui.fact[0]), x(`${host.domain}, 2 sites`, `${host.domain}, 2 сайта`, `${host.domain}, 2 vietnes`)], frame.admin.facts[1]];
     return { ...spec, frame };

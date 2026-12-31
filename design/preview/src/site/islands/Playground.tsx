@@ -123,7 +123,7 @@ export default function Playground({ locale, scenario: first, knobs: preset, jso
           ))}
           <div>
             <dt>{c.axes.effects}</dt>
-            <dd className="num">{o.effects ?? c.states.unknown}</dd>
+            <dd className="num">{o.effects}</dd>
           </div>
         </dl>
         <table className="cmp cmp--rec">
@@ -148,11 +148,11 @@ export default function Playground({ locale, scenario: first, knobs: preset, jso
         <dl className="facts">
           <div>
             <dt>{c.charged}</dt>
-            <dd className="num">{o.charged === null ? c.states.unknown : done && o.charged ? money(o.charged, locale) : c.nothing}</dd>
+            <dd className="num">{done && o.charged ? money(o.charged, locale) : c.nothing}</dd>
           </div>
           <div>
             <dt>{c.delivered}</dt>
-            <dd>{o.delivery === 'pending' ? c.nothingYet : c.receipts[o.state]}</dd>
+            <dd>{o.delivery === 'pending' ? c.unconfirmed : c.receipts[o.state]}</dd>
           </div>
           <div>
             <dt>{c.copies}</dt>

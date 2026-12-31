@@ -39,7 +39,7 @@ export const directory: Build = (state, locale) => {
   if (state === 'card')
     return {
       title: agent.name,
-      lead: x('An agent published by fernhill.example. The card holds what its publisher chose to publish, and how each fact is known.', 'Агент, опубликованный fernhill.example. В карточке то, что решил опубликовать издатель, и откуда известен каждый факт.', 'Aģents, ko publicējis fernhill.example. Kartītē ir tas, ko izdevējs izvēlējās publicēt, un kā katrs fakts ir zināms.'),
+      lead: x('What fernhill.example chose to publish, and how each fact is known.', 'То, что решил опубликовать fernhill.example, и откуда известен каждый факт.', 'Tas, ko izvēlējās publicēt fernhill.example, un kā katrs fakts ir zināms.'),
       acts: [back, report],
       more: [sim],
       sections: [
@@ -63,20 +63,14 @@ export const directory: Build = (state, locale) => {
         {
           id: 'origin',
           title: x('Origin, checked apart', 'Происхождение, проверено отдельно', 'Izcelsme, pārbaudīta atsevišķi'),
-          lead: x('Two facts, two answers. Neither is a rating.', 'Два факта, два ответа. Ни один не является оценкой.', 'Divi fakti, divas atbildes. Neviena nav vērtējums.'),
           blocks: [
-            {
-              kind: 'axes',
-              items: [
-                [x("Publisher's domain", 'Домен издателя', 'Izdevēja domēns'), confirmed],
-                [x('Version 2.1', 'Версия 2.1', 'Versija 2.1'), { text: x('Not verified', 'Не проверена', 'Nav pārbaudīta'), tone: 'open' }],
-              ],
-            },
             {
               kind: 'facts',
               rows: [
-                [x('The check covers', 'Проверка охватывает', 'Pārbaude aptver'), x('Control of the domain, on the date shown', 'Контроль над доменом на указанную дату', 'Kontroli pār domēnu norādītajā datumā')],
-                [x('It does not cover', 'Не охватывает', 'Tā neaptver'), x('What the agent does, or who owns it', 'Что делает агент и кто им владеет', 'Ko aģents dara un kam tas pieder')],
+                [x("Publisher's domain", 'Домен издателя', 'Izdevēja domēns'), confirmed],
+                [x('Version 2.1', 'Версия 2.1', 'Versija 2.1'), { text: x('Not verified', 'Не проверена', 'Nav pārbaudīta'), tone: 'open' }],
+                [x('Checked', 'Проверено', 'Pārbaudīts'), x('Control of the domain, on that date', 'Контроль над доменом на эту дату', 'Kontrole pār domēnu šajā datumā')],
+                [x('Not checked', 'Не проверено', 'Nav pārbaudīts'), x('What the agent does, or who owns it', 'Что делает агент и кто им владеет', 'Ko aģents dara un kam tas pieder')],
               ],
             },
           ],
@@ -96,8 +90,9 @@ export const directory: Build = (state, locale) => {
   if (state === 'none')
     return {
       title,
-      lead: x('Nothing is published yet. A profile appears here only when its publisher publishes it.', 'Пока ничего не опубликовано. Профиль появляется здесь, только когда его публикует издатель.', 'Vēl nekas nav publicēts. Profils šeit parādās tikai tad, kad to publicē izdevējs.'),
+      lead: x('Nothing is published yet: a profile appears only when its publisher lists it.', 'Пока ничего не опубликовано: профиль появляется, только когда его публикует издатель.', 'Vēl nekas nav publicēts: profils parādās tikai tad, kad to publicē izdevējs.'),
       acts: [{ ...publish, kind: 'quiet' }, report],
+      more: [sim],
       sections: [method],
     };
   if (state === 'no-match')
@@ -105,6 +100,7 @@ export const directory: Build = (state, locale) => {
       title,
       lead: x('No published profile matches “zeppelin”.', 'Опубликованных профилей по запросу «zeppelin» нет.', 'Neviens publicēts profils neatbilst vaicājumam „zeppelin”.'),
       acts: [go('search', x('Clear the search', 'Сбросить поиск', 'Notīrīt meklēšanu'), 'quiet'), report],
+      more: [sim],
       sections: [
         { id: 'find', title: x('Search', 'Поиск', 'Meklēšana'), blocks: [find('zeppelin')] },
         facts('means', {
@@ -120,22 +116,17 @@ export const directory: Build = (state, locale) => {
   if (state === 'removed')
     return {
       title: x('This profile is not published', 'Этот профиль не опубликован', 'Šis profils nav publicēts'),
-      lead: x('Its publisher took it down on 29 Dec 2026. This address no longer shows it.', 'Издатель снял его с публикации 29 декабря 2026. По этому адресу он больше не показывается.', 'Izdevējs to noņēma 2026. gada 29. decembrī. Šajā adresē tas vairs netiek rādīts.'),
+      lead: x('Its publisher took it down on 29 Dec 2026.', 'Издатель снял его с публикации 29 декабря 2026.', 'Izdevējs to noņēma 2026. gada 29. decembrī.'),
       acts: [back, report],
       more: [sim],
       sections: [
         facts('gone', {
-          title: x('Where it is gone from', 'Откуда он убран', 'No kurienes tas ir noņemts'),
+          title: x('After the removal', 'После снятия', 'Pēc noņemšanas'),
           rows: [
             [x('Search here', 'Поиск здесь', 'Meklēšana šeit'), { text: x('Removed', 'Убран', 'Noņemts'), tone: 'over' }],
             [x('Stored copies here', 'Сохранённые копии здесь', 'Šeit glabātās kopijas'), { text: x('Deleted', 'Удалены', 'Dzēstas'), tone: 'over' }],
             [x('Data for search engines', 'Данные для поисковых систем', 'Dati meklētājprogrammām'), { text: x('Withdrawn', 'Отозваны', 'Atsaukti'), tone: 'over' }],
-            [x('Copies others keep', 'Копии у других', 'Kopijas pie citiem'), x('Asked to drop it. When they do is theirs to decide', 'Их просят убрать. Срок определяют они', 'Lūgts noņemt. Kad to izdarīs, lemj viņi')],
-          ],
-        }),
-        facts('kept', {
-          title: x('What does not change', 'Что не меняется', 'Kas nemainās'),
-          rows: [
+            [x('Copies others keep', 'Копии у других', 'Kopijas pie citiem'), x('Asked to drop it, at their own time', 'Их просят убрать, срок определяют они', 'Lūgts noņemt, termiņu nosaka viņi')],
             [x('Private connections', 'Частные связи', 'Privātie savienojumi'), x('Each is checked by its own policy', 'Каждая проверяется по своей политике', 'Katru pārbauda pēc tā politikas')],
             [x('Publishing again', 'Повторная публикация', 'Atkārtota publicēšana'), x("The publisher's choice, as a new card", 'По решению издателя, новой карточкой', 'Pēc izdevēja izvēles, kā jauna kartīte')],
           ],
@@ -145,7 +136,7 @@ export const directory: Build = (state, locale) => {
   if (state === 'limited')
     return {
       title: x('Publishing is limited for now', 'Публикация временно ограничена', 'Publicēšana pagaidām ir ierobežota'),
-      lead: x('This publisher reached the limit for new publications. The request was not accepted.', 'Этот издатель достиг лимита новых публикаций. Заявка не принята.', 'Šis izdevējs sasniedza jaunu publikāciju limitu. Pieteikums nav pieņemts.'),
+      lead: x('The request was not accepted: this publisher reached the limit for new publications.', 'Заявка не принята: издатель достиг лимита новых публикаций.', 'Pieteikums nav pieņemts: izdevējs sasniedza jaunu publikāciju limitu.'),
       acts: [back, report],
       more: [sim, { kind: 'notice', alert: true, title: x('Try again after', 'Повторите после', 'Mēģiniet vēlreiz pēc'), text: retry }],
       sections: [
@@ -154,13 +145,7 @@ export const directory: Build = (state, locale) => {
           rows: [
             [x('Reason', 'Причина', 'Iemesls'), x('Three publication requests in 24 hours, an example value', 'Три заявки на публикацию за 24 часа, значение для примера', 'Trīs publicēšanas pieteikumi 24 stundās, vērtība piemēram')],
             [x('Applies to', 'Относится к', 'Attiecas uz'), domain],
-            [x('Retry after', 'Повтор после', 'Atkārtot pēc'), retry],
             [x('Set by', 'Кем задан', 'Kas noteica'), x('The operator, for each environment and publisher', 'Оператор, для каждой среды и издателя', 'Operators, katrai videi un izdevējam')],
-          ],
-        }),
-        facts('meanwhile', {
-          title: x('Meanwhile', 'Тем временем', 'Pa to laiku'),
-          rows: [
             [x('Published profiles', 'Опубликованные профили', 'Publicētie profili'), x('Stay as they are', 'Остаются как есть', 'Paliek, kā ir')],
             [x('If the limit is a mistake', 'Если лимит ошибочен', 'Ja limits ir kļūda'), { text: x('Write to support', 'Напишите в поддержку', 'Rakstiet atbalstam'), href: to(locale, 'D02-SUPPORT/channels') }],
           ],
@@ -170,15 +155,15 @@ export const directory: Build = (state, locale) => {
   if (state !== 'search') return undefined as never;
   return {
     title,
-    lead: x('Agents whose publishers chose to list them. Nothing is listed by default.', 'Агенты, которых решили показать их издатели. По умолчанию не показывается ничего.', 'Aģenti, kurus izvēlējās parādīt to izdevēji. Pēc noklusējuma nekas netiek rādīts.'),
+    lead: x('Agents whose publishers chose to list them.', 'Агенты, которых решили показать их издатели.', 'Aģenti, kurus izvēlējās parādīt to izdevēji.'),
     acts: [{ ...publish, kind: 'quiet' }, report],
     more: [sim],
     sections: [
-      { id: 'find', title: x('Search', 'Поиск', 'Meklēšana'), blocks: [find()] },
       {
         id: 'listed',
         title: x('Published profiles', 'Опубликованные профили', 'Publicētie profili'),
         blocks: [
+          find(),
           {
             kind: 'table',
             caption: x('Published profiles, newest first', 'Опубликованные профили, сначала новые', 'Publicētie profili, jaunākie vispirms'),

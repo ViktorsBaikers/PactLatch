@@ -1,58 +1,125 @@
 ---
 // A page that is read: its head, then one ledger for each thing it says.
+import Icon from '../system/Icon.astro';
+import type { Locale } from '../system/shared/fixture';
 import Act from './Act.astro';
 import Blocks from './Blocks.astro';
 import type { PageSpec } from './spec';
 
+// One page in the tree of the docs.
+interface Leaf {
+  text: string;
+  href: string;
+  current?: boolean;
+  lang?: string;
+  sub?: Leaf[];
+}
 interface Props {
   spec: PageSpec;
   // The language of the text, when it is not the language of the site around it.
   lang?: string;
+  locale?: Locale;
+  // A page of the docs: the tree of the docs stands beside it with the present page marked and its part open, and the page before and the page after stand under it.
+  docs?: { label: string; turn: string; before: string; after: string; items: Leaf[]; prev?: Leaf; next?: Leaf };
+  // A text read from top to bottom: a smaller head and one column of reading width.
+  text?: boolean;
+  // Drawn inside the column of a docs page, which already has the margins of the page.
+  inner?: boolean;
 }
-const { spec, lang } = Astro.props;
-// A page of demonstration data says so directly under its lead, in the same place in every state.
+const { spec, lang, locale = 'en', docs, text = false, inner = false } = Astro.props;
+// A page of demonstration data says so in its head, directly under the actions, in the same place in every state.
 const marks = spec.more?.flatMap((block) => (block.kind === 'text' && block.sim ? [block.text] : [])) ?? [];
 const more = spec.more?.filter((block) => !(block.kind === 'text' && block.sim)) ?? [];
+const box = inner ? undefined : 'container';
+const here = docs?.items.flatMap((item) => [item, ...(item.sub ?? [])]).find((leaf) => leaf.current);
 ---
 
-<section class:list={['container', 'top', spec.figure && 'top--fig']} lang={lang}>
-  <h1>{spec.title}</h1>
-  <p class="lead">{spec.lead}</p>
-  {marks.map((text) => <p class="sim">{text}</p>)}
-  {
-    spec.acts && (
-      <div class="acts">
-        {spec.acts.map((link, n) => (
-          <Act link={link} lead={n === 0} />
-        ))}
-      </div>
-    )
-  }
-  {
-    spec.figure && (
-      <div class="top__fig">
-        <Blocks blocks={[spec.figure]} id="figure" />
-      </div>
-    )
-  }
-  {
-    more.length > 0 && (
-      <div class="top__more ledger__obj">
-        <Blocks blocks={more} id="top" />
-      </div>
-    )
-  }
-</section>
 {
-  spec.sections.map((section) => (
-    <section class="container sec ledger" aria-labelledby={section.id} lang={lang}>
-      <div class="sec__say">
-        <h2 id={section.id}>{section.title}</h2>
-        {section.lead && <p class="lead">{section.lead}</p>}
+  docs ? (
+    <article class="container docs">
+      <nav class="docs__tree" aria-label={docs.label}>
+        <details class="sift__fold" data-fold-at="56rem" open>
+          <summary>
+            {here ? `${docs.label}: ${here.text}` : docs.label}
+            <Icon name="chevron" />
+          </summary>
+          <ul>
+            {docs.items.map((item) => (
+              <li>
+                <a href={item.href} aria-current={item.current ? 'page' : undefined}>
+                  {item.text}
+                </a>
+                {item.sub && [item, ...item.sub].some((leaf) => leaf.current) && (
+                  <ul>
+                    {item.sub.map((each) => (
+                      <li>
+                        <a href={each.href} lang={each.lang} aria-current={each.current ? 'page' : undefined}>
+                          {each.text}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </li>
+            ))}
+          </ul>
+        </details>
+      </nav>
+      <div class="docs__body">
+        <Astro.self spec={spec} lang={lang} locale={locale} inner />
+        {(docs.prev || docs.next) && (
+          <nav class="docs__turn" aria-label={docs.turn}>
+            {docs.prev && (
+              <a class="btn--text" href={docs.prev.href} rel="prev">
+                {`${docs.before}: ${docs.prev.text}`}
+              </a>
+            )}
+            {docs.next && (
+              <a class="btn--text" href={docs.next.href} rel="next">
+                {`${docs.after}: ${docs.next.text}`}
+              </a>
+            )}
+          </nav>
+        )}
       </div>
-      <div class="ledger__obj">
-        <Blocks blocks={section.blocks} id={section.id} />
-      </div>
-    </section>
-  ))
+    </article>
+  ) : (
+    <>
+      <section class:list={[box, 'top', spec.figure && 'top--fig', text && 'top--text']} lang={lang}>
+        <h1>{spec.title}</h1>
+        <p class="lead">{spec.lead}</p>
+        {spec.acts && (
+          <div class="acts">
+            {spec.acts.map((link, n) => (
+              <Act link={link} lead={n === 0} />
+            ))}
+          </div>
+        )}
+        {marks.map((mark) => (
+          <p class="sim">{mark}</p>
+        ))}
+        {spec.figure && (
+          <div class="top__fig">
+            <Blocks blocks={[spec.figure]} id="figure" locale={locale} />
+          </div>
+        )}
+        {more.length > 0 && (
+          <div class="top__more ledger__obj">
+            <Blocks blocks={more} id="top" locale={locale} />
+          </div>
+        )}
+      </section>
+      {spec.sections.map((section) => (
+        <section class:list={[box, 'sec', 'ledger', text && 'ledger--text']} aria-labelledby={section.id} lang={lang}>
+          <div class="sec__say">
+            <h2 id={section.id}>{section.n ? `${section.n}. ${section.title}` : section.title}</h2>
+            {section.lead && <p class="lead">{section.lead}</p>}
+          </div>
+          <div class="ledger__obj">
+            <Blocks blocks={section.blocks} id={section.id} locale={locale} />
+          </div>
+        </section>
+      ))}
+    </>
+  )
 }

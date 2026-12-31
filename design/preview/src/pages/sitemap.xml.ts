@@ -1,7 +1,7 @@
 // The sitemap of the product site: every route in every language, each naming its other languages.
 import { LOCALES, PAGES, canonical } from '../site/routes';
 
-const SCREENS = [...Object.values(PAGES).map((page) => page.pair.split('/')[0]), 'D03-INTEGRATION', 'D03-COMPATIBILITY'];
+const SCREENS = [...Object.values(PAGES).map((page) => page.pair.split('/')[0]), 'D03-INTEGRATION'];
 export const GET = () =>
   new Response(
     `<?xml version="1.0" encoding="utf-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${SCREENS.flatMap((screen) =>

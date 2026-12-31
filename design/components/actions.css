@@ -27,3 +27,5 @@
 @media (prefers-reduced-motion: reduce) {
   .motion { display: none; }
 }
+/* On a phone a long label takes a second line; it is never cut by the edge of the window. */
+@media (max-width: 30rem) { .btn { max-width: 100%; padding-block: var(--space-xs); white-space: normal; text-align: center; text-wrap: balance; } }

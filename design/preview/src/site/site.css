@@ -23,7 +23,6 @@
 body:has(.sheet[open]) > :not(.sheet), body:has(.sheet:target) > :not(.sheet) { visibility: hidden; }
 .sheet__top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-lg); min-height: var(--nav-height); }
 .sheet__top h2 { font-size: var(--text-title); }
-.sheet__tools { display: flex; align-items: center; gap: var(--space-md); }
 .sheet__body { padding-block: var(--space-xl) var(--space-2xl); }
 .index { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-xl) var(--space-lg); }
 .index h3, .search__groups h3 { margin-block-end: var(--space-2xs); font-family: var(--font-body); font-size: var(--text-sm); font-weight: var(--weight-body); letter-spacing: 0; color: var(--color-muted); }
@@ -45,14 +44,21 @@ html:not(.js) .search__field { display: none; }
 .sec:last-child { padding-block-end: var(--section-gap); }
 .ledger { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: var(--space-xl) var(--space-2xl); align-items: start; }
 .ledger__obj { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-lg); justify-items: start; min-width: 0; }
-.ledger__obj > :is(.facts, .table, .cmp, .history, .rights, .sample, .filter, .form, .axes, .notice, [aria-busy]), .ledger__obj .work__out { justify-self: stretch; }
+.ledger__obj > :is(.facts, .table, .cmp, .history, .rights, .sample, .filter, .sift, .form, .axes, .notice, [aria-busy]), .ledger__obj .work__out { justify-self: stretch; }
 /* Nothing in a record has a fixed width: a status, a host name and the name of a row wrap, and a word longer than its column breaks before the page grows. */
 :is(.ledger__obj, .work) :is(.table, .facts) .status { align-items: baseline; white-space: normal; }
 :is(.ledger__obj, .work) :is(th, td, dt, dd) { overflow-wrap: break-word; }
+/* A ledger is read, not scanned: its rows stand further apart than the rows of a table someone works in. */
+@media (min-width: 40.01rem) { .ledger__obj :is(.table tbody :is(th, td), .facts > div) { padding-block: calc(var(--space-md) + var(--space-2xs)); } }
+/* On a desktop the name of a row is one line: the other columns give way to it. */
+@media (min-width: 64rem) { .ledger__obj .table tbody th a { white-space: nowrap; } }
+/* A cell with two states stacks them: the level of a template and the fact that nobody tested it are two answers. */
+.ledger__obj .table td > span + span { display: block; }
 /* Several identifiers in one cell break between them and never inside one: the column takes the width of the longest. */
 .table .code:not(.code--whole) { overflow-wrap: break-word; }
 /* A table of five columns or more has no room beside its head: the head stands above it. */
 .ledger:has(.table thead th:nth-child(5)) { grid-template-columns: minmax(0, 1fr); }
+.sift .sift__fold--all > summary { display: inline-flex; }
 .ledger__obj .filter--four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .ledger__obj .rights { max-width: none; }
 .ledger__obj > :is(.sim, .note) { padding-block-start: var(--space-2xs); }
@@ -60,20 +66,19 @@ html:not(.js) .search__field { display: none; }
 html:not(.js) :is(.reader, .work__out > .latch, .themes) { display: none; }
 
 .top h1, .apphead h1 { hyphens: auto; overflow-wrap: anywhere; }
-/* A page that is read keeps its ledgers close: the wide gap between sections is the home page's. */
-.top ~ .sec { padding-block-start: var(--space-2xl); }
 /* The example of the home page: the switch, then which site is looking. Without script the views stand one under another. */
 .sees { display: grid; justify-items: start; }
 .sees .options--row { display: flex; flex-wrap: wrap; gap: 0 var(--space-lg); }
 .views__head { padding-block-start: var(--space-md); font-family: var(--font-body); font-size: var(--text-sm); font-weight: var(--weight-body); letter-spacing: 0; color: var(--color-muted); }
 .views { max-width: 60rem; padding-block-end: var(--space-md); }
+.views > div { padding-block: calc(var(--space-md) + var(--space-2xs)); }
 
 /* A screen that is worked in: what can be changed on the left, what it comes to on the right. */
 .apphead { display: grid; gap: var(--space-sm); justify-items: start; padding-block-start: var(--space-xl); }
 .apphead h1 { font-size: var(--text-section); }
 .work { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--space-xl) var(--space-2xl); align-items: start; padding-block: var(--space-xl) var(--section-gap); }
 .work__in, .work__out { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-lg); justify-items: start; min-width: 0; }
-.work__out > * { justify-self: stretch; }
+.work__out > *, .work__in > .notice, .apphead > .notice { justify-self: stretch; }
 .work h2 { font-size: var(--text-title); }
 .drop { display: grid; gap: var(--space-sm); justify-items: start; justify-self: stretch; padding: var(--space-xl) var(--space-lg); border: var(--rule-hair) dashed var(--color-ink); }
 /* What a file says about itself after it failed its check: muted, under a head that says so. */
@@ -81,9 +86,10 @@ html:not(.js) :is(.reader, .work__out > .latch, .themes) { display: none; }
 .facts[data-claimed] { color: var(--color-muted); }
 /* On a narrow screen the decision is below the controls: its state is repeated under the control that changed it. */
 .work__now { display: none; align-items: center; gap: var(--space-md); font-size: var(--text-sm); }
-.walk { display: grid; gap: var(--space-xl); justify-items: start; max-width: 44rem; padding-block: var(--space-xl) var(--section-gap); }
-.walk section { display: grid; gap: var(--space-sm); justify-self: stretch; }
-.walk h2 { font-size: var(--text-title); }
+.walk { display: grid; gap: var(--space-xl); justify-items: start; padding-block: var(--space-xl) var(--section-gap); }
+.walk section { display: grid; gap: var(--space-sm); justify-self: stretch; max-width: 44rem; }
+/* The scenarios are numbered steps at the size of the text they head. */
+.walk h2 { font-family: var(--font-body); font-size: var(--text-lg); font-weight: var(--weight-medium); line-height: 1.3; letter-spacing: 0; }
 
 /* The choice about analytics sits above the footer and never over the page. */
 .consent { display: grid; gap: var(--space-md); justify-items: start; padding-block: var(--space-xl); border-top: var(--rule-hair) solid var(--color-ink); }
@@ -99,7 +105,7 @@ html:not(.js) :is(.reader, .work__out > .latch, .themes) { display: none; }
   .index { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .index a { font-size: var(--text-md); }
 }
-@media (min-width: 60.01rem) { .sheet__tools .themes { display: none; } }
+@media (min-width: 60.01rem) { .sheet .themes { display: none; } }
 @media (max-width: 56rem) {
   .top { padding-block-start: var(--space-2xl); }
   .ledger, .work { grid-template-columns: minmax(0, 1fr); }
@@ -116,13 +122,14 @@ html:not(.js) :is(.reader, .work__out > .latch, .themes) { display: none; }
   .table--stack:has(thead th:nth-child(6)) tbody :is(th, td) { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: var(--space-md); align-items: center; padding: var(--space-3xs) 0; border: 0; text-align: start; }
   .table--stack:has(thead th:nth-child(6)) tbody :is(th, td):not([data-label]) { grid-template-columns: minmax(0, 1fr); }
   .table--stack:has(thead th:nth-child(6)) :is(th, td)[data-label]::before { content: attr(data-label); font-size: var(--text-sm); font-weight: var(--weight-body); color: var(--color-muted); }
+  .table--stack:has(thead th:nth-child(6)) tbody a { margin-block: 0; }
 }
 @media (max-width: 40rem) {
   .mast { gap: 0 var(--space-xs); }
   .mast__tools { gap: 0 var(--space-sm); }
   /* The word stays and the icon goes: an icon never stands in for a word. */
   .mast__tool .icon { display: none; }
-  .table--stack tbody td:has(.code) { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .ledger__obj .table--stack td > span + span { grid-column: 2; }
   .cmp--rec thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .cmp--rec, .cmp--rec :is(tbody, tr, th, td) { display: block; }
   .cmp--rec tr { padding-block: var(--space-sm); border-bottom: var(--rule-hair) solid var(--color-rule); }
@@ -131,5 +138,43 @@ html:not(.js) :is(.reader, .work__out > .latch, .themes) { display: none; }
   .cmp--rec tbody td { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: var(--space-md); }
   .cmp--rec tbody td::before { content: attr(data-label); font-size: var(--text-sm); font-weight: var(--weight-body); color: var(--color-muted); }
 }
+/* On the narrowest phone every label stands above its value, so no word and no identifier is broken for want of width. */
+@media (max-width: 24rem) {
+  .ledger__obj .table--stack tbody td[data-label] { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .ledger__obj .table--stack td > span + span { grid-column: 1; }
+}
 
 .search .said { font-size: var(--text-md); color: var(--color-ink); }
+/* Nothing found: the help and the queries to try are at the size of the text. */
+.search .empty p, .search .search__try { color: var(--color-ink); }
+.search .search__try .quiet { font-size: var(--text-md); color: var(--color-ink); }
+
+/* A page of the docs: the tree of the docs down the side with the present page under the accent, a head smaller than a landing page's, and the sections under one another, so the first instruction is on the first screen. */
+.docs { display: grid; grid-template-columns: minmax(0, 14rem) minmax(0, 1fr); gap: var(--space-xl) var(--space-2xl); align-items: start; padding-block: var(--space-xl) var(--section-gap); }
+.docs .docs__tree ul { display: grid; border-top: var(--rule-hair) solid var(--color-rule); }
+.docs .docs__tree ul ul { border-top: 0; }
+.docs .docs__tree a { display: flex; align-items: center; min-height: var(--target); border-bottom: var(--rule-hair) solid var(--color-rule); font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--color-muted); text-decoration: underline 2px transparent; text-underline-offset: 0.4em; }
+.docs .docs__tree ul ul a { padding-inline-start: var(--space-md); font-weight: var(--weight-body); }
+.docs .docs__tree a:hover { color: var(--color-ink); }
+.docs .docs__tree a[aria-current] { color: var(--color-ink); font-weight: var(--weight-medium); text-decoration-color: var(--color-accent); }
+.docs .docs__body { min-width: 0; max-width: 52rem; }
+.docs .docs__body .top { gap: var(--space-md); padding-block: 0; }
+.docs .docs__body .top h1 { font-size: calc(var(--text-display) * 0.8); }
+.docs .docs__body .top__more { margin-block-start: 0; }
+.docs .docs__body .sec { grid-template-columns: minmax(0, 1fr); gap: var(--space-md); padding-block-end: 0; }
+.docs .docs__body .sec__say { gap: var(--space-2xs); }
+.docs .docs__body .sec__say h2 { font-size: var(--text-name); line-height: 1.1; }
+.docs .docs__body .sec__say .lead { font-size: var(--text-md); }
+.docs .docs__turn { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--space-lg); margin-block-start: var(--space-2xl); padding-block-start: var(--space-sm); border-top: var(--rule-hair) solid var(--color-rule); }
+@media (max-width: 56rem) {
+  .docs { grid-template-columns: minmax(0, 1fr); gap: var(--space-lg); padding-block-start: var(--space-md); }
+  /* In one column the tree folds under its name, which also names the present page. */
+  .docs .docs__tree .sift__fold > summary { display: inline-flex; }
+}
+/* On a desktop the tree names the four parts of the docs, so the bar above keeps only the version. */
+@media (min-width: 56.01rem) { body:has(.docs) .docnav > ul { display: none; } }
+/* A text read from top to bottom: a head smaller than a landing page's, and each part under its own head in one column of reading width. */
+.container.top--text { padding-block-start: var(--space-2xl); }
+.container.top--text h1 { font-size: calc(var(--text-display) * 0.8); }
+.container.ledger--text { grid-template-columns: minmax(0, 46rem); gap: var(--space-md); }
+.container.ledger--text .sec__say h2 { font-size: var(--text-name); line-height: 1.1; }

@@ -5,7 +5,7 @@ import { say3, type Block, type Cell } from '../../site/spec';
 import type { AppBuild, AppSpec, Entry, Frame } from '../spec';
 import { PEOPLE, trace, when } from './common';
 import { deal, mark } from './deal';
-import { HOSTS, HOST_UI, pick3 } from './hosts';
+import { HOSTS, HOST_UI, REGISTERED, askedObject, pick3, testObject, testSum } from './hosts';
 
 type Rows = [string, Cell | Cell[]][];
 type Embed = Extract<Block, { kind: 'embed' }>;
@@ -17,29 +17,36 @@ const SHIPPING = 450;
 const SHIPPING_NOW = 600;
 const LIMIT = 5000;
 
-// Order #1042 of the story, and the words the three shop screens share.
+// Test order #1042 of the story, and the words the three shop screens share. The shop is in Test: its order and its payment say so. Before the decision there is no order yet, so a request has no number.
 const story = (locale: Locale) => {
   const x = say3(locale);
   const d = deal(locale);
   const shop = HOSTS.WOO.site;
   const local = SITES.forum.link;
   const frame: Frame = { host: shop };
-  const order = pick3(locale, HOSTS.WOO.object.label);
+  const order = pick3(locale, testObject(HOSTS.WOO));
+  const asked = pick3(locale, askedObject(HOSTS.WOO));
   const total = money(PRICE + SHIPPING, locale);
+  const totalNow = money(PRICE + SHIPPING_NOW, locale);
   return {
     x,
     d,
     shop,
     frame,
     order,
+    asked,
     total,
-    totalNow: money(PRICE + SHIPPING_NOW, locale),
+    totalNow,
+    // The same two sums where they are charged.
+    paid: testSum(locale, total),
+    paidNow: testSum(locale, totalNow),
     price: money(PRICE, locale),
     shipping: money(SHIPPING, locale),
     shippingNow: money(SHIPPING_NOW, locale),
     // The demonstration leaves the host's own page out and says which page it is.
     page: (text: string): Block => ({ kind: 'text', sim: true, text }),
     at: x(`${order} at ${shop}`, `${order} в ${shop}`, `${order} veikalā ${shop}`),
+    request: x(`New test order at ${shop}`, `Новый тестовый заказ в ${shop}`, `Jauns testa pasūtījums veikalā ${shop}`),
     item: x('"Tide tables 2027", 1 printed copy', '«Tide tables 2027», 1 печатный экземпляр', '«Tide tables 2027», 1 drukāts eksemplārs'),
     atlas: { text: agent.name, note: x(`known here as ${local}`, `здесь известен как ${local}`, `šeit zināms kā ${local}`) } satisfies Cell,
     grant: x(`Orders up to ${money(LIMIT, locale)}`, `Заказы до ${money(LIMIT, locale)}`, `Pasūtījumi līdz ${money(LIMIT, locale)}`),
@@ -55,6 +62,7 @@ const story = (locale: Locale) => {
       by: x('Decide by', 'Решить до', 'Jāizlemj līdz'),
       decided: x('Decided', 'Решено', 'Izlemts'),
       charged: x('Charged', 'Списано', 'Iekasēts'),
+      agreed: x('Agreed', 'Согласовано', 'Saskaņots'),
       operation: x('Operation', 'Операция', 'Operācija'),
       readBack: x('Stored order read back', 'Сохранённый заказ перечитан', 'Saglabātais pasūtījums nolasīts'),
     },
@@ -66,7 +74,7 @@ const story = (locale: Locale) => {
 type Wire = Parameters<AppBuild>[2];
 // The standard states of an embedded part are drawn inside its own box: the page around it is the host's and never changes.
 // What was read earlier is shown as of its moment, without a countdown, and the only action is the one that reads it again.
-const boxed = (locale: Locale, w: Wire, state: string, o: { title: string; noun: string; asOf: string; then: Rows; stale: string; who: string; live?: Embed }): Embed | undefined => {
+const boxed = (locale: Locale, w: Wire, state: string, o: { title: string; noun: string; asOf: string; then: Rows; stale: string; who: string; ask?: string; again?: string; live?: Embed }): Embed | undefined => {
   const x = say3(locale);
   const then: Rows = [[x('As of', 'По состоянию на', 'Stāvoklis uz'), o.asOf], ...o.then];
   const again = x('Try again', 'Повторить', 'Mēģināt vēlreiz');
@@ -124,7 +132,7 @@ const boxed = (locale: Locale, w: Wire, state: string, o: { title: string; noun:
       title: x('Nothing is shown here', 'Здесь ничего не показано', 'Šeit nekas nav rādīts'),
       rows: [
         [x('Why', 'Почему', 'Kāpēc'), o.who],
-        [x('Whom to ask', 'К кому обратиться', 'Kam jautāt'), x('The owner of the agent', 'К владельцу агента', 'Aģenta īpašniekam')],
+        [x('Whom to ask', 'К кому обратиться', 'Kam jautāt'), o.ask ?? x('The owner of the agent', 'К владельцу агента', 'Aģenta īpašniekam')],
       ],
       buttons: [{ text: x('Back to the site', 'Вернуться на сайт', 'Atpakaļ uz vietni'), href: w.to('back'), quiet: true }],
       note: x(
@@ -133,7 +141,7 @@ const boxed = (locale: Locale, w: Wire, state: string, o: { title: string; noun:
         'Šī daļa nepasaka, vai citam kontam kaut kas pastāv.',
       ),
     }),
-    reopen: () => live && { ...live, rows: [[x('Opened again', 'Открыто снова', 'Atvērts atkārtoti'), deal(locale).at.now], ...(live.rows ?? [])] },
+    reopen: () => live && { ...live, rows: [[x('Opened again', 'Открыто снова', 'Atvērts atkārtoti'), o.again ?? deal(locale).at.now], ...(live.rows ?? [])] },
   };
   return states[state]?.();
 };
@@ -162,17 +170,17 @@ const approval: AppBuild = (state, locale, w) => {
     { text: s.decide, href: w.to('decide') },
     { text: x('Refuse in PactLatch', 'Отказаться в PactLatch', 'Atteikties PactLatch lapā'), href: w.to('refuse'), quiet: true },
   ];
-  const summary = (): Embed => ({ kind: 'embed', title: s.at, status: mark(d.action.awaiting_approval), rows: terms(s.shipping, s.total), buttons: both(), note: elsewhere });
+  const summary = (): Embed => ({ kind: 'embed', title: s.request, status: mark(d.action.awaiting_approval), rows: terms(s.shipping, s.paid), buttons: both(), note: elsewhere });
   const states: Record<string, () => AppSpec> = {
     summary: () => one(summary()),
     framed: () =>
       one({
         kind: 'embed',
         origin: ORIGIN,
-        title: s.at,
+        title: s.request,
         status: mark(d.action.awaiting_approval),
         rows: [
-          ...terms(s.shipping, s.total),
+          ...terms(s.shipping, s.paid),
           [x('Signed in as', 'Вы вошли как', 'Pierakstījies kā'), PEOPLE.owner],
           [x('If you approve', 'Если одобрите', 'Ja apstiprināsiet'), x('The order is sent once, for exactly these terms', 'Заказ отправляется один раз, ровно на этих условиях', 'Pasūtījums tiek nosūtīts vienreiz, tieši ar šiem noteikumiem')],
           [x('If you refuse', 'Если откажетесь', 'Ja atteiksieties'), x('Nothing is sent and nothing is charged', 'Ничего не отправляется и ничего не списывается', 'Nekas netiek nosūtīts un nekas netiek iekasēts')],
@@ -205,11 +213,11 @@ const approval: AppBuild = (state, locale, w) => {
     'returned-approved': () =>
       one({
         kind: 'embed',
-        title: s.at,
+        title: s.request,
         status: mark(d.action.approved),
         rows: [
           [l.decided, d.at.decided],
-          [l.total, s.total],
+          [l.total, s.paid],
           [d.axes.check, mark(d.check.pending)],
         ],
         buttons: [{ text: seeStatus, href: w.to('status'), quiet: true }],
@@ -222,7 +230,7 @@ const approval: AppBuild = (state, locale, w) => {
     'returned-denied': () =>
       one({
         kind: 'embed',
-        title: s.at,
+        title: s.request,
         status: mark(d.action.denied),
         rows: [
           [l.decided, d.at.decided],
@@ -238,7 +246,7 @@ const approval: AppBuild = (state, locale, w) => {
         title: x('You came back without a decision', 'Вы вернулись без решения', 'Jūs atgriezāties bez lēmuma'),
         status: mark(d.action.awaiting_approval),
         rows: [
-          [l.operation, s.at],
+          [l.operation, s.request],
           [x('Decision on record', 'Записанное решение', 'Reģistrētais lēmums'), x('None', 'Нет', 'Nav')],
           [l.charged, s.nothing],
           [l.by, s.deadline],
@@ -253,27 +261,27 @@ const approval: AppBuild = (state, locale, w) => {
     changed: () =>
       one({
         kind: 'embed',
-        title: s.at,
+        title: s.request,
         status: mark(d.action.review),
         rows: [
-          [x('Shipping, agreed', 'Доставка товара, согласовано', 'Preces piegāde, saskaņots'), s.shipping],
+          [x('Shipping, asked for', 'Доставка товара, запрошено', 'Preces piegāde, pieprasīts'), s.shipping],
           [x('Shipping now', 'Доставка товара сейчас', 'Preces piegāde tagad'), s.shippingNow],
-          [x('Total, agreed', 'Итого, согласовано', 'Kopā, saskaņots'), s.total],
+          [x('Total, asked for', 'Итого, запрошено', 'Kopā, pieprasīts'), s.total],
           [x('Total now', 'Итого сейчас', 'Kopā tagad'), s.totalNow],
-          [x('Earlier decision', 'Прежнее решение', 'Iepriekšējais lēmums'), { text: x('Void', 'Недействительно', 'Nav spēkā'), tone: 'over' }],
-          [l.charged, s.nothing],
+          [x('The first terms', 'Первые условия', 'Pirmie noteikumi'), { text: x('No longer offered', 'Больше не предлагаются', 'Vairs netiek piedāvāti'), tone: 'over' }],
+          [x('Charged for this request', 'Списано по этому запросу', 'Iekasēts par šo pieprasījumu'), s.nothing],
         ],
         buttons: [{ text: x('Review the new terms', 'Смотреть новые условия', 'Skatīt jaunos noteikumus'), href: w.to('review') }],
         note: x(
-          `${s.shop} raised shipping before the order was sent. Your earlier decision does not cover the new total.`,
-          `${s.shop} поднял стоимость доставки до отправки заказа. Прежнее решение на новую сумму не распространяется.`,
-          `${s.shop} paaugstināja piegādes cenu pirms pasūtījuma nosūtīšanas. Iepriekšējais lēmums uz jauno summu neattiecas.`,
+          `${s.shop} raised shipping before this order was placed, so it has no number yet. An order placed earlier is another one and keeps its own charge.`,
+          `${s.shop} поднял стоимость доставки до оформления этого заказа, поэтому номера у него ещё нет. Оформленный раньше заказ — другой, его списание остаётся.`,
+          `${s.shop} paaugstināja piegādes cenu, pirms šis pasūtījums tika noformēts, tāpēc numura tam vēl nav. Agrāk noformēts pasūtījums ir cits, un tā maksājums paliek.`,
         ),
       }),
     expired: () =>
       one({
         kind: 'embed',
-        title: s.at,
+        title: s.request,
         status: mark(d.action.expired),
         rows: [
           [x('Was open until', 'Действовало до', 'Bija spēkā līdz'), d.at.decideBy],
@@ -312,9 +320,9 @@ const approval: AppBuild = (state, locale, w) => {
         {
           kind: 'embed',
           narrow: true,
-          title: s.at,
+          title: s.request,
           status: mark(d.action.awaiting_approval),
-          rows: terms(s.shipping, s.total),
+          rows: terms(s.shipping, s.paid),
           buttons: both(),
           note: elsewhere,
         },
@@ -324,7 +332,7 @@ const approval: AppBuild = (state, locale, w) => {
   const own = states[state]?.();
   if (own) return own;
   const std = boxed(locale, w, state, {
-    title: s.at,
+    title: s.request,
     noun: x('The request for a decision', 'Запрос решения', 'Lēmuma pieprasījums'),
     asOf: d.at.offered,
     then: [
@@ -353,16 +361,17 @@ const status: AppBuild = (state, locale, w) => {
   );
   const receipt = x('Open the receipt', 'Открыть квитанцию', 'Atvērt kvīti');
   const known = x('See what is known', 'Что уже известно', 'Skatīt, kas zināms');
-  // One order, one status word, one quiet way to the page that says more.
-  const box = (word: Cell, open: string, rows: Rows, note?: string): Embed => ({ kind: 'embed', title: s.order, status: word, rows, buttons: [{ text: open, href: w.to('open'), quiet: true }], note });
+  // One order, or one request that is not an order yet, one status word, one quiet way to the page that says more.
+  const box = (name: string, word: Cell, open: string, rows: Rows, note?: string): Embed => ({ kind: 'embed', title: name, status: word, rows, buttons: [{ text: open, href: w.to('open'), quiet: true }], note });
   const one = (embed: Embed): AppSpec => ({ title, frame: s.frame, blocks: [page, embed] });
-  const line = (word: Cell, open: string, rows: Rows, note?: string): AppSpec => one(box(word, open, rows, note));
+  const line = (name: string, word: Cell, open: string, rows: Rows, note?: string): AppSpec => one(box(name, word, open, rows, note));
   const delivery = x('Delivery of the receipt', 'Доставка квитанции', 'Kvīts piegāde');
   const states: Record<string, () => AppSpec> = {
-    awaiting: () => line(mark(d.action.awaiting_approval), x('Open the request', 'Открыть запрос', 'Atvērt pieprasījumu'), [[l.by, s.deadline]]),
-    committed: () => line(mark(d.action.committed), receipt, [[d.axes.check, mark(d.check.match)]]),
+    awaiting: () => line(s.asked, mark(d.action.awaiting_approval), x('Open the request', 'Открыть запрос', 'Atvērt pieprasījumu'), [[l.by, s.deadline]]),
+    committed: () => line(s.order, mark(d.action.committed), receipt, [[l.charged, s.paid], [d.axes.check, mark(d.check.match)]]),
     'ack-pending': () =>
       line(
+        s.order,
         mark(d.action.committed),
         receipt,
         [
@@ -375,9 +384,10 @@ const status: AppBuild = (state, locale, w) => {
           'Pasūtījums pastāv vienreiz. Kvīts atkārtota piegāde to neveido vēlreiz.',
         ),
       ),
-    review: () => line(mark(d.action.review), x('Review the change', 'Смотреть изменение', 'Skatīt izmaiņu'), [[l.charged, s.nothing]]),
+    review: () => line(s.asked, mark(d.action.review), x('Review the change', 'Смотреть изменение', 'Skatīt izmaiņu'), [[l.charged, s.nothing]]),
     indeterminate: () =>
       line(
+        s.asked,
         mark(d.action.indeterminate),
         known,
         [[d.axes.check, mark(d.check.pending)]],
@@ -389,18 +399,24 @@ const status: AppBuild = (state, locale, w) => {
       ),
     mismatch: () =>
       line(
+        s.order,
         mark(d.check.mismatch),
         receipt,
-        [[d.axes.action, mark(d.action.committed)]],
+        [
+          [d.axes.action, mark(d.action.committed)],
+          [l.agreed, s.total],
+          [l.charged, s.paidNow],
+        ],
         x(
           'The order was placed. What is stored differs from what was agreed, and nothing is run again.',
           'Заказ оформлен. Сохранённое отличается от согласованного, и ничего не запускается повторно.',
           'Pasūtījums ir noformēts. Saglabātais atšķiras no saskaņotā, un nekas netiek palaists atkārtoti.',
         ),
       ),
-    denied: () => line(mark(d.action.denied), receipt, [[l.charged, s.nothing]]),
+    denied: () => line(s.asked, mark(d.action.denied), receipt, [[l.charged, s.nothing]]),
     unknown: () =>
       line(
+        s.asked,
         mark(d.action.pending_verification),
         known,
         [[d.axes.check, mark(d.check.unknown)]],
@@ -414,7 +430,7 @@ const status: AppBuild = (state, locale, w) => {
   const own = states[state]?.();
   if (own) return own;
   const std = boxed(locale, w, state, {
-    title: s.order,
+    title: s.asked,
     noun: x('The status of the order', 'Состояние заказа', 'Pasūtījuma stāvoklis'),
     asOf: d.at.offered,
     then: [
@@ -428,7 +444,7 @@ const status: AppBuild = (state, locale, w) => {
       'Kopš tā laika PactLatch šo pasūtījumu nav nolasījis vēlreiz. Vārds augstāk ir tas, kas bija patiess tajā brīdī, un nekas vairāk.',
     ),
     who: x('The status of an order is shown to the owner of the agent that placed it', 'Состояние заказа видит владелец агента, который его оформил', 'Pasūtījuma stāvokli redz tā aģenta īpašnieks, kurš to noformēja'),
-    live: state === 'reopen' ? box(mark(d.action.awaiting_approval), x('Open the request', 'Открыть запрос', 'Atvērt pieprasījumu'), [[l.by, s.deadline]]) : undefined,
+    live: state === 'reopen' ? box(s.asked, mark(d.action.awaiting_approval), x('Open the request', 'Открыть запрос', 'Atvērt pieprasījumu'), [[l.by, s.deadline]]) : undefined,
   });
   return std && one(std);
 };
@@ -436,11 +452,15 @@ const status: AppBuild = (state, locale, w) => {
 const receipt: AppBuild = (state, locale, w) => {
   const s = story(locale);
   const { x, d, l } = s;
-  const title = s.order;
+  // An outcome that placed no order, or none that is known of, has no order number to be headed by.
+  const title = state === 'refused' || state === 'unknown' ? s.asked : s.order;
   const page = s.page(
     x(`Order page of ${s.shop}. The shop's own order details are left out of this demonstration.`, `Страница заказа в ${s.shop}. Собственные сведения магазина о заказе в этой демонстрации не показаны.`, `${s.shop} pasūtījuma lapa. Paša veikala pasūtījuma dati šajā demonstrācijā nav rādīti.`),
   );
-  const name = x('Receipt', 'Квитанция', 'Kvīts');
+  const name = x('Test receipt', 'Тестовая квитанция', 'Testa kvīts');
+  const owner = x('The owner of the agent, signed in to PactLatch', 'Владельцу агента, вошедшему в PactLatch', 'Aģenta īpašniekam, kurš pierakstījies PactLatch');
+  const opens = () => [{ text: s.openIn, href: w.to('open'), quiet: true }];
+  const test: [string, Cell] = [x('Environment', 'Среда', 'Vide'), x('Test', 'Тест', 'Tests')];
   const hidden: Cell = { text: x('Withheld', 'Скрыто', 'Slēpts'), withheld: true };
   const by = x('Decided by', 'Решение принял', 'Lēmumu pieņēma');
   const shown = x('Shown to', 'Кому показано', 'Kam rādīts');
@@ -452,6 +472,7 @@ const receipt: AppBuild = (state, locale, w) => {
     title: name,
     rows: [
       [l.operation, s.at],
+      test,
       [d.axes.signature, mark(d.signature.signed)],
     ],
     buttons: [{ text: s.openIn, href: w.to('open'), quiet: true }],
@@ -463,7 +484,8 @@ const receipt: AppBuild = (state, locale, w) => {
         kind: 'embed',
         title: name,
         rows: [
-          [shown, x('The owner of the agent, signed in to PactLatch', 'Владельцу агента, вошедшему в PactLatch', 'Aģenta īpašniekam, kurš pierakstījies PactLatch')],
+          [shown, owner],
+          test,
           [d.axes.signature, mark(d.signature.signed)],
         ],
         parts: [
@@ -473,7 +495,7 @@ const receipt: AppBuild = (state, locale, w) => {
             rows: [
               [l.operation, s.at],
               [l.item, s.item],
-              [l.total, s.total],
+              [l.total, s.paid],
               [by, PEOPLE.owner],
               [l.decided, d.at.decided],
             ],
@@ -492,6 +514,141 @@ const receipt: AppBuild = (state, locale, w) => {
         buttons: [{ text: s.openIn, href: w.to('open'), quiet: true }],
         note: x('The receipt was delivered after the stored order was read back.', 'Квитанция доставлена после того, как сохранённый заказ был перечитан.', 'Kvīts piegādāta pēc saglabātā pasūtījuma nolasīšanas.'),
       }),
+    // Nothing was sent to the shop, so there is no order: the receipt records the refusal.
+    refused: () =>
+      one(page, {
+        kind: 'embed',
+        title: name,
+        rows: [
+          [shown, owner],
+          test,
+          [d.axes.signature, mark(d.signature.signed)],
+        ],
+        parts: [
+          {
+            title: d.axes.action,
+            status: mark(d.action.denied),
+            rows: [
+              [l.operation, s.request],
+              [l.item, s.item],
+              [x('Total asked for', 'Запрошенный итог', 'Pieprasītā kopsumma'), s.total],
+              [x('Refused by', 'Отказался', 'Atteicās'), PEOPLE.owner],
+              [x('Refused', 'Время отказа', 'Atteikuma laiks'), d.at.decided],
+            ],
+          },
+          { title: d.axes.check, status: mark(d.check.none), rows: [[l.charged, s.nothing]] },
+          { title: delivery, status: mark(d.delivery.acknowledged), rows: acked },
+          { title: d.axes.group, status: mark(d.group.none) },
+        ],
+        buttons: opens(),
+        note: x('No order was placed. The shop received the refusal and nothing else.', 'Заказ не оформлен. Магазин получил отказ и больше ничего.', 'Pasūtījums nav noformēts. Veikals saņēma atteikumu un neko citu.'),
+      }),
+    // The order exists and differs: both sums stand side by side, and the check says so.
+    differs: () =>
+      one(page, {
+        kind: 'embed',
+        title: name,
+        rows: [
+          [shown, owner],
+          test,
+          [d.axes.signature, mark(d.signature.signed)],
+        ],
+        parts: [
+          {
+            title: d.axes.action,
+            status: mark(d.action.committed),
+            rows: [
+              [l.operation, s.at],
+              [l.item, s.item],
+              [by, PEOPLE.owner],
+              [l.decided, d.at.decided],
+            ],
+          },
+          {
+            title: d.axes.check,
+            status: mark(d.check.mismatch),
+            rows: [
+              [x('Total agreed', 'Согласованный итог', 'Saskaņotā kopsumma'), s.total],
+              [x('Total charged', 'Списанный итог', 'Iekasētā kopsumma'), { text: s.paidNow, now: true }],
+              [x('Why', 'Почему', 'Kāpēc'), x(`Shipping ${s.shippingNow} in place of ${s.shipping}`, `Доставка ${s.shippingNow} вместо ${s.shipping}`, `Piegāde ${s.shippingNow}, nevis ${s.shipping}`)],
+              [l.readBack, d.at.observed],
+            ],
+          },
+          { title: delivery, status: mark(d.delivery.acknowledged), rows: acked },
+          { title: d.axes.group, status: mark(d.group.none) },
+        ],
+        buttons: opens(),
+        note: x('The order was placed and charged. A dispute is opened in PactLatch.', 'Заказ оформлен и оплачен. Спор открывается в PactLatch.', 'Pasūtījums ir noformēts un apmaksāts. Strīdu atver PactLatch.'),
+      }),
+    // What is known while the outcome is not: nothing here may read as done.
+    unknown: () =>
+      one(page, {
+        kind: 'embed',
+        title: x('What is known so far', 'Что известно на сейчас', 'Kas šobrīd zināms'),
+        rows: [
+          [shown, owner],
+          test,
+          [d.axes.signature, mark(d.signature.pending)],
+        ],
+        parts: [
+          {
+            title: d.axes.action,
+            status: mark(d.action.indeterminate),
+            rows: [
+              [l.operation, s.request],
+              [x('Total approved', 'Одобренный итог', 'Apstiprinātā kopsumma'), s.total],
+              [x('Sent to the shop', 'Отправлено магазину', 'Nosūtīts veikalam'), d.at.sent],
+            ],
+          },
+          {
+            title: d.axes.check,
+            status: mark(d.check.unknown),
+            rows: [
+              [l.charged, { text: x('Not known', 'Неизвестно', 'Nav zināms'), tone: 'open' }],
+              [x('Order number', 'Номер заказа', 'Pasūtījuma numurs'), { text: x('Not known', 'Неизвестен', 'Nav zināms'), tone: 'open' }],
+            ],
+          },
+          { title: delivery, status: mark(d.delivery.pending) },
+          { title: d.axes.group, status: mark(d.group.none) },
+        ],
+        buttons: opens(),
+        note: x(
+          'The receipt is issued when the stored order can be read. Until then nothing is sent again.',
+          'Квитанция выпускается, когда удастся прочитать сохранённый заказ. До тех пор ничего не отправляется повторно.',
+          'Kvīti izdod, kad izdodas nolasīt saglabāto pasūtījumu. Līdz tam nekas netiek sūtīts atkārtoti.',
+        ),
+      }),
+    'not-acknowledged': () =>
+      one(page, {
+        kind: 'embed',
+        title: name,
+        rows: [
+          [shown, owner],
+          test,
+          [d.axes.signature, mark(d.signature.signed)],
+        ],
+        parts: [
+          {
+            title: d.axes.action,
+            status: mark(d.action.committed),
+            rows: [
+              [l.operation, s.at],
+              [l.total, s.paid],
+              [by, PEOPLE.owner],
+              [l.decided, d.at.decided],
+            ],
+          },
+          { title: d.axes.check, status: mark(d.check.match), rows: [[l.readBack, d.at.observed]] },
+          { title: delivery, status: mark(d.delivery.sent_unconfirmed) },
+          { title: d.axes.group, status: mark(d.group.none) },
+        ],
+        buttons: opens(),
+        note: x(
+          `The order stands. Only the answer of ${s.shop} to the receipt is missing, and sending the receipt again never places the order again.`,
+          `Заказ в силе. Нет только ответа ${s.shop} о получении квитанции, а её повторная отправка не создаёт заказ заново.`,
+          `Pasūtījums ir spēkā. Trūkst tikai ${s.shop} atbildes par kvīts saņemšanu, un tās atkārtota sūtīšana pasūtījumu neveido vēlreiz.`,
+        ),
+      }),
     masked: () =>
       one(
         s.page(
@@ -502,6 +659,7 @@ const receipt: AppBuild = (state, locale, w) => {
           title: name,
           rows: [
             [shown, x(`Staff of ${s.shop}`, `Сотрудникам ${s.shop}`, `${s.shop} darbiniekiem`)],
+            test,
             [d.axes.signature, mark(d.signature.masked)],
           ],
           parts: [
@@ -511,7 +669,7 @@ const receipt: AppBuild = (state, locale, w) => {
               rows: [
                 [l.operation, s.at],
                 [l.item, s.item],
-                [l.total, s.total],
+                [l.total, s.paid],
                 [by, hidden],
                 [l.decided, d.at.decided],
               ],
@@ -539,14 +697,14 @@ const receipt: AppBuild = (state, locale, w) => {
       one(page, {
         kind: 'embed',
         title: name,
-        rows: [[d.axes.signature, mark(d.signature.pending)]],
+        rows: [test, [d.axes.signature, mark(d.signature.pending)]],
         parts: [
           {
             title: d.axes.action,
             status: mark(d.action.committed),
             rows: [
               [l.operation, s.at],
-              [l.total, s.total],
+              [l.total, s.paid],
             ],
           },
           { title: d.axes.check, status: mark(d.check.match), rows: [[l.readBack, d.at.observed]] },
@@ -565,6 +723,7 @@ const receipt: AppBuild = (state, locale, w) => {
         kind: 'embed',
         title: name,
         rows: [
+          test,
           [d.axes.signature, mark(d.signature.signed)],
           [x('On this page', 'На этой странице', 'Šajā lapā'), x('Reading only', 'Только чтение', 'Tikai lasīšana')],
           [x('In PactLatch', 'В PactLatch', 'PactLatch lapā'), x('Export, and verification on your own machine without the network', 'Экспорт и проверка на вашем компьютере без сети', 'Eksports un pārbaude jūsu datorā bez tīkla')],
@@ -592,12 +751,13 @@ const receipt: AppBuild = (state, locale, w) => {
     then: [
       [l.operation, s.at],
       [x('Signature then', 'Подпись тогда', 'Paraksts toreiz'), d.signature.signed.text],
-      [x('Delivery then', 'Доставка квитанции тогда', 'Kvīts piegāde toreiz'), d.delivery.sent_unconfirmed.text],
+      [x('Delivery then', 'Доставка квитанции тогда', 'Kvīts piegāde toreiz'), d.delivery.acknowledged.text],
     ],
+    again: x('29 Dec 2026, 14:30 EET', '29 декабря 2026, 14:30 EET', '2026. gada 29. decembrī, 14:30 EET'),
     stale: x(
-      'A signed receipt does not change. Its delivery may have been acknowledged since then: refresh to read it.',
-      'Подписанная квитанция не меняется. Её доставка с тех пор могла быть подтверждена получателем: обновите, чтобы прочитать.',
-      'Parakstīta kvīts nemainās. Tās piegāde kopš tā laika var būt saņemta: atsvaidziniet, lai nolasītu.',
+      'A signed receipt does not change. A newer version may have been issued since then, for example after a refund: refresh to see it.',
+      'Подписанная квитанция не меняется. С тех пор могла выйти новая версия, например после возврата: обновите, чтобы увидеть.',
+      'Parakstīta kvīts nemainās. Kopš tā laika var būt izdota jauna versija, piemēram, pēc atmaksas: atsvaidziniet, lai to redzētu.',
     ),
     who: x('A receipt is shown to the owner of the agent, and in a masked form to the staff of the shop', 'Квитанцию видит владелец агента, а сотрудники магазина — в скрытом виде', 'Kvīti redz aģenta īpašnieks, bet veikala darbinieki — maskētā veidā'),
     live: state === 'reopen' ? brief() : undefined,
@@ -625,7 +785,7 @@ const member: AppBuild = (state, locale, w) => {
   };
   const active: Cell = { text: x('Active', 'Активен', 'Aktīvs'), tone: 'lit' };
   const works: Cell = { text: x('Works', 'Работает', 'Darbojas'), tone: 'lit' };
-  const draft = { text: t.earlier, note: x('a draft was saved', 'сохранён черновик', 'saglabāts melnraksts') } satisfies Cell;
+  const draft = { text: deal(locale).at.offered, note: x('a draft was saved', 'сохранён черновик', 'saglabāts melnraksts') } satisfies Cell;
   const never: Cell = { text: x("The owner's name, the global identifier, other connections", 'Имя владельца, глобальный идентификатор, другие подключения', 'Īpašnieka vārds, globālais identifikators, citi savienojumi'), withheld: true };
   const one = (title: string, own: string, embed: Embed): AppSpec => ({ title, frame, blocks: [page(own), embed] });
   const staff = HOST_UI.WP.staff;
@@ -698,7 +858,7 @@ const member: AppBuild = (state, locale, w) => {
           [x('Other connections of the agent', 'Другие подключения агента', 'Citi aģenta savienojumi'), x(`Not affected: ${site} does not know them`, `Не затронуты: ${site} о них не знает`, `Nav skarti: ${site} par tiem nezina`)],
           [l2.people, l2.same],
         ],
-        buttons: [{ text: x('See the block in PactLatch', 'Смотреть блокировку в PactLatch', 'Skatīt bloķēšanu PactLatch'), href: w.to('details'), quiet: true }],
+        buttons: [{ text: x('See the block in PactLatch', 'Открыть в PactLatch', 'Skatīt bloķēšanu PactLatch'), href: w.to('details'), quiet: true }],
       }),
     // The site answered the same registration twice. One local member exists, and the second answer made nothing.
     'duplicate-callback': () =>
@@ -713,7 +873,7 @@ const member: AppBuild = (state, locale, w) => {
           [x('The second answer', 'Второй ответ', 'Otrā atbilde'), x('Matched to the same registration. Nothing was created or changed', 'Сопоставлен с той же регистрацией. Ничего не создано и не изменено', 'Piesaistīta tai pašai reģistrācijai. Nekas nav izveidots vai mainīts')],
           [l.role, role],
         ],
-        buttons: [{ text: x('See the registration in PactLatch', 'Смотреть регистрацию в PactLatch', 'Skatīt reģistrāciju PactLatch'), href: w.to('details'), quiet: true }],
+        buttons: [{ text: x('See it in PactLatch', 'Смотреть в PactLatch', 'Skatīt to PactLatch'), href: w.to('details'), quiet: true }],
       }),
     register: () =>
       one(
@@ -748,8 +908,8 @@ const member: AppBuild = (state, locale, w) => {
             [l.name, name],
             [l.type, what],
             [l.role, role],
-            [l.registered, t.registered],
-            [x('This sign-in', 'Этот вход', 'Šī pierakstīšanās'), t.now],
+            [l.registered, REGISTERED(locale)],
+            [x('This sign-in', 'Этот вход', 'Šī pierakstīšanās'), x('29 Dec 2026, 13:20 EET', '29 декабря 2026, 13:20 EET', '2026. gada 29. decembrī, 13:20 EET')],
             [x('Account', 'Учётная запись', 'Konts'), x('The same one as at registration. No second account was made', 'Та же, что при регистрации. Вторая учётная запись не создана', 'Tas pats, kas reģistrējoties. Otrs konts nav izveidots')],
           ],
           buttons: [],
@@ -793,7 +953,7 @@ const member: AppBuild = (state, locale, w) => {
             [l.type, what],
             [x('Local role', 'Местная роль', 'Vietējā loma'), role],
             [x('Publisher', 'Издатель', 'Izdevējs'), { text: agent.publisher, code: true, note: x(`version ${agent.version}, as the publisher states`, `версия ${agent.version}, по данным издателя`, `versija ${agent.version}, pēc izdevēja ziņām`) }],
-            [l.registered, t.registered],
+            [l.registered, REGISTERED(locale)],
             [l.last, draft],
             [x('Not shown to you', 'Вам не показано', 'Jums nav rādīts'), never],
           ],
@@ -845,13 +1005,66 @@ const member: AppBuild = (state, locale, w) => {
       `${site} noteikumi aģentiem kopš tā laika var būt mainījušies. Atsvaidziniet, pirms turpināt.`,
     ),
     who: x(`${site} does not offer registration of agents to this account`, `${site} не предлагает регистрацию агентов этой учётной записи`, `${site} šim kontam aģentu reģistrāciju nepiedāvā`),
+    ask: x(`An administrator of ${site}`, `К администратору ${site}`, `${site} administratoram`),
   });
   return std && one(join, joinPage, std);
 };
 
+// What is old, what is held and what can still be done, said for each screen in its own words.
+const SAID: Record<string, NonNullable<Entry['says']>> = {
+  'D07-EMBED-APPROVAL': {
+    stale: [
+      'The limit is 15 minutes. The terms or the deadline may have changed since; refresh before you decide.',
+      'Предел — 15 минут. За это время могли измениться условия или срок; обновите страницу перед решением.',
+      'Robeža ir 15 minūtes. Pa šo laiku varēja mainīties noteikumi vai termiņš; atsvaidziniet pirms lēmuma.',
+    ],
+    offline: [
+      'This is the copy loaded before the connection was lost. The deadline keeps running, and no decision is sent until the connection returns.',
+      'Это копия, загруженная до потери соединения. Срок продолжает идти, и решение не отправится, пока соединение не вернётся.',
+      'Šī ir kopija, kas ielādēta pirms savienojuma zuduma. Termiņš turpina ritēt, un lēmums netiek nosūtīts, kamēr savienojums neatjaunojas.',
+    ],
+    reopen: [
+      'You opened the request again. It is the same request with the same deadline, and nothing was decided while it was closed.',
+      'Вы снова открыли запрос. Запрос и срок те же, и пока страница была закрыта, ничего не решено.',
+      'Jūs atvērāt pieprasījumu vēlreiz. Pieprasījums un termiņš ir tie paši, un, kamēr lapa bija aizvērta, nekas nav izlemts.',
+    ],
+  },
+  'D07-EMBED-STATUS': {
+    stale: [
+      'The limit is 15 minutes. The order may have moved on since; refresh to see its present status.',
+      'Предел — 15 минут. За это время заказ мог продвинуться; обновите страницу, чтобы увидеть его нынешнее состояние.',
+      'Robeža ir 15 minūtes. Pa šo laiku pasūtījums varēja pavirzīties; atsvaidziniet, lai redzētu tā pašreizējo stāvokli.',
+    ],
+    reopen: [
+      'You opened the status again. It is read from the record of the order, and nothing was sent twice.',
+      'Вы снова открыли состояние. Оно прочитано из записи о заказе, и ничего не отправлено дважды.',
+      'Jūs atvērāt stāvokli vēlreiz. Tas ir nolasīts no pasūtījuma ieraksta, un nekas nav nosūtīts divreiz.',
+    ],
+  },
+  'D07-EMBED-RECEIPT': {
+    stale: [
+      'The limit is 15 minutes. A newer version of the receipt may have been issued since; refresh to see. The signed receipt itself does not change.',
+      'Предел — 15 минут. За это время могла выйти новая версия квитанции; обновите страницу, чтобы это увидеть. Сама подписанная квитанция не меняется.',
+      'Robeža ir 15 minūtes. Pa šo laiku varēja tikt izdota jauna kvīts versija; atsvaidziniet, lai to redzētu. Pati parakstītā kvīts nemainās.',
+    ],
+    reopen: [
+      'You opened the receipt again. It is the same signed receipt: its contents and its signature do not change.',
+      'Вы снова открыли квитанцию. Это та же подписанная квитанция: её содержание и подпись не меняются.',
+      'Jūs atvērāt kvīti vēlreiz. Tā ir tā pati parakstītā kvīts: tās saturs un paraksts nemainās.',
+    ],
+  },
+  'D07-EMBED-AGENT': {
+    stale: [
+      'The limit is 15 minutes. The site may have decided on this registration since; refresh before you register again.',
+      'Предел — 15 минут. За это время сайт мог принять решение об этой регистрации; обновите страницу, прежде чем регистрироваться снова.',
+      'Robeža ir 15 minūtes. Pa šo laiku vietne varēja izlemt par šo reģistrāciju; atsvaidziniet, pirms reģistrējaties vēlreiz.',
+    ],
+  },
+};
+
 export const d07embed: Record<string, Entry> = {
-  'D07-EMBED-APPROVAL': { build: approval, frame: 'host', base: 'summary', noun: ['the request for a decision', 'запрос решения', 'lēmuma pieprasījums'], part: ['The deadline of the decision', 'срок решения', 'lēmuma termiņš'], path: '/checkout/' },
-  'D07-EMBED-STATUS': { build: status, frame: 'host', base: 'awaiting', noun: ['the status of the order', 'состояние заказа', 'pasūtījuma stāvoklis'], part: ['The time of the last check', 'время последней проверки', 'pēdējās pārbaudes laiks'], path: '/my-account/orders/' },
-  'D07-EMBED-RECEIPT': { build: receipt, frame: 'host', base: 'full', noun: ['the receipt of the order', 'квитанция заказа', 'pasūtījuma kvīts'], part: ['The delivery part of the receipt', 'часть квитанции о доставке', 'kvīts piegādes daļa'], path: '/my-account/view-order/1042/' },
-  'D07-EMBED-AGENT': { build: member, frame: 'host', base: 'register', noun: ['the registration of an agent', 'регистрация агента', 'aģenta reģistrācija'], part: ['The role for agents', 'роль для агентов', 'aģentu loma'], path: '/register/' },
+  'D07-EMBED-APPROVAL': { build: approval, frame: 'host', base: 'summary', noun: ['the request for a decision', 'запрос решения', 'lēmuma pieprasījums'], part: ['The deadline of the decision', 'срок решения', 'lēmuma termiņš'], path: '/checkout/', says: SAID['D07-EMBED-APPROVAL'] },
+  'D07-EMBED-STATUS': { build: status, frame: 'host', base: 'awaiting', noun: ['the status of the order', 'состояние заказа', 'pasūtījuma stāvoklis'], part: ['The time of the last check', 'время последней проверки', 'pēdējās pārbaudes laiks'], path: '/my-account/orders/', says: SAID['D07-EMBED-STATUS'] },
+  'D07-EMBED-RECEIPT': { build: receipt, frame: 'host', base: 'full', noun: ['the receipt of the order', 'квитанция заказа', 'pasūtījuma kvīts'], part: ['The delivery part of the receipt', 'часть квитанции о доставке', 'kvīts piegādes daļa'], path: '/my-account/view-order/1042/', says: SAID['D07-EMBED-RECEIPT'] },
+  'D07-EMBED-AGENT': { build: member, frame: 'host', base: 'register', noun: ['the registration of an agent', 'регистрация агента', 'aģenta reģistrācija'], part: ['The role for agents', 'роль для агентов', 'aģentu loma'], path: '/register/', says: SAID['D07-EMBED-AGENT'] },
 };

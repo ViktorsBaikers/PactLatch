@@ -32,6 +32,16 @@ export const UNIT = { item: 'Laptop 14-inch', sku: 'FH-LT-14', serial: 'FH-LT-01
 export const OPS_IDS = {
   // Operations of the queue beside the flight of ids.ts (op_9f3k7c2a).
   hotel: 'op_2b7d4e1f',
+  // The day before the flight of the story: another flight whose receipt support looks into, and the hotel item of its group, whose terms changed.
+  flightBefore: 'op_5e1b9a4d',
+  groupBefore: 'grp_5k9t3b',
+  hotelReview: 'op_6c4f2b90',
+  receiptBefore: 'rcp_3h8v5q2n',
+  requestBefore: 'req_LA-88104',
+  bookingBefore: 'LA3HT7',
+  // The delivery of the flight's receipt to the recipient that was isolated the day before.
+  flightDelivery: 'dlv_7c3w9p',
+  flightEvent: 'evt_8m2d4k',
   stores: 'op_6a1c9d3e',
   storesLate: 'op_6a1c9d40',
   seatA: 'op_8e2f5a7b',
@@ -44,6 +54,8 @@ export const OPS_IDS = {
   recipientOk: 'https://hooks.fernhill.example/pactlatch',
   recipientBad: 'https://erp.fernhill.example/events',
   export: 'exp_4w7z2k',
+  // The export the managed cloud makes of another organization.
+  exportCloud: 'exp_9s2m6t',
   incident: 'INC-2026-014',
   incidentOld: 'INC-2026-011',
   case: 'CASE-2048',
@@ -56,7 +68,7 @@ export const POLICY = { name: 'Travel and stores', published: 6, draft: 7, thres
 // K02: one hundred synthetic requests replayed against the draft. They add up to 100; coverage is 90 of 100.
 export const REPLAY = { total: 100, stayAllowed: 60, stayDenied: 15, toConsent: 10, toReview: 5, noFacts: 10, covered: 90 };
 // K01: the revocation of Atlas at 10:00 UTC and its three sites.
-export const REVOCATION = { at: '29 Dec 2026, 10:00 UTC', revision: 12, confirmed: 1, of: 3 };
+export const REVOCATION = { at: '30 Dec 2026, 10:00 UTC', revision: 12, confirmed: 1, of: 3 };
 // Organizations of the managed cloud, for its operator. Each is a fictional customer on an .example domain.
 export const CLOUD_ORGS = [
   { name: 'Fernhill Labs', slug: 'fernhill', region: 'eu-central', state: 'active' },
@@ -79,7 +91,7 @@ export const ops = (locale: Locale) => {
       backupChecked: at('29 Dec 2026, 03:40 EET', '29 декабря 2026, 03:40 EET', '2026. gada 29. decembrī, 03:40 EET'),
       restoreDrill: at('12 Dec 2026', '12 декабря 2026', '2026. gada 12. decembrī'),
       regionDrill: at('14 Oct 2026', '14 октября 2026', '2026. gada 14. oktobrī'),
-      revoked: at('29 Dec 2026, 12:00 EET', '29 декабря 2026, 12:00 EET', '2026. gada 29. decembrī, 12:00 EET'),
+      revoked: at('30 Dec 2026, 12:00 EET', '30 декабря 2026, 12:00 EET', '2026. gada 30. decembrī, 12:00 EET'),
       failed: at('29 Dec 2026, 12:40 EET', '29 декабря 2026, 12:40 EET', '2026. gada 29. decembrī, 12:40 EET'),
       switched: at('29 Dec 2026, 12:43 EET', '29 декабря 2026, 12:43 EET', '2026. gada 29. decembrī, 12:43 EET'),
       firstNotice: at('29 Dec 2026, 13:05 EET', '29 декабря 2026, 13:05 EET', '2026. gada 29. decembrī, 13:05 EET'),

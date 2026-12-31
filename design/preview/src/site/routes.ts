@@ -19,6 +19,8 @@ export const PAGES = {
   api: { path: '/api', pair: 'D03-API/overview' },
   protocol: { path: '/protocol', pair: 'D03-PROTOCOL/overview' },
   integrations: { path: '/integrations', pair: 'D03-INTEGRATIONS/all' },
+  compatibility: { path: '/integrations/wordpress/compatibility', pair: 'D03-COMPATIBILITY/matrix' },
+  login: { path: '/developers/agent-login', pair: 'D16-AGENT-LOGIN/choose' },
   benchmarks: { path: '/benchmarks', pair: 'D03-BENCHMARKS/methodology' },
   selfhost: { path: '/self-host', pair: 'D02-SELFHOST/default' },
   cloud: { path: '/cloud', pair: 'D02-CLOUD/default' },
@@ -44,7 +46,7 @@ export const MAIN: PageId[] = ['docs', 'integrations', 'playground', 'verify'];
 export const DOCS: PageId[] = ['docs', 'quickstart', 'api', 'protocol'];
 export const MENU: [group: 'start' | 'build' | 'run' | 'project' | 'legal', pages: PageId[]][] = [
   ['start', ['home', 'quickstart', 'playground', 'verify']],
-  ['build', ['docs', 'api', 'protocol', 'integrations', 'benchmarks']],
+  ['build', ['docs', 'api', 'protocol', 'integrations', 'compatibility', 'login', 'benchmarks']],
   ['run', ['selfhost', 'cloud', 'releases', 'policy', 'status']],
   ['project', ['directory', 'community', 'governance', 'support', 'abuse']],
   ['legal', ['security', 'privacy', 'terms', 'license', 'subprocessors', 'accessibility']],
@@ -55,8 +57,6 @@ export const FOOT: PageId[] = ['security', 'privacy', 'terms', 'license', 'subpr
 const ROUTE: Record<string, string> = {
   ...Object.fromEntries(Object.values(PAGES).map((page) => [page.pair.split('/')[0], page.path])),
   'D03-INTEGRATION': '/integrations/wordpress',
-  'D03-COMPATIBILITY': '/integrations/wordpress/compatibility',
-  'D16-AGENT-LOGIN': '/developers/agent-login',
 };
 // The production origin is not decided: the reserved .example name marks where it goes.
 export const ORIGIN = 'https://pactlatch.example';

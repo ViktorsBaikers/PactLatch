@@ -27,7 +27,7 @@ The last column names the surface groups of the inventory where a component is n
 
 | Component | Classes | Variants and states | Accessibility | Used in |
 |---|---|---|---|---|
-| Button | `.btn` | `--primary` (the one main action of a screen), `--ink` (a final action: stop, revoke, delete), `--compact` (36 px, table rows, fine pointer), `--icon` (square, icon only). All eight states | A `button`, or a link that looks like one when it navigates. `--icon` needs `aria-label`. Busy keeps focus and changes the label to what is happening | All |
+| Button | `.btn` | `--primary` (the one main action of a screen), `--ink` (a final action: stop, revoke, delete), `--compact` (36 px, table rows, fine pointer), `--icon` (square, icon only). All eight states | A `button`, or a link that looks like one when it navigates. `--icon` needs `aria-label`. Busy keeps focus and changes the label to what is happening. An action that cannot be taken now stays in its place, disabled, and the reason is said once beside the group | All |
 | Text action | `.btn--text` | Hover thickens the underline | A link to another place; its text says where | D04, D09 |
 | Quiet action | `.quiet` | Hover, pressed, disabled. May carry an icon before its word | A `button` for a small action inside a row or a line: copy, undo, details, retry | D05 to D16 |
 | Motion control | `.motion` | Pressed | `aria-pressed`; pauses the seal (WCAG 2.2.2) | D04, D10 |
@@ -41,7 +41,7 @@ The last column names the surface groups of the inventory where a component is n
 | Field | `.field`, `.field__label`, `.field__hint`, `.field__error` | The error replaces the hint in the same place | The label is a `label`; hint and error are tied by `aria-describedby`; the error says what to do | All forms |
 | Input | `.input`, `textarea.input`, `button.input` (the select's trigger), `.input--code` | Rest, hover, focus, filled, error, read only, disabled | A sunk strip with an ink rule under it, never round, so it is not taken for a button. `autocomplete` and `inputmode` are set per field | All forms |
 | Select | `button.input` + `.popover`, `.listbox`, `.option` (`overlays.css`) | Option: hover, focus, selected (a check), disabled | React Aria `Select`: arrows, type to find, Escape returns focus | D06, D09, D14 |
-| Filter | `.filter`, `.filter__said` | Fields in a row, one per line on a phone | `role="search"`; the result count is text that is announced when it changes; "Clear filters" is always there | D05, D06, D13 |
+| Filter | `.sift`, `.sift__fold`, `.sift__go`, `.filter`, `.filter__said` | Fields in a row; on a phone they fold under the name of the filter | `role="search"`; the result count is text that is announced when it changes; "Clear filters" is shown once a field has a value; over a paged table the filter is sent with "Apply filters" | D05, D06, D13 |
 | Checkbox | `.check`, `.check__box` | Off, on, mixed (`data-indeterminate`), hover, focus, pressed, error, disabled | React Aria `Checkbox`; a group has a name | D12, D13, D14 |
 | Radio | `.radio`, `.radio__ring`, `.options` | Off, on, focus, disabled | React Aria `RadioGroup`; arrows move | D09, D14 |
 | Switch | `.latch`, `.latch__track` | Off, on, pressed, focus, disabled | React Aria `Switch`; the label names what is switched, and the state is also said in words next to it | D10, D13 |
@@ -57,7 +57,7 @@ The last column names the surface groups of the inventory where a component is n
 | Deadline | `.deadline`, `.deadline__left` | `data-state`: none, `due`, `past` | What is left is text; nothing is submitted when it runs out | D01, D11 |
 | Recipient | `.party`, `.party__name`, `.party__domain` | With a status: domain confirmed or not | The domain is text in the mono face, never only a logo | D01, D03, D12 |
 | Identifier | `.ident`, `.code` | With a copy action | The copy button says "Copied" in a live region | D09, D10, D13 |
-| Facts | `.facts` | `data-withheld` on a row for a value that is not shared | A `dl`; a withheld value says so in words | Documents |
+| Facts | `.facts` | `data-withheld` on a row for a value that is not shared. Rows a reader needs only to check may stand closed under a name (a native `details`) | A `dl`; a withheld value says so in words | Documents |
 | Note | `.note` | | Plain text | All |
 
 ## Comparison (`data.css`)
@@ -83,7 +83,7 @@ The last column names the surface groups of the inventory where a component is n
 
 | Component | Classes | Variants and states | Accessibility | Used in |
 |---|---|---|---|---|
-| Notice | `.notice`, `.notice__body`, `.notice__title` | `data-tone="alert"` | Between two rules, where the thing it is about is. `role="alert"` only when it appears in answer to an action | All |
+| Notice | `.notice`, `.notice__body`, `.notice__title`, `.notice__act` | `data-tone="alert"` | Between two rules, where the thing it is about is. A notice that can be closed carries its own close control. `role="alert"` only when it appears in answer to an action | All |
 | Toast | `.toasts`, `.toast` | With an undo | `role="status"`; only for something already done; never an error | D05 to D16 |
 | Confirmation | `.scrim`, `.modal`, `.dialog`, `.dialog__title`, `.dialog__acts`, `.conseq` | A sheet at the bottom up to 40rem | React Aria `Dialog` with `role="alertdialog"`; lists what happens to each thing; focus starts on the refusal and returns to the trigger | D02, D13, D14 |
 | Simulation mark | `.sim` | | Says in words that the data is fictional | Preview, D04 |
@@ -97,10 +97,10 @@ The last column names the surface groups of the inventory where a component is n
 | Footer | `.foot`, `.foot__in`, `.foot__mark`, `.foot__legal` | | One line of links and the legal note | D04 |
 | Work screen | `.console`, `.console__side`, `.console__nav`, `.console__main`, `.console__title` | Navigation above the content up to 56rem | A named `nav`; the current section has `aria-current="page"` | D05 to D16 |
 | Environment | `.env` | `data-env`: `test` (dashed), `production` (solid) | The word, always shown | D06, D15 |
-| Path | `.crumbs` | | A named `nav` with an ordered list; the last item is the page | D05 to D16 |
+| Path | `.crumbs` | | A named `nav` with an ordered list; it leads to the page and does not repeat its title | D05 to D16 |
 | Tabs | `.tabs__list`, `.tab`, `.tabs__panel` | Selected, hover, focus, disabled | React Aria `Tabs` | D10, D13 |
 | Steps | `.steps` | `data-done`, `aria-current="step"` | An ordered list with a name | D09, D11 |
-| Pager | `.pager` | | A named `nav`; says the page and the count | D05 to D16 |
+| Pager | `.pager`, `.pager__jump` | | A named `nav`; says the page and the count; a long list has a field to go to a page | D05 to D16 |
 
 ## Documents (`documents.css`)
 

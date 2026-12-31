@@ -22,28 +22,41 @@ fieldset.options legend { padding: 0; }
 .sample a.tab { text-decoration-line: underline; }
 .sample__copy { display: flex; align-items: center; gap: var(--space-md); margin-inline-start: auto; }
 .codeblock code { font: inherit; }
+/* The sample the clipboard refused, drawn as the selection that stands in it. */
+.codeblock code[data-selected] { background: var(--color-select); color: var(--color-select-ink); }
 .toc summary { justify-self: start; }
 .toc:not([open]) > ol { display: none; }
 .toc ol { display: grid; counter-reset: toc; }
 .toc a { display: inline-flex; align-items: center; min-height: var(--target); }
 .form { display: grid; gap: var(--space-lg); }
-/* Without script a filter cannot filter: it is left out and the table shows every row. */
-html:not(.js) [data-filter] { display: none; }
+/* Without script a filter cannot filter: it is left out and the table shows every row. One over a list longer than its page is a form that is sent, so it stays. */
+html:not(.js) [data-filter]:not([data-filter-paged]) { display: none; }
+/* A filter is its fields, the button that sends them where the list is longer than its page, and the sentence that says what is applied. */
+.sift { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-sm); justify-items: start; }
+.sift > :is(.sift__fold, .filter__said) { justify-self: stretch; }
+/* On a narrow screen the fields fold under the name of the filter, so the rows come first. On a wide one the fields are always there and the name is not repeated. */
+.sift__fold > summary { display: inline-flex; align-items: center; gap: var(--space-2xs); min-height: var(--target); font-size: var(--text-sm); font-weight: var(--weight-medium); cursor: pointer; list-style: none; }
+.sift__fold > summary::-webkit-details-marker { display: none; }
+.sift__fold > summary .icon { width: 1em; height: 1em; transition: transform var(--dur-short) var(--ease-out); }
+.sift__fold[open] > summary .icon { transform: rotate(180deg); }
+@media (min-width: 40.01rem) { .sift__fold > summary { display: none; } }
 .filter--four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .filter--three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 /* The answers that are never merged into one: each has its own word and its own ring. */
 .axes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-md) var(--space-lg); }
-.axes > div { display: grid; gap: var(--space-3xs); align-content: start; padding-block-start: var(--space-sm); border-top: var(--rule-hair) solid var(--color-ink); }
+.axes > div { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: var(--space-3xs); align-content: start; padding-block-start: var(--space-sm); border-top: var(--rule-hair) solid var(--color-ink); }
 .axes dt { font-size: var(--text-sm); color: var(--color-muted); }
-.axes dd { display: grid; gap: var(--space-3xs); justify-items: start; min-width: 0; }
-.axes .status { align-items: baseline; white-space: normal; }
+.axes dd { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3xs); justify-items: start; min-width: 0; overflow-wrap: break-word; }
+/* In a quarter of the width one long word can be wider than its column: it breaks there and the page keeps its width. */
+.axes .status { align-items: baseline; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 .axes--five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 @media (max-width: 56rem) {
   .axes, .axes--five { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .filter--four, .filter--three { grid-template-columns: minmax(0, 1fr); }
 }
 /* An identifier a person copies and compares is never split: the column gives it its width. A long one still breaks, or the page would grow. */
-.code--whole { white-space: nowrap; }
+/* A short identifier stays whole where a line can hold it. On a phone it may break after a dot, a slash or an underscore, never push the page wider. */
+@media (min-width: 30.01rem) { .code--whole { white-space: nowrap; } }
 /* The house file button: the label is the button, the chosen name stands beside it. */
 .filepick { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs) var(--space-md); }
 .filepick__name { min-width: 0; font-size: var(--text-sm); color: var(--color-muted); overflow-wrap: anywhere; }
@@ -55,3 +68,8 @@ html:not(.js) [data-filter] { display: none; }
 .themes button[aria-pressed="true"] { color: var(--color-ink); text-decoration-color: var(--color-accent); }
 .themes button:active { transform: translateY(1px); }
 .themes button:focus-visible { outline: var(--rule-strong) solid var(--color-focus); outline-offset: 2px; }
+/* The way out of a message and the control that puts it away: buttons with a full target. A long label wraps and never widens the page. */
+.notice .notice__act { min-height: var(--target); padding: var(--space-2xs) var(--space-md); font-size: var(--text-sm); white-space: normal; text-align: start; }
+html:not(.js) .notice [data-dismiss] { display: none; }
+/* A box drawn over the browser's own: checked, it is filled with the accent and shows its check. */
+label.check:has(:checked) .check__box { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-accent-ink); }

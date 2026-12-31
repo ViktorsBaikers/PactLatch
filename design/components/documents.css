@@ -6,7 +6,7 @@
 /* A decision: the action and what follows from it, then the refusal and what follows from that. The refusal is never smaller than a button. */
 .choices { display: grid; gap: var(--space-md); justify-items: start; }
 .choice { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: var(--space-sm) var(--space-lg); align-items: center; }
-.choice .btn { justify-self: stretch; }
+.choice .btn { justify-self: stretch; padding-block: var(--space-xs); white-space: normal; text-align: center; text-wrap: balance; }
 .choice p { max-width: 44ch; font-size: var(--text-sm); color: var(--color-muted); }
 
 /* A receipt keeps four things apart: what was done, what was checked, what was delivered, what else belongs to it. Each part has its own status. */

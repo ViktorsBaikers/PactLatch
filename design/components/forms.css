@@ -61,3 +61,7 @@ button.input, select.input { cursor: pointer; }
 @media (max-width: 40rem) {
   .filter { grid-template-columns: minmax(0, 1fr); }
 }
+/* A control whose own box is hidden shows its focus on its label too: the label of a checkbox drawn as a link to its input, and the name of a file field beside its button. */
+label.check:has(:focus-visible) { outline: var(--rule-strong) solid var(--color-focus); outline-offset: 2px; }
+label.check:has(:focus-visible) .check__box { outline: 0; }
+.field:has(.filepick input:focus-visible) > .field__label { text-decoration-line: underline; text-decoration-color: var(--color-focus); text-underline-offset: 0.2em; }

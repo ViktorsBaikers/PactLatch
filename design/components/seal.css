@@ -20,7 +20,8 @@
 .terms[data-step="approved"] .band[data-rev="was"], .terms[data-step="declined"] .band[data-rev="was"] { opacity: 0; }
 .terms[data-step="declined"] .band { stroke: var(--color-ink); stroke-dasharray: 2 7; opacity: 0.3; }
 .sum { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; text-align: center; font-variant-numeric: tabular-nums; }
-.sum__was { font-size: max(var(--text-sm), 5cqi); color: var(--color-muted); }
+/* Each amount stands under its own name: a long name beside the amount would lie over the rings. */
+.sum__was { font-size: max(var(--text-sm), 4.4cqi); line-height: 1.2; color: var(--color-muted); }
 .sum__now { font-size: max(var(--text-xl), 11.5cqi); line-height: 1.1; font-weight: var(--weight-medium); color: var(--color-accent); }
 .sum__label { display: block; font-size: max(var(--text-xs), 3.4cqi); line-height: 1.3; font-weight: var(--weight-body); color: var(--color-muted); }
 .sum__diff { font-size: max(var(--text-xs), 3.4cqi); color: var(--color-muted); }

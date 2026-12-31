@@ -1,4 +1,5 @@
 // The passport as a document: read as the owner it lists everything, read as a service it keeps the rows and blanks what that service never gets.
+import { Fragment } from 'react';
 import { Switch } from 'react-aria-components';
 import { copy, say } from '../shared/copy';
 import { SITES, SITE_IDS, agent, type Locale } from '../shared/fixture';
@@ -11,7 +12,8 @@ import { Who, useSeal } from './sealing';
 const OWNER_ROWS: FactKey[] = ['owner', 'publisher', 'version', 'instances'];
 const SITE_ROWS: FactKey[] = [...OWNER_ROWS, 'connections', 'role', 'rights', 'status'];
 
-export default function Pass({ locale, first }: { locale: Locale; first?: View }) {
+// views: the readers offered above the document. A page that has no state for one of them leaves it out.
+export default function Pass({ locale, first, views }: { locale: Locale; first?: View; views?: View[] }) {
   const c = copy(locale);
   const { value: view, go } = useView(first);
   const { latches, set, stopAll, reset, allOff, moved } = useLatches();
@@ -25,10 +27,10 @@ export default function Pass({ locale, first }: { locale: Locale; first?: View }
     if (!id || !site) return fact.mine;
     if (fact.held === 'owner') return [{ text: fact.key === 'connections' ? c.ownOnly : c.withheld }];
     if (fact.key !== 'rights') return fact.theirs;
-    if (latches[id] === 'off') return [{ text: c.signs.none }];
-    const refused = site.requested.filter((asked) => !site.granted.includes(asked)).map((asked) => ({ text: right(asked, locale), note: c.grant.refused }));
-    return [...fact.theirs, ...refused];
+    return latches[id] === 'off' ? [{ text: c.signs.none }] : fact.theirs;
   }
+  // What was asked for and not granted has a row of its own: it is not among what is allowed.
+  const refused = id && site && latches[id] !== 'off' ? site.requested.filter((asked) => !site.granted.includes(asked)).map((asked) => right(asked, locale)) : [];
 
   return (
     <div className="doc">
@@ -37,7 +39,7 @@ export default function Pass({ locale, first }: { locale: Locale; first?: View }
           <h1>{c.passport.title}</h1>
           <p>{c.passport.registered}</p>
         </header>
-        <Who locale={locale} value={view} onChange={go} />
+        <Who locale={locale} value={view} onChange={go} views={views} />
         <p className="doc__name">{agent.name}</p>
         <p className="doc__id code" data-site={site ? '' : undefined}>
           {site ? site.link : agent.id}
@@ -47,25 +49,31 @@ export default function Pass({ locale, first }: { locale: Locale; first?: View }
       <div className="doc__rest">
         <dl className="facts">
           {rows.map((fact) => (
-            <div key={fact.key} data-withheld={id && fact.held === 'owner' ? '' : undefined}>
-              <dt>{fact.label}</dt>
-              <dd>
-                {lines(fact).map((line) => (
-                  <span key={line.text} className={line.code ? 'code' : undefined} data-refused={line.note === c.grant.refused ? '' : undefined}>
-                    {line.text}
-                    {line.note && <span className="note"> {line.note}</span>}
-                  </span>
-                ))}
-              </dd>
-            </div>
+            <Fragment key={fact.key}>
+              <div data-withheld={id && fact.held === 'owner' ? '' : undefined}>
+                <dt>{fact.label}</dt>
+                <dd>
+                  {lines(fact).map((line) => (
+                    <span key={line.text} className={line.code ? 'code' : undefined}>
+                      {line.text}
+                      {line.note && <span className="note"> {line.note}</span>}
+                    </span>
+                  ))}
+                </dd>
+              </div>
+              {fact.key === 'rights' && refused.length > 0 && (
+                <div data-refused="">
+                  <dt>{c.grant.refused}</dt>
+                  <dd>
+                    {refused.map((text) => (
+                      <span key={text}>{text}</span>
+                    ))}
+                  </dd>
+                </div>
+              )}
+            </Fragment>
           ))}
         </dl>
-        {id && site && latches[id] !== 'off' && (
-          <Switch className="latch" isSelected={latches[id] === 'on'} onChange={(on) => set(id, on ? 'on' : 'paused')}>
-            <span className="latch__track" />
-            {say(c.access.of, { site: site.name })}
-          </Switch>
-        )}
         {!id && (
           <section className="links" aria-labelledby="links">
             <h2 id="links">{c.fields.connections}</h2>

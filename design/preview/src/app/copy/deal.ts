@@ -4,6 +4,7 @@ import { copy } from '../../system/shared/copy';
 import { AGREED, DELTA, NOW, SITES, airline, money, type Locale } from '../../system/shared/fixture';
 import { say3, type Cell, type Tone } from '../../site/spec';
 import { IDS } from '../ids';
+import { HOSTS, pick3, testObject, testSum } from './hosts';
 
 export { IDS };
 // A state: the word a person reads, the ring that repeats it on a screen, and the stable code a machine reads.
@@ -22,6 +23,11 @@ export const plain = (state: State) => `${state.text} (${state.code})`;
 // The three items of the trip, for a group. Amounts are minor units of EUR.
 export const ITEMS = { flight: NOW.total, hotel: 29900, book: 1850 };
 export const HOTEL_LIMIT = 30000;
+// The test order of D07 at the shop of the forum: a deal of its own, with the terms and the moments of D07.
+export const SHOP_ORDER = { operation: 'op_2d7e4b9a', receipt: 'rcp_9k4s7u2d', price: 1800, shipping: 450, shippingNow: 600, limit: 5000 };
+// What the standing grant at Linnet Air has paid for and what is left of it: too little for the flight, so the flight needs a decision.
+export const GRANT_SPENT = 6000;
+export const GRANT_LEFT = airline.limit - GRANT_SPENT;
 
 export const deal = (locale: Locale) => {
   const x = say3(locale);
@@ -46,6 +52,8 @@ export const deal = (locale: Locale) => {
     // Every moment of the deal. The zone is always written.
     at: {
       offered: x('29 Dec 2026, 14:02 EET', '29 декабря 2026, 14:02 EET', '2026. gada 29. decembrī, 14:02 EET'),
+      // The first consent, to revision 1. The change at 14:06 made it void.
+      agreed: x('29 Dec 2026, 14:04 EET', '29 декабря 2026, 14:04 EET', '2026. gada 29. decembrī, 14:04 EET'),
       changed: x('29 Dec 2026, 14:06 EET', '29 декабря 2026, 14:06 EET', '2026. gada 29. decembrī, 14:06 EET'),
       now: x('29 Dec 2026, 14:10 EET', '29 декабря 2026, 14:10 EET', '2026. gada 29. decembrī, 14:10 EET'),
       decided: x('29 Dec 2026, 14:12 EET', '29 декабря 2026, 14:12 EET', '2026. gada 29. decembrī, 14:12 EET'),
@@ -74,7 +82,8 @@ export const deal = (locale: Locale) => {
       executing: st('executing', 'open', 'Being executed', 'Исполняется', 'Tiek izpildīts'),
       pending_verification: st('pending_verification', 'open', 'Sent, not verified yet', 'Отправлено, ещё не проверено', 'Nosūtīts, vēl nav pārbaudīts'),
       indeterminate: st('indeterminate', 'open', 'Outcome not known yet', 'Исход пока неизвестен', 'Iznākums vēl nav zināms'),
-      investigating: st('investigating', 'alert', 'Under investigation', 'Идёт расследование', 'Notiek izmeklēšana'),
+      // Somebody is already on it: the ring of a thing that is not settled, not the ring that calls for the reader.
+      investigating: st('investigating', 'open', 'Under investigation', 'Идёт расследование', 'Notiek izmeklēšana'),
       hold: st('hold', 'open', 'On hold: facts missing', 'Приостановлено: не хватает фактов', 'Aizturēts: trūkst faktu'),
       review: st('review', 'alert', 'Terms changed, nothing done', 'Условия изменились, ничего не сделано', 'Noteikumi mainījās, nekas nav izdarīts'),
       committed: st('committed', 'held', 'Done', 'Выполнено', 'Izpildīts'),
@@ -108,7 +117,7 @@ export const deal = (locale: Locale) => {
     },
     group: {
       none: st('none', 'over', 'Not part of a group', 'Не входит в группу', 'Nav grupā'),
-      partial: st('partial', 'alert', 'Partly done', 'Выполнена частично', 'Daļēji izpildīta'),
+      partial: st('partial', 'open', 'Partly done', 'Выполнена частично', 'Daļēji izpildīta'),
       pending: st('pending', 'open', 'Items still open', 'Есть незавершённые позиции', 'Ir nepabeigtas pozīcijas'),
       compensating: st('compensating', 'open', 'Being compensated', 'Идёт компенсация', 'Notiek kompensācija'),
       compensated: st('compensated', 'held', 'Compensated', 'Компенсирована', 'Kompensēta'),
@@ -140,13 +149,28 @@ export const deal = (locale: Locale) => {
       issued: st('issued', 'held', 'Ticket issued', 'Билет выпущен', 'Biļete izdota'),
       not_issued: st('not_issued', 'open', 'Ticket not issued yet', 'Билет ещё не выпущен', 'Biļete vēl nav izdota'),
       ticket_unknown: st('unknown', 'open', 'Not known: ticketing did not answer', 'Неизвестно: система билетов не ответила', 'Nav zināms: biļešu sistēma neatbildēja'),
-      not_started: st('not_started', 'over', 'Not started', 'Не начато', 'Nav sākts'),
+      not_started: st('not_started', 'open', 'Not started', 'Не начато', 'Nav sākts'),
       refunded: st('refunded', 'held', 'Refund confirmed', 'Возврат подтверждён', 'Atmaksa apstiprināta'),
     },
     // The parties, each under the only name the other side knows.
     recipient: { name: airline.name, domain: airline.domain, local: airline.link },
     hotel: SITES.hotel,
     shop: SITES.shop,
+    // The order has a number only once it is placed.
+    shopOrder: {
+      name: HOSTS.WOO.site,
+      domain: HOSTS.WOO.domain,
+      link: SITES.forum.link,
+      number: pick3(locale, testObject(HOSTS.WOO)),
+      item: x('"Tide tables 2027", 1 printed copy', '«Tide tables 2027», 1 печатный экземпляр', '«Tide tables 2027», 1 drukāts eksemplārs'),
+      arrives: x('8 Jan 2027', '8 января 2027', '2027. gada 8. janvārim'),
+      total: money(SHOP_ORDER.price + SHOP_ORDER.shipping, locale),
+      // The branch in which the shop raised shipping before anything was sent.
+      totalNow: money(SHOP_ORDER.price + SHOP_ORDER.shippingNow, locale),
+      delta: money(SHOP_ORDER.shippingNow - SHOP_ORDER.shipping, locale, true),
+      paid: testSum(locale, money(SHOP_ORDER.price + SHOP_ORDER.shipping, locale)),
+      grant: x(`Orders up to ${money(SHOP_ORDER.limit, locale)}`, `Заказы до ${money(SHOP_ORDER.limit, locale)}`, `Pasūtījumi līdz ${money(SHOP_ORDER.limit, locale)}`),
+    },
     items: {
       flight: x('Flight Riga to Lisbon', 'Рейс Рига — Лиссабон', 'Lidojums Rīga–Lisabona'),
       hotel: x('Hotel Linden, 3 nights', 'Hotel Linden, 3 ночи', 'Hotel Linden, 3 naktis'),

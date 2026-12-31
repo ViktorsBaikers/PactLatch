@@ -5,7 +5,8 @@ import { say3, type Block, type Cell, type Row } from '../../site/spec';
 import type { AppBuild, AppSpec, Entry, Three } from '../spec';
 import { trace, when } from './common';
 import { axes, deal, mark, type State } from './deal';
-import { HOSTS, HOST_MEMBER, HOST_UI, hostEntries, hostFrame, pick3, type Host, type HostId } from './hosts';
+import { at } from '../wire';
+import { HOSTS, HOST_MEMBER, HOST_UI, REGISTERED, askedObject, hostEntries, hostFrame, other, pick3, testObject, testSum, type Host, type HostId } from './hosts';
 
 // Terms that are no longer what was agreed: the row of the term, its value now, and the reason in words.
 type Shift = [at: number, now: string, why?: string][];
@@ -24,6 +25,9 @@ interface Fx {
   read: string;
   // The host's own changed state (audience, fee, shipping, discount). The lead continues after the object's label and a colon.
   alt?: { title: string; lead: string; shift: Shift };
+  // A shop only: the test payment as agreed, and as it was taken when the stored order differs.
+  agreed?: string;
+  paid?: string;
   // The stored rows of an order with their amounts.
   rows?: [string, string][];
   // What allows an action the local role cannot take: before the decision, after it, and what the role still cannot do.
@@ -35,9 +39,11 @@ const fixture = (locale: Locale): Record<HostId, Fx> => {
   const x = say3(locale);
   const d = deal(locale);
   const m = (minor: number) => money(minor, locale);
+  const placed = (sum: string) => x(`The test order was placed, and ${sum} was charged as a test payment`, `Тестовый заказ был оформлен, списано ${sum} тестовым платежом`, `Testa pasūtījums tika noformēts, ar testa maksājumu iekasēts ${sum}`);
   const n = {
     audience: x('Audience', 'Аудитория', 'Auditorija'),
     revision: x('Revision', 'Редакция', 'Redakcija'),
+    version: x('Version', 'Версия', 'Versija'),
     status: x('Publication status', 'Статус публикации', 'Publicēšanas statuss'),
     published: x('Published', 'Опубликовано', 'Publicēts'),
     item: x('Item', 'Товар', 'Prece'),
@@ -46,7 +52,7 @@ const fixture = (locale: Locale): Record<HostId, Fx> => {
     amount: x('Amount', 'Сумма', 'Summa'),
     notPublished: x('Nothing is published.', 'Ничего не опубликовано.', 'Nekas nav publicēts.'),
     notCharged: x('Nothing is ordered or charged.', 'Ничего не заказано и не списано.', 'Nekas nav pasūtīts un nekas nav iekasēts.'),
-    again: x('Nothing was charged, and a new decision is needed.', 'Ничего не списано, решение нужно заново.', 'Nekas nav iekasēts, lēmums vajadzīgs no jauna.'),
+    again: x('Nothing was charged, and the new terms wait for a decision.', 'Ничего не списано, новые условия ждут решения.', 'Nekas nav iekasēts, jaunie noteikumi gaida lēmumu.'),
     edited: x('Edited on the site at 14:06 EET', 'Отредактировано на сайте в 14:06 EET', 'Labots vietnē 14:06 EET'),
     raised: x('Raised by the shop at 14:06 EET', 'Повышено магазином в 14:06 EET', 'Veikals paaugstināja 14:06 EET'),
   };
@@ -68,16 +74,16 @@ const fixture = (locale: Locale): Record<HostId, Fx> => {
           `Pati loma «${pick3(locale, HOSTS.WP.agentRole)}» publicēt nevar.`,
         ),
       },
-      took: x('The post is published, with comments open', 'Запись опубликована, комментарии открыты', 'Ieraksts ir publicēts, komentāri atvērti'),
+      took: x('The test post was published, with comments open', 'Тестовая запись была опубликована с открытыми комментариями', 'Testa ieraksts tika publicēts ar atvērtiem komentāriem'),
       changed: [[2, '8', x(`Edited by ${HOST_UI.WP.staff} at 14:06 EET`, `Изменено: ${HOST_UI.WP.staff}, 14:06 EET`, `Laboja ${HOST_UI.WP.staff}, 14:06 EET`)]],
       stored: [[3, x('Open', 'Открыты', 'Atvērti'), x('The stored post accepts comments', 'Сохранённая запись принимает комментарии', 'Saglabātais ieraksts pieņem komentārus')]],
       read: x('Revision, status, audience, comments', 'Редакция, статус, аудитория, комментарии', 'Redakcija, statuss, auditorija, komentāri'),
       alt: {
         title: x('Audience of the post changed', 'Аудитория записи изменилась', 'Ieraksta auditorija mainījās'),
         lead: x(
-          'the audience went from Members to Public before publishing. Nothing was published, and a new decision is needed.',
-          'аудитория сменилась с «Участники» на «Все посетители» до публикации. Ничего не опубликовано, решение нужно заново.',
-          'auditorija pirms publicēšanas mainījās no «Biedri» uz «Visi apmeklētāji». Nekas nav publicēts, lēmums vajadzīgs no jauna.',
+          'the audience went from Members to Public before publishing. Nothing was published, and the new terms wait for a decision.',
+          'аудитория сменилась с «Участники» на «Все посетители» до публикации. Ничего не опубликовано, новые условия ждут решения.',
+          'auditorija pirms publicēšanas mainījās no «Biedri» uz «Visi apmeklētāji». Nekas nav publicēts, jaunie noteikumi gaida lēmumu.',
         ),
         shift: [[1, x('Public', 'Все посетители', 'Visi apmeklētāji'), x('Set in the editor at 14:06 EET', 'Задано в редакторе в 14:06 EET', 'Iestatīts redaktorā 14:06 EET')]],
       },
@@ -92,7 +98,9 @@ const fixture = (locale: Locale): Record<HostId, Fx> => {
       ],
       sum: true,
       none: n.notCharged,
-      took: x(`The order is placed, and ${m(2400)} was charged`, `Заказ оформлен, списано ${m(2400)}`, `Pasūtījums ir noformēts, iekasēts ${m(2400)}`),
+      agreed: m(2250),
+      paid: m(2400),
+      took: placed(m(2400)),
       changed: [[1, x('15 Jan 2027', '15 января 2027', '2027. gada 15. janvārim'), x('Moved by the shop at 14:06 EET', 'Перенесено магазином в 14:06 EET', 'Veikals pārcēla 14:06 EET')]],
       stored: [
         [3, m(600), x('The stored order carries another shipping row', 'В сохранённом заказе другая строка доставки', 'Saglabātajā pasūtījumā ir cita piegādes rinda')],
@@ -120,7 +128,7 @@ const fixture = (locale: Locale): Record<HostId, Fx> => {
         [x('Visible from', 'Видно с', 'Redzams no'), x('1 Jan 2027', '1 января 2027', '2027. gada 1. janvāra')],
       ],
       none: n.notPublished,
-      took: x('Revision 13 is published', 'Опубликована редакция 13', 'Publicēta 13. redakcija'),
+      took: x('Revision 13 of the test item was published', 'Была опубликована редакция 13 тестового материала', 'Tika publicēta testa satura 13. redakcija'),
       changed: [[3, x('2 Jan 2027', '2 января 2027', '2027. gada 2. janvāra'), x('Changed on the site at 14:06 EET', 'Изменено на сайте в 14:06 EET', 'Mainīts vietnē 14:06 EET')]],
       stored: [[1, '13', x('A later revision is the published one', 'Опубликована более поздняя редакция', 'Publicēta ir vēlāka redakcija')]],
       read: x('Revision, publication status, site', 'Редакция, статус публикации, сайт', 'Redakcija, publicēšanas statuss, vietne'),
@@ -128,15 +136,15 @@ const fixture = (locale: Locale): Record<HostId, Fx> => {
     JOOMLA: {
       terms: [
         [d.axes.action, x('Publish the article', 'Опубликовать статью', 'Publicēt rakstu')],
-        [n.revision, '4'],
+        [n.version, '4'],
         [n.status, n.published],
         [x('Access', 'Доступ', 'Piekļuve'), x('Special', 'Особый', 'Īpašā')],
       ],
       none: n.notPublished,
-      took: x('The article is published and open to everyone', 'Статья опубликована и открыта всем', 'Raksts ir publicēts un atvērts visiem'),
+      took: x('The test article was published and open to everyone', 'Тестовая статья была опубликована и открыта всем', 'Testa raksts tika publicēts un bija atvērts visiem'),
       changed: [[1, '5', n.edited]],
       stored: [[3, x('Public', 'Публичный', 'Publiskā'), x('The stored article is open to everyone', 'Сохранённая статья открыта всем', 'Saglabātais raksts ir atvērts visiem')]],
-      read: x('Revision, publication status, access, site', 'Редакция, статус публикации, доступ, сайт', 'Redakcija, publicēšanas statuss, piekļuve, vietne'),
+      read: x('Version, publication status, access, site', 'Версия, статус публикации, доступ, сайт', 'Versija, publicēšanas statuss, piekļuve, vietne'),
     },
     WHMCS: {
       terms: [
@@ -146,7 +154,7 @@ const fixture = (locale: Locale): Record<HostId, Fx> => {
         [n.amount, m(1200)],
       ],
       none: x('Nothing is paid or renewed.', 'Ничего не оплачено и не продлено.', 'Nekas nav apmaksāts un nekas nav pagarināts.'),
-      took: x(`The invoice is issued for ${amount(1200, locale)}\u00a0USD. Nothing is paid`, `Счёт выставлен на ${amount(1200, locale)}\u00a0USD. Ничего не оплачено`, `Rēķins izrakstīts par ${amount(1200, locale)}\u00a0USD. Nekas nav apmaksāts`),
+      took: x(`The test invoice was issued for ${amount(1200, locale)}\u00a0USD. Nothing was paid`, `Тестовый счёт был выставлен на ${amount(1200, locale)}\u00a0USD. Ничего не оплачено`, `Testa rēķins tika izrakstīts par ${amount(1200, locale)}\u00a0USD. Nekas nav apmaksāts`),
       changed: [[2, x('2 Jan 2027', '2 января 2027', '2027. gada 2. janvāris'), x(`Moved by ${HOSTS.WHMCS.site} at 14:06 EET`, `Перенесено: ${HOSTS.WHMCS.site}, 14:06 EET`, `Pārcēla ${HOSTS.WHMCS.site}, 14:06 EET`)]],
       stored: [[3, `${amount(1200, locale)}\u00a0USD`, x('The stored invoice is in another currency', 'Сохранённый счёт выставлен в другой валюте', 'Saglabātais rēķins ir citā valūtā')]],
       read: x('Status, amount, currency, client account', 'Статус, сумма, валюта, аккаунт клиента', 'Statuss, summa, valūta, klienta konts'),
@@ -160,7 +168,9 @@ const fixture = (locale: Locale): Record<HostId, Fx> => {
       ],
       sum: true,
       none: n.notCharged,
-      took: x(`The order is placed, and ${m(2950)} was charged`, `Заказ оформлен, списано ${m(2950)}`, `Pasūtījums ir noformēts, iekasēts ${m(2950)}`),
+      agreed: m(2900),
+      paid: m(2950),
+      took: placed(m(2950)),
       changed: [[1, x('Within 14 days', 'В течение 14 дней', '14 dienu laikā'), x('Changed by the shop at 14:06 EET', 'Изменено магазином в 14:06 EET', 'Veikals mainīja 14:06 EET')]],
       stored: [[3, m(2950), x(`The stored order has a handling row of ${m(50)}`, `В сохранённом заказе есть строка обработки на ${m(50)}`, `Saglabātajā pasūtījumā ir apstrādes rinda par ${m(50)}`)]],
       read: x('Status, rows, shipping, grand total', 'Статус, строки, доставка, общий итог', 'Statuss, rindas, piegāde, kopsumma'),
@@ -192,7 +202,9 @@ const fixture = (locale: Locale): Record<HostId, Fx> => {
       ],
       sum: true,
       none: n.notCharged,
-      took: x(`The order is placed, and ${m(3850)} was charged`, `Заказ оформлен, списано ${m(3850)}`, `Pasūtījums ir noformēts, iekasēts ${m(3850)}`),
+      agreed: m(3700),
+      paid: m(3850),
+      took: placed(m(3850)),
       changed: [[1, x('Not available', 'Недоступна', 'Nav pieejams'), x('Withdrawn by the shop at 14:06 EET', 'Отменена магазином в 14:06 EET', 'Veikals atsauca 14:06 EET')]],
       stored: [
         [3, m(650), x('The stored order has another carrier row', 'В сохранённом заказе другая строка перевозчика', 'Saglabātajā pasūtījumā ir cita pārvadātāja rinda')],
@@ -227,7 +239,9 @@ const fixture = (locale: Locale): Record<HostId, Fx> => {
       ],
       sum: true,
       none: n.notCharged,
-      took: x(`The order is placed, and ${m(4600)} was charged`, `Заказ оформлен, списано ${m(4600)}`, `Pasūtījums ir noformēts, iekasēts ${m(4600)}`),
+      agreed: m(3200),
+      paid: m(4600),
+      took: placed(m(4600)),
       changed: [
         [2, m(550), n.raised],
         [3, m(3350)],
@@ -243,10 +257,10 @@ const fixture = (locale: Locale): Record<HostId, Fx> => {
       terms: [
         [d.axes.action, x('Publish the page', 'Опубликовать страницу', 'Publicēt lapu')],
         [x('Section', 'Раздел', 'Sadaļa'), x('Parish hall', 'Приходской зал', 'Draudzes zāle')],
-        [x('Version', 'Версия', 'Versija'), '3'],
+        [n.version, '3'],
       ],
       none: n.notPublished,
-      took: x('The page is published and listed on the front page', 'Страница опубликована и показана на главной', 'Lapa ir publicēta un rādīta sākumlapā'),
+      took: x('The test page was published and listed on the front page', 'Тестовая страница была опубликована и показана на главной', 'Testa lapa tika publicēta un rādīta sākumlapā'),
       changed: [[2, '4', n.edited]],
       stored: [[1, x('Front page', 'Главная страница', 'Sākumlapa'), x('The stored page is listed on the front page', 'Сохранённая страница показана на главной', 'Saglabātā lapa ir rādīta sākumlapā')]],
       read: x('Version, status, section', 'Версия, статус, раздел', 'Versija, statuss, sadaļa'),
@@ -258,7 +272,7 @@ const fixture = (locale: Locale): Record<HostId, Fx> => {
         [x('Return by', 'Вернуть до', 'Atdot līdz'), x('30 Jun 2027', '30 июня 2027', '2027. gada 30. jūnijam')],
       ],
       none: x('Nothing is issued.', 'Ничего не выдано.', 'Nekas nav izsniegts.'),
-      took: x('The laptop is issued, with no return date', 'Ноутбук выдан, без даты возврата', 'Klēpjdators ir izsniegts, bez atdošanas datuma'),
+      took: x('The test issue was recorded, with no return date', 'Тестовая выдача была записана без даты возврата', 'Testa izsniegums tika ierakstīts bez atdošanas datuma'),
       changed: [[2, x('31 Mar 2027', '31 марта 2027', '2027. gada 31. martam'), x('Shortened by stores-admins at 14:06 EET', 'Сокращено группой stores-admins в 14:06 EET', 'Grupa stores-admins saīsināja 14:06 EET')]],
       stored: [[2, x('No date', 'Без даты', 'Bez datuma'), x('The stored issue has no return date', 'В сохранённой выдаче нет даты возврата', 'Saglabātajā izsniegumā nav atdošanas datuma')]],
       read: x('Status, unit, recipient, return date, units in stock', 'Статус, единица, получатель, дата возврата, остаток', 'Statuss, vienība, saņēmējs, atdošanas datums, krājums'),
@@ -274,11 +288,13 @@ const buildOp = (host: Host): AppBuild => (state, locale, w) => {
   const days = when(locale);
   const f = fixture(locale)[host.id];
   const p = (three: Three) => pick3(locale, three);
-  const m = (minor: number) => money(minor, locale);
   const one = p(host.object.one);
   const acc = p(host.object.acc);
   const gen = p(host.object.gen);
-  const label = p(host.object.label);
+  const label = p(testObject(host));
+  // Before the decision an order or an invoice has no number.
+  const ask = p(askedObject(host));
+  const woo = host.id === 'WOO';
   const role = p(host.agentRole);
   const frame = hostFrame(locale, host.id, 'OP');
   const held = (text: string): Cell => ({ text, tone: 'held' });
@@ -299,7 +315,8 @@ const buildOp = (host: Host): AppBuild => (state, locale, w) => {
     storedRevision: x('Stored revision', 'Сохранённая редакция', 'Saglabātā redakcija'),
     recheck: x('Re-check', 'Проверить повторно', 'Pārbaudīt vēlreiz'),
     // Staff of the host read what waits for the owner. They are never asked to decide it.
-    waiting: { text: x('See what is waiting', 'Посмотреть, что ждёт решения', 'Skatīt, kas gaida lēmumu'), kind: 'quiet' as const },
+    decided: x('The owner approves in PactLatch', 'Владелец одобряет в PactLatch', 'Īpašnieks apstiprina PactLatch'),
+    waiting: { text: x('See what is waiting', 'Показать, что ждёт решения', 'Skatīt, kas gaida lēmumu'), kind: 'quiet' as const },
     account: x("Client 2217, from WHMCS's own client record", 'Клиент 2217, из собственной записи клиента WHMCS', 'Klients 2217, no paša WHMCS klienta ieraksta'),
     receipt: x('Delivery of the receipt', 'Доставка квитанции', 'Kvīts piegāde'),
     decides: x('Decides', 'Решает', 'Lemj'),
@@ -308,10 +325,14 @@ const buildOp = (host: Host): AppBuild => (state, locale, w) => {
     toResult: { text: x('Back to the result', 'К результату', 'Atpakaļ pie rezultāta'), kind: 'quiet' as const },
     journal: x('Open the journal', 'Открыть журнал', 'Atvērt žurnālu'),
     firstReceipt: x('First receipt', 'Первая квитанция', 'Pirmā kvīts'),
+    money: x('The money', 'Деньги', 'Nauda'),
+    stock: x('Stock', 'Остаток', 'Krājums'),
     staysRecord: x('Stays valid as the record of what was stored', 'Остаётся действительной как запись о сохранённом', 'Paliek derīga kā ieraksts par saglabāto'),
   };
   const asked: Cell = { text: x("Waiting for the owner's decision", 'Ждёт решения владельца', 'Gaida īpašnieka lēmumu'), tone: 'open' };
   const staff: Cell[] = [{ text: HOST_UI[host.id].staff, code: true }, p(host.adminRole)];
+  // The shop decides about its own refund, by a person other than the one who asks.
+  const admin = x(`Another person of ${host.site} with the right to refund`, `Другой сотрудник ${host.site} с правом возврата`, `Cits ${host.site} darbinieks ar atmaksas tiesībām`);
   // The deadline is a moment. A count of minutes would be true at one minute only.
   const deadline: [string, Cell] = [d.c.labels.decideBy, d.at.decideBy];
   // The four marks in their fixed order. The third is the delivery of the receipt, never the shipping of goods.
@@ -322,15 +343,15 @@ const buildOp = (host: Host): AppBuild => (state, locale, w) => {
     [t.readAt, d.at.observed],
     [t.from, t.storage],
   ];
-  // Agreed beside now, before anything was sent: only the changed terms carry two values.
+  // Asked for beside now, before anything was decided or sent: a term that did not change stands under both heads.
   const cmp = (shift: Shift): Block => ({
     kind: 'compare',
-    caption: x('Terms, agreed and now', 'Условия: согласовано и сейчас', 'Noteikumi: saskaņots un tagad'),
-    cols: [d.c.labels.agreed, d.c.labels.now],
-    same: x('Agreed and now', 'Согласовано и сейчас', 'Saskaņots un tagad'),
+    caption: x('Terms, asked for and now', 'Условия: запрошено и сейчас', 'Noteikumi: pieprasīts un tagad'),
+    cols: [x('Asked for', 'Запрошено', 'Pieprasīts'), d.c.labels.now],
+    same: x('Asked for and now', 'Запрошено и сейчас', 'Pieprasīts un tagad'),
     rows: f.terms.map(([term, a], i) => {
       const hit = shift.find(([n]) => n === i);
-      return hit ? { term, a, b: hit[1], changed: true, why: hit[2] } : { term, both: a };
+      return hit ? { term, a, b: hit[1], changed: true, why: hit[2] } : { term, a, b: a };
     }),
     sum: f.sum,
   });
@@ -353,10 +374,10 @@ const buildOp = (host: Host): AppBuild => (state, locale, w) => {
   const pending = four({ action: d.action.pending_verification, check: d.check.pending, delivery: d.delivery.pending });
   // The object was written and differs: the action and the delivery stay as they are, and the check says so.
   const differing = four({ action: d.action.committed, check: d.check.mismatch, delivery: d.delivery.acknowledged });
-  // The terms changed before anything was sent: the old consent is void and the decision is made again in the approval surface.
+  // The terms changed before anything was decided or sent: the first request is replaced, and the decision is asked for on the new terms.
   const shifted = (title: string, lead: string, shift: Shift): AppSpec => ({
     title,
-    lead: `${label}: ${lead}`,
+    lead: `${ask}: ${lead}`,
     marks: [[d.axes.action, mark(d.action.review)]],
     frame,
     blocks: [
@@ -365,14 +386,14 @@ const buildOp = (host: Host): AppBuild => (state, locale, w) => {
         kind: 'facts',
         rows: [
           [d.c.labels.changed, d.at.changed],
-          [x('Earlier consent', 'Прежнее согласие', 'Iepriekšējā piekrišana'), { text: x('Void', 'Недействительно', 'Nav spēkā'), tone: 'over' }],
+          [x('The first request', 'Первый запрос', 'Pirmais pieprasījums'), { text: x('Replaced before a decision', 'Заменён до решения', 'Aizstāts pirms lēmuma'), tone: 'over' }],
           [t.effect, f.none],
           [t.decides, t.owner],
           deadline,
         ],
       },
     ],
-    acts: { review: { text: x('See the new terms', 'Посмотреть новые условия', 'Skatīt jaunos noteikumus'), kind: 'quiet' } },
+    acts: woo ? { review: { text: x('See the new terms', 'Посмотреть новые условия', 'Skatīt jaunos noteikumus'), kind: 'quiet' } } : { 'ask-again': x('Ask for a decision again', 'Запросить решение заново', 'Lūgt lēmumu no jauna') },
   });
   // The first term the stored object differs in: its name, what was agreed, what is stored.
   const differs = [f.terms[f.stored[0][0]][0], f.terms[f.stored[0][0]][1], f.stored[0][1]];
@@ -380,6 +401,16 @@ const buildOp = (host: Host): AppBuild => (state, locale, w) => {
   const alt = () => shifted(f.alt!.title, f.alt!.lead, f.alt!.shift);
   // A fact confirmed by reading the stored object back. The way on is back to the result it belongs to.
   const confirmed = (title: string, lead: string, blocks: Block[]): AppSpec => ({ title, lead, marks: done, frame, blocks, acts: { back: t.toResult } });
+  // What a cancellation does to the money and the stock: said before it and after it, so "canceled" never reads as "paid back".
+  const left = (after: boolean): [string, Cell][] =>
+    f.paid
+      ? [
+          [t.money, after ? { text: x(`Not returned yet: ${testSum(locale, f.paid)}`, `Ещё не возвращены: ${testSum(locale, f.paid)}`, `Vēl nav atmaksāta: ${testSum(locale, f.paid)}`), tone: 'open' } : x(`${testSum(locale, f.paid)}: not returned by the cancellation. A refund is its own operation`, `${testSum(locale, f.paid)}: отмена их не возвращает. Возврат — отдельная операция`, `${testSum(locale, f.paid)}: atcelšana to neatmaksā. Atmaksa ir atsevišķa darbība`)],
+          [t.stock, after ? x('Returned once, by the cancellation', 'Возвращён один раз, при отмене', 'Atgriezts vienreiz, atceļot') : x(`Returned once, by ${host.platform} itself`, `Вернёт один раз сам ${host.platform}`, `Vienreiz atgriezīs pats ${host.platform}`)],
+        ]
+      : host.id === 'WHMCS'
+        ? [[t.money, x('Nothing was paid, so nothing is returned', 'Ничего не оплачено, возвращать нечего', 'Nekas nav apmaksāts, atmaksāt nav ko')]]
+        : [];
   // What the stored object shows against what was agreed, and what took effect: the body of the mismatch and of the question that follows it.
   const differsBody = (): Block[] => [
     ...storedAgainst(f.stored),
@@ -396,7 +427,7 @@ const buildOp = (host: Host): AppBuild => (state, locale, w) => {
   const common: Record<string, () => AppSpec> = {
     draft: () => ({
       title: x(`Draft ${one}`, `Черновик ${gen}`, `${cap(gen)} melnraksts`),
-      lead: x(`${label} is a draft made by ${host.platform} itself, through its own logic. ${f.none}`, `${label}: черновик создан собственной логикой ${host.platform}. ${f.none}`, `${label}: melnraksts izveidots ar ${host.platform} paša loģiku. ${f.none}`),
+      lead: x(`${ask}. ${host.platform} itself made this draft, through its own logic. ${f.none}`, `${ask}. Черновик создан собственной логикой ${host.platform}. ${f.none}`, `${ask}. Melnraksts izveidots ar ${host.platform} paša loģiku. ${f.none}`),
       frame,
       blocks: [
         {
@@ -416,9 +447,9 @@ const buildOp = (host: Host): AppBuild => (state, locale, w) => {
     awaiting: () => ({
       title: x(`${cap(one)} waits for a decision`, `${cap(one)} ждёт решения`, `${cap(one)} gaida lēmumu`),
       lead: x(
-        `${label} waits for the decision of the agent's owner in PactLatch. Nobody at ${host.site} can make it.`,
-        `${label}: ждём решения владельца агента в PactLatch. На ${host.site} его не может принять никто.`,
-        `${label}: gaidām aģenta īpašnieka lēmumu PactLatch. Vietnē ${host.site} to nevar pieņemt neviens.`,
+        `${ask}. The agent's owner decides in PactLatch. Nobody at ${host.site} can decide it.`,
+        `${ask}. Решает владелец агента в PactLatch. На ${host.site} принять решение не может никто.`,
+        `${ask}. Aģenta īpašnieks lemj PactLatch. Vietnē ${host.site} lēmumu pieņemt nevar neviens.`,
       ),
       marks: [[d.axes.action, asked]],
       frame,
@@ -436,15 +467,15 @@ const buildOp = (host: Host): AppBuild => (state, locale, w) => {
         { kind: 'head', text: x('Terms asked for', 'Запрошенные условия', 'Pieprasītie noteikumi') },
         { kind: 'facts', rows: f.terms },
       ],
-      acts: { open: t.waiting },
+      ...(woo ? { acts: { open: t.waiting } } : { events: { decided: t.decided, changed: x('The terms change before that', 'До этого меняются условия', 'Pirms tam mainās noteikumi') } }),
     }),
     changed: () =>
       shifted(
         x(`Terms of the ${one} changed`, `Условия ${gen} изменились`, `${cap(gen)} noteikumi mainījās`),
         x(
-          'the terms changed after the decision was asked for. The earlier consent is void, and a new decision is needed.',
-          'условия изменились после запроса решения. Прежнее согласие недействительно, решение нужно заново.',
-          'noteikumi mainījās pēc lēmuma pieprasīšanas. Iepriekšējā piekrišana nav spēkā, lēmums vajadzīgs no jauna.',
+          'the terms changed after the decision was asked for. Nothing was decided on the first ones, and the new ones wait for a decision.',
+          'условия изменились после запроса решения. По первым ничего не решено, новые ждут решения.',
+          'noteikumi mainījās pēc lēmuma pieprasīšanas. Par pirmajiem nekas nav izlemts, jaunie gaida lēmumu.',
         ),
         f.changed,
       ),
@@ -489,8 +520,34 @@ const buildOp = (host: Host): AppBuild => (state, locale, w) => {
       ),
       marks: done,
       frame,
-      blocks: [equal(f.terms, x('Terms, agreed and stored', 'Условия: согласовано и сохранено', 'Noteikumi: saskaņots un saglabāts')), { kind: 'facts', rows: [...basis(true), [t.fields, f.read], ...where, [x('Receipt delivered', 'Квитанция доставлена', 'Kvīts piegādāta'), d.at.acked]] }],
+      blocks: [equal(f.agreed ? [...f.terms.slice(0, -1), [f.terms[f.terms.length - 1][0], testSum(locale, f.agreed)]] : f.terms, x('Terms, agreed and stored', 'Условия: согласовано и сохранено', 'Noteikumi: saskaņots un saglabāts')), { kind: 'facts', rows: [...basis(true), [t.fields, f.read], ...where, [x('Receipt delivered', 'Квитанция доставлена', 'Kvīts piegādāta'), d.at.acked]] }],
       acts: { receipt: x('Open the receipt', 'Открыть квитанцию', 'Atvērt kvīti'), journal: x('Open the journal', 'Открыть журнал', 'Atvērt žurnālu') },
+    }),
+    // The receipt of this host's own object. The shop of the story has the embedded receipt instead.
+    receipt: () => ({
+      title: x(`Test receipt of the ${one}`, `Тестовая квитанция ${gen}`, `${cap(gen)} testa kvīts`),
+      lead: x(
+        `${label}. The receipt says what was stored on ${host.site} in Test. It proves no real operation.`,
+        `${label}. Квитанция говорит, что было сохранено на ${host.site} в тестовой среде. Настоящую операцию она не доказывает.`,
+        `${label}. Kvīts saka, kas tika saglabāts vietnē ${host.site} testa vidē. Īstu darbību tā nepierāda.`,
+      ),
+      marks: done,
+      frame,
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [f.terms[0][0], f.terms[0][1]],
+            ...(f.agreed ? ([[d.c.terms.total, testSum(locale, f.agreed)]] as [string, Cell][]) : []),
+            [x('Decided by', 'Решение принял', 'Lēmumu pieņēma'), { text: x("The agent's owner. The name is not given to the site", 'Владелец агента. Имя сайту не сообщается', 'Aģenta īpašnieks. Vārds vietnei netiek izpausts'), withheld: true }],
+            [x('Decided', 'Решено', 'Izlemts'), d.at.decided],
+            ...where,
+            [x('Acknowledged by the site', 'Сайт подтвердил получение', 'Vietne apstiprināja saņemšanu'), d.at.acked],
+            [d.axes.signature, mark(d.signature.signed)],
+          ],
+        },
+      ],
+      acts: { back: t.toResult },
     }),
     mismatch: () => ({
       title: x(`Stored ${one} differs from agreed`, `Состояние ${gen} отличается от согласованного`, `${cap(gen)} stāvoklis atšķiras no saskaņotā`),
@@ -501,7 +558,7 @@ const buildOp = (host: Host): AppBuild => (state, locale, w) => {
       ),
       marks: differing,
       frame,
-      // Where the registry of required transitions keeps the way to the changed terms, it is what happens next time and never what happened now.
+      // The registry keeps a way from here to the request with changed terms: that is another order, and the row says that this one stays charged.
       blocks: [
         ...differsBody(),
         ...(w.steps.some((step) => step.action === 'next-time')
@@ -510,12 +567,12 @@ const buildOp = (host: Host): AppBuild => (state, locale, w) => {
                 kind: 'facts' as const,
                 rows: [
                   [
-                    x('Next time, on the stored terms', 'В следующий раз, на сохранённых условиях', 'Nākamreiz, ar saglabātajiem noteikumiem'),
-                    {
-                      text: x("Nothing is written until the agent's owner agrees. See what the owner is asked", 'Ничего не записывается, пока владелец агента не согласится. Показать, о чём его спросят', 'Nekas netiek ierakstīts, kamēr aģenta īpašnieks nepiekrīt. Skatīt, ko viņam jautās'),
-                      href: w.to('next-time'),
-                    },
-                  ] as [string, { text: string; href: string }],
+                    x('A new, separate request', 'Новый, отдельный запрос', 'Jauns, atsevišķs pieprasījums'),
+                    [
+                      x(`Another order at the changed price is asked for anew. ${label} stays charged: ${testSum(locale, f.paid ?? '')}`, `Другой заказ по изменённой цене запрашивают заново. ${label}: списание остаётся, ${testSum(locale, f.paid ?? '')}`, `Citu pasūtījumu par mainīto cenu lūdz no jauna. ${label}: iekasētais paliek, ${testSum(locale, f.paid ?? '')}`),
+                      { text: x('See how a new request is asked', 'Как спрашивают о новом заказе', 'Skatīt, kā lūdz jaunu pasūtījumu'), href: w.to('next-time') },
+                    ],
+                  ] as [string, Cell[]],
                 ],
               },
             ]
@@ -532,7 +589,7 @@ const buildOp = (host: Host): AppBuild => (state, locale, w) => {
           ),
         },
         cancel: {
-          text: x(`Cancel the ${one}`, `Отменить ${acc}`, `Atcelt ${acc}`),
+          text: x(`Cancel the ${one}`, 'Отменить сохранённое', `Atcelt ${acc}`),
           says: x(
             `${host.site} undoes what it stored, by the logic of ${host.platform} itself. You are asked once more before it happens.`,
             `${host.site} отменяет сохранённое собственной логикой ${host.platform}. Перед этим вас спросят ещё раз.`,
@@ -558,22 +615,22 @@ const buildOp = (host: Host): AppBuild => (state, locale, w) => {
       blocks: differsBody(),
       dialog: {
         title: x(`Cancel ${label}?`, `Отменить: ${label}?`, `Atcelt: ${label}?`),
-        text: x('This cannot be undone from this page.', 'С этой страницы это нельзя отменить.', 'No šīs lapas to nevar atsaukt.'),
+        text: x('A canceled object cannot be restored from this page.', 'Восстановить отменённое с этой страницы нельзя.', 'Atcelto no šīs lapas atjaunot nevar.'),
         ends: [
           [label, x(`Canceled at ${host.site}, by ${host.platform} itself`, `Отменяется на ${host.site} самим ${host.platform}`, `Tiek atcelts vietnē ${host.site}, to dara pats ${host.platform}`)],
-          [x('What took effect', 'Что вступило в силу', 'Kas stājās spēkā'), x('Undone by its own operation, with its own check and receipt', 'Отменяется своей операцией, со своей проверкой и квитанцией', 'Tiek atcelts ar savu darbību, ar savu pārbaudi un kvīti')],
+          ...(left(false) as [string, string][]),
           [t.firstReceipt, t.staysRecord],
           [x("The agent's owner", 'Владелец агента', 'Aģenta īpašnieks'), x('Told, and can still open a dispute', 'Получает уведомление и по-прежнему может открыть спор', 'Saņem paziņojumu un joprojām var atvērt strīdu')],
         ],
       },
       acts: {
         confirm: {
-          text: x(`Cancel the ${one}`, `Отменить ${acc}`, `Atcelt ${acc}`),
+          text: x(`Cancel the ${one}`, 'Отменить сохранённое', `Atcelt ${acc}`),
           kind: 'ink',
           says: x('The cancellation is sent once. Its result is shown only after the stored state is read back.', 'Отмена отправляется один раз. Её результат показывается только после чтения сохранённого состояния.', 'Atcelšana tiek nosūtīta vienreiz. Tās rezultāts tiek rādīts tikai pēc saglabātā stāvokļa nolasīšanas.'),
         },
         keep: {
-          text: x(`Keep the ${one}`, `Оставить ${acc}`, `Paturēt ${acc}`),
+          text: x(`Keep the ${one}`, 'Оставить сохранённое', `Paturēt ${acc}`),
           says: x('Nothing changes. The difference stays open.', 'Ничего не меняется. Расхождение остаётся открытым.', 'Nekas nemainās. Atšķirība paliek atvērta.'),
           focus: true,
         },
@@ -586,7 +643,7 @@ const buildOp = (host: Host): AppBuild => (state, locale, w) => {
         `${label}: отменено на ${host.site}, сохранённое состояние перечитано. Первая квитанция остаётся записью о том, что было сохранено.`,
         `${label}: atcelts vietnē ${host.site}, saglabātais stāvoklis ir nolasīts. Pirmā kvīts paliek kā ieraksts par to, kas bija saglabāts.`,
       ),
-      marks: [[d.axes.action, { text: x('Canceled after it was stored', 'Отменено после сохранения', 'Atcelts pēc saglabāšanas'), tone: 'over' }]],
+      marks: four({ action: { code: 'cancelled', tone: 'held', text: x('Cancellation done', 'Отмена выполнена', 'Atcelšana izpildīta') }, check: d.check.match, delivery: d.delivery.acknowledged }),
       frame,
       blocks: [
         {
@@ -594,15 +651,15 @@ const buildOp = (host: Host): AppBuild => (state, locale, w) => {
           rows: [
             [x('Canceled by', 'Отменил', 'Atcēla'), staff],
             [x('Canceled', 'Отменено', 'Atcelts'), t.later],
-            [t.storedStatus, held(x('Canceled', 'Отменено', 'Atcelts'))],
+            [t.storedStatus, { text: x('Canceled', 'Отменено', 'Atcelts'), tone: 'held', note: x(`read back ${t.later}`, `прочитано ${t.later}`, `nolasīts ${t.later}`) }],
             [x('Had taken effect', 'Успело вступить в силу', 'Bija stājies spēkā'), f.took],
-            [x('Undoing it', 'Его отмена', 'Tā atcelšana'), x('Its own operation, with its own check and receipt', 'Своя операция, со своей проверкой и квитанцией', 'Sava darbība, ar savu pārbaudi un kvīti')],
+            ...left(true),
             [t.firstReceipt, t.staysRecord],
             [x('A dispute', 'Спор', 'Strīds'), x("Still open to the agent's owner", 'По-прежнему доступен владельцу агента', 'Joprojām pieejams aģenta īpašniekam')],
           ],
         },
       ],
-      acts: { journal: t.journal },
+      acts: f.paid ? { refund: x('Start the refund', 'Начать возврат', 'Sākt atmaksu'), journal: { text: t.journal, kind: 'quiet' } } : { journal: { text: t.journal, kind: 'quiet' } },
     }),
     accepted: () => ({
       title: x('Difference accepted by the owner', 'Расхождение принято владельцем', 'Īpašnieks pieņēma atšķirību'),
@@ -626,7 +683,7 @@ const buildOp = (host: Host): AppBuild => (state, locale, w) => {
           ],
         },
       ],
-      acts: { journal: t.journal },
+      acts: { journal: { text: t.journal, kind: 'quiet' } },
     }),
     recheck: () => ({
       title: x(`Re-check of the ${one}`, `Повторная проверка ${gen}`, `${cap(gen)} atkārtota pārbaude`),
@@ -676,21 +733,22 @@ const buildOp = (host: Host): AppBuild => (state, locale, w) => {
   };
 
   // Drupal and Joomla: the revision, the publication status and the recipient, each read from the stored object.
+  const rev = host.id === 'JOOMLA' ? x('version', 'версия', 'versija') : x('revision', 'редакция', 'redakcija');
   const content: Record<string, () => AppSpec> = {
     revision: () =>
       confirmed(
-        x(`Revision of the ${one} confirmed`, `Редакция ${gen} подтверждена`, `${cap(gen)} redakcija apstiprināta`),
+        x(`${cap(rev)} of the ${one} confirmed`, `${cap(rev)} ${gen} подтверждена`, `${cap(gen)} ${rev} apstiprināta`),
         x(
-          `${label}: the revision and the publication status were read from the stored ${one}. The published revision is the agreed one.`,
-          `${label}: редакция и статус публикации прочитаны из хранилища. Опубликована именно согласованная редакция.`,
-          `${label}: redakcija un publicēšanas statuss nolasīti no krātuves. Publicēta ir tieši saskaņotā redakcija.`,
+          `${label}: the ${rev} and the publication status were read from the stored ${one}. The published ${rev} is the agreed one.`,
+          `${label}: ${rev} и статус публикации прочитаны из хранилища. Опубликована именно согласованная ${rev}.`,
+          `${label}: ${rev} un publicēšanas statuss nolasīti no krātuves. Publicēta ir tieši saskaņotā ${rev}.`,
         ),
         [
           {
             kind: 'facts',
             rows: [
-              [x('Agreed revision', 'Согласованная редакция', 'Saskaņotā redakcija'), f.terms[1][1]],
-              [t.storedRevision, held(f.terms[1][1])],
+              [x(`Agreed ${rev}`, `Согласованная ${rev}`, `Saskaņotā ${rev}`), f.terms[1][1]],
+              [x(`Stored ${rev}`, `Сохранённая ${rev}`, `Saglabātā ${rev}`), held(f.terms[1][1])],
               [f.terms[2][0], held(f.terms[2][1])],
               ...where,
             ],
@@ -739,6 +797,76 @@ const buildOp = (host: Host): AppBuild => (state, locale, w) => {
           { kind: 'facts', rows: where },
         ],
       ),
+  };
+  // The money of a canceled order: a refund is an operation of its own, started from here and decided separately.
+  const canceledOrder = (): Extract<Block, { kind: 'parts' }>['items'][number] => ({
+    title: p(host.operation),
+    status: { text: x('Canceled', 'Отменён', 'Atcelts'), tone: 'held' },
+    by: x('Confirmed from the stored order', 'Подтверждено по сохранённому заказу', 'Apstiprināts pēc saglabātā pasūtījuma'),
+    rows: [
+      [x('Charged', 'Списано', 'Iekasēts'), testSum(locale, f.paid!)],
+      [t.readAt, t.later],
+    ],
+  });
+  const refunds: Record<string, () => AppSpec> = {
+    refund: () => ({
+      title: x('Refund is a separate operation', 'Возврат — отдельная операция', 'Atmaksa ir atsevišķa darbība'),
+      lead: x(
+        `${label} is canceled, and its test payment is not returned yet. The refund has its own decision, check and receipt.`,
+        `${label} отменён, тестовый платёж ещё не возвращён. У возврата своё решение, своя проверка и своя квитанция.`,
+        `${label} ir atcelts, testa maksājums vēl nav atmaksāts. Atmaksai ir savs lēmums, sava pārbaude un sava kvīts.`,
+      ),
+      frame,
+      blocks: [
+        {
+          kind: 'parts',
+          ordered: true,
+          items: [
+            canceledOrder(),
+            {
+              title: d.stages.refund,
+              status: { text: d.stages.not_started.text, tone: 'open' },
+              by: x('A new operation with a link to the order', 'Новая операция со ссылкой на заказ', 'Jauna darbība ar saiti uz pasūtījumu'),
+              rows: [
+                [x('Largest amount', 'Наибольшая сумма', 'Lielākā summa'), testSum(locale, f.paid!)],
+                [t.decides, admin],
+                [t.stock, x('Already returned by the cancellation', 'Уже возвращён при отмене', 'Jau atgriezts, atceļot')],
+              ],
+            },
+          ],
+        },
+      ],
+      acts: { ask: x('Ask for the refund', 'Запросить возврат', 'Pieprasīt atmaksu'), back: { text: x('Back to the order', 'К заказу', 'Atpakaļ pie pasūtījuma'), kind: 'quiet' } },
+    }),
+    'refund-asked': () => ({
+      title: x('Refund asked, not decided yet', 'Возврат запрошен, решения ещё нет', 'Atmaksa pieprasīta, vēl nav izlemta'),
+      lead: x(
+        `${testSum(locale, f.paid!)}, for ${label}. No money has moved: the refund is sent only after the decision.`,
+        `${testSum(locale, f.paid!)}, ${label}. Деньги не двигались: возврат отправляется только после решения.`,
+        `${testSum(locale, f.paid!)}, ${label}. Nauda nav kustējusies: atmaksu nosūta tikai pēc lēmuma.`,
+      ),
+      frame,
+      blocks: [
+        {
+          kind: 'parts',
+          ordered: true,
+          items: [
+            canceledOrder(),
+            {
+              title: d.stages.refund,
+              status: { text: x('Waits for a decision', 'Ждёт решения', 'Gaida lēmumu'), tone: 'open' },
+              rows: [
+                [x('Asked by', 'Запросил', 'Pieprasīja'), staff],
+                [x('Asked', 'Запрошен', 'Pieprasīta'), x('29 Dec 2026, 14:23 EET', '29 декабря 2026, 14:23 EET', '2026. gada 29. decembrī, 14:23 EET')],
+                [t.decides, admin],
+                [x('Returned so far', 'Возвращено', 'Līdz šim atmaksāts'), t.nothing],
+              ],
+            },
+          ],
+        },
+      ],
+      acts: { journal: { text: t.journal, kind: 'quiet' } },
+    }),
   };
   const extra: Partial<Record<HostId, Record<string, () => AppSpec>>> = {
     WP: {
@@ -789,43 +917,7 @@ const buildOp = (host: Host): AppBuild => (state, locale, w) => {
             },
           ],
         ),
-      refund: () =>
-        confirmed(
-          x('Refund is a separate operation', 'Возврат — отдельная операция', 'Atmaksa ir atsevišķa darbība'),
-          x(
-            `${label}: a refund is its own operation, linked to the order. It has its own decision, its own check and its own receipt.`,
-            `${label}: возврат — это своя операция, связанная с заказом. У неё своё решение, своя проверка и своя квитанция.`,
-            `${label}: atmaksa ir atsevišķa darbība, kas saistīta ar pasūtījumu. Tai ir savs lēmums, sava pārbaude un sava kvīts.`,
-          ),
-          [
-            {
-              kind: 'parts',
-              ordered: true,
-              items: [
-                {
-                  title: p(host.operation),
-                  status: mark(d.action.committed),
-                  by: x('Confirmed from the stored order', 'Подтверждено по сохранённому заказу', 'Apstiprināts pēc saglabātā pasūtījuma'),
-                  rows: [
-                    [d.c.terms.total, m(2250)],
-                    [t.readAt, d.at.observed],
-                  ],
-                },
-                {
-                  title: d.stages.refund,
-                  status: mark(d.stages.not_started),
-                  by: x('A new operation with a link to the order', 'Новая операция со ссылкой на заказ', 'Jauna darbība ar saiti uz pasūtījumu'),
-                  rows: [
-                    [x('Largest amount', 'Наибольшая сумма', 'Lielākā summa'), m(2250)],
-                    [x('Needs', 'Требует', 'Vajag'), x('A separate decision of the person', 'Отдельного решения человека', 'Atsevišķu cilvēka lēmumu')],
-                    [x('Stock', 'Остаток', 'Krājums'), x('Returned only by the refund, once', 'Возвращается только возвратом, один раз', 'Atgriež tikai atmaksa, vienreiz')],
-                  ],
-                  note: x('A refund never repeats or cancels the order by itself.', 'Возврат сам не повторяет и не отменяет заказ.', 'Atmaksa pati neatkārto un neatceļ pasūtījumu.'),
-                },
-              ],
-            },
-          ],
-        ),
+      ...refunds,
     },
     DRUPAL: content,
     JOOMLA: content,
@@ -893,7 +985,7 @@ const buildOp = (host: Host): AppBuild => (state, locale, w) => {
             ],
           },
         ],
-        acts: { review: t.waiting },
+        events: { decided: t.decided },
       }),
       'payment-confirmed': () =>
         confirmed(
@@ -964,8 +1056,9 @@ const buildOp = (host: Host): AppBuild => (state, locale, w) => {
         acts: { journal: { text: t.journal, kind: 'quiet' } },
       }),
     },
-    MAGENTO: shop,
-    PRESTA: shop,
+    MAGENTO: { ...shop, ...refunds },
+    PRESTA: { ...shop, ...refunds },
+    SHOPIFY: refunds,
     PRIVATE: {
       'last-unit': () =>
         confirmed(
@@ -1032,12 +1125,14 @@ const buildLog = (host: Host): AppBuild => (state, locale, w) => {
   const p = (three: Three) => pick3(locale, three);
   const one = p(host.object.one);
   const gen = p(host.object.gen);
-  const label = p(host.object.label);
+  const label = p(testObject(host));
+  const f = fixture(locale)[host.id];
+  const ui = HOST_UI[host.id];
   const role = p(host.agentRole);
-  const staff = HOST_UI[host.id].staff;
-  const stem = HOST_MEMBER[host.id].split('-')[0];
+  const staff = ui.staff;
   const frame = hostFrame(locale, host.id, 'LOG');
-  const title = x(`Journal of ${host.site}`, `Журнал: ${host.site}`, `Žurnāls: ${host.site}`);
+  // The host's own word for a log names the page, as it names its tab.
+  const title = `${p(ui.log)}: ${host.site}`;
   const head = [x('Time', 'Время', 'Laiks'), x('What', 'Что', 'Kas'), x('Object', 'Объект', 'Objekts'), x('Outcome', 'Исход', 'Iznākums')];
   // A signal has its own word and never the ring of a fact that holds.
   const signal: Cell = { text: x('Signal, not a result', 'Сигнал, а не результат', 'Signāls, nevis rezultāts'), tone: 'open' };
@@ -1047,6 +1142,10 @@ const buildLog = (host: Host): AppBuild => (state, locale, w) => {
     check: x(`Check: stored ${one} read back`, `Проверка: чтение ${gen}`, `Pārbaude: ${gen} nolasīšana`),
     callback: x(`Signal: callback of ${host.platform}`, `Сигнал: обратный вызов ${host.platform}`, `Signāls: ${host.platform} atzvans`),
     message: x("Signal: the agent's message", 'Сигнал: сообщение агента', 'Signāls: aģenta ziņa'),
+    decision: x("Decision: the agent's owner approved", 'Решение: владелец агента одобрил', 'Lēmums: aģenta īpašnieks apstiprināja'),
+    cancel: x(`Operation: canceled by ${staff}`, `Операция: отмена, ${staff}`, `Darbība: atcēla ${staff}`),
+    accept: x("Decision: the owner accepted the difference", 'Решение: владелец принял расхождение', 'Lēmums: īpašnieks pieņēma atšķirību'),
+    waits: x('Registration: asked for', 'Регистрация: подана заявка', 'Reģistrācija: pieteikta'),
     draft: x('Operation: draft prepared', 'Операция: черновик подготовлен', 'Darbība: melnraksts sagatavots'),
     connection: x('Check: connection', 'Проверка: подключение', 'Pārbaude: savienojums'),
     role: x(`Role change: a right added to "${role}"`, `Смена роли: роли «${role}» добавлено право`, `Lomas maiņa: lomai «${role}» pievienota tiesība`),
@@ -1066,41 +1165,80 @@ const buildLog = (host: Host): AppBuild => (state, locale, w) => {
   const hm = (full: string) => full.slice(full.lastIndexOf(',') + 1).trim();
   const day = d.at.observed.slice(0, d.at.observed.lastIndexOf(','));
   // Newest first. A signal and the result it announces are separate rows.
-  const rows = (href?: string): Row[] => {
-    // A link in a row of the journal stays on one line on a phone: the number of the object, or its kind when it has a title and no number.
-    const short = label.match(/[#№]?\s?[\w-]*\d[\w-]*/)?.[0].trim() ?? cap(p(host.object.one));
-    const object: Cell = href ? { text: short, href } : short;
+  // The way the operation ended: stored as agreed, or stored with a difference that was then canceled or accepted.
+  const rows = (end: 'match' | 'cancelled' | 'accepted', draft?: string): Row[] => {
+    // A link in a row stays on one line on a phone: an object with a title is named by its kind alone.
+    const short = label.split(/ [«"]/)[0];
+    const to = (state: string): Cell => ({ text: short, href: at(locale, `D07-${host.id}-OP/${state}`) });
+    const result = to(end === 'match' ? 'committed' : 'mismatch');
+    const early = p(askedObject(host));
+    const first = early === label ? short : early.split(':')[0];
+    const sum = end === 'match' ? f.agreed : f.paid;
     const today = (outcome: string) => ({ outcome, day: 'today' });
     const earlier = (outcome: string) => ({ outcome, day: 'earlier' });
-    const id = (n: string): Cell => ({ text: `${stem}-${n}`, code: true });
+    const id = (n: number): Cell => ({ text: other(host, n), code: true });
+    const agents = (n: number, state: string): Cell => ({ text: other(host, n), href: at(locale, `D07-${host.id}-AGENTS/${state}`) });
+    const later: Row[] =
+      end === 'cancelled'
+        ? [
+            { cells: ['14:21 EET', what.delivery, to('cancelled'), mark(d.delivery.acknowledged)], keys: today('result') },
+            { cells: ['14:21 EET', what.cancel, to('cancelled'), { text: x('Canceled, read back', 'Отменено, перечитано', 'Atcelts, nolasīts'), tone: 'held', note: f.paid && x(`not returned yet: ${testSum(locale, f.paid)}`, `ещё не возвращено: ${testSum(locale, f.paid)}`, `vēl nav atmaksāts: ${testSum(locale, f.paid)}`) }], keys: today('result') },
+          ]
+        : end === 'accepted'
+          ? [{ cells: ['14:21 EET', what.accept, to('accepted'), { text: x('Accepted as stored', 'Принято как сохранено', 'Pieņemts, kā saglabāts'), tone: 'held' }], keys: today('result') }]
+          : [];
     return [
-      { cells: [hm(d.at.acked), what.delivery, object, mark(d.delivery.acknowledged)], keys: today('result') },
-      { cells: [hm(d.at.observed), what.result, object, mark(d.action.committed)], keys: today('result') },
-      { cells: [hm(d.at.observed), what.check, object, mark(d.check.match)], keys: today('result') },
-      { cells: [hm(d.at.sent), what.callback, object, signal], keys: today('signal') },
-      { cells: [hm(d.at.sent), what.message, object, signal], keys: today('signal') },
-      { cells: [hm(d.at.offered), what.draft, object, { text: x('Draft, no effect', 'Черновик, эффекта нет', 'Melnraksts, ietekmes nav'), tone: 'open' }], keys: today('open') },
-      // One entry of each other kind the package records: a role change, a connection check, a block and its lifting, a revocation, a registration.
-      { cells: [past.role, what.role, role, { text: x('The site allows more than the owner', 'Сайт разрешает больше, чем владелец', 'Vietne atļauj vairāk nekā īpašnieks'), tone: 'open' }], keys: earlier('open') },
-      { cells: [days.yesterday, what.connection, host.site, { text: x('PactLatch answered', 'PactLatch ответил', 'PactLatch atbildēja'), tone: 'held' }], keys: earlier('result') },
-      { cells: [past.unblock, what.unblock, id('57'), { text: x('Active again', 'Снова активен', 'Atkal aktīvs'), tone: 'lit' }], keys: earlier('result') },
-      { cells: [past.block, what.block, id('57'), { text: x('Blocked at this site', 'Заблокирован на этом сайте', 'Bloķēts šajā vietnē'), tone: 'over' }], keys: earlier('result') },
-      { cells: [past.revocation, what.revocation, id('29'), { text: x('Refusal verified', 'Отказ проверен', 'Atteikums pārbaudīts'), tone: 'held' }], keys: earlier('result') },
-      { cells: [days.registered, what.registration, { text: HOST_MEMBER[host.id], code: true }, { text: x('Local subject created', 'Создан местный субъект', 'Izveidots vietējais subjekts'), tone: 'held' }], keys: earlier('result') },
+      ...later,
+      { cells: [hm(d.at.acked), what.delivery, result, mark(d.delivery.acknowledged)], keys: today('result') },
+      { cells: [hm(d.at.observed), what.result, result, { text: d.action.committed.text, tone: d.action.committed.tone, note: sum && testSum(locale, sum) }], keys: today('result') },
+      { cells: [hm(d.at.observed), what.check, result, mark(end === 'match' ? d.check.match : d.check.mismatch)], keys: today('result') },
+      { cells: [hm(d.at.sent), what.callback, to('signal'), signal], keys: today('signal') },
+      { cells: [hm(d.at.sent), what.message, short, signal], keys: today('signal') },
+      { cells: [hm(d.at.decided), what.decision, first, mark(d.action.approved)], keys: today('result') },
+      { cells: ['14:08 EET', what.revocation, agents(38, 'revocation-overdue'), { text: x('Not confirmed in 30 seconds', 'Не подтверждён за 30 секунд', 'Nav apstiprināts 30 sekundēs'), tone: 'alert' }], keys: today('open') },
+      { cells: [hm(d.at.offered), what.draft, draft ? { text: first, href: draft } : first, { text: x('Draft, no effect', 'Черновик, эффекта нет', 'Melnraksts, ietekmes nav'), tone: 'open' }], keys: today('open') },
+      { cells: ['13:58 EET', what.connection, host.site, { text: x('PactLatch answered', 'PactLatch ответил', 'PactLatch atbildēja'), tone: 'held' }], keys: today('result') },
+      { cells: [hm(days.earlier), what.waits, agents(64, 'moderation'), { text: x("Waits for the site's decision", 'Ждёт решения сайта', 'Gaida vietnes lēmumu'), tone: 'open' }], keys: today('open') },
+      // One entry of each other kind the package records: a role change, a block and its lifting, a revocation, a registration.
+      { cells: [past.role, what.role, { text: role, href: at(locale, `D07-${host.id}-AGENTS/role-changed`) }, { text: x('The site allows more than the owner', 'Сайт разрешает больше, чем владелец', 'Vietne atļauj vairāk nekā īpašnieks'), tone: 'open' }], keys: earlier('open') },
+      { cells: [past.unblock, what.unblock, id(57), { text: x('Active again', 'Снова активен', 'Atkal aktīvs'), tone: 'lit' }], keys: earlier('result') },
+      { cells: [past.block, what.block, id(57), { text: x('Blocked at this site', 'Заблокирован на этом сайте', 'Bloķēts šajā vietnē'), tone: 'over' }], keys: earlier('result') },
+      { cells: [past.revocation, what.revocation, id(29), { text: x('Refusal verified', 'Отказ проверен', 'Atteikums pārbaudīts'), tone: 'held' }], keys: earlier('result') },
+      { cells: [REGISTERED(locale), what.registration, { text: HOST_MEMBER[host.id], code: true }, { text: x('Local subject created', 'Создан местный субъект', 'Izveidots vietējais subjekts'), tone: 'held' }], keys: earlier('result') },
     ];
   };
-  const table = (href?: string): Block => ({ kind: 'table', caption: x(`Journal entries, newest first. Times without a date: ${day}`, `Записи журнала, сначала новые. Время без даты: ${day}`, `Žurnāla ieraksti, jaunākie vispirms. Laiks bez datuma: ${day}`), head, rows: rows(href) });
+  const table = (end: 'match' | 'cancelled' | 'accepted', draft?: string): Block => ({ kind: 'table', caption: x(`Journal entries, newest first. Times without a date: ${day}`, `Записи журнала, сначала новые. Время без даты: ${day}`, `Žurnāla ieraksti, jaunākie vispirms. Laiks bez datuma: ${day}`), head, rows: rows(end, draft) });
+  // The journal after a stored object differed and the difference was closed.
+  const closed = (end: 'cancelled' | 'accepted', lead: string): AppSpec => ({ title, lead, frame, actsAt: 'head', blocks: [table(end)], acts: { open: { text: x('Open the result', 'Открыть результат', 'Atvērt rezultātu'), kind: 'quiet' } } });
   const states: Record<string, () => AppSpec> = {
+    'entries-cancelled': () =>
+      closed(
+        'cancelled',
+        x(
+          `${label} was stored with a difference and canceled at 14:21 EET. Every entry stays.`,
+          `${label}: сохранено с расхождением и отменено в 14:21 EET. Все записи остаются.`,
+          `${label}: saglabāts ar atšķirību un atcelts plkst. 14:21 EET. Visi ieraksti paliek.`,
+        ),
+      ),
+    'entries-accepted': () =>
+      closed(
+        'accepted',
+        x(
+          `${label} was stored with a difference, and the agent's owner accepted it at 14:21 EET. The check still says that it differs.`,
+          `${label}: сохранено с расхождением, владелец агента принял его в 14:21 EET. Проверка по-прежнему говорит о расхождении.`,
+          `${label}: saglabāts ar atšķirību, aģenta īpašnieks to pieņēma plkst. 14:21 EET. Pārbaude joprojām rāda atšķirību.`,
+        ),
+      ),
     entries: () => ({
       title,
       lead: x(
-        'What PactLatch did on this site, newest first. A signal and a result are separate entries.',
-        'Что PactLatch делал на этом сайте, сначала новое. Сигнал и результат записаны отдельными строками.',
-        'Ko PactLatch darīja šajā vietnē, jaunākais vispirms. Signāls un rezultāts ir atsevišķi ieraksti.',
+        'What PactLatch did on this site. A signal and a result are separate entries. The site is in Test: its objects, payments and receipts are test ones.',
+        'Что PactLatch делал на этом сайте. Сигнал и результат записаны отдельно. Сайт в тестовой среде: объекты, платежи и квитанции тестовые.',
+        'Ko PactLatch darīja šajā vietnē. Signāls un rezultāts ir atsevišķi ieraksti. Vietne ir testa vidē: objekti, maksājumi un kvītis ir testa.',
       ),
       frame,
       actsAt: 'head',
-      blocks: [table(w.to('open'))],
+      blocks: [table('match', w.to('open'))],
       acts: { filter: { text: x('Filter the journal', 'Фильтровать журнал', 'Filtrēt žurnālu'), kind: 'quiet' } },
     }),
     filtered: () => {
@@ -1139,16 +1277,16 @@ const buildLog = (host: Host): AppBuild => (state, locale, w) => {
             clear,
             none: { title: x('No entries match', 'Нет подходящих записей', 'Neviens ieraksts neatbilst'), text: x('Clear the filter to see every entry.', 'Сбросьте фильтр, чтобы увидеть все записи.', 'Notīriet filtru, lai redzētu visus ierakstus.'), action: clear },
           },
-          table(),
+          table('match'),
         ],
       };
     },
     'error-entry': () => ({
       title: x(`Check of the ${one} failed`, `Проверка ${gen} не выполнена`, `${cap(gen)} pārbaude neizdevās`),
       lead: x(
-        `${label}: the read of the stored state failed, so the outcome is not known. Nothing was changed, and nothing is sent again.`,
-        `${label}: чтение сохранённого состояния не удалось, поэтому исход неизвестен. Ничего не изменено, и ничего не отправляется повторно.`,
-        `${label}: saglabātā stāvokļa nolasīšana neizdevās, tāpēc iznākums nav zināms. Nekas nav mainīts, un nekas netiek sūtīts atkārtoti.`,
+        `${label}: the read of the stored state failed, so the outcome is not known. The read changes nothing, and the command is not sent again.`,
+        `${label}: чтение сохранённого состояния не удалось, поэтому исход неизвестен. Чтение ничего не меняет, команда повторно не отправляется.`,
+        `${label}: saglabātā stāvokļa nolasīšana neizdevās, tāpēc iznākums nav zināms. Lasījums neko nemaina, un komanda netiek sūtīta atkārtoti.`,
       ),
       frame,
       blocks: [
@@ -1161,9 +1299,9 @@ const buildLog = (host: Host): AppBuild => (state, locale, w) => {
         {
           kind: 'facts',
           rows: [
-            [x('Reason', 'Причина', 'Iemesls'), x(`${host.domain} did not answer the read in 10 seconds`, `${host.domain} не ответил на чтение за 10 секунд`, `${host.domain} neatbildēja uz lasījumu 10 sekunžu laikā`)],
+            [x('Reason', 'Причина', 'Iemesls'), x(`No answer to the read came from ${host.domain}`, `Ответа на чтение от ${host.domain} не было`, `Atbildes uz lasījumu no ${host.domain} nebija`)],
             [x('Trace ID', 'Идентификатор запроса', 'Pieprasījuma ID'), { text: trace(w.pair), code: true }],
-            [d.c.labels.changed, x('Nothing', 'Ничего', 'Nekas')],
+            [x('Changed by the read', 'Изменено чтением', 'Lasījums mainīja'), x('Nothing', 'Ничего', 'Nekas')],
             [d.axes.delivery, mark(d.delivery.pending)],
             [x('Safe next step', 'Безопасный следующий шаг', 'Drošs nākamais solis'), x('Run the re-check: it only reads', 'Запустить повторную проверку: она только читает', 'Palaist atkārtotu pārbaudi: tā tikai lasa')],
           ],

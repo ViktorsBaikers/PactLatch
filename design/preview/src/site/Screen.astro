@@ -5,7 +5,8 @@ import Page from './Page.astro';
 import Home from './screens/Home.astro';
 import Playground from './screens/Playground.astro';
 import Verify from './screens/Verify.astro';
-import { READ } from './screens';
+import { shell } from './copy/shell';
+import { READ, tree } from './screens';
 import Shell from './Shell.astro';
 
 interface Props {
@@ -17,6 +18,8 @@ const { screen, state, locale } = Astro.props;
 const read = READ[screen];
 const spec = read?.build(state, locale);
 if (read && !spec) throw new Error(`${screen}/${state}: the builder has no such state`);
+const c = shell(locale);
+const docs = read?.docs ? { ...tree(locale, `${screen}/${state}`, c.pages), label: c.docsTree, turn: c.docsTurn, before: c.before, after: c.after } : undefined;
 ---
 
 {screen === 'D02-HOME' && <Home state={state} locale={locale} />}
@@ -25,7 +28,7 @@ if (read && !spec) throw new Error(`${screen}/${state}: the builder has no such 
 {
   spec && (
     <Shell locale={locale} pair={`${screen}/${state}`} page={read.page} {...spec.shell} docs={read.docs || spec.shell?.docs}>
-      <Page spec={spec} lang={read.lang} />
+      <Page spec={spec} lang={read.lang ?? (state === 'untranslated' && locale !== 'en' ? 'en' : undefined)} locale={locale} docs={docs} text={read.text} />
     </Shell>
   )
 }

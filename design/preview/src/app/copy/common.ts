@@ -13,10 +13,32 @@ export function trace(pair: string): string {
   for (let i = 0; i < pair.length; i += 1) h = Math.imul(h ^ pair.charCodeAt(i), 16777619);
   return `trc_${(h >>> 0).toString(16).padStart(8, '0')}`;
 }
+// A form that was sent and got no answer. Silence proves nothing: it is neither a refusal nor a success, and a repeat is safe because it carries the same key.
+export const noAnswer = (locale: Locale) => {
+  const x = say3(locale);
+  return {
+    title: x('No answer came', 'Ответа не было', 'Atbildes nebija'),
+    text: x(
+      'It is not known whether PactLatch received this. What you entered is kept. Send it again: the same request is never carried out twice.',
+      'Неизвестно, получил ли это PactLatch. Введённое сохранено. Отправьте ещё раз: один и тот же запрос дважды не выполняется.',
+      'Nav zināms, vai PactLatch to saņēma. Ievadītais ir saglabāts. Nosūtiet vēlreiz: viens un tas pats pieprasījums divreiz netiek izpildīts.',
+    ),
+  };
+};
 // The house file button: the browser's own control speaks the browser's language, not the page's.
 export const file = (locale: Locale) => {
   const x = say3(locale);
   return { choose: x('Choose a file', 'Выбрать файл', 'Izvēlēties failu'), none: x('No file chosen', 'Файл не выбран', 'Fails nav izvēlēts') };
+};
+// The words of a list longer than its page: the jump to a page by its number, and the button that sends a filter to the whole list.
+export const lists = (locale: Locale) => {
+  const x = say3(locale);
+  return {
+    page: x('Page', 'Страница', 'Lapa'),
+    of: x('of', 'из', 'no'),
+    go: x('Go to page', 'Перейти к странице', 'Pāriet uz lapu'),
+    apply: x('Apply filters', 'Применить фильтры', 'Lietot filtrus'),
+  };
 };
 export const when = (locale: Locale) => {
   const x = say3(locale);
@@ -34,7 +56,7 @@ export const frame = (locale: Locale) => {
   return {
     brand: 'PactLatch',
     skip: x('Skip to content', 'Перейти к содержимому', 'Pāriet uz saturu'),
-    nav: x('Cabinet', 'Кабинет', 'Kabinets'),
+    nav: x('Workspace', 'Кабинет', 'Kabinets'),
     account: x('Account', 'Учётная запись', 'Konts'),
     items: {
       home: x('Home', 'Главная', 'Sākums'),
@@ -89,7 +111,7 @@ export const frame = (locale: Locale) => {
     path: x('You are here', 'Вы здесь', 'Jūs esat šeit'),
     personal: x('Personal', 'Личный кабинет', 'Personīgais'),
     org: x('Organization', 'Организация', 'Organizācija'),
-    orgs: x('All cabinets', 'Все кабинеты', 'Visi kabineti'),
+    orgs: x('All workspaces', 'Все кабинеты', 'Visi kabineti'),
     env: { test: x('Test', 'Тест', 'Tests'), live: x('Live', 'Рабочая', 'Darba') },
     envLabel: x('Environment', 'Среда', 'Vide'),
     signedIn: x('Signed in as', 'Вы вошли как', 'Pierakstījies kā'),
@@ -104,7 +126,7 @@ export const frame = (locale: Locale) => {
     returns: x('You came from', 'Вы пришли из сервиса', 'Jūs atnācāt no'),
     goes: x('Next step at', 'Следующий шаг в сервисе', 'Nākamais solis pakalpojumā'),
     next: x('Simulation. What the system does next:', 'Симуляция. Что система делает дальше:', 'Simulācija. Ko sistēma dara tālāk:'),
-    hostAdmin: x("This page belongs to the site's own admin. Only the marked part is PactLatch.", 'Эта страница — часть админки самого сайта. PactLatch — только отмеченная часть.', 'Šī lapa ir pašas vietnes administrācijas daļa. PactLatch ir tikai atzīmētā daļa.'),
+    hostAdmin: x("This page belongs to the site's own admin. Only the marked part is PactLatch.", 'Эта страница — часть панели управления самого сайта. PactLatch — только отмеченная часть.', 'Šī lapa ir pašas vietnes administrācijas daļa. PactLatch ir tikai atzīmētā daļa.'),
     host: x('This page belongs to the service. Only the marked part is PactLatch.', 'Эта страница принадлежит сервису. PactLatch — только отмеченная часть.', 'Šī lapa pieder pakalpojumam. PactLatch ir tikai atzīmētā daļa.'),
   };
 };
@@ -150,7 +172,7 @@ export const standard = (locale: Locale) => {
     partial: {
       title: x('Part of this page did not load', 'Часть страницы не загрузилась', 'Daļa lapas netika ielādēta'),
       missing: x('Did not load', 'Не загружено', 'Nav ielādēts'),
-      text: x('{part} did not load and is marked where it belongs. The rest of this page is current.', 'Не загрузилось: {part}. Это отмечено на своём месте; остальное на странице актуально.', 'Netika ielādēts: {part}. Tas atzīmēts savā vietā; pārējais šajā lapā ir aktuāls.'),
+      text: x('Did not load: {part}. The place is marked; the rest of this page is current.', 'Не загрузилось: {part}. Место отмечено; остальное на странице актуально.', 'Netika ielādēts: {part}. Vieta ir atzīmēta; pārējais šajā lapā ir aktuāls.'),
     },
     stale: {
       title: x('This is 47 minutes old', 'Этим данным 47 минут', 'Šie dati ir 47 minūtes veci'),
@@ -165,7 +187,7 @@ export const standard = (locale: Locale) => {
       // Whom to ask, by the frame the page stands in. No name is given: the page does not say whether the object exists.
       ask: x('Whom to ask', 'К кому обратиться', 'Kam jautāt'),
       who: {
-        personal: x('The person who gave you this address', 'К тому, кто дал вам этот адрес', 'Tam, kurš jums iedeva šo adresi'),
+        personal: x('Support, if this address should open', 'В поддержку, если адрес должен открываться', 'Atbalstam, ja šai adresei jāatveras'),
         org: x('An owner or an administrator of your organization', 'К владельцу или администратору вашей организации', 'Savas organizācijas īpašniekam vai administratoram'),
         platform: x('The duty lead of this installation', 'К дежурному руководителю этой установки', 'Šīs instalācijas dežūras vadītājam'),
         host: x('An administrator of this site', 'К администратору этого сайта', 'Šīs vietnes administratoram'),
@@ -175,7 +197,7 @@ export const standard = (locale: Locale) => {
     },
     error: {
       title: x('The request failed', 'Запрос не выполнен', 'Pieprasījums neizdevās'),
-      text: x('Nothing was accepted and nothing changed.', 'Ничего не принято, и ничего не изменилось.', 'Nekas netika pieņemts, un nekas nemainījās.'),
+      text: x('This page did not load. Loading it changes nothing.', 'Страница не загрузилась. Загрузка ничего не меняет.', 'Šī lapa netika ielādēta. Ielāde neko nemaina.'),
       asked: x('Asked for', 'Запрошено', 'Pieprasīts'),
       load: x('To load {noun}', 'Загрузить: {noun}', 'Ielādēt: {noun}'),
       reason: x('Reason', 'Причина', 'Iemesls'),

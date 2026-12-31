@@ -46,7 +46,7 @@ const en = {
     draft: 'Write drafts',
     publish: 'Publish posts',
     search: 'Search rooms',
-    reserve: 'Hold a stay up to {limit}',
+    reserve: 'Reserve a stay up to {limit}',
     browse: 'Browse the catalogue',
     order: 'Order up to {limit}',
   },
@@ -291,7 +291,7 @@ const lv: Copy = {
     head: 'Viena identitāte katram MI aģentam.',
     lead: 'Reģistrējiet aģentu. Savienojiet to ar pakalpojumiem, kuriem uzticaties. Pārbaudiet, kas notika.',
     register: 'Reģistrēt aģentu',
-    signin: 'Pievienot aģenta pieteikšanos',
+    signin: 'Pievienot aģenta pierakstīšanos',
     demo: 'Izmēģināt darījumu',
   },
   view: { label: 'Kas skatās', owner: 'Ko redz īpašnieks', site: 'Ko redz vietne', you: '{owner}, īpašnieks' },
@@ -331,7 +331,7 @@ const lv: Copy = {
   ways: {
     head: 'Divi ceļi',
     owner: { title: 'Jums ir aģents', body: 'Nosauciet to, apstipriniet izdevēju un pievienojiet ierīces, kurās tas darbojas. Pasē redzama katra vieta, kur tas var rīkoties.' },
-    site: { title: 'Jums ir vietne', body: 'Pievienojiet vienu pieteikšanās pogu. Katrs aģents ierodas ar vietējo saiti, lomu un statusu. Neko citu vietne nesaņem.' },
+    site: { title: 'Jums ir vietne', body: 'Pievienojiet vienu pierakstīšanās pogu. Katrs aģents ierodas ar vietējo saiti, lomu un statusu. Neko citu vietne nesaņem.' },
   },
   grant: {
     head: 'Lūgtas trīs, piešķirtas divas',

@@ -11,6 +11,7 @@ import { LOCALES, PAGES, prefix, to } from '../site/routes';
 import Icon from '../system/Icon.astro';
 import Mark from '../system/Mark.astro';
 import type { Locale } from '../system/shared/fixture';
+import type { Block } from '../site/spec';
 import { LANGUAGES, ORG, PEOPLE, channel as channels, frame as words } from './copy/common';
 import type { Frame } from './spec';
 import { NAV, ORG_NAV, PLATFORM_NAV, at, type NavId } from './wire';
@@ -23,8 +24,10 @@ interface Props {
   frame?: Frame;
   // channel only: which channel without a screen the page shows a message of.
   channel?: 'email' | 'print' | 'cli' | 'agent';
+  // Blocks of the demonstration itself, which are no part of any product page: they stand above the frame of the product.
+  story?: Block[];
 }
-const { kind, locale, pair, nav, frame = {}, channel } = Astro.props;
+const { kind, locale, pair, nav, frame = {}, channel, story = [] } = Astro.props;
 const c = words(locale);
 const ch = channels(locale);
 // The other ways one message is rendered: each is the same page with the rendering named in the address.
@@ -157,6 +160,13 @@ const navLabel = group ? c.orgNav : onPlatform ? c.platformNav : c.nav;
     </div>
   </div>
 </header>
+{
+  story.length > 0 && (
+    <aside class="container story">
+      <Blocks blocks={story} id="story" locale={locale} />
+    </aside>
+  )
+}
 {
   kind === 'console' ? (
     <div class={`container console${frame.bare ? ' console--bare' : ''}`}>
@@ -310,11 +320,16 @@ const navLabel = group ? c.orgNav : onPlatform ? c.platformNav : c.nav;
       ask.showModal();
     }
     document.addEventListener('click', async (event) => {
-      const at = event.target.closest('[data-theme-set], [data-copy]');
+      const at = event.target.closest('[data-theme-set], [data-copy], [data-dismiss]');
       if (!at) return;
       if (at.dataset.themeSet) {
         root.dataset.theme = at.dataset.themeSet;
         press();
+        return;
+      }
+      // A notice is put away by the button it carries.
+      if (at.hasAttribute('data-dismiss')) {
+        at.closest('.notice').hidden = true;
         return;
       }
       // Copy a code. When the clipboard is refused the code is selected, so the keyboard can copy it.
@@ -335,12 +350,21 @@ const navLabel = group ? c.orgNav : onPlatform ? c.platformNav : c.nav;
       const name = input?.parentElement.querySelector('[data-file-name]');
       if (name && input.files[0]) name.textContent = input.files[0].name;
     });
+    // On a narrow screen a filter folds, so the rows it filters come first. Without script it stays open.
+    for (const each of document.querySelectorAll('.sift__fold')) {
+      const narrow = matchMedia(`(max-width: ${each.dataset.foldAt || '40rem'})`);
+      const fold = () => (each.open = !narrow.matches);
+      fold();
+      narrow.addEventListener('change', fold);
+    }
     // A filter above a table: rows that do not match are hidden and the sentence says what is left.
-    for (const form of document.querySelectorAll('[data-filter]')) {
+    // A list longer than its page is not counted here: its form is sent, and the answer is about the whole list.
+    for (const form of document.querySelectorAll('[data-filter]:not([data-filter-paged])')) {
       const empty = form.nextElementSibling;
       const table = empty.nextElementSibling;
       const rows = [...table.querySelectorAll('tbody tr')];
       const count = form.querySelector('[data-filter-said]');
+      const clear = form.querySelector('[data-filter-clear]');
       form.addEventListener('change', () => {
         const want = [...new FormData(form)].filter(([, value]) => value);
         let shown = 0;
@@ -349,6 +373,7 @@ const navLabel = group ? c.orgNav : onPlatform ? c.platformNav : c.nav;
           if (!row.hidden) shown += 1;
         }
         count.textContent = count.dataset.filterSaid.replace('{n}', shown).replace('{all}', rows.length);
+        clear.hidden = want.length === 0;
         empty.hidden = shown > 0;
         table.hidden = shown === 0;
       });

@@ -3,7 +3,7 @@
 import { money, type Locale } from '../../system/shared/fixture';
 import Status from '../../system/Status.astro';
 import Blocks from '../Blocks.astro';
-import { TONES, play, sentence, shown } from '../copy/play';
+import { TONES, beside, play, sentence, shown } from '../copy/play';
 import { PRESETS, START, simulate } from '../engine';
 import Playground from '../islands/Playground.tsx';
 import { to } from '../routes';
@@ -39,16 +39,16 @@ const walk = Object.entries(PRESETS).map(([id, each]) => {
         <a class="btn" href={start}>
           {c.open}
         </a>
-        {walk.map((each) => (
+        {walk.map((each, i) => (
           <section aria-labelledby={`walk-${each.id}`}>
-            <h2 id={`walk-${each.id}`}>{each.title}</h2>
+            <h2 id={`walk-${each.id}`}>{`${i + 1}. ${each.title}`}</h2>
             <p>{each.said}</p>
             <dl class="facts">
               {each.outcome.lines.map((line) => (
                 <div>
                   <dt>{c.lines[line.id as keyof typeof c.lines]}</dt>
                   <dd>
-                    {line.changed ? `${c.agreed}: ${shown(line.agreed, c, locale)}. ${c.observed}: ${shown(line.observed, c, locale)}.` : shown(line.agreed, c, locale)}
+                    {line.changed ? `${c.agreed}: ${shown(line.agreed, c, locale)}. ${beside(each.outcome, c)}: ${shown(line.observed, c, locale)}.` : shown(line.agreed, c, locale)}
                   </dd>
                 </div>
               ))}
@@ -58,7 +58,7 @@ const walk = Object.entries(PRESETS).map(([id, each]) => {
                   <Status tone={TONES[each.outcome.state]}>{c.states[each.outcome.state]}</Status>
                   <span class="note">
                     {c.axes.verification}: {c.states[each.outcome.verification]}. {c.axes.effects}: {each.outcome.effects ?? c.states.unknown}. {c.charged}:{' '}
-                    {each.outcome.charged === null ? c.states.unknown : each.outcome.charged ? money(each.outcome.charged, locale) : c.nothing}.
+                    {each.outcome.charged === null ? c.states.unknown : each.outcome.charged ? money(each.outcome.charged, locale) : c.nothing}.{' '}
                     {c.delivered}: {each.outcome.delivery === 'pending' ? c.nothingYet : c.receipts[each.outcome.state]}.
                   </span>
                 </dd>
@@ -70,10 +70,10 @@ const walk = Object.entries(PRESETS).map(([id, each]) => {
     ) : state === 'loading' ? (
       <div class="container work" aria-busy="true">
         <div class="work__in">
-          <Blocks id="play-in" blocks={[{ kind: 'busy', text: c.loading, rows: 5 }]} />
+          <Blocks id="play-in" blocks={[{ kind: 'busy', text: c.loading, rows: 5, shape: [['form', 4]] }]} />
         </div>
         <div class="work__out">
-          <Blocks id="play-out" blocks={[{ kind: 'busy', text: c.loading, rows: 7 }]} />
+          <Blocks id="play-out" blocks={[{ kind: 'busy', text: '', rows: 7, shape: [['lines', 2], ['table', 5]] }]} />
         </div>
       </div>
     ) : state === 'error' ? (

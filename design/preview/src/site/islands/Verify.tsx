@@ -1,5 +1,5 @@
 // The verifier: a file or a sample goes in, verify.ts checks it here, and the verdict comes out. Nothing is sent anywhere.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Locale } from '../../system/shared/fixture';
 import { words } from '../copy/verify';
 import { LIMIT, tooLarge, verify, type Key, type Result } from '../verify';
@@ -11,20 +11,23 @@ interface Props {
   keys: Key[];
   first: Result | null;
   sample?: string;
+  // The file the page opens with, when it was refused by its size.
+  file?: { name: string; size: number };
   busy?: boolean;
   trustOpen?: boolean;
 }
 type Tone = 'held' | 'lit' | 'open' | 'over' | 'alert';
 const text = (value: unknown) => (value === null || value === undefined ? '' : String(value));
 
-export default function Verify({ locale, files, keys, first, sample: firstSample = 'valid', busy: firstBusy = false, trustOpen = false }: Props) {
+export default function Verify({ locale, files, keys, first, sample: firstSample = 'valid', file: firstFile, busy: firstBusy = false, trustOpen = false }: Props) {
   const c = words(locale);
   const [result, setResult] = useState(first);
   const [busy, setBusy] = useState(firstBusy);
   const [sample, setSample] = useState(firstSample);
   const [own, setOwn] = useState<Key[] | null>(null);
   const [trustSaid, setTrustSaid] = useState('');
-  const [name, setName] = useState('');
+  const sized = (file: { name: string; size: number }) => (file.size > LIMIT ? `${file.name}, ${(file.size / 1048576).toLocaleString(locale, { maximumFractionDigits: 1 })} MiB` : file.name);
+  const [name, setName] = useState(firstFile ? sized(firstFile) : '');
   const [trustName, setTrustName] = useState('');
   const trusted = own ?? keys;
   const run = async (content: string) => {
@@ -32,6 +35,13 @@ export default function Verify({ locale, files, keys, first, sample: firstSample
     setResult(await verify(content, trusted));
     setBusy(false);
   };
+  // A page that names a sample in its link opens with that sample checked.
+  useEffect(() => {
+    const asked = new URLSearchParams(location.search).get('sample');
+    if (!asked || !Object.hasOwn(files, asked)) return;
+    setSample(asked);
+    run(files[asked]);
+  }, []);
   const choose = async (file: File | undefined) => {
     if (!file) return;
     // The size is read from the file's entry; an oversized file is never opened.
@@ -112,8 +122,9 @@ export default function Verify({ locale, files, keys, first, sample: firstSample
               type="file"
               accept=".json,application/json"
               onChange={(event) => {
-                setName(event.target.files?.[0]?.name ?? '');
-                choose(event.target.files?.[0]);
+                const file = event.target.files?.[0];
+                setName(file ? sized(file) : '');
+                choose(file);
               }}
             />
             <label className="btn btn--primary" htmlFor="verify-file">
@@ -258,7 +269,7 @@ export default function Verify({ locale, files, keys, first, sample: firstSample
                 </div>
                 <div>
                   <dt>{c.facts.scope}</dt>
-                  <dd>{text(p.scope)}</dd>
+                  <dd className="code">{text(p.scope)}</dd>
                 </div>
                 {!result.packet && (
                   <div>
@@ -270,7 +281,7 @@ export default function Verify({ locale, files, keys, first, sample: firstSample
                 )}
                 <div>
                   <dt>{c.facts.limit}</dt>
-                  <dd>{c.facts.limitValue.replace('{n}', text(p.freshness_s)).replace('{at}', text(p.facts_as_of))}</dd>
+                  <dd className="code">{c.facts.limitValue.replace('{n}', text(p.freshness_s)).replace('{at}', text(p.facts_as_of))}</dd>
                 </div>
                 {result.packet ? (
                   <div>

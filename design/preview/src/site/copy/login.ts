@@ -1,5 +1,5 @@
 // D16: the page a site owner starts from. Which profile to take first, which package, which account model, what L1 needs alone, and what exists when no plugin fits.
-// Each page is the seal and a few short ledgers: a section says one thing in at most thirty words. The evidence level comes from the K05 card and is demonstration data, and the page that shows it says so.
+// The first page and the page of the models carry the seal; every page is a few short ledgers: a section says one thing in at most thirty words. The evidence level comes from the K05 card and is demonstration data, and the page that shows it says so.
 import { proof } from '../../app/copy/proof';
 import type { Locale } from '../../system/shared/fixture';
 import { to } from '../routes';
@@ -21,10 +21,9 @@ const seal = (x: Say, profiles: Record<LevelId, { name: string; says: string }>,
   }),
 });
 
-// The five states are one topic: each page ends with the way to the other four.
-const others = (x: Say, locale: Locale, current: string): Section => {
+// The first page leads to the other four, and each of them leads back to it.
+const others = (x: Say, locale: Locale): Section => {
   const all: [string, string, string][] = [
-    ['choose', x('Which profile', 'Какой профиль', 'Kurš profils'), x('Five profiles', 'Пять профилей', 'Pieci profili')],
     ['packages', x('Which package', 'Какой пакет', 'Kura pakotne'), x('Four packages', 'Четыре пакета', 'Četras pakotnes')],
     ['models', x('Which account', 'Какой аккаунт', 'Kurš konts'), x('Three models', 'Три модели', 'Trīs modeļi')],
     ['l1-alone', x('Is L1 enough', 'Хватит ли L1', 'Vai pietiek ar L1'), x('L1 alone', 'Только L1', 'Tikai L1')],
@@ -32,46 +31,45 @@ const others = (x: Say, locale: Locale, current: string): Section => {
   ];
   return facts('more', {
     title: x('Other questions', 'Другие вопросы', 'Citi jautājumi'),
-    rows: all.filter(([id]) => id !== current).map(([id, name, text]): [string, Cell] => [name, { text, href: to(locale, `${SCREEN}/${id}`) }]),
+    rows: all.map(([id, name, text]): [string, Cell] => [name, { text, href: to(locale, `${SCREEN}/${id}`) }]),
   });
 };
 
 export const login: Build = (state, locale) => {
   const x = say3(locale);
   const p = proof(locale);
-  const notNeeded = x('Not needed', 'Не нужно', 'Nav vajadzīgs');
   const start: Link = { text: x('Start the setup', 'Начать настройку', 'Sākt iestatīšanu'), href: to(locale, 'D16-WIZARD/goal') };
   const sandbox: Link = { text: x('Try the sandbox', 'Открыть песочницу', 'Izmēģināt smilškasti'), href: to(locale, 'D16-SANDBOX/owner-side'), kind: 'quiet' };
   const compat = (kind?: Link['kind']): Link => ({ text: x('Compatibility', 'Совместимость', 'Saderība'), href: to(locale, 'D03-COMPATIBILITY/matrix'), kind });
   const all = (kind?: Link['kind']): Link => ({ text: x('All integrations', 'Все интеграции', 'Visas integrācijas'), href: to(locale, 'D03-INTEGRATIONS/all'), kind });
+  const back: Link = { text: x('Choose a profile', 'Выбрать профиль', 'Izvēlēties profilu'), href: to(locale, `${SCREEN}/choose`) };
   const readOnly = x('Read only', 'Только чтение', 'Tikai lasīšana');
 
   const pages: Record<string, () => PageSpec> = {
     choose: () => ({
       title: x('Let agents sign in to your site', 'Вход агентов на вашем сайте', 'Aģentu pierakstīšanās jūsu vietnē'),
-      lead: x('Start with L1: an agent registers and signs in as itself.', 'Начните с L1: агент регистрируется и входит как отдельный участник.', 'Sāciet ar L1: aģents reģistrējas un pierakstās kā atsevišķs dalībnieks.'),
+      lead: x('Each of five profiles works alone, and most sites start with L1.', 'Каждый из пяти профилей работает отдельно, чаще начинают с L1.', 'Katrs no pieciem profiliem darbojas atsevišķi, parasti sāk ar L1.'),
       acts: [start, sandbox, { text: x('Change profiles', 'Сменить профили', 'Mainīt profilus'), href: to(locale, 'D16-PROFILES/current') }],
-      figure: seal(x, p.profiles, (id) => (id === 'l1' ? ['on', x('Start here', 'Начните здесь', 'Sāciet šeit')] : ['none', x('Add later', 'Добавите позже', 'Pievienosiet vēlāk')])),
+      figure: seal(x, p.profiles, (id) => (id === 'l1' ? ['on', x('Most start here', 'Чаще начинают здесь', 'Parasti sāk šeit')] : ['asked', x('Works alone', 'Работает отдельно', 'Darbojas atsevišķi')])),
       sections: [
         facts('profiles', {
-          title: x('Each alone: first success', 'Каждый отдельно: первый успех', 'Katrs atsevišķi: pirmais panākums'),
+          title: x('First success and needs', 'Первый успех и что нужно', 'Pirmais panākums un kas vajadzīgs'),
           rows: [
-            ['L1', x('One member marked agent', 'Один участник с отметкой «агент»', 'Viens dalībnieks ar atzīmi «aģents»')],
-            ['L2', x('A revocation that holds', 'Отзыв, который действует', 'Atsaukšana, kas ir spēkā')],
-            ['L3', x('Approved action, run once', 'Одобренное действие, один раз', 'Apstiprināta darbība, vienreiz')],
-            ['L4', x('A receipt, acknowledged', 'Квитанция с подтверждением', 'Kvīts ar apstiprinājumu')],
-            ['observe', x('Receipt for an existing order', 'Квитанция для готового заказа', 'Kvīts esošam pasūtījumam')],
+            ['L1', [x('One member marked agent', 'Один участник с отметкой «агент»', 'Viens dalībnieks ar atzīmi «aģents»'), x('Needs nothing else', 'Больше ничего не нужно', 'Nekas cits nav vajadzīgs')]],
+            ['L2', [x('A revocation that holds', 'Отзыв, который действует', 'Atsaukšana, kas ir spēkā'), x('Needs your roles or accounts', 'Нужны ваши роли или аккаунты', 'Vajadzīgas jūsu lomas vai konti')]],
+            ['L3', [x('Approved action, run once', 'Одобренное действие, один раз', 'Apstiprināta darbība, vienreiz'), x('Needs one described action', 'Нужно одно описанное действие', 'Vajadzīga viena aprakstīta darbība')]],
+            ['L4', [x('A receipt, acknowledged', 'Квитанция с подтверждением', 'Kvīts ar apstiprinājumu'), x('Needs a way to read back', 'Нужен способ обратного чтения', 'Vajadzīgs nolasīšanas veids')]],
+            ['observe', [x('Receipt for an existing order', 'Квитанция для готового заказа', 'Kvīts esošam pasūtījumam'), x('Needs read access only', 'Нужен только доступ на чтение', 'Vajadzīga tikai lasīšanas piekļuve')]],
           ],
         }),
-        others(x, locale, 'choose'),
+        others(x, locale),
       ],
     }),
 
     packages: () => ({
       title: x('Four ways to install it', 'Четыре способа установки', 'Četri instalēšanas veidi'),
       lead: x('A CMS plugin, an SDK, a sidecar or plain REST.', 'Плагин для CMS, SDK, sidecar или обычный REST.', 'CMS spraudnis, SDK, sidecar vai parasts REST.'),
-      acts: [start, all('quiet')],
-      figure: seal(x, p.profiles, (id) => (id === 'l1' ? ['on', x('In every package', 'В каждом пакете', 'Katrā pakotnē')] : ['asked', x('Separate dependency', 'Отдельная зависимость', 'Atsevišķa atkarība')])),
+      acts: [start, all('quiet'), back],
       sections: [
         facts('packages', {
           title: x('Each package needs', 'Что нужно пакету', 'Kas vajadzīgs pakotnei'),
@@ -91,28 +89,27 @@ export const login: Build = (state, locale) => {
             [x('Published figure', 'Опубликованное значение', 'Publicētais skaitlis'), { text: x('None yet', 'Пока нет', 'Vēl nav'), tone: 'open' }],
           ],
         }),
-        others(x, locale, 'packages'),
       ],
     }),
 
     models: () => ({
       title: x('Three account models', 'Три модели учётной записи', 'Trīs konta modeļi'),
-      lead: x('Your site decides how an agent appears among its accounts.', 'Сайт сам решает, как агент выглядит среди его учётных записей.', 'Vietne pati izlemj, kā aģents izskatās starp tās kontiem.'),
-      acts: [start, compat('quiet')],
+      lead: x('Your site decides how an agent appears.', 'Сайт сам решает, как выглядит агент.', 'Vietne pati izlemj, kā aģents izskatās.'),
+      acts: [start, compat('quiet'), back],
       figure: seal(x, p.profiles, (id) =>
         id === 'l1'
           ? ['on', p.labels.models.member]
           : id === 'l2'
             ? ['on', x('Link or service role', 'Привязка или служебная роль', 'Saite vai dienesta loma')]
-            : ['none', x('Same local subject', 'Тот же местный субъект', 'Tas pats vietējais subjekts')],
+            : ['none', x('Any model', 'Любая модель', 'Jebkurš modelis')],
       ),
       sections: [
         facts('models', {
-          title: x('Who answers for it', 'Кто за него отвечает', 'Kas par to atbild'),
+          title: x('Who answers, limits and needs', 'Кто отвечает, предел, что нужно', 'Kas atbild, robeža, kas vajadzīgs'),
           rows: [
-            [p.labels.models.member, x('Its owner', 'Его владелец', 'Tā īpašnieks')],
-            [x('Linked account', 'Привязанный аккаунт', 'Saistīts konts'), x('The person whose account it is', 'Человек, чей это аккаунт', 'Cilvēks, kuram pieder konts')],
-            [p.labels.models.service, x('The organization, through a curator', 'Организация в лице куратора', 'Organizācija ar savu kuratoru')],
+            [p.labels.models.member, [x('Its owner', 'Его владелец', 'Tā īpašnieks'), x('Only the rights of the agent role', 'Только права роли агента', 'Tikai aģenta lomas tiesības'), x('Needs L1', 'Нужен L1', 'Vajadzīgs L1')]],
+            [x('Linked account', 'Привязанный аккаунт', 'Saistīts konts'), [x('The person whose account it is', 'Человек, чей это аккаунт', 'Cilvēks, kuram pieder konts'), x('Never more than that person may do', 'Не больше, чем может сам человек', 'Ne vairāk, kā drīkst pats cilvēks'), x("Needs L2 and the person's consent", 'Нужны L2 и согласие человека', 'Vajadzīgs L2 un cilvēka piekrišana')]],
+            [p.labels.models.service, [x('The organization, through a curator', 'Организация в лице куратора', 'Organizācija ar savu kuratoru'), x('Not offered to a personal agent', 'Личному агенту не предлагается', 'Personīgam aģentam netiek piedāvāta'), x('Needs L2 and an organization', 'Нужны L2 и организация', 'Vajadzīgs L2 un organizācija')]],
           ],
         }),
         facts('same', {
@@ -123,15 +120,13 @@ export const login: Build = (state, locale) => {
             [x('Local subject', 'Местный субъект', 'Vietējais subjekts'), x('Kept when profiles change', 'Сохраняется при смене профилей', 'Saglabājas, mainot profilus')],
           ],
         }),
-        others(x, locale, 'models'),
       ],
     }),
 
     'l1-alone': () => ({
       title: x('L1 works on its own', 'L1 работает сам по себе', 'L1 darbojas viens pats'),
-      lead: x('No PactLatch cloud, no orders, no payment queue, no L3 or L4.', 'Без облака PactLatch, заказов, очереди платежей и без L3 или L4.', 'Bez PactLatch mākoņa, pasūtījumiem, maksājumu rindas un bez L3 vai L4.'),
-      acts: [start, { text: x('See it on WordPress', 'Пример на WordPress', 'Piemērs ar WordPress'), href: to(locale, 'D07-WP-SETUP/installed'), kind: 'quiet' }, { text: x('Quickstart', 'Быстрый старт', 'Ātrais sākums'), href: to(locale, 'D03-QUICKSTART/routes') }],
-      figure: seal(x, p.profiles, (id) => (id === 'l1' ? ['on', x('Enough alone', 'Достаточно одного', 'Pietiek ar to vienu')] : ['none', x('Not needed', 'Не нужен', 'Nav vajadzīgs')])),
+      lead: x('It needs no PactLatch cloud, no orders, no payment queue, no L3 or L4.', 'Не нужны ни облако PactLatch, ни заказы, ни очередь платежей, ни L3 или L4.', 'Nav vajadzīgs ne PactLatch mākonis, ne pasūtījumi, ne maksājumu rinda, ne L3 vai L4.'),
+      acts: [start, { text: x('See it on WordPress', 'Пример на WordPress', 'Piemērs ar WordPress'), href: to(locale, 'D07-WP-SETUP/installed'), kind: 'quiet' }, { text: x('Quickstart', 'Быстрый старт', 'Ātrais sākums'), href: to(locale, 'D03-QUICKSTART/routes') }, back],
       sections: [
         facts('needs', {
           title: x('L1 needs', 'Для L1 нужно', 'L1 vajag'),
@@ -141,23 +136,13 @@ export const login: Build = (state, locale) => {
             [x('Local mapping', 'Локальное сопоставление', 'Lokāls kartējums'), x('One agent, one member', 'Один агент, один участник', 'Viens aģents, viens dalībnieks')],
           ],
         }),
-        facts('without', {
-          title: x('It works without', 'Работает без', 'Darbojas bez'),
-          rows: [
-            [x('PactLatch cloud', 'Облако PactLatch', 'PactLatch mākonis'), notNeeded],
-            [x('Orders and payments', 'Заказы и платежи', 'Pasūtījumi un maksājumi'), notNeeded],
-            [x('L3 and L4', 'L3 и L4', 'L3 un L4'), notNeeded],
-          ],
-        }),
-        others(x, locale, 'l1-alone'),
       ],
     }),
 
     'unknown-rest': () => ({
       title: x('No plugin for your system', 'Для вашей системы нет плагина', 'Jūsu sistēmai nav spraudņa'),
       lead: x('Connect a REST service with the generator, or only read.', 'Подключите REST-сервис через генератор или только читайте.', 'Pievienojiet REST pakalpojumu ar ģeneratoru vai tikai lasiet.'),
-      acts: [start, compat('quiet'), all()],
-      figure: seal(x, p.profiles, (id) => (id === 'observe' ? ['on', x('Read only, no write', 'Только чтение, без записи', 'Tikai lasīšana, bez rakstīšanas')] : ['none', x('Not chosen', 'Не выбран', 'Nav izvēlēts')])),
+      acts: [start, compat('quiet'), all(), back],
       sections: [
         {
           id: 'ready',
@@ -190,7 +175,6 @@ export const login: Build = (state, locale) => {
             [x('Write', 'Запись', 'Rakstīšana'), x('After contract tests pass', 'После контрактных тестов', 'Pēc izturētiem līguma testiem')],
           ],
         }),
-        others(x, locale, 'unknown-rest'),
       ],
     }),
   };

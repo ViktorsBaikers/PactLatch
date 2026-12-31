@@ -4,11 +4,14 @@ import { agent, money, SITES, type Locale } from '../../system/shared/fixture';
 import { say3, type Block, type Cell } from '../../site/spec';
 import type { AppBuild, AppSpec, Entry } from '../spec';
 import { PEOPLE, when } from './common';
-import { clock, disclosed, unsent, withheld } from './d10';
-import { HOSTS, PKG_VERSION, pick3 } from './hosts';
+import { clock, disclosed, silence, unsent, withheld } from './d10';
+import { HOSTS, HOST_UI, PKG_VERSION, pick3 } from './hosts';
+import { ops, ORG, POLICY, REPLAY, SERVICES, STAFF } from './ops';
 import { proof } from './proof';
 
 const WP = HOSTS.WP;
+// The staff account of Quay Forum that works in its admin. Nobody of Fernhill Labs administers this site.
+const ADMIN = HOST_UI.WP.staff;
 const WOO = HOSTS.WOO;
 const forum = SITES.forum;
 const ISSUER = 'https://id.quayforum.example';
@@ -27,6 +30,7 @@ const DOC = `{
 }`;
 const CLI = ['pactlatch connector init --from openapi.yaml --name merchant', 'pactlatch connector test merchant --sandbox', 'pactlatch doctor'].join('\n');
 
+type Rows = [string, Cell | Cell[]][];
 type Ring = 'on' | 'asked' | 'off' | 'none';
 type LevelId = 'l1' | 'l2' | 'l3' | 'l4' | 'observe';
 const ORDER: LevelId[] = ['l1', 'l2', 'l3', 'l4', 'observe'];
@@ -36,13 +40,13 @@ const words = (locale: Locale) => {
   const level = proof(locale).profiles;
   const status: Record<Ring, Cell> = {
     on: { text: x('On', 'Включён', 'Ieslēgts'), tone: 'lit' },
-    asked: { text: x('Being added', 'Добавляется', 'Tiek pievienots'), tone: 'open' },
+    asked: { text: x('Will be added', 'Будет добавлен', 'Tiks pievienots'), tone: 'open' },
     off: { text: x('Off', 'Выключен', 'Izslēgts'), tone: 'open' },
     none: { text: x('Not chosen', 'Не выбран', 'Nav izvēlēts'), tone: 'open' },
   };
   const never: Cell = { text: x('Never', 'Никогда', 'Nekad'), withheld: true };
   return {
-    frame: { org: WP.site, user: PEOPLE.admin, bare: true },
+    frame: { org: WP.site, user: ADMIN, bare: true },
     next: x('Next', 'Далее', 'Tālāk'),
     back: x('Back', 'Назад', 'Atpakaļ'),
     test: x('Test', 'Тест', 'Tests'),
@@ -60,8 +64,9 @@ const words = (locale: Locale) => {
     drafts: x(`${pick3(locale, WP.agentRole)}: drafts only`, `${pick3(locale, WP.agentRole)}: только черновики`, `${pick3(locale, WP.agentRole)}: tikai melnraksti`),
     ownerName: x("The owner's name", 'Имя владельца', 'Īpašnieka vārds'),
     globalId: x('The global identifier', 'Глобальный идентификатор', 'Globālais identifikators'),
-    instance: x('Your PactLatch instance', 'Ваш сервер PactLatch', 'Jūsu PactLatch serveris'),
-    demo: proof(locale).demo,
+    instance: x('Your PactLatch installation', 'Ваш сервер PactLatch', 'Jūsu PactLatch serveris'),
+    // It stands beside results, so it says what is invented and does not deny the result it stands beside.
+    demo: { kind: 'text', sim: true, text: x('Demonstration: this site, its versions and every result here are invented. No partnership is claimed.', 'Демонстрация: сайт, его версии и все результаты здесь вымышлены. О партнёрстве не заявляется.', 'Demonstrācija: vietne, tās versijas un visi rezultāti šeit ir izdomāti. Partnerība netiek apgalvota.') } as Block,
     level,
     copy: { action: x('Copy', 'Скопировать', 'Kopēt'), done: x('Copied.', 'Скопировано.', 'Nokopēts.'), failed: x('Not copied. The text is selected: press Ctrl+C.', 'Не скопировано. Текст выделен: нажмите Ctrl+C.', 'Nav nokopēts. Teksts ir iezīmēts: nospiediet Ctrl+C.') },
     // The five rings of one connection, L1 first. said: a status that needs its own word or its reason.
@@ -90,6 +95,7 @@ const wizard: AppBuild = (state, locale, w) => {
   const found = (what?: string): Cell => ({ text: what ? x(`Found: ${what}`, `Найдено: ${what}`, `Atrasts: ${what}`) : x('Found', 'Найдено', 'Atrasts'), tone: 'held' });
   const no: Cell = { text: x('Not the cause', 'Не причина', 'Nav cēlonis'), tone: 'held' };
   const nothing = x('Nothing to do', 'Ничего не нужно', 'Nekas nav jādara');
+  const passed: Cell = { text: x('Passed', 'Пройдено', 'Izturēts'), tone: 'held' };
   const again = x('Check again', 'Проверить снова', 'Pārbaudīt vēlreiz');
   // The first step as a form. top: the message of an answer that was not saved, above the same form.
   const goaled = (top?: Block[]): AppSpec => ({
@@ -122,15 +128,66 @@ const wizard: AppBuild = (state, locale, w) => {
         rows: [
           [x('Asked of this site', 'Нужно от этого сайта', 'Vajadzīgs no šīs vietnes'), x('Create members marked as agents, give them one role, block them here', 'Создавать участников с отметкой «агент», давать им одну роль, блокировать их здесь', 'Veidot dalībniekus ar atzīmi «aģents», dot tiem vienu lomu, bloķēt tos šeit')],
           [x('Not needed', 'Не нужно', 'Nav vajadzīgs'), x('L2, L3 and L4, orders, payments, a fact source', 'L2, L3 и L4, заказы, платежи, источник фактов', 'L2, L3 un L4, pasūtījumi, maksājumi, faktu avots')],
-          [x('Outside cloud', 'Внешнее облако', 'Ārējais mākonis'), [x('None. Your PactLatch instance:', 'Нет. Ваш сервер PactLatch:', 'Nav. Jūsu PactLatch serveris:'), { text: INSTANCE, code: true }]],
+          [x('Outside cloud', 'Внешнее облако', 'Ārējais mākonis'), [x('None. Your PactLatch installation:', 'Нет. Ваш сервер PactLatch:', 'Nav. Jūsu PactLatch serveris:'), { text: INSTANCE, code: true }]],
         ],
       },
     ],
   });
-  const trial = { text: x('Try it in the sandbox first', 'Сначала попробовать в песочнице', 'Vispirms izmēģināt smilškastē'), kind: 'plain' as const };
+  // The package step. ok: the host lets the outbound requests through.
+  const needs = (ok: boolean): Block => ({
+    kind: 'table',
+    caption: ok ? x('Prerequisites: 4 of 4 found', 'Требования: выполнены 4 из 4', 'Priekšnosacījumi: atrasti 4 no 4') : x('Prerequisites: 3 found, 1 missing', 'Требования: 3 выполнены, 1 не выполнено', 'Priekšnosacījumi: 3 atrasti, 1 trūkst'),
+    head: [x('Prerequisite', 'Требование', 'Priekšnosacījums'), x('Needed', 'Нужно', 'Vajag'), x('State', 'Состояние', 'Stāvoklis')],
+    rows: [
+      { cells: ['PHP', x('8.2 or newer', '8.2 или новее', '8.2 vai jaunāka'), found('8.3')] },
+      { cells: ['HTTPS', x('A valid certificate', 'Действующий сертификат', 'Derīgs sertifikāts'), found()] },
+      { cells: [x('Scheduler', 'Планировщик', 'Plānotājs'), x('WP-Cron or a system cron', 'WP-Cron или системный cron', 'WP-Cron vai sistēmas cron'), found('WP-Cron')] },
+      { cells: [x('Outbound HTTP client', 'Исходящий HTTP-клиент', 'Izejošais HTTP klients'), x('Requests to your PactLatch installation', 'Запросы к вашему серверу PactLatch', 'Pieprasījumi jūsu PactLatch serverim'), ok ? found() : { text: x('Missing: blocked by the host', 'Отсутствует: заблокирован хостом', 'Trūkst: bloķē resursdators'), tone: 'alert' }] },
+    ],
+  });
+  const target: Block = {
+    kind: 'facts',
+    rows: [
+      [x('Platform found', 'Найденная платформа', 'Atrastā platforma'), x(`${WP.platform} ${WP.version}, a multisite network with 2 sites`, `${WP.platform} ${WP.version}, сеть из 2 сайтов`, `${WP.platform} ${WP.version}, tīkls ar 2 vietnēm`)],
+      [x('Package', 'Пакет', 'Pakotne'), x(`PactLatch ${t.pkg} ${PKG_VERSION}`, `${pick3(locale, WP.pkgCap)} PactLatch ${PKG_VERSION}`, `PactLatch ${t.pkg} ${PKG_VERSION}`)],
+      [x('Site in scope', 'Сайт в области действия', 'Vietne tvērumā'), x(`${WP.site}. Quay Notes is not touched.`, `${WP.site}. Quay Notes не затрагивается.`, `${WP.site}. Quay Notes netiek skarta.`)],
+    ],
+  };
+  const trial = { text: x('Try it in the sandbox first', 'Попробовать в песочнице', 'Vispirms izmēģināt smilškastē'), kind: 'plain' as const };
+  // K05: the card of the combination this site runs, opened from the package step and from the result.
+  const card = (): AppSpec => {
+    const p = proof(locale);
+    return {
+      title: x('Compatibility of this site', 'Совместимость этого сайта', 'Šīs vietnes saderība'),
+      frame,
+      lead: x(
+        `The last proven combination for ${WP.platform} ${WP.version} and its limit. You see it before the working mode is switched on.`,
+        `Последнее доказанное сочетание для ${WP.platform} ${WP.version} и его ограничение. Это видно до включения рабочего режима.`,
+        `Pēdējā pierādītā kombinācija platformai ${WP.platform} ${WP.version} un tās ierobežojums. Tas redzams, pirms ieslēdz darba režīmu.`,
+      ),
+      blocks: [
+        t.demo,
+        p.axes(WP),
+        {
+          kind: 'facts',
+          rows: [
+            [p.labels.limit, pick3(locale, WP.limit)],
+            [p.labels.until, p.dates.until],
+            [p.labels.platform, `${WP.platform} ${WP.version}`],
+            [p.labels.adapter, `${pick3(locale, WP.pkgCap)} ${PKG_VERSION}`],
+            [p.labels.tested, p.dates.tested],
+            [p.labels.report, { text: `pactlatch.example/compatibility/${p.slug(WP)}`, code: true }],
+          ],
+        },
+        p.matrix(WP),
+        { kind: 'text', text: x('The registry holds the whole key of this card: the database, the method, the commit and the digests.', 'Полный ключ этой карточки хранится в реестре: СУБД, метод, коммит и дайджесты.', 'Pilna šīs kartītes atslēga ir reģistrā: datubāze, metode, iesniegums un īssavilkumi.') },
+      ],
+    };
+  };
+  const registry = x('Open the registry', 'Открыть реестр', 'Atvērt reģistru');
   const states: Record<string, () => AppSpec> = {
-    goal: () => ({ ...goaled(), acts: { sandbox: trial }, events: { 'not-sent': x('The answer could not be saved', 'Ответ не удалось сохранить', 'Atbildi neizdevās saglabāt') } }),
-    'goal-not-sent': () => ({ ...goaled(unsent(locale, w.pair, x('Your answer was not saved', 'Ваш ответ не сохранён', 'Jūsu atbilde nav saglabāta'))), acts: { sandbox: trial } }),
+    goal: () => ({ ...goaled(), acts: { sandbox: trial }, events: { 'not-sent': silence(locale) } }),
+    'goal-not-sent': () => ({ ...goaled(unsent(locale, w.pair)), acts: { sandbox: trial } }),
     package: () => ({
       title: x(`Package for ${WP.platform} ${WP.version}`, `Пакет для ${WP.platform} ${WP.version}`, `Pakotne platformai ${WP.platform} ${WP.version}`),
       frame,
@@ -153,26 +210,9 @@ const wizard: AppBuild = (state, locale, w) => {
         },
       ],
       blocks: [
-        {
-          kind: 'table',
-          caption: x('Prerequisites: 3 found, 1 missing', 'Требования: 3 выполнены, 1 не выполнено', 'Priekšnosacījumi: 3 atrasti, 1 trūkst'),
-          head: [x('Prerequisite', 'Требование', 'Priekšnosacījums'), x('Needed', 'Нужно', 'Vajag'), x('State', 'Состояние', 'Stāvoklis')],
-          rows: [
-            { cells: ['PHP', x('8.2 or newer', '8.2 или новее', '8.2 vai jaunāka'), found('8.3')] },
-            { cells: ['HTTPS', x('A valid certificate', 'Действующий сертификат', 'Derīgs sertifikāts'), found()] },
-            { cells: [x('Scheduler', 'Планировщик', 'Plānotājs'), x('WP-Cron or a system cron', 'WP-Cron или системный cron', 'WP-Cron vai sistēmas cron'), found('WP-Cron')] },
-            { cells: [x('Outbound HTTP client', 'Исходящий HTTP-клиент', 'Izejošais HTTP klients'), x('Requests to your PactLatch instance', 'Запросы к вашему серверу PactLatch', 'Pieprasījumi jūsu PactLatch serverim'), { text: x('Missing: blocked by the host', 'Отсутствует: заблокирован хостом', 'Trūkst: bloķē resursdators'), tone: 'alert' }] },
-          ],
-        },
-        {
-          kind: 'facts',
-          rows: [
-            [x('Platform found', 'Найденная платформа', 'Atrastā platforma'), x(`${WP.platform} ${WP.version}, a multisite network with 2 sites`, `${WP.platform} ${WP.version}, сеть из 2 сайтов`, `${WP.platform} ${WP.version}, tīkls ar 2 vietnēm`)],
-            [x('Package', 'Пакет', 'Pakotne'), x(`PactLatch ${t.pkg} ${PKG_VERSION}`, `${pick3(locale, WP.pkgCap)} PactLatch ${PKG_VERSION}`, `PactLatch ${t.pkg} ${PKG_VERSION}`)],
-            [x('Site in scope', 'Сайт в области действия', 'Vietne tvērumā'), x(`${WP.site}. Quay Notes is not touched.`, `${WP.site}. Quay Notes не затрагивается.`, `${WP.site}. Quay Notes netiek skarta.`)],
-            [x('Compatibility', 'Совместимость', 'Saderība'), { text: x('See the card for this version', 'Карточка для этой версии', 'Kartīte šai versijai'), href: w.to('compat') }],
-          ],
-        },
+        needs(false),
+        target,
+        { kind: 'facts', rows: [[x('Compatibility', 'Совместимость', 'Saderība'), { text: x('See the card for this version', 'Карточка для этой версии', 'Kartīte šai versijai'), href: w.to('compat') }]] },
         { kind: 'head', text: x('Other ways to connect', 'Другие способы подключения', 'Citi pieslēgšanas veidi') },
         {
           kind: 'facts',
@@ -184,6 +224,18 @@ const wizard: AppBuild = (state, locale, w) => {
         },
       ],
       acts: { next: again, unlisted: { text: x('My system is not listed', 'Системы нет в списке', 'Sistēmas nav sarakstā'), kind: 'plain' }, back },
+    }),
+    'package-ready': () => ({
+      title: x(`Ready for ${WP.platform} ${WP.version}`, `Готово для ${WP.platform} ${WP.version}`, `Gatavs platformai ${WP.platform} ${WP.version}`),
+      frame,
+      lead: x(
+        `All four prerequisites are found. Installing the ${t.pkg} lets no agent in yet: the metadata of the site is checked first.`,
+        `Все четыре требования выполнены. Установка пока не впускает агентов: ${t.pkg} сначала проверит метаданные сайта.`,
+        `Visi četri priekšnosacījumi ir atrasti. Uzstādīšana vēl neielaiž nevienu aģentu: ${t.pkg} vispirms pārbauda vietnes metadatus.`,
+      ),
+      top: [steps(1)],
+      blocks: [needs(true), target],
+      acts: { install: x(`Install the ${t.pkg}`, `Установить ${t.pkg}`, `Uzstādīt: ${t.pkg}`), back },
     }),
     metadata: () => ({
       title: x('Published metadata', 'Опубликованные метаданные', 'Publicētie metadati'),
@@ -226,9 +278,9 @@ const wizard: AppBuild = (state, locale, w) => {
           alert: true,
           title: x('The issuer is not in the trusted list', 'Эмитента нет в списке доверенных', 'Emitenta nav uzticamo sarakstā'),
           text: x(
-            `The document names ${ISSUER}, and the trusted list of this site does not hold it. Add it to the list, then check again.`,
-            `В документе указан ${ISSUER}, а в списке доверенных этого сайта его нет. Добавьте его в список и проверьте снова.`,
-            `Dokumentā norādīts ${ISSUER}, bet šīs vietnes uzticamo sarakstā tā nav. Pievienojiet to sarakstam un pārbaudiet vēlreiz.`,
+            `The document names ${ISSUER}, and the trusted list of this site does not hold it. Add it in the connection settings, then check again.`,
+            `В документе указан ${ISSUER}, а в списке доверенных этого сайта его нет. Добавьте его в настройках подключения и проверьте снова.`,
+            `Dokumentā norādīts ${ISSUER}, bet šīs vietnes uzticamo sarakstā tā nav. Pievienojiet to savienojuma iestatījumos un pārbaudiet vēlreiz.`,
           ),
         },
       ],
@@ -246,7 +298,8 @@ const wizard: AppBuild = (state, locale, w) => {
           ],
         },
       ],
-      acts: { recheck: again },
+      acts: { trust: x('Open the connection settings', 'К настройкам подключения', 'Uz savienojuma iestatījumiem'), recheck: { text: again, kind: 'quiet' }, back },
+      actsAt: 'head',
     }),
     'first-agent': () => ({
       title: x('The first agent registered', 'Первый агент зарегистрирован', 'Pirmais aģents ir reģistrēts'),
@@ -265,7 +318,7 @@ const wizard: AppBuild = (state, locale, w) => {
             [t.given, t.drafts],
             [x('Registered', 'Зарегистрирован', 'Reģistrēts'), day('10:02')],
             [x('Environment', 'Среда', 'Vide'), t.test],
-            [x('This site received', 'Сайт получил', 'Vietne saņēma'), x('A name for this site, the mark of an agent, that an owner is confirmed, the publisher, the version', 'Имя для этого сайта, отметку «агент», подтверждение владельца, издателя, версию', 'Šai vietnei domātu vārdu, atzīmi «aģents», īpašnieka apstiprinājumu, izdevēju, versiju')],
+            [x('This site received', 'Сайт получил', 'Vietne saņēma'), x('The issuer, a name for this site, the mark of an agent, that an owner is confirmed, the publisher, the version', 'Эмитента, имя для этого сайта, отметку «агент», подтверждение владельца, издателя, версию', 'Emitentu, šai vietnei domātu vārdu, atzīmi «aģents», īpašnieka apstiprinājumu, izdevēju, versiju')],
             [t.ownerName, t.never],
             [t.globalId, t.never],
           ],
@@ -319,7 +372,7 @@ const wizard: AppBuild = (state, locale, w) => {
         {
           kind: 'history',
           items: [
-            { time: '10:07 EET', who: PEOPLE.admin, what: x(`Blocked ${TEST} at this site`, `Заблокировал ${TEST} на этом сайте`, `Bloķēja ${TEST} šajā vietnē`) },
+            { time: '10:07 EET', who: ADMIN, what: x(`Blocked ${TEST} at this site`, `Блокировка ${TEST} на этом сайте`, `Bloķēja ${TEST} šajā vietnē`) },
             { time: '10:07 EET', who: TEST, what: t.refused },
             { time: '10:08 EET', who: t.instance, what: x('Sent a test revocation', 'Отправил тестовый отзыв', 'Nosūtīja testa atsaukumu') },
             { time: '10:08 EET', who: WP.site, what: x('Received the revocation, applied it and returned a receipt', 'Получил отзыв, применил его и вернул квитанцию', 'Saņēma atsaukumu, piemēroja to un atdeva kvīti') },
@@ -363,7 +416,7 @@ const wizard: AppBuild = (state, locale, w) => {
         },
       ],
       acts: {
-        live: { text: x('Open the settings to go live', 'Открыть настройки для перехода в рабочую среду', 'Atvērt iestatījumus pārejai uz darba vidi'), kind: 'primary' },
+        live: { text: x('Open the settings to go live', 'К настройкам рабочей среды', 'Uz darba vides iestatījumiem'), kind: 'primary' },
         expand: { text: x('Add a profile', 'Добавить профиль', 'Pievienot profilu'), kind: 'quiet' },
         log: { text: x('Open the journal', 'Открыть журнал', 'Atvērt žurnālu'), kind: 'plain' },
         compat: { text: x('Compatibility', 'Совместимость', 'Saderība'), kind: 'plain' },
@@ -377,12 +430,13 @@ const wizard: AppBuild = (state, locale, w) => {
       blocks: [
         {
           kind: 'table',
-          caption: x(`5 entries, ${d.registered}, test`, `5 записей, ${d.registered}, тест`, `5 ieraksti, ${d.registered}, tests`),
+          caption: x(`6 entries, ${d.registered}, test`, `6 записей, ${d.registered}, тест`, `6 ieraksti, ${d.registered}, tests`),
           head: [x('Time', 'Время', 'Laiks'), x('Event', 'Событие', 'Notikums'), t.member, x('Outcome', 'Итог', 'Iznākums')],
           rows: [
+            { cells: ['10:12 EET', x('Poppy connection', 'Подключение Poppy', 'Poppy savienojums'), x('None', 'Нет', 'Nav'), { text: x('Stopped: extension missing', 'Остановлено: нет расширения', 'Apturēts: trūkst paplašinājuma'), tone: 'over' }] },
             { cells: ['10:08 EET', x('Revocation receipt', 'Квитанция об отзыве', 'Atsaukuma kvīts'), member, { text: x('Applied', 'Применён', 'Piemērots'), tone: 'held' }] },
             { cells: ['10:07 EET', x('Sign-in', 'Вход', 'Pierakstīšanās'), member, { text: x('Refused: blocked here', 'Отклонён: заблокирован здесь', 'Noraidīta: bloķēts šeit'), tone: 'over' }] },
-            { cells: ['10:07 EET', x(`Block by ${PEOPLE.admin}`, `Блокировка, ${PEOPLE.admin}`, `Bloķēšana, ${PEOPLE.admin}`), member, { text: t.blocked, tone: 'over' }] },
+            { cells: ['10:07 EET', x(`Block by ${ADMIN}`, `Блокировка, ${ADMIN}`, `Bloķēšana, ${ADMIN}`), member, { text: t.blocked, tone: 'over' }] },
             { cells: ['10:05 EET', x('Sign-in', 'Вход', 'Pierakstīšanās'), member, { text: x('The same member found', 'Найден тот же участник', 'Atrasts tas pats dalībnieks'), tone: 'held' }] },
             { cells: ['10:02 EET', x('Registration', 'Регистрация', 'Reģistrācija'), member, { text: x('Member created', 'Участник создан', 'Dalībnieks izveidots'), tone: 'held' }] },
           ],
@@ -405,9 +459,9 @@ const wizard: AppBuild = (state, locale, w) => {
           alert: true,
           title: x('A required extension is not supported', 'Обязательное расширение не поддерживается', 'Obligāts paplašinājums netiek atbalstīts'),
           text: x(
-            `An agent required the extension ${EXT}. The connection stopped before any registration, and the agent was told which extension is missing.`,
-            `Агент потребовал расширение ${EXT}. Подключение остановлено до регистрации, агенту сообщено, какого расширения нет.`,
-            `Aģents pieprasīja paplašinājumu ${EXT}. Savienojums apturēts pirms reģistrācijas, un aģentam pateikts, kura paplašinājuma trūkst.`,
+            `At 10:12 EET, ${d.registered}, a test agent required the extension ${EXT}. The connection stopped before any registration, and the agent was told which extension is missing.`,
+            `В 10:12 EET, ${d.registered}, тестовый агент потребовал расширение ${EXT}. Подключение остановлено до регистрации, агенту сообщено, какого расширения нет.`,
+            `10:12 EET, ${d.registered}, testa aģents pieprasīja paplašinājumu ${EXT}. Savienojums apturēts pirms reģistrācijas, un aģentam pateikts, kura paplašinājuma trūkst.`,
           ),
         },
       ],
@@ -437,97 +491,104 @@ const wizard: AppBuild = (state, locale, w) => {
       title: x('Connect an unlisted system', 'Подключение системы не из списка', 'Sarakstā neesošas sistēmas pieslēgšana'),
       frame,
       lead: x(
-        'No package exists for this system, so a connector is generated from its own schema. Nothing is forked, and a new connection can only read.',
-        'Для этой системы пакета нет, поэтому коннектор создаётся по её собственной схеме. Форк не нужен, а новое подключение умеет только читать.',
-        'Šai sistēmai pakotnes nav, tāpēc savienotāju ģenerē no tās pašas shēmas. Nekas netiek atzarots, un jauns savienojums var tikai lasīt.',
+        'No package exists for it, so a connector is generated from its own schema. Nothing is forked, and a new connection can only read.',
+        'Пакета для неё нет, поэтому коннектор создаётся по её собственной схеме. Форк не нужен, а новое подключение умеет только читать.',
+        'Pakotnes tai nav, tāpēc savienotāju ģenerē no tās pašas shēmas. Nekas netiek atzarots, un jauns savienojums var tikai lasīt.',
       ),
       blocks: [
         {
-          kind: 'facts',
-          rows: [
-            [x('1. Schema', '1. Схема', '1. Shēma'), [x('An OpenAPI or JSON Schema file', 'Файл OpenAPI или JSON Schema', 'OpenAPI vai JSON Schema fails'), { text: 'openapi.yaml', code: true }]],
-            [x('2. Operation and environment', '2. Операция и среда', '2. Darbība un vide'), x('One operation of the schema, in Test', 'Одна операция из схемы, в среде Тест', 'Viena shēmas darbība, vidē Tests')],
-            [x('3. Authorization', '3. Авторизация', '3. Autorizācija'), [x('A reference to a secret, never its value', 'Ссылка на секрет, но не его значение', 'Atsauce uz noslēpumu, nevis tā vērtība'), { text: 'MERCHANT_API_TOKEN', code: true }]],
-            [x('4. Fields', '4. Поля', '4. Lauki'), x('Expected fields mapped to observed fields', 'Ожидаемые поля сопоставлены с наблюдаемыми', 'Gaidītie lauki sasaistīti ar novērotajiem')],
-            [x('5. Correlation', '5. Корреляция', '5. Korelācija'), x('The correlation key and the post-commit event', 'Ключ корреляции и событие после фиксации', 'Korelācijas atslēga un notikums pēc fiksācijas')],
-            [x('6. Consent policy', '6. Политика согласия', '6. Piekrišanas politika'), x('Who approves, and when consent is asked again', 'Кто одобряет и когда согласие спрашивают заново', 'Kas apstiprina un kad piekrišanu prasa no jauna')],
-            [x('7. Generated diff', '7. Сгенерированный diff', '7. Ģenerētais diff'), x('Every generated file is shown before it is written', 'Каждый созданный файл показан до записи', 'Katrs ģenerētais fails tiek parādīts pirms ierakstīšanas')],
-            [x('8. Local test', '8. Локальный тест', '8. Lokāls tests'), x('Contract tests run on your machine against the sandbox', 'Контрактные тесты идут на вашей машине против песочницы', 'Līguma testi darbojas jūsu datorā pret smilškasti')],
-            [x('9. Manifest', '9. Манифест', '9. Manifests'), [{ text: 'merchant', code: true }, x('version 1', 'версия 1', 'versija 1')]],
+          kind: 'form',
+          action: w.to('check'),
+          submit: x('Check the schema', 'Проверить схему', 'Pārbaudīt shēmu'),
+          fields: [
+            { name: 'schema', label: x('Schema file', 'Файл схемы', 'Shēmas fails'), type: 'file', required: true, hint: x('OpenAPI or JSON Schema.', 'OpenAPI или JSON Schema.', 'OpenAPI vai JSON Schema.') },
+            {
+              name: 'secret',
+              label: x('Name of the secret', 'Имя секрета', 'Noslēpuma nosaukums'),
+              value: 'MERCHANT_API_TOKEN',
+              code: true,
+              required: true,
+              hint: x('Only its name is kept here, never the value.', 'Здесь хранится только имя, но не значение.', 'Šeit glabājas tikai nosaukums, nevis vērtība.'),
+            },
           ],
         },
         { kind: 'head', text: x('What a new connection may do', 'Что может новое подключение', 'Ko drīkst jauns savienojums') },
         {
           kind: 'facts',
           rows: [
-            [x('By default', 'По умолчанию', 'Pēc noklusējuma'), { text: x('Read only', 'Только чтение', 'Tikai lasīšana'), tone: 'lit' }],
+            [x('Read', 'Чтение', 'Lasīšana'), { text: x('On, in Test', 'Включено, в среде Тест', 'Ieslēgta, vidē Tests'), tone: 'lit' }],
             [x('Write', 'Запись', 'Rakstīšana'), [{ text: x('Off', 'Выключена', 'Izslēgta'), tone: 'open' }, x('Needs the owner and passing contract tests', 'Нужны владелец и пройденные контрактные тесты', 'Vajag īpašnieku un izturētus līguma testus')]],
             [x('Issuer', 'Эмитент', 'Emitents'), x('Private: your own, inside your network', 'Частный: ваш собственный, внутри вашей сети', 'Privāts: jūsu paša, jūsu tīklā')],
-            [x('Diagnostics', 'Диагностика', 'Diagnostika'), x('Tells metadata, trust, local role, an expired decision and a fact source apart', 'Различает метаданные, доверие, местную роль, истёкшее решение и источник фактов', 'Atšķir metadatus, uzticēšanos, vietējo lomu, beigušos lēmumu un faktu avotu')],
           ],
         },
         { kind: 'code', label: x('The same path in a terminal', 'Тот же путь в терминале', 'Tas pats ceļš terminālī'), text: CLI, copy: t.copy },
       ],
       acts: { back },
     }),
-    'compat-check': () => {
-      const p = proof(locale);
-      return {
-        title: x('Compatibility of this site', 'Совместимость этого сайта', 'Šīs vietnes saderība'),
-        frame,
-        lead: x(
-          `The last proven combination for ${WP.platform} ${WP.version} and its limit. You see it before the working mode is switched on.`,
-          `Последнее доказанное сочетание для ${WP.platform} ${WP.version} и его ограничение. Это видно до включения рабочего режима.`,
-          `Pēdējā pierādītā kombinācija platformai ${WP.platform} ${WP.version} un tās ierobežojums. Tas redzams, pirms ieslēdz darba režīmu.`,
-        ),
-        blocks: [
-          p.demo,
-          p.axes(WP),
-          {
-            kind: 'facts',
-            rows: [
-              [p.labels.limit, pick3(locale, WP.limit)],
-              [p.labels.until, p.dates.until],
-              [p.labels.platform, `${WP.platform} ${WP.version}`],
-              [p.labels.adapter, `${pick3(locale, WP.pkgCap)} ${PKG_VERSION}`],
-              [p.labels.tested, p.dates.tested],
-              [p.labels.report, { text: `pactlatch.example/compatibility/${p.slug(WP)}`, code: true }],
-            ],
-          },
-          p.matrix(WP),
-          { kind: 'text', text: x('The registry holds the whole key of this card: the database, the method, the commit and the digests.', 'Полный ключ этой карточки хранится в реестре: СУБД, метод, коммит и дайджесты.', 'Pilna šīs kartītes atslēga ir reģistrā: datubāze, metode, iesniegums un īssavilkumi.') },
-        ],
-        acts: {
-          open: x('Open the registry', 'Открыть реестр', 'Atvērt reģistru'),
-          newer: { text: x(`What a site on ${WP.platform} ${WP.newer} sees`, `Что видит сайт на ${WP.platform} ${WP.newer}`, `Ko redz vietne ar ${WP.platform} ${WP.newer}`), kind: 'plain' },
-          back,
+    'system-checked': () => ({
+      title: x('The system can be read', 'Систему можно читать', 'Sistēmu var lasīt'),
+      frame,
+      lead: x(
+        'The schema was read and the connector passed its local test in the sandbox. Writing stays off until the owner allows it.',
+        'Схема прочитана, коннектор прошёл локальный тест в песочнице. Запись выключена, пока её не разрешит владелец.',
+        'Shēma ir nolasīta, un savienotājs izturēja lokālo testu smilškastē. Rakstīšana ir izslēgta, līdz to atļauj īpašnieks.',
+      ),
+      blocks: [
+        {
+          kind: 'table',
+          caption: x('Checks of the connector', 'Проверки коннектора', 'Savienotāja pārbaudes'),
+          head: [x('Check', 'Проверка', 'Pārbaude'), x('Found', 'Найдено', 'Atrasts'), x('Result', 'Результат', 'Rezultāts')],
+          rows: [
+            { cells: [x('Schema', 'Схема', 'Shēma'), { text: 'openapi.yaml', code: true }, passed] },
+            { cells: [x('Operation', 'Операция', 'Darbība'), x('One, in Test', 'Одна, в среде Тест', 'Viena, vidē Tests'), passed] },
+            { cells: [x('Secret', 'Секрет', 'Noslēpums'), { text: 'MERCHANT_API_TOKEN', code: true }, passed] },
+            { cells: [x('Fields', 'Поля', 'Lauki'), x('Expected fields matched to observed ones', 'Ожидаемые поля сопоставлены с наблюдаемыми', 'Gaidītie lauki sasaistīti ar novērotajiem'), passed] },
+            { cells: [x('Correlation', 'Корреляция', 'Korelācija'), x('A key and an event after the commit', 'Ключ и событие после фиксации', 'Atslēga un notikums pēc fiksācijas'), passed] },
+            { cells: [x('Local test', 'Локальный тест', 'Lokāls tests'), x('On your machine, against the sandbox', 'На вашей машине, против песочницы', 'Jūsu datorā, pret smilškasti'), passed] },
+          ],
         },
-      };
-    },
-    // The version this site runs was never run: the last verified one stands with its limit, and nothing is promised for the newer one.
+        {
+          kind: 'facts',
+          rows: [
+            [x('Manifest', 'Манифест', 'Manifests'), [{ text: 'merchant', code: true }, x('version 1', 'версия 1', '1. versija')]],
+            [x('Generated files', 'Созданные файлы', 'Ģenerētie faili'), x('Shown as a diff before they are written', 'Показаны как diff до записи', 'Parādīti kā diff pirms ierakstīšanas')],
+            [x('Consent', 'Согласие', 'Piekrišana'), x('Not needed to read. Writing asks the owner each time.', 'Для чтения не нужно. Запись каждый раз спрашивает владельца.', 'Lasīšanai nav vajadzīga. Rakstot īpašniekam jautā katru reizi.')],
+            [x('Write', 'Запись', 'Rakstīšana'), { text: x('Off', 'Выключена', 'Izslēgta'), tone: 'open' }],
+            [x('If something fails later', 'Если позже будет сбой', 'Ja vēlāk kas neizdosies'), x('Metadata, trust, local role, an expired decision and a fact source are told apart', 'Метаданные, доверие, местная роль, истёкшее решение и источник фактов различаются', 'Metadati, uzticēšanās, vietējā loma, beidzies lēmums un faktu avots tiek nošķirti')],
+          ],
+        },
+        t.demo,
+      ],
+      acts: { next: x('Check the metadata', 'Проверить метаданные', 'Pārbaudīt metadatus'), back },
+    }),
+    'compat-check': () => ({ ...card(), acts: { open: registry, newer: { text: x(`Test copy on ${WP.platform} ${WP.newer}`, `Копия на ${WP.platform} ${WP.newer}`, `Kopija ar ${WP.platform} ${WP.newer}`), kind: 'plain' }, back } }),
+    'compat-after': () => ({ ...card(), acts: { open: registry, back: toResult } }),
+    // A copy of the site runs a version nobody ran: the last verified one stands with its limit, and nothing is promised for the newer one.
     'compat-unknown': () => {
       const p = proof(locale);
       return {
         title: x(`${WP.platform} ${WP.newer} is not verified`, `${WP.platform} ${WP.newer} не проверена`, `${WP.platform} ${WP.newer} nav pārbaudīta`),
         frame,
         lead: x(
-          `This site runs ${WP.platform} ${WP.newer}, and no result exists for it. The last verified is ${WP.version}: nothing is promised for the newer one.`,
-          `На этом сайте ${WP.platform} ${WP.newer}, и результата для неё нет. Последняя проверенная версия — ${WP.version}: для более новой ничего не обещано.`,
-          `Šajā vietnē darbojas ${WP.platform} ${WP.newer}, un tai rezultāta nav. Pēdējā pārbaudītā ir ${WP.version}: jaunākajai nekas netiek solīts.`,
+          `A test copy of ${WP.site} runs ${WP.platform} ${WP.newer}, and no result exists for it. The last verified is ${WP.version}: nothing is promised for the newer one.`,
+          `На тестовой копии ${WP.site} стоит ${WP.platform} ${WP.newer}, и результата для неё нет. Последняя проверенная версия — ${WP.version}: для более новой ничего не обещано.`,
+          `${WP.site} testa kopijā darbojas ${WP.platform} ${WP.newer}, un tai rezultāta nav. Pēdējā pārbaudītā ir ${WP.version}: jaunākajai nekas netiek solīts.`,
         ),
         blocks: [
-          ...p.unverified(WP),
+          t.demo,
+          ...p.unverified(WP).slice(1),
           {
             kind: 'facts',
             rows: [
               [x('Checked', 'Проверено', 'Pārbaudīts'), d.now],
-              [x('What still works', 'Что продолжает работать', 'Kas turpina darboties'), x('Agent sign-in that is already set up. Only the promise is absent.', 'Уже настроенный вход агентов. Нет только обещания.', 'Jau iestatītā aģentu pierakstīšanās. Trūkst tikai solījuma.')],
+              [x('Agent sign-in on the copy', 'Вход агентов на копии', 'Aģentu pierakstīšanās kopijā'), { text: x(`Not checked on ${WP.platform} ${WP.newer}`, `Не проверен на ${WP.platform} ${WP.newer}`, `Nav pārbaudīta ar ${WP.platform} ${WP.newer}`), tone: 'open' }],
+              [WP.site, x(`Runs ${WP.platform} ${WP.version}: nothing changes there`, `Работает на ${WP.platform} ${WP.version}: там ничего не меняется`, `Darbojas ar ${WP.platform} ${WP.version}: tur nekas nemainās`)],
               [
                 x('A safe way', 'Безопасный путь', 'Drošs ceļš'),
                 x(
-                  `Keep the working mode off, or set it up on a copy of the site that runs ${WP.platform} ${WP.version}.`,
-                  `Не включайте рабочий режим либо настройте его на копии сайта с ${WP.platform} ${WP.version}.`,
-                  `Neieslēdziet darba režīmu vai iestatiet to vietnes kopijā ar ${WP.platform} ${WP.version}.`,
+                  `Keep the working mode of the copy off, or return it to ${WP.platform} ${WP.version}.`,
+                  `Не включайте рабочий режим на копии либо верните её на ${WP.platform} ${WP.version}.`,
+                  `Neieslēdziet kopijā darba režīmu vai atgrieziet to uz ${WP.platform} ${WP.version}.`,
                 ),
               ],
               [p.labels.recheck, x('When a result for this version is published, or when you check again', 'Когда появится результат для этой версии или когда вы проверите снова', 'Kad šai versijai tiks publicēts rezultāts vai kad pārbaudīsiet vēlreiz')],
@@ -536,34 +597,35 @@ const wizard: AppBuild = (state, locale, w) => {
           p.matrix(WP, true),
         ],
         acts: { recheck: { text: again, kind: 'primary' }, open: { text: x('Open the registry entry', 'Открыть запись реестра', 'Atvērt reģistra ierakstu'), kind: 'quiet' }, back },
+        actsAt: 'head',
       };
     },
     'compat-rechecking': () => ({
       title: x('Checking the version again', 'Проверяем версию снова', 'Pārbauda versiju vēlreiz'),
       frame,
       lead: x(
-        'The version of this site is read again and looked up in the registry. Nothing is switched on or off meanwhile.',
-        'Версия сайта читается заново и ищется в реестре. При этом ничего не включается и не выключается.',
-        'Vietnes versija tiek nolasīta vēlreiz un meklēta reģistrā. Pa to laiku nekas netiek ieslēgts vai izslēgts.',
+        'The version of the test copy is read again and looked up in the registry. Nothing is switched on or off meanwhile.',
+        'Версия тестовой копии читается заново и ищется в реестре. При этом ничего не включается и не выключается.',
+        'Testa kopijas versija tiek nolasīta vēlreiz un meklēta reģistrā. Pa to laiku nekas netiek ieslēgts vai izslēgts.',
       ),
       blocks: [
         { kind: 'facts', rows: [[proof(locale).labels.yours, `${WP.platform} ${WP.newer}`], [x('Started', 'Начато', 'Sākts'), d.now]] },
         { kind: 'busy', text: x('Looking the version up in the registry.', 'Ищем версию в реестре.', 'Meklē versiju reģistrā.'), rows: 1 },
       ],
-      events: { same: x('No result exists for this version yet', 'Результата для этой версии пока нет', 'Šai versijai rezultāta vēl nav') },
+      events: { same: x('No result for this version yet', 'Результата для этой версии пока нет', 'Šai versijai rezultāta vēl nav') },
     }),
   };
   return states[state]?.();
 };
 
-const profiles: AppBuild = (state, locale) => {
+const profiles: AppBuild = (state, locale, w) => {
   const x = say3(locale);
   const t = words(locale);
   const d = when(locale);
   const frame = t.frame;
   const title = x(`Profiles of ${WP.site}`, `Профили ${WP.site}`, `${WP.site} profili`);
   const subject: Cell = { text: forum.link, code: true };
-  const right = x(`Order up to ${money(5000, locale)}`, `Заказ до ${money(5000, locale)}`, `Pasūtīt līdz ${money(5000, locale)}`);
+  const right = x(`Order up to ${money(5000, locale)}`, `Заказывать до ${money(5000, locale)}`, `Pasūtīt līdz ${money(5000, locale)}`);
   // The site never learns the owner's name: it knows only that its member has one.
   const its = x(`The owner of ${forum.link}`, `Владелец ${forum.link}`, `${forum.link} īpašnieks`);
   const connection = x('Connection', 'Подключение', 'Savienojums');
@@ -574,8 +636,8 @@ const profiles: AppBuild = (state, locale) => {
   const registered = x(`Registered ${d.registered}`, `Зарегистрирован ${d.registered}`, `Reģistrēts ${d.registered}`);
   const order = pick3(locale, WOO.object.label);
   const same = x('Untouched', 'Не затронут', 'Nav skarta');
-  const cancel = { text: x('Cancel', 'Отменить', 'Atcelt'), kind: 'plain' as const };
-  const member = { text: x('Open the local member at the site', 'Открыть местного участника на сайте', 'Atvērt vietējo dalībnieku vietnē'), kind: 'quiet' as const };
+  const cancel = x('Cancel', 'Отменить', 'Atcelt');
+  const member = { text: x('Open the local member', 'Открыть местного участника', 'Atvērt vietējo dalībnieku'), kind: 'quiet' as const };
   const states: Record<string, () => AppSpec> = {
     current: () => ({
       title,
@@ -592,7 +654,7 @@ const profiles: AppBuild = (state, locale) => {
           rows: [
             [connection, [version(1), x('L1 only', 'только L1', 'tikai L1')]],
             [x('Why L2, L3 and L4 are off', 'Почему L2, L3 и L4 выключены', 'Kāpēc L2, L3 un L4 ir izslēgti'), x('Not chosen at installation: the forum has no purchases', 'Не выбраны при установке: покупок на форуме нет', 'Nav izvēlēti instalējot: forumā pirkumu nav')],
-            [x('Local subjects', 'Местные субъекты', 'Vietējie subjekti'), [{ text: forum.link, code: true, part: true }, x(`${t.role}, marked as an agent`, `${t.role}, отмечен как агент`, `${t.role}, atzīmēts kā aģents`)]],
+            [x('Local subjects', 'Местные субъекты', 'Vietējie subjekti'), { text: x(`${forum.link}: ${t.role}, marked as an agent`, `${forum.link}: ${t.role}, отмечен как агент`, `${forum.link}: ${t.role}, atzīmēts kā aģents`), part: true }],
             [x('Package', 'Пакет', 'Pakotne'), `${WP.platform} ${WP.version}, ${t.pkg} ${PKG_VERSION}`],
           ],
         },
@@ -621,46 +683,80 @@ const profiles: AppBuild = (state, locale) => {
       blocks: [
         t.levels('on', 'asked', 'asked', 'asked', 'none'),
         {
+          kind: 'form',
+          action: w.to('apply'),
+          submit: x('Add the chosen profiles', 'Добавить профили', 'Pievienot profilus'),
+          cancel: { text: cancel, href: w.to('cancel'), kind: 'quiet' },
+          fields: [
+            {
+              name: 'levels',
+              label: x('Which profiles to add?', 'Какие профили добавить?', 'Kurus profilus pievienot?'),
+              value: 'l4',
+              choices: [
+                ['l4', 'L2, L3, L4', x('For a shop: an agent orders for a person and gets a receipt.', 'Для магазина: агент заказывает для человека и получает квитанцию.', 'Veikalam: aģents pasūta cilvēka vārdā un saņem kvīti.')],
+                ['l3', 'L2, L3', x('Orders without proof of the result.', 'Заказы без доказательства результата.', 'Pasūtījumi bez rezultāta pierādījuma.')],
+                ['l2', 'L2', x('An agent acts for a person, but places no order.', 'Агент действует от имени человека, но не заказывает.', 'Aģents rīkojas cilvēka vārdā, bet nepasūta.')],
+              ],
+            },
+          ],
+        },
+        {
           kind: 'facts',
           rows: [
             [connection, step(1, 2)],
             [x('Kept', 'Сохраняется', 'Saglabājas'), [subject, x(`The role ${t.role} and the whole journal. ${registered}.`, `Роль «${t.role}» и весь журнал. ${registered}.`, `Loma «${t.role}» un viss žurnāls. ${registered}.`)]],
+            [x('The test member', 'Тестовый участник', 'Testa dalībnieks'), [{ text: TEST, code: true }, x('Stayed in the test environment, not carried over', 'Остался в тестовой среде, не перенесён', 'Palika testa vidē, netika pārnests')]],
             [x('New right, asked after this step', 'Новое право, запрашивается после шага', 'Jaunas tiesības, prasa pēc soļa'), [right, x(`${its}. The name is not disclosed to this site.`, `${its}. Имя этому сайту не раскрывается.`, `${its}. Vārds šai vietnei netiek atklāts.`), { text: x('Not asked yet', 'Ещё не запрошено', 'Vēl nav prasīts'), tone: 'open' }]],
             [x('Clients for the new levels', 'Клиенты для новых профилей', 'Klienti jaunajiem profiliem'), x('Agent SDK and MCP clients: L2, L3 and L4. Poppy clients: L2, and L3 with the Operations extension.', 'SDK агента и клиенты MCP: L2, L3 и L4. Клиенты Poppy: L2, а L3 с расширением Operations.', 'Aģenta SDK un MCP klienti: L2, L3 un L4. Poppy klienti: L2, bet L3 ar paplašinājumu Operations.')],
             [x('Added package', 'Добавляемый пакет', 'Pievienojamā pakotne'), [`${WOO.platform} ${WOO.version}, ${pick3(locale, WOO.pkg)} ${PKG_VERSION}`, pick3(locale, WOO.limit)]],
           ],
         },
       ],
-      acts: { apply: x('Extend to L4', 'Расширить до L4', 'Paplašināt līdz L4'), cancel },
     }),
+    // Right after the step: the profiles are on, and nobody was asked for a right yet.
     upgraded: () => ({
       title: x('Extended to L4', 'Расширено до L4', 'Paplašināts līdz L4'),
       frame,
       lead: x(
-        `${forum.link} is the same local subject with the same journal. The new right was given by its owner, not by the upgrade.`,
-        `${forum.link} остался тем же местным субъектом с тем же журналом. Новое право выдал его владелец, а не расширение.`,
-        `${forum.link} ir tas pats vietējais subjekts ar to pašu žurnālu. Jaunās tiesības deva tā īpašnieks, nevis paplašināšana.`,
+        `${forum.link} is the same local subject with the same journal. No right was given by this step.`,
+        `${forum.link} остался тем же местным субъектом с тем же журналом. Этот шаг не выдал ни одного права.`,
+        `${forum.link} ir tas pats vietējais subjekts ar to pašu žurnālu. Šis solis nepiešķīra nekādas tiesības.`,
       ),
       marks: [
         [t.subject, { text: x('The same', 'Тот же', 'Tas pats'), tone: 'held' }],
         [x('Journal', 'Журнал', 'Žurnāls'), { text: x('Unbroken', 'Без разрыва', 'Nepārtraukts'), tone: 'held' }],
-        [x('New rights', 'Новые права', 'Jaunās tiesības'), { text: x('Given explicitly', 'Выданы явно', 'Dotas tieši'), tone: 'held' }],
+        [x('New rights', 'Новые права', 'Jaunās tiesības'), { text: x('None given', 'Не выданы', 'Nav dotas'), tone: 'open' }],
       ],
       blocks: [
         t.levels('on', 'on', 'on', 'on', 'none'),
-        {
-          kind: 'table',
-          caption: x('Rights given after the upgrade', 'Права, выданные после расширения', 'Pēc paplašināšanas dotās tiesības'),
-          head: [x('Right', 'Право', 'Tiesības'), x('Given by', 'Кто выдал', 'Kas deva'), x('When', 'Когда', 'Kad')],
-          rows: [{ cells: [right, its, d.earlier] }],
-        },
         {
           kind: 'facts',
           rows: [
             [connection, [version(2), added, d.yesterday]],
             [t.subject, [subject, x(`${registered}, not created again`, `${registered}, заново не создавался`, `${registered}, nav izveidots no jauna`)]],
+            [right, [{ text: x('Not asked yet', 'Ещё не запрошено', 'Vēl nav prasīts'), tone: 'open' }, x(`${its} is asked when ${forum.link} signs in at the shop`, `${its} получит запрос, когда ${forum.link} войдёт в магазин`, `${its} saņems pieprasījumu, kad ${forum.link} pierakstīsies veikalā`)]],
+          ],
+        },
+      ],
+      acts: { downgrade: { text: x('Limit to L2', 'Ограничить до L2', 'Ierobežot līdz L2'), kind: 'quiet' } },
+      events: { 'first-order': x(`${forum.link} signs in at the shop`, `${forum.link} входит в магазин`, `${forum.link} pierakstās veikalā`), given: x('The owner allows ordering', 'Владелец разрешает заказы', 'Īpašnieks atļauj pasūtīt') },
+    }),
+    'right-given': () => ({
+      title: x('The owner allowed ordering', 'Владелец разрешил заказы', 'Īpašnieks atļāva pasūtīt'),
+      frame,
+      lead: x(
+        `The right came from the owner of ${forum.link}, not from the added profiles. Every other right is still not given.`,
+        `Право выдал владелец ${forum.link}, а не добавленные профили. Остальные права по-прежнему не выданы.`,
+        `Tiesības deva ${forum.link} īpašnieks, nevis pievienotie profili. Pārējās tiesības joprojām nav dotas.`,
+      ),
+      blocks: [
+        t.levels('on', 'on', 'on', 'on', 'none'),
+        {
+          kind: 'facts',
+          rows: [
+            [right, [{ text: x('Granted', 'Выдано', 'Piešķirtas'), tone: 'held' }, its, d.earlier]],
             [x('First operation', 'Первая операция', 'Pirmā darbība'), [order, x(`${money(2250, locale)}, ordered by ${forum.link}`, `${money(2250, locale)}, заказал ${forum.link}`, `${money(2250, locale)}, pasūtīja ${forum.link}`)]],
-            [x('Not given', 'Не выдано', 'Nav dots'), x('Every other right. Nothing followed from the profiles.', 'Все остальные права. Из профилей ничего не следует.', 'Visas pārējās tiesības. No profiliem nekas neizriet.')],
+            [connection, [version(2), added, d.yesterday]],
           ],
         },
       ],
@@ -683,6 +779,8 @@ const profiles: AppBuild = (state, locale) => {
           head: [x('Function', 'Функция', 'Funkcija'), x('After the change', 'После изменения', 'Pēc izmaiņas')],
           rows: [
             { cells: [x('New calls to L3 and L4', 'Новые вызовы L3 и L4', 'Jauni L3 un L4 izsaukumi'), { text: x('Stop: each is refused with the reason', 'Прекращаются: отклоняются с причиной', 'Apstājas: tiek noraidīti ar iemeslu'), tone: 'over' }] },
+            { cells: [right, { text: x('Stays given, cannot be used while L3 is off', 'Остаётся выданным, но не действует, пока L3 выключен', 'Paliek piešķirtas, bet nav lietojamas, kamēr L3 ir izslēgts'), tone: 'open' }] },
+            { cells: [x('An order approved but not sent', 'Заказ одобрен, но не отправлен', 'Pasūtījums apstiprināts, bet nav nosūtīts'), { text: x('Not sent: its approval ends, nothing is charged', 'Не отправляется: одобрение прекращается, ничего не списывается', 'Netiek nosūtīts: apstiprinājums beidzas, nekas netiek iekasēts'), tone: 'over' }] },
             { cells: [x('Results and receipts', 'Результаты и квитанции', 'Rezultāti un kvītis'), { text: x('Stay readable', 'Остаются для чтения', 'Paliek lasāmi'), tone: 'held' }] },
             { cells: [x('Deliveries already started', 'Уже начатые доставки', 'Jau iesāktās piegādes'), { text: x('Finish: none is started again', 'Завершаются: ни одна не начинается заново', 'Tiek pabeigtas: neviena netiek sākta no jauna'), tone: 'lit' }] },
             { cells: [x('Sign-in and linked access', 'Вход и привязанный доступ', 'Pierakstīšanās un piesaistītā piekļuve'), { text: x('Unchanged', 'Без изменений', 'Nemainās'), tone: 'held' }] },
@@ -690,7 +788,10 @@ const profiles: AppBuild = (state, locale) => {
           ],
         },
       ],
-      acts: { apply: x('Switch off L3 and L4', 'Отключить L3 и L4', 'Izslēgt L3 un L4'), cancel },
+      acts: {
+        apply: { text: x('Switch off L3 and L4', 'Отключить L3 и L4', 'Izslēgt L3 un L4'), says: x('New orders stop now. L1 and L2 stay on.', 'Новые заказы прекращаются сразу. L1 и L2 остаются включены.', 'Jauni pasūtījumi apstājas uzreiz. L1 un L2 paliek ieslēgti.') },
+        cancel: { text: x('Keep L4', 'Оставить L4', 'Paturēt L4'), says: x('Nothing changes.', 'Ничего не меняется.', 'Nekas nemainās.') },
+      },
     }),
     downgraded: () => ({
       title: x('Limited to L2', 'Ограничено до L2', 'Ierobežots līdz L2'),
@@ -705,10 +806,12 @@ const profiles: AppBuild = (state, locale) => {
         {
           kind: 'facts',
           rows: [
-            [connection, [version(3), limited, d.now]],
+            [connection, [version(3), limited, x('29 Dec 2026, 14:32 EET', '29 декабря 2026, 14:32 EET', '2026. gada 29. decembrī, 14:32 EET')]],
             [t.subject, [subject, { text: x('Kept', 'Сохранён', 'Saglabāts'), tone: 'held' }]],
             [x('Announced in discovery', 'Объявлено при обнаружении', 'Izziņots atklāšanā'), { text: '"profiles": ["L1", "L2"]', code: true }],
             [order, { text: x('Readable, receipt kept', 'Доступен для чтения, квитанция сохранена', 'Lasāms, kvīts saglabāta'), tone: 'held' }],
+            [right, { text: x('Given, not usable while L3 is off', 'Выдано, но не действует, пока L3 выключен', 'Piešķirtas, bet nav lietojamas, kamēr L3 ir izslēgts'), tone: 'open' }],
+            [x('An order approved but not sent', 'Заказ одобрен, но не отправлен', 'Pasūtījums apstiprināts, bet nav nosūtīts'), x('There was none', 'Такого не было', 'Tāda nebija')],
             [x('A new order', 'Новый заказ', 'Jauns pasūtījums'), { text: x('Refused: L3 is off', 'Отклоняется: L3 выключен', 'Tiek noraidīts: L3 ir izslēgts'), tone: 'over' }],
             [t.people, same],
           ],
@@ -738,100 +841,102 @@ const profiles: AppBuild = (state, locale) => {
 
 const simulation: AppBuild = (state, locale, w) => {
   const x = say3(locale);
-  const t = words(locale);
-  const d = when(locale);
-  const frame = t.frame;
+  const o = ops(locale);
+  const frame = o.frame();
+  const crumb = POLICY.name;
+  const limit = POLICY.threshold(locale);
+  const moved = REPLAY.toConsent + REPLAY.toReview;
   const title = x('Policy dry run', 'Пробный прогон политики', 'Politikas izmēģinājums');
-  // In view in every state of the dry run.
-  const calm: Block = { kind: 'notice', text: x('No access has changed. A dry run writes only its own report.', 'Доступы не изменились. Пробный прогон пишет только собственный отчёт.', 'Piekļuves nav mainījušās. Izmēģinājums raksta tikai pats savu pārskatu.') };
-  const synthetic: Block = { kind: 'text', sim: true, text: x('The 100 requests are synthetic: no real member or order is among them.', '100 запросов синтетические: среди них нет настоящих участников и заказов.', '100 pieprasījumi ir sintētiski: starp tiem nav īstu dalībnieku un pasūtījumu.') };
-  const inForce = x('In force: version 3', 'Действует: версия 3', 'Spēkā: versija 3');
-  const draft = x('Draft: version 4', 'Черновик: версия 4', 'Projekts: versija 4');
-  const changed = x('Changed', 'Изменилось', 'Mainījies');
+  // K02: this sentence is in view on every page of the dry run.
+  const calm: Block = {
+    kind: 'notice',
+    title: x('No access has changed', 'Доступы не изменились', 'Piekļuves nav mainījušās'),
+    text: x(`Version ${POLICY.published} keeps deciding until another version is published.`, `Решения по-прежнему принимает версия ${POLICY.published}, пока не опубликована другая.`, `Lemj joprojām ${POLICY.published}. versija, līdz tiek publicēta cita.`),
+  };
+  const version = (n: number) => x(`Version ${n}`, `Версия ${n}`, `${n}. versija`);
+  const live: Cell = { text: x('In force', 'Действует', 'Spēkā'), tone: 'lit' };
+  const draft: Cell = { text: x('Draft, not active', 'Черновик, не активен', 'Melnraksts, nav aktīvs'), tone: 'open' };
+  const changed = x('changed', 'изменится', 'mainās');
+  const made = x(`${REPLAY.total} synthetic requests`, `${REPLAY.total} синтетических запросов`, `${REPLAY.total} sintētiski pieprasījumi`);
   const span = x('1 to 27 Dec 2026', '1–27 декабря 2026', '2026. gada 1.–27. decembris');
-  const period: [string, Cell] = [x('Period of the sample', 'Период выборки', 'Izlases periods'), span];
   const toReport = { text: x('Back to the report', 'К отчёту', 'Atpakaļ pie pārskata'), kind: 'quiet' as const };
   const compared: [string, Cell | Cell[]][] = [
-    [x('Live policy', 'Действующая политика', 'Spēkā esošā politika'), [x('Shop orders, version 3', 'Заказы магазина, версия 3', 'Veikala pasūtījumi, versija 3'), { text: x('In force', 'Действует', 'Spēkā'), tone: 'lit' }]],
-    [x('Proposed policy', 'Предлагаемая политика', 'Piedāvātā politika'), [x('Shop orders, version 4', 'Заказы магазина, версия 4', 'Veikala pasūtījumi, versija 4'), { text: x('Draft, not active', 'Черновик, не активен', 'Projekts, nav aktīvs'), tone: 'open' }]],
+    [x('Compared', 'Сравниваются', 'Salīdzina'), [version(POLICY.published), live]],
+    [x('With', 'С версией', 'Ar'), [version(POLICY.draft), draft]],
   ];
-  const schema: [string, Cell] = [x('Fact schema', 'Схема фактов', 'Faktu shēma'), x('version 2', 'версия 2', 'versija 2')];
+  const schema: [string, Cell] = [x('Fact schema', 'Схема фактов', 'Faktu shēma'), x('version 2', 'версия 2', '2. versija')];
   const file: [string, Cell] = [x('File', 'Файл', 'Fails'), { text: 'synthetic-requests.jsonl', code: true }];
   const requests = x('Requests', 'Запросов', 'Pieprasījumi');
   const report = x('Report', 'Отчёт', 'Pārskats');
-  const coverage: [string, Cell] = [x('Coverage', 'Охват', 'Pārklājums'), { text: x('90 of 100', '90 из 100', '90 no 100'), tone: 'open' }];
+  const sample = x('Sample', 'Выборка', 'Izlase');
+  const covered: Cell = { text: x(`${REPLAY.covered} of ${REPLAY.total} requests`, `${REPLAY.covered} из ${REPLAY.total} запросов`, `${REPLAY.covered} no ${REPLAY.total} pieprasījumiem`), tone: 'open' };
+  const coverage: [string, Cell] = [x('Coverage', 'Охват', 'Pārklājums'), covered];
   const deleted: Cell = { text: x('Deleted', 'Удалено', 'Dzēsts'), tone: 'over' };
-  const allow = x('Allowed', 'Разрешено', 'Atļauts');
-  const deny = x('Denied', 'Отклонено', 'Noraidīts');
-  const stepUp = x('Step-up', 'Доп. подтверждение', 'Papildu apstiprinājums');
+  const allowed = x('Allowed', 'Разрешено', 'Atļauts');
+  const denied = x('Denied', 'Запрещено', 'Aizliegts');
+  const consent = x('Extra consent', 'Дополнительное согласие', 'Papildu piekrišana');
   const review = x('Manual review', 'Ручная проверка', 'Manuāla pārbaude');
-  const unknown = x('Not determined', 'Не определено', 'Nav noteikts');
-  const lack = x('Lack facts', 'Не хватает фактов', 'Trūkst faktu');
-  // One changed row, opened: the reason, the rule that decides and one masked example.
-  const opened = (up: boolean): AppSpec => ({
-    title,
-    frame,
-    lead: up
-      ? x(
-          'Ten requests that version 3 allows would need a step-up under version 4. One masked example shows why.',
-          'Десяти запросам, которые версия 3 разрешает, при версии 4 понадобится дополнительное подтверждение. Один маскированный пример показывает почему.',
-          'Desmit pieprasījumiem, ko versija 3 atļauj, ar versiju 4 būtu vajadzīgs papildu apstiprinājums. Viens maskēts piemērs parāda, kāpēc.',
-        )
-      : x(
-          'Five requests that version 3 allows would go to a manual review under version 4. One masked example shows why.',
-          'Пять запросов, которые версия 3 разрешает, при версии 4 уйдут на ручную проверку. Один маскированный пример показывает почему.',
-          'Pieci pieprasījumi, ko versija 3 atļauj, ar versiju 4 nonāktu manuālā pārbaudē. Viens maskēts piemērs parāda, kāpēc.',
-        ),
-    top: [calm],
-    blocks: [
-      {
-        kind: 'facts',
-        rows: [
-          [requests, up ? '10' : '5'],
-          [
-            x('Masked example', 'Маскированный пример', 'Maskēts piemērs'),
-            up
-              ? x('member-•• orders for 3•.•• EUR', 'member-•• заказывает на 3•,•• EUR', 'member-•• pasūta par 3•,•• EUR')
-              : x('member-•• orders to an address not used before', 'member-•• заказывает на адрес, которого раньше не было', 'member-•• pasūta uz adresi, kas iepriekš nav lietota'),
-          ],
-          [
-            inForce,
+  const undecided = x('Not decided', 'Не решено', 'Nav izlemts');
+  const name = {
+    allowed: x('Stay allowed', 'Остаются разрешёнными', 'Paliek atļauti'),
+    denied: x('Stay denied', 'Остаются запрещёнными', 'Paliek aizliegti'),
+    consent: x('To extra consent', 'К дополнительному согласию', 'Uz papildu piekrišanu'),
+    review: x('To manual review', 'К ручной проверке', 'Uz manuālu pārbaudi'),
+    facts: x('Not decided: facts missing', 'Не решено: не хватает фактов', 'Nav izlemts: trūkst faktu'),
+  };
+  const ran: [string, Cell[]] = [x('Run', 'Запуск', 'Palaidums'), [clock(locale, '13:08'), STAFF.admin]];
+  // One changed row, opened: the reason and one masked example.
+  const opened = (up: boolean): AppSpec => {
+    const n = up ? REPLAY.toConsent : REPLAY.toReview;
+    return {
+      title: up ? x(`To extra consent: ${n} requests`, `К дополнительному согласию: ${n} запросов`, `Uz papildu piekrišanu: ${n} pieprasījumi`) : x(`To manual review: ${n} requests`, `К ручной проверке: ${n} запросов`, `Uz manuālu pārbaudi: ${n} pieprasījumi`),
+      crumb,
+      frame,
+      lead: up
+        ? x(`Version ${POLICY.published} allows these ${n}. Under version ${POLICY.draft} each would wait for the person.`, `Версия ${POLICY.published} разрешает эти запросы (${n}). По версии ${POLICY.draft} каждый ждал бы согласия человека.`, `${POLICY.published}. versija šos ${n} atļauj. Ar ${POLICY.draft}. versiju katrs gaidītu cilvēka piekrišanu.`)
+        : x(`Version ${POLICY.published} allows these ${n}. Under version ${POLICY.draft} a person of ${ORG.name} would look at each.`, `Версия ${POLICY.published} разрешает эти запросы (${n}). По версии ${POLICY.draft} каждый смотрел бы сотрудник ${ORG.name}.`, `${POLICY.published}. versija šos ${n} atļauj. Ar ${POLICY.draft}. versiju katru apskatītu ${ORG.name} darbinieks.`),
+      top: [calm],
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [version(POLICY.published), allowed],
+            [version(POLICY.draft), { text: up ? consent : review, tone: 'open', now: true, note: changed }],
             [
-              allow,
+              x('Reason', 'Причина', 'Iemesls'),
               up
-                ? x(`within the right to order up to ${money(5000, locale)}`, `в пределах права на заказ до ${money(5000, locale)}`, `tiesību pasūtīt līdz ${money(5000, locale)} robežās`)
-                : x('the address is not a fact this version reads', 'адрес не входит в факты, которые читает эта версия', 'adrese nav fakts, ko šī versija nolasa'),
+                ? x(`The amount is above ${limit}, the threshold that version ${POLICY.draft} adds.`, `Сумма больше ${limit}: этот порог добавляет версия ${POLICY.draft}.`, `Summa pārsniedz ${limit}: šo slieksni pievieno ${POLICY.draft}. versija.`)
+                : x(`The amount is above ${limit} and the grant names no approver, so there is nobody to ask.`, `Сумма больше ${limit}, а в поручении не назван согласующий, поэтому спросить некого.`, `Summa pārsniedz ${limit}, un pilnvarojumā nav norādīts saskaņotājs, tāpēc nav, kam jautāt.`),
             ],
           ],
-          [
-            draft,
-            [
-              { text: up ? stepUp : review, tone: 'lit', note: changed },
-              up
-                ? x(`above ${money(2000, locale)} the owner is asked to confirm`, `выше ${money(2000, locale)} у владельца запрашивается подтверждение`, `virs ${money(2000, locale)} īpašniekam prasa apstiprinājumu`)
-                : x('a new delivery address is looked at by a person of the shop', 'новый адрес доставки смотрит сотрудник магазина', 'jaunu piegādes adresi apskata veikala darbinieks'),
-            ],
+        },
+        { kind: 'head', text: x(`One of the ${n}, made up for this test`, `Один из ${n}, придуман для этой проверки`, `Viens no ${n}, izdomāts šai pārbaudei`) },
+        {
+          kind: 'facts',
+          rows: [
+            [x('Action', 'Действие', 'Darbība'), { text: SERVICES.air.action, code: true }],
+            [x('Amount', 'Сумма', 'Summa'), money(up ? 20600 : 18900, locale)],
+            [x('Other fields', 'Остальные поля', 'Pārējie lauki'), { text: x('Masked', 'Скрыты', 'Maskēti'), withheld: true }],
           ],
-          [x('Rule that decides', 'Решающее правило', 'Izšķirošais noteikums'), { text: up ? 'order.total > 20.00' : 'delivery.address_known == false', code: true }],
-          [x('Masked', 'Скрыто', 'Maskēts'), x('The member, the amount, the address', 'Участник, сумма, адрес', 'Dalībnieks, summa, adrese')],
-        ],
-      },
-      synthetic,
-    ],
-    acts: { back: { text: x('Back to the report', 'К отчёту', 'Atpakaļ pie pārskata'), kind: 'quiet' } },
-  });
-  // The sample as a form. top: the message of an upload that did not finish, above the same form with the file still named.
+        },
+        o.demo,
+      ],
+      acts: { back: toReport },
+    };
+  };
+  // The sample as a form. top: the message of an upload that got no answer, above the same form with the file still named.
   const sampled = (top?: Block[], value?: string): AppSpec => ({
     title,
+    crumb,
     frame,
     lead: x(
-      'No events are selected yet. Import a de-identified sample to compare the two versions on the same facts.',
-      'События ещё не выбраны. Импортируйте обезличенную выборку, чтобы сравнить две версии на одних и тех же фактах.',
-      'Notikumi vēl nav izvēlēti. Importējiet anonimizētu izlasi, lai salīdzinātu abas versijas uz tiem pašiem faktiem.',
+      'Import a sample of made-up requests to compare the two versions on the same facts.',
+      'Импортируйте выборку придуманных запросов, чтобы сравнить две версии на одних и тех же фактах.',
+      'Importējiet izdomātu pieprasījumu izlasi, lai salīdzinātu abas versijas uz tiem pašiem faktiem.',
     ),
     top: [calm, ...(top ?? [])],
     blocks: [
-      { kind: 'facts', rows: [...compared, schema, [x('Sample', 'Выборка', 'Izlase'), { text: value ? x('Chosen, not imported', 'Выбрана, не импортирована', 'Izvēlēta, nav importēta') : x('None yet', 'Пока нет', 'Vēl nav'), tone: 'open' }]] },
+      { kind: 'facts', rows: [...compared, schema] },
       {
         kind: 'form',
         action: w.to('import'),
@@ -844,226 +949,189 @@ const simulation: AppBuild = (state, locale, w) => {
             ...(value ? { value } : {}),
             required: true,
             hint: x(
-              'JSON Lines, de-identified by you. It is deleted when the run ends or is stopped, and after 24 hours at the latest.',
-              'JSON Lines, обезличенный вами. Удаляется, когда прогон завершён или остановлен, и не позже чем через 24 часа.',
-              'JSON Lines, jūsu anonimizēts. To dzēš, kad izpilde beidzas vai tiek apturēta, un ne vēlāk kā pēc 24 stundām.',
+              'JSON Lines, without data of real people. The file is deleted as soon as the run ends or is stopped.',
+              'JSON Lines, без данных настоящих людей. Файл удаляется, как только прогон завершён или остановлен.',
+              'JSON Lines, bez īstu cilvēku datiem. Failu dzēš, tiklīdz izpilde beidzas vai tiek apturēta.',
             ),
           },
           {
             name: 'period',
-            label: x('Period the sample covers', 'Период, который охватывает выборка', 'Periods, ko aptver izlase'),
+            label: x('Period the sample stands for', 'Период, который изображает выборка', 'Periods, ko izlase attēlo'),
             value: 'dec',
             options: [
               ['dec', span],
               ['nov', x('1 to 30 Nov 2026', '1–30 ноября 2026', '2026. gada 1.–30. novembris')],
             ],
-            hint: x('Written into the report, so a reader knows which days the figures describe.', 'Записывается в отчёт, чтобы читатель знал, какие дни описывают цифры.', 'Tiek ierakstīts pārskatā, lai lasītājs zinātu, kuras dienas skaitļi apraksta.'),
+            hint: x('It is written into the report.', 'Записывается в отчёт.', 'Tiek ierakstīts pārskatā.'),
           },
         ],
       },
+      o.demo,
     ],
   });
   const states: Record<string, () => AppSpec> = {
-    'empty-sample': () => ({ ...sampled(), events: { 'not-sent': x('The file did not reach PactLatch', 'Файл не дошёл до PactLatch', 'Fails nesasniedza PactLatch') } }),
-    'import-not-sent': () => sampled(unsent(locale, w.pair, x('The sample was not imported', 'Выборка не импортирована', 'Izlase nav importēta')), 'synthetic-requests.jsonl'),
+    'empty-sample': () => ({ ...sampled(), events: { 'not-sent': silence(locale) } }),
+    'import-not-sent': () => sampled(unsent(locale, w.pair), 'synthetic-requests.jsonl, 12 KB'),
     import: () => ({
-      title,
+      title: x('Importing the sample', 'Импорт выборки', 'Izlases imports'),
+      crumb,
       frame,
-      lead: x('The sample you supplied is being imported and checked against the fact schema.', 'Предоставленная вами выборка импортируется и сверяется со схемой фактов.', 'Jūsu iesniegtā izlase tiek importēta un salīdzināta ar faktu shēmu.'),
+      lead: x('Each record is checked against the fact schema. Nothing is evaluated yet.', 'Каждая запись сверяется со схемой фактов. Оценка ещё не началась.', 'Katrs ieraksts tiek salīdzināts ar faktu shēmu. Izvērtēšana vēl nav sākusies.'),
       top: [calm],
       blocks: [
-        { kind: 'facts', rows: [file, [x('Records read', 'Прочитано записей', 'Nolasīti ieraksti'), x('64 of 100', '64 из 100', '64 no 100')], schema] },
-        { kind: 'busy', text: x('Importing the sample.', 'Импортируем выборку.', 'Importē izlasi.'), rows: 2 },
+        { kind: 'busy', text: x(`Read 64 of ${REPLAY.total} records.`, `Прочитано 64 из ${REPLAY.total} записей.`, `Nolasīti 64 no ${REPLAY.total} ierakstiem.`), rows: 2 },
+        { kind: 'facts', rows: [file, schema] },
+        o.demo,
       ],
       events: { ok: x('All 100 records fit', 'Все 100 записей подошли', 'Visi 100 ieraksti der'), bad: x('Some records do not fit', 'Часть записей не подошла', 'Daļa ierakstu neder') },
     }),
     'schema-error': () => ({
-      title,
+      title: x('4 records do not match the schema', '4 записи не соответствуют схеме', '4 ieraksti neatbilst shēmai'),
+      crumb,
       frame,
-      lead: x('Of 100 records, 96 match the fact schema and 4 do not. Nothing was evaluated.', 'Из 100 записей 96 соответствуют схеме фактов, 4 не соответствуют. Оценка не проводилась.', 'No 100 ierakstiem 96 atbilst faktu shēmai, 4 neatbilst. Nekas netika izvērtēts.'),
-      top: [
-        calm,
-        {
-          kind: 'notice',
-          alert: true,
-          title: x('4 records do not match the schema', '4 записи не соответствуют схеме', '4 ieraksti neatbilst shēmai'),
-          text: x('Correct these records in the file and import it again.', 'Исправьте эти записи в файле и импортируйте его снова.', 'Izlabojiet šos ierakstus failā un importējiet to vēlreiz.'),
-        },
-      ],
+      lead: x('Correct them in the file and import it again. Nothing was evaluated.', 'Исправьте их в файле и импортируйте его снова. Оценка не проводилась.', 'Izlabojiet tos failā un importējiet to vēlreiz. Nekas netika izvērtēts.'),
+      top: [calm],
       blocks: [
         {
           kind: 'table',
-          caption: x('4 of 100 records rejected', 'Отклонено 4 записи из 100', 'Noraidīti 4 no 100 ierakstiem'),
+          caption: x(`4 of ${REPLAY.total} records do not match`, `Не соответствуют 4 записи из ${REPLAY.total}`, `Neatbilst 4 no ${REPLAY.total} ierakstiem`),
           head: [x('Record', 'Запись', 'Ieraksts'), x('Field', 'Поле', 'Lauks'), x('Problem', 'Проблема', 'Problēma')],
           rows: [
-            { cells: ['17', { text: 'order.total', code: true }, x('Text where a number is expected', 'Текст вместо числа', 'Teksts skaitļa vietā')] },
-            { cells: ['42', { text: 'order.currency', code: true }, x('Missing', 'Отсутствует', 'Trūkst')] },
-            { cells: ['58', { text: 'observed_at', code: true }, x('A time without a zone', 'Время без часового пояса', 'Laiks bez laika joslas')] },
-            { cells: ['91', { text: 'subject.role', code: true }, x('A value the schema does not list', 'Значение, которого нет в схеме', 'Vērtība, kuras shēmā nav')] },
+            { cells: ['17', { text: 'amount', code: true }, x('Text where a number is expected', 'Текст вместо числа', 'Teksts skaitļa vietā')] },
+            { cells: ['42', { text: 'currency', code: true }, x('A value the schema does not list', 'Значение, которого нет в схеме', 'Vērtība, kuras shēmā nav')] },
+            { cells: ['58', { text: 'requested_at', code: true }, x('A time without a zone', 'Время без часового пояса', 'Laiks bez laika joslas')] },
+            { cells: ['91', { text: 'action', code: true }, x('Missing', 'Отсутствует', 'Trūkst')] },
           ],
         },
         { kind: 'facts', rows: [file, schema] },
+        o.demo,
       ],
       acts: { again: x('Choose the file again', 'Выбрать файл заново', 'Izvēlēties failu vēlreiz') },
+      actsAt: 'head',
     }),
     evaluating: () => ({
-      title,
+      title: x('Comparing the two versions', 'Сравнение двух версий', 'Abu versiju salīdzināšana'),
+      crumb,
       frame,
-      lead: x('Version 3 and version 4 are being evaluated on the same facts.', 'Версии 3 и 4 оцениваются на одних и тех же фактах.', 'Versija 3 un versija 4 tiek izvērtētas uz tiem pašiem faktiem.'),
+      lead: x('Both versions are run on the same facts. The run writes only its own report and an audit entry.', 'Обе версии проверяются на одних и тех же фактах. Прогон записывает только свой отчёт и запись аудита.', 'Abas versijas tiek izpildītas uz tiem pašiem faktiem. Izpilde raksta tikai savu pārskatu un audita ierakstu.'),
       top: [calm],
       blocks: [
-        {
-          kind: 'facts',
-          rows: [
-            [x('Records evaluated', 'Оценено записей', 'Izvērtēti ieraksti'), x('48 of 100', '48 из 100', '48 no 100')],
-            [x('Produced by this run', 'Что создаёт этот прогон', 'Ko šī izpilde rada'), x('No command, no reserve, no spent limit, no message', 'Ни команд, ни резервов, ни расхода лимитов, ни сообщений', 'Ne komandu, ne rezervju, ne limitu tēriņa, ne ziņu')],
-            [x('Written', 'Записывается', 'Tiek rakstīts'), x('Its own report and an audit entry', 'Собственный отчёт и запись аудита', 'Savs pārskats un audita ieraksts')],
-            [x('Model time', 'Время модели', 'Modeļa laiks'), d.now],
-          ],
-        },
-        { kind: 'busy', text: x('Evaluating both versions.', 'Оцениваем обе версии.', 'Izvērtē abas versijas.'), rows: 2 },
+        { kind: 'busy', text: x(`Evaluated 48 of ${REPLAY.total} requests.`, `Оценено 48 из ${REPLAY.total} запросов.`, `Izvērtēti 48 no ${REPLAY.total} pieprasījumiem.`), rows: 2 },
+        { kind: 'facts', rows: [...compared, [x('Sent to a service', 'Отправлено сервисам', 'Nosūtīts pakalpojumiem'), x('Nothing: no command, no reserve, no message', 'Ничего: ни команд, ни резервов, ни сообщений', 'Nekas: ne komandu, ne rezervju, ne ziņu')]] },
+        o.demo,
       ],
       acts: { stop: { text: x('Stop the run', 'Остановить прогон', 'Apturēt izpildi'), kind: 'quiet' } },
-      events: { done: x('All 100 records were evaluated', 'Оценены все 100 записей', 'Izvērtēti visi 100 ieraksti') },
+      events: { done: x('All 100 were evaluated', 'Оценены все 100', 'Izvērtēti visi 100') },
     }),
     stopped: () => ({
-      title,
+      title: x('You stopped the run', 'Вы остановили прогон', 'Jūs apturējāt izpildi'),
+      crumb,
       frame,
-      lead: x(
-        'You stopped the run at 48 of 100 records. The temporary sample was deleted and no report was made.',
-        'Вы остановили прогон на 48 записях из 100. Временная выборка удалена, отчёт не создан.',
-        'Jūs apturējāt izpildi pie 48 no 100 ierakstiem. Pagaidu izlase ir dzēsta, un pārskats nav izveidots.',
-      ),
+      lead: x(`It had evaluated 48 of ${REPLAY.total} requests. No report was made.`, `Было оценено 48 из ${REPLAY.total} запросов. Отчёт не создан.`, `Bija izvērtēti 48 no ${REPLAY.total} pieprasījumiem. Pārskats nav izveidots.`),
       top: [calm],
       blocks: [
         {
           kind: 'facts',
           rows: [
-            [x('Stopped', 'Остановлен', 'Apturēts'), [PEOPLE.admin, d.now]],
-            [x('Temporary sample', 'Временная выборка', 'Pagaidu izlase'), deleted],
+            [x('Stopped', 'Остановлен', 'Apturēts'), [clock(locale, '13:04'), STAFF.admin]],
+            [sample, deleted],
             [report, { text: x('Not made', 'Не создан', 'Nav izveidots'), tone: 'open' }],
           ],
         },
+        o.demo,
       ],
-      acts: { again: { text: x('Start again', 'Начать заново', 'Sākt no jauna'), kind: 'quiet' } },
+      acts: { again: x('Start again', 'Начать заново', 'Sākt no jauna') },
     }),
     'partial-coverage': () => ({
-      title,
+      title: x(`Coverage: ${REPLAY.covered} of ${REPLAY.total}`, `Охват: ${REPLAY.covered} из ${REPLAY.total}`, `Pārklājums: ${REPLAY.covered} no ${REPLAY.total}`),
+      crumb,
       frame,
       lead: x(
-        'Both versions gave a decision for 90 of 100 synthetic requests. The other 10 lack facts and count as neither allow nor deny.',
-        'Обе версии дали решение по 90 из 100 синтетических запросов. У остальных 10 не хватает фактов, и они не считаются ни разрешением, ни отказом.',
-        'Abas versijas deva lēmumu 90 no 100 sintētiskajiem pieprasījumiem. Pārējiem 10 trūkst faktu, un tie nav ne atļauja, ne atteikums.',
+        `${REPLAY.noFacts} requests lack facts. They count as neither allowed nor denied.`,
+        `В ${REPLAY.noFacts} запросах не хватает фактов. Они не считаются ни разрешёнными, ни запрещёнными.`,
+        `${REPLAY.noFacts} pieprasījumos trūkst faktu. Tie netiek skaitīti ne kā atļauti, ne kā aizliegti.`,
       ),
-      marks: [coverage, [lack, { text: '10', tone: 'open' }]],
       top: [calm],
       blocks: [
         {
-          kind: 'table',
-          caption: x('100 synthetic requests', '100 синтетических запросов', '100 sintētiski pieprasījumi'),
-          head: [x('Under version 4', 'При версии 4', 'Ar versiju 4'), requests],
-          num: [1],
+          kind: 'facts',
           rows: [
-            { cells: [x('Stay allowed', 'Остаются разрешёнными', 'Paliek atļauti'), '60'] },
-            { cells: [x('Stay denied', 'Остаются отклонёнными', 'Paliek noraidīti'), '15'] },
-            { cells: [x('Move to step-up', 'Переходят к доп. подтверждению', 'Pāriet uz papildu apstiprinājumu'), '10'] },
-            { cells: [x('Move to manual review', 'Переходят к ручной проверке', 'Pāriet uz manuālu pārbaudi'), '5'] },
-            { cells: [lack, '10'] },
-            { cells: [x('Total', 'Всего', 'Kopā'), '100'] },
+            [name.allowed, String(REPLAY.stayAllowed)],
+            [name.denied, String(REPLAY.stayDenied)],
+            [name.consent, String(REPLAY.toConsent)],
+            [name.review, String(REPLAY.toReview)],
+            [name.facts, { text: String(REPLAY.noFacts), now: true }],
+            [x('Total', 'Всего', 'Kopā'), made],
           ],
         },
-        synthetic,
+        o.demo,
       ],
       acts: { reasons: x('See the 10 reasons', 'Показать 10 причин', 'Rādīt 10 iemeslus'), back: toReport },
     }),
     'insufficient-data': () => ({
-      title,
+      title: x(`${REPLAY.noFacts} requests without a decision`, `${REPLAY.noFacts} запросов без решения`, `${REPLAY.noFacts} pieprasījumi bez lēmuma`),
+      crumb,
       frame,
-      lead: x(
-        'Ten requests got no decision because a required fact is missing. None of them counts as allow.',
-        'Десять запросов остались без решения: не хватает обязательного факта. Ни один из них не считается разрешением.',
-        'Desmit pieprasījumi palika bez lēmuma, jo trūkst obligāta fakta. Neviens no tiem netiek skaitīts kā atļauja.',
-      ),
+      lead: x('A required fact is missing, so neither version can decide. None of them counts as allowed.', 'Не хватает обязательного факта, поэтому ни одна версия не может решить. Ни один из них не считается разрешённым.', 'Trūkst obligāta fakta, tāpēc neviena versija nevar izlemt. Neviens no tiem netiek skaitīts kā atļauts.'),
       top: [calm],
       blocks: [
         {
           kind: 'table',
-          caption: x('10 requests without a decision', '10 запросов без решения', '10 pieprasījumi bez lēmuma'),
-          head: [x('Missing fact', 'Отсутствующий факт', 'Trūkstošais fakts'), requests, x('Why it matters', 'Почему это важно', 'Kāpēc tas svarīgi')],
-          num: [1],
+          caption: x('The missing fact', 'Недостающий факт', 'Trūkstošais fakts'),
+          head: [x('Fact', 'Факт', 'Fakts'), x('Why it matters', 'Почему это важно', 'Kāpēc tas svarīgi'), requests],
+          num: [2],
           rows: [
-            { cells: [{ text: 'order.total', code: true }, '4', x('The amount cannot be compared with the limit', 'Сумму нельзя сравнить с лимитом', 'Summu nevar salīdzināt ar limitu')] },
-            { cells: [{ text: 'delivery.address_known', code: true }, '3', x('It is not known whether the address is new', 'Неизвестно, новый ли адрес', 'Nav zināms, vai adrese ir jauna')] },
-            { cells: [{ text: 'subject.role', code: true }, '2', x('The local role at that time is not recorded', 'Местная роль на тот момент не записана', 'Tā brīža vietējā loma nav ierakstīta')] },
-            { cells: [{ text: 'observed_at', code: true }, '1', x('The time of the observation is absent', 'Нет времени наблюдения', 'Nav novērojuma laika')] },
+            { cells: [{ text: 'amount', code: true }, x(`It cannot be compared with ${limit}`, `Её нельзя сравнить с порогом ${limit}`, `To nevar salīdzināt ar ${limit}`), '6'] },
+            { cells: [{ text: 'grant', code: true }, x('It is not known what the agent was allowed', 'Неизвестно, что агенту было разрешено', 'Nav zināms, kas aģentam bija atļauts'), '4'] },
           ],
         },
-        {
-          kind: 'facts',
-          rows: [
-            [x('Counted as', 'Учитываются как', 'Tiek skaitīti kā'), [{ text: 'insufficient_data', code: true }, x('Neither allow nor deny', 'Ни разрешение, ни отказ', 'Ne atļauja, ne atteikums')]],
-            coverage,
-          ],
-        },
-        synthetic,
+        { kind: 'facts', rows: [[x('Counted as', 'Учитываются как', 'Tiek skaitīti kā'), { text: 'insufficient_data', code: true }], coverage] },
+        o.demo,
       ],
       acts: { back: { text: x('Back to coverage', 'К охвату', 'Atpakaļ pie pārklājuma'), kind: 'quiet' } },
     }),
     ready: () => ({
       title,
+      crumb,
       frame,
       lead: x(
-        'The report is ready. Under version 4, 15 of 100 synthetic requests would get a different decision.',
-        'Отчёт готов. При версии 4 иное решение получили бы 15 из 100 синтетических запросов.',
-        'Pārskats ir gatavs. Ar versiju 4 citu lēmumu saņemtu 15 no 100 sintētiskajiem pieprasījumiem.',
+        `Under version ${POLICY.draft}, ${moved} of ${made} would get another decision. This is a forecast for this sample only.`,
+        `По версии ${POLICY.draft} другое решение получили бы ${moved} запросов из ${REPLAY.total} синтетических. Это прогноз только для этой выборки.`,
+        `Ar ${POLICY.draft}. versiju citu lēmumu saņemtu ${moved} no ${REPLAY.total} sintētiskajiem pieprasījumiem. Tā ir prognoze tikai šai izlasei.`,
       ),
-      marks: [[report, { text: x('Current', 'Актуален', 'Aktuāls'), tone: 'held', note: d.yesterday }], coverage],
       // The sentence stands first in the body here, not in `top`: the standard states are derived from this one and keep its body.
       blocks: [
         calm,
-        { kind: 'facts', rows: [period, [x('Made by', 'Кто создал', 'Kas izveidoja'), PEOPLE.admin]] },
         {
           kind: 'table',
-          caption: x('5 transitions, 100 requests', '5 переходов, 100 запросов', '5 pārejas, 100 pieprasījumi'),
-          head: [x('Transition', 'Переход', 'Pāreja'), inForce, draft, requests, x('Reason', 'Причина', 'Iemesls')],
+          caption: x(`Decisions on ${made}`, `Решения: ${made}`, `Lēmumi: ${made}`),
+          head: [x('Transition', 'Переход', 'Pāreja'), version(POLICY.published), version(POLICY.draft), requests],
           num: [3],
           rows: [
-            { cells: [x('Stay allowed', 'Остаются разрешёнными', 'Paliek atļauti'), allow, allow, '60', { text: x('Order within the limit, address known', 'Заказ в пределах лимита, адрес известен', 'Pasūtījums limita robežās, adrese zināma'), part: true }] },
-            { cells: [x('Stay denied', 'Остаются отклонёнными', 'Paliek noraidīti'), deny, deny, '15', { text: x('No right to order', 'Нет права на заказ', 'Nav tiesību pasūtīt'), part: true }] },
-            {
-              cells: [
-                { text: x('Allowed, then step-up', 'Разрешено, станет доп. подтверждение', 'Atļauts, kļūs papildu apstiprinājums'), href: w.to('open-step-up') },
-                allow,
-                { text: stepUp, tone: 'lit', note: changed },
-                '10',
-                { text: x(`Order above ${money(2000, locale)}`, `Заказ дороже ${money(2000, locale)}`, `Pasūtījums virs ${money(2000, locale)}`), part: true },
-              ],
-            },
-            {
-              cells: [
-                { text: x('Allowed, then manual review', 'Разрешено, станет ручная проверка', 'Atļauts, kļūs manuāla pārbaude'), href: w.to('open-review') },
-                allow,
-                { text: review, tone: 'lit', note: changed },
-                '5',
-                { text: x('A new delivery address', 'Новый адрес доставки', 'Jauna piegādes adrese'), part: true },
-              ],
-            },
-            {
-              cells: [
-                { text: x('No decision: facts are missing', 'Решения нет: не хватает фактов', 'Lēmuma nav: trūkst faktu'), href: w.to('reasons') },
-                unknown,
-                unknown,
-                '10',
-                { text: x('A required fact is missing', 'Нет обязательного факта', 'Trūkst obligāta fakta'), part: true },
-              ],
-            },
+            { cells: [{ text: name.consent, href: w.to('open-step-up') }, allowed, { text: consent, tone: 'open', now: true, note: changed }, String(REPLAY.toConsent)] },
+            { cells: [{ text: name.review, href: w.to('open-review') }, allowed, { text: review, tone: 'open', now: true, note: changed }, String(REPLAY.toReview)] },
+            { cells: [name.allowed, allowed, allowed, String(REPLAY.stayAllowed)] },
+            { cells: [name.denied, denied, denied, String(REPLAY.stayDenied)] },
+            { cells: [{ text: name.facts, href: w.to('reasons') }, undecided, undecided, String(REPLAY.noFacts)] },
           ],
         },
-        { kind: 'text', text: x('A changed row opens to its reason and one masked example.', 'Изменившаяся строка открывается: причина и один маскированный пример.', 'Mainījusies rinda atveras: iemesls un viens maskēts piemērs.') },
-        synthetic,
+        { kind: 'head', text: x('Why', 'Почему', 'Kāpēc') },
+        {
+          kind: 'facts',
+          rows: [
+            [name.consent, { text: x(`The amount is above ${limit} and an approver is named`, `Сумма больше ${limit}, согласующий назван`, `Summa pārsniedz ${limit}, un saskaņotājs ir norādīts`), part: true }],
+            [name.review, { text: x(`The amount is above ${limit} and no approver is named`, `Сумма больше ${limit}, согласующий не назван`, `Summa pārsniedz ${limit}, un saskaņotājs nav norādīts`), part: true }],
+            [name.allowed, { text: x(`The amount is at most ${limit} and the grant covers it`, `Сумма не больше ${limit}, и поручение её покрывает`, `Summa nepārsniedz ${limit}, un pilnvarojums to aptver`), part: true }],
+            [name.denied, { text: x('An explicit denial or a limit applies in both versions', 'В обеих версиях действует явный запрет или предел', 'Abās versijās ir spēkā tiešs aizliegums vai robeža'), part: true }],
+            [name.facts, { text: x('The request has no amount or no grant', 'В запросе нет суммы или поручения', 'Pieprasījumā nav summas vai pilnvarojuma'), part: true }],
+          ],
+        },
+        { kind: 'head', text: x('This report', 'Этот отчёт', 'Šis pārskats') },
+        { kind: 'facts', rows: [ran, [x('Period the sample stands for', 'Период, который изображает выборка', 'Periods, ko izlase attēlo'), span], coverage, [sample, deleted]] },
+        o.demo,
       ],
       acts: {
-        'copy-draft': { text: x('Copy the draft policy', 'Скопировать черновик', 'Kopēt politikas projektu'), kind: 'primary' },
+        'copy-draft': { text: x('Copy the draft policy', 'Скопировать черновик', 'Kopēt melnrakstu'), kind: 'primary' },
         coverage: { text: coverage[0], kind: 'plain' },
         delete: { text: x('Delete the report', 'Удалить отчёт', 'Dzēst pārskatu'), kind: 'ink' },
       },
@@ -1073,94 +1141,96 @@ const simulation: AppBuild = (state, locale, w) => {
     // Deleting the figures cannot be undone, so it asks first, with the focus on the refusal.
     'delete-confirm': () => ({
       title,
+      crumb,
       frame,
-      lead: x('The report compares version 3 with version 4 on 100 synthetic requests.', 'Отчёт сравнивает версии 3 и 4 на 100 синтетических запросах.', 'Pārskats salīdzina versiju 3 ar versiju 4 uz 100 sintētiskiem pieprasījumiem.'),
-      blocks: [calm, { kind: 'facts', rows: [period, coverage] }],
+      lead: x(`The report compares version ${POLICY.published} with version ${POLICY.draft} on ${made}.`, `Отчёт сравнивает версии ${POLICY.published} и ${POLICY.draft}, набор: ${made}.`, `Pārskats salīdzina ${POLICY.published}. un ${POLICY.draft}. versiju, kopa: ${made}.`),
+      blocks: [calm, { kind: 'facts', rows: [ran, coverage] }],
       dialog: {
-        title: x('Delete the report and the sample?', 'Удалить отчёт и выборку?', 'Dzēst pārskatu un izlasi?'),
-        text: x(
-          'The figures cannot be restored. To see them again you import a sample and run the comparison anew.',
-          'Цифры восстановить нельзя. Чтобы увидеть их снова, нужно импортировать выборку и запустить сравнение заново.',
-          'Skaitļus nevar atjaunot. Lai tos redzētu vēlreiz, izlase jāimportē un salīdzinājums jāpalaiž no jauna.',
-        ),
+        title: x('Delete this report?', 'Удалить этот отчёт?', 'Dzēst šo pārskatu?'),
+        text: x('It cannot be restored. To see the figures again you import a sample and run the comparison anew.', 'Восстановить его нельзя. Чтобы снова увидеть цифры, нужно импортировать выборку и повторить сравнение.', 'To nevar atjaunot. Lai skaitļus redzētu vēlreiz, izlase jāimportē un salīdzinājums jāpalaiž no jauna.'),
         ends: [
-          [report, x('Deleted with its 100 synthetic requests', 'Удаляется вместе со 100 синтетическими запросами', 'Tiek dzēsts kopā ar 100 sintētiskajiem pieprasījumiem')],
-          [x('Live policy and access', 'Действующая политика и доступы', 'Spēkā esošā politika un piekļuves'), x('Unchanged', 'Без изменений', 'Nemainās')],
-          [x('Audit entry', 'Запись аудита', 'Audita ieraksts'), x('Kept: who ran and who deleted', 'Сохраняется: кто запускал и кто удалил', 'Saglabājas: kas palaida un kas dzēsa')],
+          [report, x('Deleted with its counts and masked examples', 'Удаляется вместе с подсчётами и скрытыми примерами', 'Tiek dzēsts kopā ar skaitļiem un maskētajiem piemēriem')],
+          [sample, x('Deleted already, when the run ended', 'Уже удалена, когда закончился прогон', 'Jau dzēsta, kad beidzās izpilde')],
+          [x('Policy and access', 'Политика и доступы', 'Politika un piekļuves'), x('Unchanged', 'Без изменений', 'Nemainās')],
+          [x('Audit entry', 'Запись аудита', 'Audita ieraksts'), x('Kept: who ran it and who deleted it', 'Сохраняется: кто запускал и кто удалил', 'Saglabājas: kas palaida un kas dzēsa')],
         ],
       },
       acts: {
-        confirm: { text: x('Delete the report', 'Удалить отчёт', 'Dzēst pārskatu'), kind: 'ink', says: x('The report and the sample are deleted now.', 'Отчёт и выборка удаляются сразу.', 'Pārskats un izlase tiek dzēsti uzreiz.') },
+        confirm: { text: x('Delete the report', 'Удалить отчёт', 'Dzēst pārskatu'), kind: 'ink', says: x('The report is deleted now.', 'Отчёт удаляется сразу.', 'Pārskats tiek dzēsts uzreiz.') },
         cancel: { text: x('Keep the report', 'Оставить отчёт', 'Paturēt pārskatu'), says: x('Nothing changes.', 'Ничего не меняется.', 'Nekas nemainās.'), focus: true },
       },
     }),
     'draft-copied': () => ({
-      title,
+      title: x('The draft was copied', 'Черновик скопирован', 'Melnraksts ir nokopēts'),
+      crumb,
       frame,
       lead: x(
-        'Version 4 was copied into a draft policy. Nothing is active: activation is a separate approval of the current revision.',
-        'Версия 4 скопирована в черновик политики. Ничего не активировано: активация — отдельное одобрение текущей ревизии.',
-        'Versija 4 ir nokopēta politikas projektā. Nekas nav aktīvs: aktivizēšana ir atsevišķs pašreizējās redakcijas apstiprinājums.',
+        `Version ${POLICY.draft} holds exactly the rules of this dry run. To put it into force you ask for activation, and ${STAFF.owner} approves it.`,
+        `В версии ${POLICY.draft} ровно те правила, которые прошли прогон. Чтобы она вступила в силу, запросите активацию; её одобряет ${STAFF.owner}.`,
+        `${POLICY.draft}. versijā ir tieši šī izmēģinājuma noteikumi. Lai tā stātos spēkā, lūdziet aktivizēšanu; to apstiprina ${STAFF.owner}.`,
       ),
       top: [calm],
       blocks: [
         {
           kind: 'facts',
-          rows: [...compared, [x('Copied', 'Скопировано', 'Nokopēts'), [PEOPLE.admin, d.now]], [x('Activation', 'Активация', 'Aktivizēšana'), { text: x('Not asked for', 'Не запрошена', 'Nav pieprasīta'), tone: 'open' }]],
+          rows: [
+            [version(POLICY.published), live],
+            [version(POLICY.draft), draft],
+            [x('Copied', 'Скопировано', 'Nokopēts'), [clock(locale, '13:12'), STAFF.admin]],
+            [x('Activation', 'Активация', 'Aktivizēšana'), { text: x('Not asked for', 'Не запрошена', 'Nav lūgta'), tone: 'open' }],
+          ],
         },
+        o.demo,
       ],
-      acts: { activate: x('Ask for activation', 'Запросить активацию', 'Pieprasīt aktivizēšanu'), back: toReport },
+      acts: { activate: x('Ask for activation', 'Запросить активацию', 'Lūgt aktivizēšanu'), back: toReport },
     }),
     stale: () => ({
-      title,
+      title: x('This report is out of date', 'Этот отчёт устарел', 'Šis pārskats ir novecojis'),
+      crumb,
       frame,
       lead: x(
-        'The live policy changed after this report was made, so its figures describe a version that is no longer in force.',
-        'Действующая политика изменилась после создания отчёта, и его цифры описывают версию, которая больше не действует.',
-        'Spēkā esošā politika mainījās pēc pārskata izveides, tāpēc tā skaitļi apraksta versiju, kas vairs nav spēkā.',
+        `It compares draft ${POLICY.draft} with version ${POLICY.published}, which is no longer in force. Recalculate it before you rely on a figure.`,
+        `Он сравнивает черновик ${POLICY.draft} с версией ${POLICY.published}, которая больше не действует. Пересчитайте его, прежде чем опираться на цифры.`,
+        `Tas salīdzina ${POLICY.draft}. melnrakstu ar ${POLICY.published}. versiju, kas vairs nav spēkā. Pārrēķiniet to, pirms paļaujaties uz skaitļiem.`,
       ),
-      marks: [[report, { text: x('Stale', 'Устарел', 'Novecojis'), tone: 'over' }]],
       top: [
-        calm,
         {
           kind: 'notice',
           alert: true,
-          title: x('This report is stale', 'Этот отчёт устарел', 'Šis pārskats ir novecojis'),
-          text: x('Recalculate it before you copy the draft or rely on a figure.', 'Пересчитайте его, прежде чем копировать черновик или опираться на цифры.', 'Pārrēķiniet to, pirms kopējat projektu vai paļaujaties uz skaitļiem.'),
+          title: x('This report changed no access', 'Этот отчёт не изменил доступы', 'Šis pārskats piekļuves nemainīja'),
+          text: x('The live policy is now version 8, published after the report was made.', 'Теперь действует версия 8, опубликованная после создания отчёта.', 'Tagad spēkā ir 8. versija, kas publicēta pēc pārskata izveides.'),
         },
       ],
       blocks: [
         {
           kind: 'facts',
           rows: [
-            [x('Compared', 'Сравнивались', 'Salīdzinātas'), x('Version 3 with version 4', 'Версия 3 и версия 4', 'Versija 3 ar versiju 4')],
-            [x('Live policy now', 'Действующая политика сейчас', 'Spēkā esošā politika tagad'), [x('A newer version', 'Более новая версия', 'Jaunāka versija'), x(`approved by ${PEOPLE.curator}, ${d.earlier}`, `одобрила ${PEOPLE.curator}, ${d.earlier}`, `apstiprināja ${PEOPLE.curator}, ${d.earlier}`)]],
-            [x('Report made', 'Отчёт создан', 'Pārskats izveidots'), d.yesterday],
-            [x('Copying the draft', 'Копирование черновика', 'Projekta kopēšana'), x('Unavailable until recalculated', 'Недоступно до пересчёта', 'Nav pieejama līdz pārrēķinam')],
+            [version(8), [live, clock(locale, '13:55'), x(`approved by ${STAFF.owner}`, `одобрил ${STAFF.owner}`, `apstiprināja ${STAFF.owner}`)]],
+            [version(POLICY.draft), draft],
+            ran,
+            [x('Copying the draft', 'Копирование черновика', 'Melnraksta kopēšana'), x('Unavailable until recalculated', 'Недоступно до пересчёта', 'Nav pieejama līdz pārrēķinam')],
           ],
         },
+        o.demo,
       ],
       acts: { recalculate: x('Recalculate', 'Пересчитать', 'Pārrēķināt') },
     }),
     deleted: () => ({
-      title,
+      title: x('The report was deleted', 'Отчёт удалён', 'Pārskats ir dzēsts'),
+      crumb,
       frame,
-      lead: x(
-        'The sample and the report were deleted. The live policy and every access are as they were.',
-        'Выборка и отчёт удалены. Действующая политика и все доступы остались прежними.',
-        'Izlase un pārskats ir dzēsti. Spēkā esošā politika un visas piekļuves ir tādas pašas kā iepriekš.',
-      ),
+      lead: x('The policy and every access are as they were.', 'Политика и все доступы остались прежними.', 'Politika un visas piekļuves ir tādas pašas kā iepriekš.'),
       top: [calm],
       blocks: [
         {
           kind: 'facts',
           rows: [
-            [x('Sample', 'Выборка', 'Izlase'), deleted],
-            [report, deleted],
-            [x('Deleted by', 'Кто удалил', 'Kas dzēsa'), [PEOPLE.admin, d.now]],
-            [x('Kept', 'Сохранено', 'Saglabāts'), x('An audit entry of who ran and who deleted, with no record of the sample', 'Запись аудита о том, кто запускал и кто удалил, без записей выборки', 'Audita ieraksts par to, kas palaida un kas dzēsa, bez izlases ierakstiem')],
+            [report, [deleted, clock(locale, '14:10'), STAFF.admin]],
+            [sample, x('Deleted when the run ended', 'Удалена, когда закончился прогон', 'Dzēsta, kad beidzās izpilde')],
+            [x('Kept', 'Сохранено', 'Saglabāts'), x('An audit entry: who ran it and who deleted it', 'Запись аудита: кто запускал и кто удалил', 'Audita ieraksts: kas palaida un kas dzēsa')],
           ],
         },
+        o.demo,
       ],
       acts: { new: { text: x('Start a new dry run', 'Начать новый прогон', 'Sākt jaunu izmēģinājumu'), kind: 'quiet' } },
     }),
@@ -1171,7 +1241,6 @@ const simulation: AppBuild = (state, locale, w) => {
 const sandbox: AppBuild = (state, locale) => {
   const x = say3(locale);
   const t = words(locale);
-  const title = x('Sandbox: one connection, two views', 'Песочница: одно подключение, два вида', 'Smilškaste: viens savienojums, divi skati');
   // The mark stands first in the body, so the states derived from the owner view keep it.
   const sim: Block = {
     kind: 'text',
@@ -1190,61 +1259,68 @@ const sandbox: AppBuild = (state, locale) => {
     at: n,
   });
   const local: Cell = { text: forum.link, code: true };
-  const connections = x('Other connections', 'Другие подключения', 'Citi savienojumi');
-  const given = x('Given', 'Выдано', 'Dots');
   const ok = (text: string): Cell => ({ text, tone: 'held' });
   const same: Cell = { text: x('The same local member', 'Тот же местный участник', 'Tas pats vietējais dalībnieks'), tone: 'held' };
-  const start = { text: x('Start the walk: check the metadata', 'Начать проход: проверить метаданные', 'Sākt gājienu: pārbaudīt metadatus'), kind: 'quiet' as const };
+  // Both views stand on every step, so what was done is seen from each side.
+  const views = (owner: Rows, service: Rows): Block => ({
+    kind: 'pairs',
+    sides: [
+      { title: x('The owner sees', 'Видит владелец', 'Redz īpašnieks'), rows: owner },
+      { title: x(`${forum.name} sees`, `Видит ${forum.name}`, `Redz ${forum.name}`), rows: service },
+    ],
+  });
+  const rights = {
+    read: x('Read threads', 'Читать темы', 'Lasīt tēmas'),
+    draft: x('Write drafts', 'Писать черновики', 'Rakstīt melnrakstus'),
+    publish: x('Publish posts', 'Публиковать сообщения', 'Publicēt ierakstus'),
+  };
+  const both = `${rights.read}, ${rights.draft}`;
+  const granted = x('Granted rights', 'Выданные права', 'Piešķirtās tiesības');
+  const at = x(`Name at ${forum.name}`, `Имя на ${forum.name}`, `Vārds vietnē ${forum.name}`);
+  const setup = { text: x('Start the setup', 'Начать настройку', 'Sākt iestatīšanu'), kind: 'primary' as const };
+  const who: Rows = [
+    [x('Agent', 'Агент', 'Aģents'), [agent.name, { text: agent.id, code: true }]],
+    [x('Owner', 'Владелец', 'Īpašnieks'), PEOPLE.owner],
+    [x('Installations', 'Установки', 'Instalācijas'), [{ text: x('Laptop, active', 'Ноутбук, активен', 'Klēpjdators, aktīvs'), tone: 'lit' }, { text: x('Server, paused', 'Сервер, приостановлен', 'Serveris, apturēts'), tone: 'open' }]],
+  ];
+  const blockedViews = views(
+    [[at, [local, { text: x(`Blocked by ${forum.name}`, `Заблокирован: ${forum.name}`, `Bloķēja ${forum.name}`), tone: 'over' }]], [x("The owner's account", 'Аккаунт владельца', 'Īpašnieka konts'), t.untouched], [x('Other connections', 'Другие подключения', 'Citi savienojumi'), x('Untouched', 'Не затронуты', 'Nav skarti')]],
+    [[t.member, [local, { text: t.blocked, tone: 'over' }]], [x('Other connections', 'Другие подключения', 'Citi savienojumi'), { text: x('Not known to this service', 'Этому сервису неизвестны', 'Šim pakalpojumam nav zināmi'), withheld: true }]],
+  );
+  const start = { text: x('Start: check the metadata', 'Начать: проверить метаданные', 'Sākt: pārbaudīt metadatus'), kind: 'quiet' as const };
   const toOwner = { text: x('Back to the owner view', 'К виду владельца', 'Atpakaļ uz īpašnieka skatu'), kind: 'plain' as const };
   const states: Record<string, () => AppSpec> = {
     'owner-side': () => ({
-      title,
-      lead: x(`This is what the owner of ${agent.name} sees of its connection to ${forum.name}.`, `Так владелец ${agent.name} видит его подключение к ${forum.name}.`, `Tā ${agent.name} īpašnieks redz tā savienojumu ar ${forum.name}.`),
+      title: x('Sandbox: what the owner sees', 'Песочница: что видит владелец', 'Smilškaste: ko redz īpašnieks'),
+      lead: x(`${agent.name} is not registered at ${forum.name} yet. In five steps you register it, sign it in again and block it.`, `${agent.name} ещё не зарегистрирован на ${forum.name}. За пять шагов вы зарегистрируете его, впустите повторно и заблокируете.`, `${agent.name} vēl nav reģistrēts ${forum.name}. Piecos soļos jūs to reģistrēsiet, pierakstīsiet vēlreiz un bloķēsiet.`),
       blocks: [
         sim,
         {
           kind: 'facts',
           rows: [
-            [x('Agent', 'Агент', 'Aģents'), [agent.name, { text: agent.id, code: true }]],
-            [x('Owner', 'Владелец', 'Īpašnieks'), PEOPLE.owner],
-            [x('Publisher', 'Издатель', 'Izdevējs'), [{ text: agent.publisher, code: true }, { text: x('Domain confirmed', 'Домен подтверждён', 'Domēns apstiprināts'), tone: 'held' }]],
-            [x('Version', 'Версия', 'Versija'), { text: x(`${agent.version}, not verified`, `${agent.version}, не проверена`, `${agent.version}, nav pārbaudīta`), tone: 'open' }],
-            [x('Instances', 'Экземпляры', 'Eksemplāri'), [{ text: x('Laptop, active', 'Ноутбук, активен', 'Klēpjdators, aktīvs'), tone: 'lit' }, { text: x('Server, paused', 'Сервер, приостановлен', 'Serveris, apturēts'), tone: 'open' }]],
+            ...who,
             [x('Service', 'Сервис', 'Pakalpojums'), [forum.name, { text: forum.domain, code: true }]],
-            [x('Name at this service', 'Имя на этом сервисе', 'Vārds šajā pakalpojumā'), local],
-            [connections, `${SITES.hotel.name}, ${SITES.shop.name}`],
-          ],
-        },
-        {
-          kind: 'rights',
-          label: x('Asked and given', 'Запрошено и выдано', 'Prasīts un dots'),
-          items: [
-            { name: x('Read', 'Чтение', 'Lasīt'), said: given },
-            { name: x('Draft', 'Черновики', 'Melnraksti'), said: given },
-            { name: x('Publish', 'Публикация', 'Publicēt'), said: x('Asked, not given', 'Запрошено, не выдано', 'Prasīts, nav dots') },
+            [at, { text: x('None yet', 'Пока нет', 'Vēl nav'), tone: 'open' }],
+            [x('Will be asked', 'Будет запрошено', 'Tiks prasīts'), `${both}, ${rights.publish}`],
           ],
         },
       ],
       acts: { switch: x('See the service view', 'Показать вид сервиса', 'Rādīt pakalpojuma skatu'), start },
-      events: { quota: x('The quota of the sandbox ran out', 'Квота песочницы исчерпана', 'Smilškastes kvota ir iztērēta') },
+      events: { quota: x('The quota runs out', 'Квота исчерпана', 'Kvota ir iztērēta') },
     }),
-    // The same five facts, in the same order, as the passport and the consent to a registration list them.
     'service-side': () => ({
-      title,
+      title: x('Sandbox: what the service sees', 'Песочница: что видит сервис', 'Smilškaste: ko redz pakalpojums'),
       lead: x(
-        `This is everything ${forum.name} was given about the same connection. The rest never leaves PactLatch.`,
-        `Это всё, что ${forum.name} получил о том же подключении. Остальное не покидает PactLatch.`,
-        `Tas ir viss, ko ${forum.name} saņēma par to pašu savienojumu. Pārējais neatstāj PactLatch.`,
+        `${forum.name} knows nothing of ${agent.name} until it registers. Then it receives these six facts, and the rest never leaves PactLatch.`,
+        `${forum.name} ничего не знает об ${agent.name}, пока тот не зарегистрируется. Тогда он получит эти шесть сведений, остальное не покидает PactLatch.`,
+        `${forum.name} neko nezina par ${agent.name}, līdz tas reģistrējas. Tad tas saņem šos sešus faktus, pārējais neatstāj PactLatch.`,
       ),
       blocks: [
         sim,
         {
           kind: 'pairs',
           sides: [
-            {
-              title: x('Given to the service', 'Передано сервису', 'Nodots pakalpojumam'),
-              rows: [...disclosed(locale, forum), [x('Granted rights', 'Выданные права', 'Piešķirtās tiesības'), x('Read, draft', 'Чтение, черновики', 'Lasīt, melnraksti')]],
-            },
+            { title: x('Given at registration', 'Передаётся при регистрации', 'Nodod reģistrējoties'), rows: disclosed(locale, forum) },
             { title: x('Never given', 'Никогда не передаётся', 'Nekad netiek nodots'), rows: [withheld(locale, forum.name)] },
           ],
         },
@@ -1252,7 +1328,7 @@ const sandbox: AppBuild = (state, locale) => {
       acts: { switch: x('See the owner view', 'Показать вид владельца', 'Rādīt īpašnieka skatu'), start },
     }),
     'metadata-check': () => ({
-      title,
+      title: x('Metadata check', 'Проверка метаданных', 'Metadatu pārbaude'),
       lead: x(
         `Before anything is registered, the document ${forum.name} publishes is read and checked against its settings.`,
         `Прежде чем что-либо регистрировать, документ, который публикует ${forum.name}, читается и сверяется с его настройками.`,
@@ -1273,11 +1349,12 @@ const sandbox: AppBuild = (state, locale) => {
             [x('Result', 'Результат', 'Rezultāts'), ok(x('Passed: an agent can register', 'Пройдено: агент может регистрироваться', 'Izturēts: aģents var reģistrēties'))],
           ],
         },
+        views([[at, x('None yet', 'Пока нет', 'Vēl nav')]], [[x('Agents here', 'Агенты здесь', 'Aģenti šeit'), x('None yet', 'Пока нет', 'Vēl nav')]]),
       ],
       acts: { next: x('Go to the first registration', 'Перейти к первой регистрации', 'Pāriet uz pirmo reģistrāciju'), back: toOwner },
     }),
     register: () => ({
-      title,
+      title: x('First registration', 'Первая регистрация', 'Pirmā reģistrācija'),
       lead: x(
         `${agent.name} registers at ${forum.name} for the first time. One local member is created and marked as an agent.`,
         `${agent.name} впервые регистрируется на ${forum.name}. Создаётся один местный участник с отметкой «агент».`,
@@ -1294,12 +1371,15 @@ const sandbox: AppBuild = (state, locale) => {
             { time: '14:07 EET', who: forum.name, what: x(`Created the local member ${forum.link}`, `Создал местного участника ${forum.link}`, `Izveidoja vietējo dalībnieku ${forum.link}`) },
           ],
         },
-        { kind: 'facts', rows: [[t.member, [local, t.marked]], [t.given, t.drafts], [x('Accounts created', 'Создано аккаунтов', 'Izveidoti konti'), '1']] },
+        views(
+          [[at, local], [granted, both], [rights.publish, x('Asked, not granted', 'Запрошено, не выдано', 'Prasīts, nav piešķirts')]],
+          [[t.member, [local, t.marked]], [t.given, t.drafts], [x('Accounts created', 'Создано аккаунтов', 'Izveidoti konti'), '1']],
+        ),
       ],
-      acts: { next: x('Go to the repeat sign-in', 'Перейти к повторному входу', 'Pāriet uz atkārtotu pierakstīšanos') },
+      acts: { next: x('Go to the repeat sign-in', 'Перейти к повторному входу', 'Pie atkārtotas pierakstīšanās') },
     }),
     'repeat-sign-in': () => ({
-      title,
+      title: x('Repeat sign-in', 'Повторный вход', 'Atkārtota pierakstīšanās'),
       lead: x(
         `${agent.name} signs in a second time. ${forum.name} finds ${forum.link} and creates nothing.`,
         `${agent.name} входит второй раз. ${forum.name} находит ${forum.link} и ничего не создаёт.`,
@@ -1315,19 +1395,15 @@ const sandbox: AppBuild = (state, locale) => {
             { time: '14:08 EET', who: forum.name, what: x(`Matched it to ${forum.link} by the name for this service`, `Сопоставил его с ${forum.link} по имени для этого сервиса`, `Sasaistīja to ar ${forum.link} pēc vārda šim pakalpojumam`) },
           ],
         },
-        {
-          kind: 'facts',
-          rows: [
-            [x('Found', 'Найден', 'Atrasts'), [local, same]],
-            [x('Accounts of this agent here', 'Аккаунтов этого агента здесь', 'Šī aģenta kontu šeit'), '1'],
-            [t.given, x(`${t.drafts}, unchanged`, `${t.drafts}, без изменений`, `${t.drafts}, nemainīta`)],
-          ],
-        },
+        views(
+          [[at, x(`${forum.link}, unchanged`, `${forum.link}, без изменений`, `${forum.link}, nemainīts`)], [x('Last sign-in', 'Последний вход', 'Pēdējā pierakstīšanās'), '14:08 EET']],
+          [[x('Found', 'Найден', 'Atrasts'), [local, same]], [x('Accounts of this agent here', 'Аккаунтов этого агента здесь', 'Šī aģenta kontu šeit'), '1'], [t.given, x(`${t.drafts}, unchanged`, `${t.drafts}, без изменений`, `${t.drafts}, nemainīta`)]],
+        ),
       ],
       acts: { next: x('Go to the block test', 'Перейти к тесту блокировки', 'Pāriet uz bloķēšanas testu') },
     }),
     block: () => ({
-      title,
+      title: x('Block test', 'Тест блокировки', 'Bloķēšanas tests'),
       lead: x(
         `${forum.name} blocked ${forum.link}. The block holds at this service only, and the log has the entry.`,
         `${forum.name} заблокировал ${forum.link}. Блокировка действует только на этом сервисе, запись есть в журнале.`,
@@ -1336,14 +1412,7 @@ const sandbox: AppBuild = (state, locale) => {
       blocks: [
         sim,
         walk(3),
-        {
-          kind: 'facts',
-          rows: [
-            [x('At this service', 'На этом сервисе', 'Šajā pakalpojumā'), [local, { text: t.blocked, tone: 'over' }]],
-            [x("The owner's account", 'Аккаунт владельца', 'Īpašnieka konts'), t.untouched],
-            [x(`Other connections of ${agent.name}`, `Другие подключения ${agent.name}`, `Citi ${agent.name} savienojumi`), x('Untouched', 'Не затронуты', 'Nav skarti')],
-          ],
-        },
+        blockedViews,
         {
           kind: 'history',
           items: [
@@ -1355,7 +1424,7 @@ const sandbox: AppBuild = (state, locale) => {
       acts: { next: x('Open the log', 'Открыть журнал', 'Atvērt žurnālu') },
     }),
     log: () => ({
-      title,
+      title: x('Log of the sandbox', 'Журнал песочницы', 'Smilškastes žurnāls'),
       lead: x(
         'Everything this sandbox did, newest first. The log is reset together with the sandbox.',
         'Всё, что сделала эта песочница, сначала новое. Журнал сбрасывается вместе с песочницей.',
@@ -1377,10 +1446,16 @@ const sandbox: AppBuild = (state, locale) => {
           ],
         },
       ],
-      acts: { timer: { text: x('See when the sandbox resets', 'Показать время сброса песочницы', 'Rādīt, kad smilškaste atiestatās'), kind: 'quiet' }, back: toOwner },
+      acts: { setup, timer: { text: x('When the sandbox resets', 'Когда сбросится песочница', 'Kad smilškaste atiestatās'), kind: 'quiet' }, back: { text: x('What each side sees now', 'Что видит каждая сторона', 'Ko tagad redz katra puse'), kind: 'plain' } },
+    }),
+    after: () => ({
+      title: x('Sandbox after the block', 'Песочница после блокировки', 'Smilškaste pēc bloķēšanas'),
+      lead: x(`${agent.name} is blocked at ${forum.name}. The block stays until the sandbox resets.`, `${agent.name} заблокирован на ${forum.name}. Блокировка держится до сброса песочницы.`, `${agent.name} ir bloķēts ${forum.name}. Bloķēšana paliek līdz smilškastes atiestatīšanai.`),
+      blocks: [sim, blockedViews],
+      acts: { setup, timer: { text: x('When the sandbox resets', 'Когда сбросится песочница', 'Kad smilškaste atiestatās'), kind: 'quiet' } },
     }),
     'reset-timer': () => ({
-      title,
+      title: x('30 minutes until the reset', '30 минут до сброса', '30 minūtes līdz atiestatīšanai'),
       lead: x(
         'The sandbox resets by itself at 14:40 EET, in 30 minutes. What you did here is not kept after that.',
         'Песочница сбрасывается сама в 14:40 EET, через 30 минут. Сделанное здесь после этого не сохраняется.',
@@ -1398,16 +1473,12 @@ const sandbox: AppBuild = (state, locale) => {
           ],
         },
       ],
-      acts: { back: toOwner },
+      acts: { back: { text: x('Back to the sandbox', 'К песочнице', 'Atpakaļ uz smilškasti'), kind: 'quiet' } },
       events: { reset: x('The sandbox was reset', 'Песочница сброшена', 'Smilškaste ir atiestatīta') },
     }),
     'quota-exhausted': () => ({
-      title,
-      lead: x(
-        'The sandbox quota is used up. Nothing was sent, and what is on the page stays readable.',
-        'Квота песочницы исчерпана. Ничего не отправлено, а то, что уже на странице, остаётся доступным для чтения.',
-        'Smilškastes kvota ir iztērēta. Nekas nav nosūtīts, un lapā redzamais paliek lasāms.',
-      ),
+      title: x('The sandbox quota is used up', 'Квота песочницы исчерпана', 'Smilškastes kvota ir iztērēta'),
+      lead: x('Nothing was sent. The view below is the last one, and the setup does not depend on this quota.', 'Ничего не отправлено. Ниже показан последний вид, а настройка от этой квоты не зависит.', 'Nekas nav nosūtīts. Zemāk ir pēdējais skats, un iestatīšana no šīs kvotas nav atkarīga.'),
       blocks: [
         sim,
         {
@@ -1419,8 +1490,10 @@ const sandbox: AppBuild = (state, locale) => {
             [x('Why', 'Почему', 'Kāpēc'), x('The sandbox is open without an account, so its use is limited.', 'Песочница открыта без аккаунта, поэтому её использование ограничено.', 'Smilškaste ir atvērta bez konta, tāpēc tās lietošana ir ierobežota.')],
           ],
         },
+        { kind: 'head', text: x('What the owner sees', 'Что видит владелец', 'Ko redz īpašnieks') },
+        { kind: 'facts', rows: [...who, [at, { text: x('None yet', 'Пока нет', 'Vēl nav'), tone: 'open' }]] },
       ],
-      acts: { back: { text: x('Back to agent sign-in for developers', 'К входу агентов для разработчиков', 'Atpakaļ pie aģentu pierakstīšanās izstrādātājiem'), kind: 'quiet' } },
+      acts: { setup, back: { text: x('Back to agent sign-in', 'К входу агентов', 'Pie aģentu pierakstīšanās'), kind: 'quiet' } },
     }),
   };
   return states[state]?.();
@@ -1429,6 +1502,6 @@ const sandbox: AppBuild = (state, locale) => {
 export const d16: Record<string, Entry> = {
   'D16-WIZARD': { build: wizard, frame: 'console', base: 'goal', noun: ['the installation wizard', 'мастер установки', 'instalācijas vednis'], part: ['The list of prerequisites', 'список требований', 'priekšnosacījumu saraksts'] },
   'D16-PROFILES': { build: profiles, frame: 'console', base: 'current', noun: [`the profiles of ${WP.site}`, `профили ${WP.site}`, `${WP.site} profili`], part: ['The list of local subjects', 'список местных субъектов', 'vietējo subjektu saraksts'] },
-  'D16-SIMULATION': { build: simulation, frame: 'console', base: 'ready', noun: ['the dry run of the policy', 'пробный прогон политики', 'politikas izmēģinājums'], part: ['The reason of each transition', 'причина каждого перехода', 'katras pārejas iemesls'] },
+  'D16-SIMULATION': { build: simulation, frame: 'console', nav: 'policies', base: 'ready', noun: ['the dry run of the policy', 'пробный прогон политики', 'politikas izmēģinājums'], part: ['The reasons of the transitions', 'причины переходов', 'pāreju iemesli'] },
   'D16-SANDBOX': { build: sandbox, frame: 'gate', base: 'owner-side', noun: ['the sandbox', 'песочница', 'smilškaste'], part: ['The log of the sandbox', 'журнал песочницы', 'smilškastes žurnāls'] },
 };

@@ -23,7 +23,8 @@
 .console__nav a { display: flex; align-items: center; min-height: var(--target); border-bottom: var(--rule-hair) solid var(--color-rule); font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--color-muted); text-decoration: underline 2px transparent; text-underline-offset: 0.4em; }
 .console__nav a:is(:hover, [data-hovered]) { color: var(--color-ink); }
 .console__nav a[aria-current] { color: var(--color-ink); text-decoration-color: var(--color-accent); }
-.console__main { display: grid; gap: var(--space-lg); min-width: 0; }
+/* One column that never grows past its place: a wide child overflows its own box and does not stretch the heading and the text beside it. */
+.console__main { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-lg); min-width: 0; }
 .console__title { font-size: var(--text-name); line-height: 1.1; }
 /* Test and production are told apart by the word and by the line around it, never by a colour. */
 .env { display: inline-flex; align-items: center; justify-self: start; padding: var(--space-2xs) var(--space-sm); border: var(--rule-hair) dashed var(--color-ink); font-size: var(--text-xs); font-weight: var(--weight-medium); }
@@ -33,7 +34,6 @@
 .crumbs li { display: inline-flex; align-items: center; min-height: var(--target); }
 .crumbs li + li::before { content: "/"; margin-inline-end: var(--space-xs); }
 .crumbs a { display: inline-flex; align-items: center; min-height: var(--target); }
-.crumbs [aria-current] { color: var(--color-ink); }
 
 .tabs__list { display: flex; flex-wrap: wrap; gap: 0 var(--space-lg); border-bottom: var(--rule-hair) solid var(--color-rule); }
 .tab { display: inline-flex; align-items: center; min-height: var(--target); font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--color-muted); text-decoration: underline 2px transparent; text-underline-offset: 0.4em; cursor: pointer; outline: none; }
@@ -51,6 +51,9 @@
 .steps li[aria-current] { color: var(--color-ink); font-weight: var(--weight-medium); text-decoration: underline 2px var(--color-accent); text-underline-offset: 0.4em; }
 .pager { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs) var(--space-lg); font-size: var(--text-sm); }
 .pager p { color: var(--color-muted); font-variant-numeric: tabular-nums; }
+/* The jump to a page by its number: a labelled field, how many pages there are, and its button. */
+.pager__jump { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs) var(--space-sm); }
+.pager .pager__jump .input { width: 5.5rem; }
 @media (max-width: 56rem) {
   .console { grid-template-columns: minmax(0, 1fr); }
   .console__nav ul { display: flex; flex-wrap: wrap; gap: 0 var(--space-lg); border-bottom: var(--rule-hair) solid var(--color-rule); }

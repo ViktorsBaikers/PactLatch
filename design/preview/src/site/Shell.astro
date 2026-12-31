@@ -8,6 +8,7 @@ import Icon from '../system/Icon.astro';
 import Mark from '../system/Mark.astro';
 import { REPOSITORY, type Locale } from '../system/shared/fixture';
 import { INDEX, LANGUAGES, shell } from './copy/shell';
+import { READ } from './screens';
 import { DOCS, FOOT, LOCALES, MAIN, MENU, PAGES, to, type PageId } from './routes';
 
 interface Props {
@@ -31,12 +32,18 @@ interface Props {
 const { locale, pair, page, docs = false, open, query = '', broken = false, missing, skip = false, script = true, consent = false } = Astro.props;
 const c = shell(locale);
 const link = (id: PageId) => to(locale, PAGES[id].pair);
+// A page inside a section is found under the name its own head carries.
+const named = ({ page: id, pair: at }: (typeof INDEX)[number]) => {
+  if (id) return c.pages[id];
+  const [screen, state] = at!.split('/');
+  return READ[screen].build(state, locale).title;
+};
 const entries = INDEX.map((entry) => ({
-  title: entry.title ?? c.pages[entry.page!],
+  title: named(entry),
   href: to(locale, entry.pair ?? PAGES[entry.page!].pair),
   section: c.sections[entry.section],
   version: entry.version ? `${c.version} ${entry.version}` : '',
-  words: `${entry.title ?? c.pages[entry.page!]} ${entry.words}`.toLowerCase(),
+  words: `${named(entry)} ${entry.words}`.toLowerCase(),
 }));
 const found = query ? entries.filter((entry) => entry.words.includes(query.toLowerCase())) : [];
 const groups = [...new Set(found.map((entry) => entry.section))].map((section) => ({ section, items: found.filter((entry) => entry.section === section) }));
@@ -136,7 +143,7 @@ const english = pair === 'D02-SHELL/language-missing' ? 'D02-SHELL/header' : pai
         <div class="notice">
           <Icon name="info" />
           <div class="notice__body">
-            <p>{fill(c.missing, { language: LANGUAGES[missing] })}</p>
+            <p>{fill(c.missing, { language: locale === 'en' ? { en: 'English', ru: 'Russian', lv: 'Latvian' }[missing] : LANGUAGES[missing] })}</p>
             <a class="quiet" href={to('en', english)}>
               {c.toEnglish}
             </a>
@@ -186,13 +193,11 @@ const english = pair === 'D02-SHELL/language-missing' ? 'D02-SHELL/header' : pai
   <div class="container">
     <div class="sheet__top">
       <h2 id="menu-title">{c.allPages}</h2>
-      <div class="sheet__tools">
-        <div class="themes" role="group" aria-label={c.themeLabel}>
-          <button type="button" data-theme-set="light" aria-pressed="false">{c.themes.light}</button>
-          <button type="button" data-theme-set="dark" aria-pressed="false">{c.themes.dark}</button>
-        </div>
-        <a class="btn btn--compact" href="#main" data-close>{c.close}</a>
-      </div>
+      <a class="btn btn--compact" href="#main" data-close>{c.close}</a>
+    </div>
+    <div class="themes" role="group" aria-label={c.themeLabel}>
+      <button type="button" data-theme-set="light" aria-pressed="false">{c.themes.light}</button>
+      <button type="button" data-theme-set="dark" aria-pressed="false">{c.themes.dark}</button>
     </div>
     <nav class="sheet__body index" aria-label={c.allPages}>
       {
@@ -275,6 +280,14 @@ const english = pair === 'D02-SHELL/language-missing' ? 'D02-SHELL/header' : pai
                   </a>
                 ))}
               </div>
+              <div class="acts search__try">
+                <span>{c.searchTry}</span>
+                {['receipt', 'revoke'].map((word) => (
+                  <button class="quiet" type="button" lang="en" data-query={word}>
+                    {word}
+                  </button>
+                ))}
+              </div>
             </div>
             <script type="application/json" id="search-index" set:html={JSON.stringify({ entries, count: c.searchCount, none: c.searchNone })} />
           </>
@@ -297,11 +310,19 @@ const english = pair === 'D02-SHELL/language-missing' ? 'D02-SHELL/header' : pai
           sheet.showModal();
         }
         document.addEventListener('click', async (event) => {
-          const at = event.target.closest('[data-theme-set], [data-open], [data-close], [data-copy], [data-consent]');
+          const at = event.target.closest('[data-theme-set], [data-open], [data-close], [data-copy], [data-consent], [data-dismiss], [data-query]');
           if (!at) return;
           if (at.dataset.themeSet) {
             root.dataset.theme = at.dataset.themeSet;
             press();
+          } else if (at.hasAttribute('data-dismiss')) {
+            at.closest('.notice').hidden = true;
+          } else if (at.dataset.query) {
+            // A suggested query is typed into the field and searched for.
+            const field = document.getElementById('search-q');
+            field.value = at.dataset.query;
+            search(at.dataset.query);
+            field.focus();
           } else if (at.dataset.open) {
             event.preventDefault();
             document.getElementById(at.dataset.open).showModal();
@@ -359,12 +380,21 @@ const english = pair === 'D02-SHELL/language-missing' ? 'D02-SHELL/header' : pai
           document.querySelector('[data-search]').addEventListener('submit', (event) => event.preventDefault());
           document.getElementById('search-q').addEventListener('input', (event) => search(event.target.value.trim()));
         }
+        // On a narrow screen a filter and the tree of the docs fold, so what they lead to comes first. Without script they stay open.
+        for (const each of document.querySelectorAll('.sift__fold')) {
+          const narrow = matchMedia(`(max-width: ${each.dataset.foldAt || '40rem'})`);
+          const fold = () => (each.open = !narrow.matches);
+          fold();
+          narrow.addEventListener('change', fold);
+        }
         // A filter above a table: rows that do not match are hidden, the sentence says what is left, the address keeps the choice.
-        for (const form of document.querySelectorAll('[data-filter]')) {
+        // A list longer than its page is not counted here: its form is sent.
+        for (const form of document.querySelectorAll('[data-filter]:not([data-filter-paged])')) {
           const scope = form.closest('.ledger__obj');
           const rows = [...scope.querySelectorAll('tbody tr')];
           const count = scope.querySelector('[data-filter-said]');
           const empty = scope.querySelector('[data-filter-none]');
+          const clear = scope.querySelector('[data-filter-clear]');
           const apply = () => {
             const want = [...new FormData(form)].filter(([, value]) => value);
             let shown = 0;
@@ -373,6 +403,7 @@ const english = pair === 'D02-SHELL/language-missing' ? 'D02-SHELL/header' : pai
               if (!row.hidden) shown += 1;
             }
             count.textContent = fill(count.dataset.filterSaid, { n: shown, all: rows.length });
+            clear.hidden = want.length === 0;
             empty.hidden = shown > 0;
             scope.querySelector('table').hidden = shown === 0;
             history.replaceState(null, '', `${location.pathname}${want.length ? `?${new URLSearchParams(want)}` : ''}`);

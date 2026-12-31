@@ -9,17 +9,18 @@ const B = 'D03-BENCHMARKS';
 export const benchmarks: Build = (state, locale) => {
   const x = say3(locale);
   const demo = x('demo', 'демо', 'demo');
-  const n = (value: number | string, unit = ''): Cell => ({ text: `${value}${unit ? `\u00a0${unit}` : ''}`, demo });
+  // A fraction has a comma in Russian and Latvian.
+  const n = (value: number | string, unit = ''): Cell => ({ text: `${locale === 'en' ? value : String(value).replace('.', ',')}${unit ? `\u00a0${unit}` : ''}`, demo });
   const ms = x('ms', 'мс', 'ms');
   const go = (id: string, text: string, kind?: Link['kind']): Link => ({ text, href: to(locale, `${B}/${id}`), kind });
   const method = go('methodology', x('Methodology', 'Методика', 'Metodika'), 'quiet');
   const raw = go('raw', x('Raw data', 'Исходные данные', 'Izejas dati'));
   const report = go('report', x('Back to the report', 'Назад к отчёту', 'Atpakaļ pie pārskata'), 'quiet');
-  const label: Block = { kind: 'text', sim: true, text: x('Demonstration data. Not measured, not a published result.', 'Демонстрационные данные. Не измерены и не опубликованы как результат.', 'Demonstrācijas dati. Nav mērīti un nav publicēts rezultāts.') };
+  const label: Block = { kind: 'text', sim: true, text: x('Demonstration data: not measured, not a result.', 'Демонстрационные данные: не измерены и не результат.', 'Demonstrācijas dati: nav mērīti un nav rezultāts.') };
   const side = { ours: 'PactLatch', control: x('Control', 'Контроль', 'Kontrole') };
   const controls = { equivalent: x('Equivalent control', 'Эквивалентный контроль', 'Ekvivalenta kontrole'), separate: x('Separate sending', 'Раздельная отправка', 'Atsevišķa sūtīšana') };
   const modes = { warm: x('Warm', 'Прогретый', 'Iesildīts'), cold: x('Cold', 'Холодный', 'Auksts') };
-  const head = [x('Series', 'Серия', 'Sērija'), `p50, ${ms}`, `p95, ${ms}`, `p99, ${ms}`, x('Pairs', 'Пары', 'Pāri')];
+  const head = [x('Series', 'Серия', 'Sērija'), 'p50', 'p95', 'p99', x('Pairs', 'Пары', 'Pāri')];
   const rows = (list = SERIES): Row[] =>
     list.map((s) => ({ keys: { mode: s.mode, control: s.control, load: s.profile }, cells: [`${s.profile}, ${modes[s.mode]}, ${s.side === 'ours' ? side.ours : controls[s.control]}`, n(s.p50), n(s.p95), n(s.p99), n(s.pairs)] }));
   const latency = (chosen: Record<string, string>): Section => {
@@ -40,7 +41,7 @@ export const benchmarks: Build = (state, locale) => {
             field('control', x('Control', 'Контроль', 'Kontrole'), [any, ...Object.entries(controls)] as [string, string][]),
           ],
           said: x('Showing {n} of {all} series', 'Показано серий: {n} из {all}', 'Parādītas {n} no {all} sērijām'),
-          clear: { text: x('Show every series', 'Показать все серии', 'Rādīt visas sērijas'), href: to(locale, `${B}/control-switched`) },
+          clear: { text: x('Show every series', 'Показать все серии', 'Rādīt visas sērijas'), href: to(locale, `${B}/raw`) },
           none: { title: x('No such series', 'Такой серии нет', 'Šādas sērijas nav'), text: x('This combination was not run.', 'Это сочетание не запускалось.', 'Šī kombinācija netika palaista.'), action: raw },
         },
         { kind: 'table', caption: x('Latency of both sides, in milliseconds', 'Задержка обеих сторон в миллисекундах', 'Abu pušu latentums milisekundēs'), head, rows: rows(), num: [1, 2, 3, 4] },
@@ -53,7 +54,7 @@ export const benchmarks: Build = (state, locale) => {
   if (state === 'demo-labeled')
     return {
       title: x('Local demonstration', 'Локальная демонстрация', 'Lokāla demonstrācija'),
-      lead: x('Demonstration figures. They show how a report reads and prove nothing.', 'Демонстрационные числа. Они показывают, как читается отчёт, и ничего не доказывают.', 'Demonstrācijas skaitļi. Tie parāda, kā lasāms pārskats, un neko nepierāda.'),
+      lead: x('Demonstration figures show how a report reads and prove nothing.', 'Демонстрационные числа показывают, как читается отчёт, и ничего не доказывают.', 'Demonstrācijas skaitļi parāda, kā lasāms pārskats, un neko nepierāda.'),
       acts: [go('control-switched', x('Switch the control', 'Сменить контроль', 'Mainīt kontroli'), 'quiet'), raw, { ...method, kind: 'plain' }],
       sections: [
         { id: 'series', title: x('Four series', 'Четыре серии', 'Četras sērijas'), blocks: [{ kind: 'table', caption: x('Demonstration latency, in milliseconds', 'Демонстрационная задержка в миллисекундах', 'Demonstrācijas latentums milisekundēs'), head, rows: rows(SERIES.filter((s) => s.mode === 'warm' && s.control === 'equivalent')), num: [1, 2, 3, 4] }, label] },
@@ -64,10 +65,10 @@ export const benchmarks: Build = (state, locale) => {
     const switched = state === 'control-switched';
     return {
       title: x('Benchmark report', 'Отчёт о замерах', 'Mērījumu pārskats'),
-      lead: switched ? x('Against separate sending the distribution is different. Every series is shown.', 'Против раздельной отправки распределение другое. Показаны все серии.', 'Pret atsevišķu sūtīšanu sadalījums ir citāds. Parādītas visas sērijas.') : x('The layout of a published report, filled with demonstration data.', 'Макет опубликованного отчёта, заполненный демонстрационными данными.', 'Publicēta pārskata makets, aizpildīts ar demonstrācijas datiem.'),
+      lead: switched ? x('The same load, compared with separate sending.', 'Та же нагрузка в сравнении с раздельной отправкой.', 'Tā pati slodze salīdzinājumā ar atsevišķu sūtīšanu.') : x('The layout of a published report, filled with demonstration data.', 'Макет опубликованного отчёта, заполненный демонстрационными данными.', 'Publicēta pārskata makets, aizpildīts ar demonstrācijas datiem.'),
       acts: switched ? [report, raw] : [go('control-switched', x('Switch the control', 'Сменить контроль', 'Mainīt kontroli'), 'quiet'), raw, { ...method, kind: 'plain' }],
       sections: [
-        latency(switched ? { load: 'F1', mode: 'warm' } : { load: 'F1', mode: 'warm', control: 'equivalent' }),
+        latency(switched ? { load: 'F1', mode: 'warm', control: 'separate' } : { load: 'F1', mode: 'warm', control: 'equivalent' }),
         facts('pairs', { title: x('Pair distribution', 'Распределение пар', 'Pāru sadalījums'), lead: x('One pair gives the ratio of the control time to ours.', 'Одна пара даёт отношение времени контроля к нашему.', 'Viens pāris dod kontroles laika attiecību pret mūsējo.'), rows: [[x('Median ratio', 'Медиана отношений', 'Attiecību mediāna'), n(switched ? '2.4' : '1.3')], [x('Wins of 5× or more', 'Побед 5× и более', 'Uzvaras 5× un vairāk'), n(`0 / ${PAIRS}`)], [x('Wins of 10× or more', 'Побед 10× и более', 'Uzvaras 10× un vairāk'), n(`0 / ${PAIRS}`)], [x('Wrong decisions', 'Ошибочных решений', 'Kļūdaini lēmumi'), n(0)]] }),
         facts('accuracy', { title: x('Accuracy and calls', 'Точность и вызовы', 'Precizitāte un izsaukumi'), rows: [[x('Mismatches with the reference', 'Расхождений с эталоном', 'Nesakritības ar etalonu'), n(0)], [x('Lost confirmed effects', 'Потерянных подтверждённых эффектов', 'Zaudēti apstiprināti efekti'), n(0)], [x('SQL round trips per group', 'SQL-обращений на группу', 'SQL apmaiņas uz grupu'), n(6)], [x('Timeouts', 'Тайм-аутов', 'Noildzes'), n(0)]] }),
         build,
@@ -80,7 +81,7 @@ export const benchmarks: Build = (state, locale) => {
       lead: x('The 5× target is not met in this run. No superiority is claimed.', 'В этом прогоне цель 5× не достигнута. Превосходство не заявляется.', 'Šajā palaidumā 5× mērķis nav sasniegts. Pārākums netiek apgalvots.'),
       acts: [raw, { ...method, kind: 'plain' }],
       sections: [
-        { id: 'verdicts', title: x('Separate verdicts', 'Отдельные вердикты', 'Atsevišķi spriedumi'), blocks: [{ kind: 'axes', items: [[x('Product complete', 'Полнота продукта', 'Produkta pilnība'), { text: x('Not judged here', 'Здесь не оценивается', 'Šeit netiek vērtēta'), tone: 'open' }], [x('Working targets', 'Рабочие цели', 'Darba mērķi'), { text: x('Met', 'Выполнены', 'Sasniegti'), tone: 'held', demo }], [x('5× speed-up', 'Ускорение 5×', '5× paātrinājums'), { text: x('Not met', 'Не достигнуто', 'Nav sasniegts'), tone: 'alert', demo }], [x('Verdict', 'Вердикт', 'Spriedums'), { text: x('The performance target is not met', 'Цель по производительности не достигнута', 'Veiktspējas mērķis nav sasniegts'), tone: 'alert', note: 'perf_target_not_met' }]] }, { kind: 'facts', rows: [[x('Rule', 'Правило', 'Noteikums'), x('At least 95 of 100 pairs, in each of three series', 'Не менее 95 из 100 пар в каждой из трёх серий', 'Vismaz 95 no 100 pāriem katrā no trim sērijām')]] }, label] },
+        { id: 'verdicts', title: x('Separate verdicts', 'Отдельные вердикты', 'Atsevišķi spriedumi'), blocks: [{ kind: 'axes', items: [[x('Product complete', 'Полнота продукта', 'Produkta pilnība'), { text: x('Not judged here', 'Здесь не оценивается', 'Šeit netiek vērtēta'), tone: 'open' }], [x('Working targets', 'Рабочие цели', 'Darba mērķi'), { text: x('Met', 'Выполнены', 'Sasniegti'), tone: 'held', demo }], [x('5× speed-up', 'Ускорение 5×', '5× paātrinājums'), { text: x('Not met', 'Не достигнуто', 'Nav sasniegts'), tone: 'alert', demo }], [x('Verdict', 'Вердикт', 'Spriedums'), { text: x('Speed target not met', 'Цель скорости не достигнута', 'Ātruma mērķis nav sasniegts'), tone: 'alert' }]] }, { kind: 'facts', rows: [[x('Rule', 'Правило', 'Noteikums'), x('At least 95 of 100 pairs, in each of three series', 'Не менее 95 из 100 пар в каждой из трёх серий', 'Vismaz 95 no 100 pāriem katrā no trim sērijām')]] }, label] },
         { id: 'wins', title: x('Win shares by profile', 'Доли побед по профилям', 'Uzvaru daļas pa profiliem'), blocks: [{ kind: 'table', caption: x('Pairs won against the strongest equivalent control', 'Пары, выигранные у сильнейшего эквивалентного контроля', 'Pāri, kas uzvarēti pret stiprāko ekvivalento kontroli'), head: [x('Profile', 'Профиль', 'Profils'), x('Pairs', 'Пары', 'Pāri'), '5×', '10×'], rows: ['F1', 'F3', 'M'].map((profile) => ({ cells: [profile, n(PAIRS), n(0), n(0)] })), num: [1, 2, 3] }, label] },
         facts('next', { title: x('What follows', 'Что дальше', 'Kas notiks tālāk'), rows: [[x('Hot paths', 'Горячие участки', 'Karstie ceļi'), x('Profiles are attached to the report', 'Профили приложены к отчёту', 'Profili pievienoti pārskatam')], [x('Rework', 'Доработка', 'Pārstrāde'), x('Then the same series are measured again', 'Затем те же серии измеряются снова', 'Pēc tam tās pašas sērijas mēra vēlreiz')], [x('This site', 'Этот сайт', 'Šī vietne'), x('Makes no speed claim', 'Не заявляет о скорости', 'Neizsaka apgalvojumus par ātrumu')]] }),
       ],
@@ -90,16 +91,16 @@ export const benchmarks: Build = (state, locale) => {
       title: x('Not enough data', 'Недостаточно данных', 'Nepietiek datu'),
       lead: x('Too few observations for a tail. The count is shown and no percentile is claimed.', 'Слишком мало наблюдений для хвоста. Показано их число, перцентиль не заявляется.', 'Pārāk maz novērojumu astei. Parādīts to skaits, procentile netiek apgalvota.'),
       acts: [raw, { ...method, kind: 'plain' }],
-      more: [{ kind: 'notice', alert: true, title: x('Insufficient data', 'Недостаточно данных', 'Nepietiek datu'), text: x('A tail needs at least 10 000 observations of the profile.', 'Для хвоста нужно не менее 10 000 наблюдений профиля.', 'Astei vajag vismaz 10 000 profila novērojumu.') }],
+      more: [{ kind: 'notice', alert: true, title: x('Insufficient data', 'Недостаточно данных', 'Nepietiek datu'), text: x('A tail needs at least 10,000 observations of the profile.', 'Для хвоста нужно не менее 10 000 наблюдений профиля.', 'Astei vajag vismaz 10 000 profila novērojumu.') }],
       sections: [{ id: 'series', title: x('What was observed', 'Что наблюдалось', 'Kas novērots'), blocks: [{ kind: 'table', caption: x('Series with too few observations', 'Серии с недостаточным числом наблюдений', 'Sērijas ar pārāk maz novērojumiem'), head: [x('Series', 'Серия', 'Sērija'), x('Observations', 'Наблюдений', 'Novērojumi'), `p50, ${ms}`, 'p99'], rows: SERIES.filter((s) => s.mode === 'warm' && s.control === 'equivalent').map((s, i) => ({ cells: [`${s.profile}, ${s.side === 'ours' ? side.ours : controls[s.control]}`, n(37 + i), n(s.p50), { text: x('Not claimed', 'Не заявляется', 'Netiek apgalvots'), tone: 'open' }] })), num: [1, 2] }, label] }],
     };
   if (state === 'blocked')
     return {
       title: x('Comparison blocked', 'Сравнение заблокировано', 'Salīdzinājums bloķēts'),
-      lead: x('No equivalent strong control exists for this profile, so no comparison is made.', 'Для этого профиля нет эквивалентного сильного контроля, поэтому сравнение не проводится.', 'Šim profilam nav ekvivalentas stipras kontroles, tāpēc salīdzinājums netiek veikts.'),
+      lead: x('This profile has no equivalent control to compare with.', 'Для этого профиля нет равноценного контроля.', 'Šim profilam nav līdzvērtīgas kontroles.'),
       acts: [method],
       sections: [
-        { id: 'verdict', title: x('What is and is not said', 'Что утверждается и что нет', 'Kas tiek un kas netiek apgalvots'), blocks: [{ kind: 'axes', items: [[x('Comparison', 'Сравнение', 'Salīdzinājums'), { text: x('Blocked', 'Заблокировано', 'Bloķēts'), tone: 'over', note: 'blocked' }], [x('Our own latency', 'Наша задержка', 'Mūsu latentums'), { text: x('Can be measured', 'Можно измерить', 'Var izmērīt'), tone: 'open' }], [x('Speed-up claim', 'Заявление об ускорении', 'Paātrinājuma apgalvojums'), { text: x('None', 'Нет', 'Nav'), tone: 'over' }], [x('Workaround', 'Обходной путь', 'Apvedceļš'), { text: x('Not allowed', 'Не допускается', 'Nav atļauts'), tone: 'over' }]] }, { kind: 'facts', rows: [[x('Why', 'Почему', 'Kāpēc'), x('A slower stand-in would flatter the result', 'Более медленная замена приукрасила бы результат', 'Lēnāks aizstājējs izskaistinātu rezultātu')]] }, { kind: 'text', text: x('A skipped or failed run never unblocks it.', 'Пропуск или сбой прогона блокировку не снимает.', 'Izlaists vai neizdevies palaidums to neatbloķē.') }] },
+        { id: 'verdict', title: x('What is and is not said', 'Что утверждается и что нет', 'Kas tiek un kas netiek apgalvots'), blocks: [{ kind: 'axes', items: [[x('Comparison', 'Сравнение', 'Salīdzinājums'), { text: x('Blocked', 'Заблокировано', 'Bloķēts'), tone: 'over' }], [x('Our own latency', 'Наша задержка', 'Mūsu latentums'), { text: x('Can be measured', 'Можно измерить', 'Var izmērīt'), tone: 'open' }], [x('Speed-up claim', 'Заявление об ускорении', 'Paātrinājuma apgalvojums'), { text: x('None', 'Нет', 'Nav'), tone: 'over' }], [x('Workaround', 'Обходной путь', 'Apvedceļš'), { text: x('Not allowed', 'Не допускается', 'Nav atļauts'), tone: 'over' }]] }, { kind: 'facts', rows: [[x('Why', 'Почему', 'Kāpēc'), x('A slower stand-in would flatter the result', 'Более медленная замена приукрасила бы результат', 'Lēnāks aizstājējs izskaistinātu rezultātu')]] }, { kind: 'text', text: x('A skipped run never unblocks it.', 'Пропуск прогона блокировку не снимает.', 'Izlaists palaidums to neatbloķē.') }] },
         facts('needs', { title: x('What an equivalent control needs', 'Что нужно эквивалентному контролю', 'Kas vajadzīgs ekvivalentai kontrolei'), rows: [[x('Resources', 'Ресурсы', 'Resursi'), x('The same limits', 'Те же лимиты', 'Tie paši limiti')], [x('Work', 'Работа', 'Darbs'), x('Identical orders and consent form', 'Идентичные заказы и форма согласия', 'Identiski pasūtījumi un piekrišanas forma')], [x('Guarantees', 'Гарантии', 'Garantijas'), x('The same atomicity, signature and confirmation', 'Те же атомарность, подпись и подтверждение', 'Tā pati atomaritāte, paraksts un apstiprinājums')]] }),
       ],
     };

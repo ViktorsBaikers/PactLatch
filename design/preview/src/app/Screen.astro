@@ -13,12 +13,18 @@ interface Props {
   locale: Locale;
 }
 const { screen, state, locale } = Astro.props;
-const { entry, spec, links } = draw(screen, state, locale);
+const drawn = draw(screen, state, locale);
+const { entry, links } = drawn;
+// The strip of the demonstration story (a marked line, then its steps under the same words) is no part of a product page: it is lifted out of the page and drawn above the frame.
+const [line, strip] = drawn.spec.top ?? [];
+const lifted = line?.kind === 'text' && line.sim === true && strip?.kind === 'steps' && strip.label === line.text;
+const story = lifted ? [line, strip] : [];
+const spec = lifted ? { ...drawn.spec, top: drawn.spec.top!.slice(2) } : drawn.spec;
 const kind = spec.surface ?? entry.frame;
 const nav = spec.nav ?? entry.nav;
 const section = kind === 'console' && nav ? { text: words(locale).items[nav], href: at(locale, SECTIONS[nav]) } : undefined;
 ---
 
-<Frame kind={kind} locale={locale} pair={`${screen}/${state}`} nav={nav} frame={spec.frame} channel={entry.channel}>
+<Frame kind={kind} locale={locale} pair={`${screen}/${state}`} nav={nav} frame={spec.frame} channel={entry.channel} story={story}>
   <View spec={spec} links={links} locale={locale} section={section} />
 </Frame>

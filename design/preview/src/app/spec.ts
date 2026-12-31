@@ -81,6 +81,8 @@ export interface Entry {
   // What is loading, and the part that is named when it fails to load. A channel without a screen has no standard states and needs neither.
   noun?: Three;
   part?: Three;
+  // The heading while the page loads or fails to load, where the heading of the base state tells an outcome ("Booked", "You refused"): nothing was read yet, so nothing is claimed.
+  plain?: Three;
   // The address of the page when the inventory's route is not one: a page inside a host's admin.
   path?: string;
   // The sentence of a standard state for this screen, where the common one would not be true of it.

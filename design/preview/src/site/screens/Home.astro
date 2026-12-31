@@ -1,6 +1,6 @@
 ---
 // The home page: the promise and the seal of the reference scene, then what the site adds below it.
-import { copy, say } from '../../system/shared/copy';
+import { copy } from '../../system/shared/copy';
 import { REPOSITORY, SITES, SITE_IDS, agent, type Locale } from '../../system/shared/fixture';
 import Seal from '../../system/scenes/Seal.astro';
 import { bands } from '../../system/scenes/seal';
@@ -28,9 +28,10 @@ const playground = to(locale, 'D02-PLAYGROUND/flight-fee-changed');
 const start = to(locale, 'D02-PLAYGROUND/flight');
 // Without script the switch cannot switch: the owner's view and the three sites' views are written one under another.
 const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-const seen = (name: string, held: string, note: string) => `<div><dt>${esc(name)}</dt><dd><span class="code">${esc(held)}</span><span class="note"> ${esc(note)}</span></dd></div>`;
-const views = `<h2 class="views__head">${esc(c.view.site)}</h2><dl class="facts views">${seen(c.view.owner, agent.id, c.explain.owner)}${SITE_IDS.map((id) => seen(SITES[id].name, SITES[id].link, say(c.explain.site, { site: SITES[id].name, link: SITES[id].link }))).join('')}</dl>`;
-const catalogue = integrations('all', locale).sections[0].blocks.flatMap((block) => (block.kind === 'table' ? [{ ...block, rows: block.rows.slice(0, 4) }] : block.kind === 'text' ? [block] : []));
+const seen = (name: string, held: string, note = '') => `<div><dt>${esc(name)}</dt><dd><span class="code">${esc(held)}</span>${note && `<span class="note"> ${esc(note)}</span>`}</dd></div>`;
+const views = `<h2 class="views__head">${esc(c.view.site)}</h2><p class="note">${esc(h.each)}</p><dl class="facts views">${seen(c.view.owner, agent.id, c.explain.owner)}${SITE_IDS.map((id) => seen(SITES[id].name, SITES[id].link)).join('')}</dl>`;
+const all = integrations('all', locale);
+const catalogue = all.sections[0].blocks.flatMap((block) => (block.kind === 'table' ? [{ ...block, rows: block.rows.slice(0, 4) }] : []));
 ---
 
 <Shell locale={locale} pair={`D02-HOME/${state}`} page="home" script={live} consent={state === 'analytics-choice'}>
@@ -51,6 +52,7 @@ const catalogue = integrations('all', locale).sections[0].blocks.flatMap((block)
     </div>
     <div class="container">
       {live && <Sees client:load locale={locale} first={view} />}
+      {state === 'reduced-motion' && <p class="note">{h.still}</p>}
       <Fragment set:html={live ? `<noscript>${views}</noscript>` : views} />
       <p class="sim">
         {c.sim}. {c.simNote}
@@ -71,13 +73,11 @@ const catalogue = integrations('all', locale).sections[0].blocks.flatMap((block)
         <Seal id="seal-whole" bands={bands} from="seal" />
         <h3>{c.ways.owner.title}</h3>
         <p>{h.ways.owner}</p>
-        <a class="btn--text" href={to(locale, 'D09-AGENTS/first-run')}>{c.hero.register}</a>
       </div>
       <div class="way">
         <Seal id="seal-one" bands={bands} from="seal" view="forum" />
         <h3>{c.ways.site.title}</h3>
         <p>{h.ways.site}</p>
-        <a class="btn--text" href={signin}>{c.hero.signin}</a>
       </div>
     </div>
   </section>
@@ -104,7 +104,7 @@ const catalogue = integrations('all', locale).sections[0].blocks.flatMap((block)
       <p class="lead">{h.integrations.lead}</p>
     </div>
     <div class="ledger__obj">
-      <Blocks id="platforms" blocks={[...catalogue, { kind: 'acts', links: [{ text: h.integrations.all, href: to(locale, 'D03-INTEGRATIONS/all'), kind: 'quiet' }] }]} />
+      <Blocks id="platforms" blocks={[...catalogue, ...(all.more ?? []), { kind: 'acts', links: [{ text: h.integrations.all, href: to(locale, 'D03-INTEGRATIONS/all'), kind: 'quiet' }] }]} />
     </div>
   </section>
 

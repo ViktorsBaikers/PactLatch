@@ -29,14 +29,14 @@ const first = state === 'too-large' ? tooLarge() : files[state] ? await verify(f
     state === 'loading' ? (
       <div class="container work" aria-busy="true">
         <div class="work__in">
-          <Blocks id="verify-in" blocks={[{ kind: 'busy', text: c.loading, rows: 4 }]} />
+          <Blocks id="verify-in" blocks={[{ kind: 'busy', text: c.loading, rows: 4, shape: [['form', 3]] }]} />
         </div>
         <div class="work__out">
-          <Blocks id="verify-out" blocks={[{ kind: 'busy', text: c.loading, rows: 6 }]} />
+          <Blocks id="verify-out" blocks={[{ kind: 'busy', text: '', rows: 6, shape: [['facts', 6]] }]} />
         </div>
       </div>
     ) : (
-      <Verify client:load locale={locale} files={files} keys={keys} first={first} sample={files[state] ? state : 'valid'} busy={state === 'verifying'} trustOpen={state === 'trust-set'} />
+      <Verify client:load locale={locale} files={files} keys={keys} first={first} sample={files[state] ? state : 'valid'} file={state === 'too-large' ? { name: 'trip-archive.json', size: 1.4 * 1048576 } : undefined} busy={state === 'verifying'} trustOpen={state === 'trust-set'} />
     )
   }
 </Shell>

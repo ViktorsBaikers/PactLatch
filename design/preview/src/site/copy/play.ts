@@ -37,9 +37,9 @@ const en = {
     sold_out: 'Sold out. The stock is known to be zero, so nothing was ordered.',
     hold: 'On hold. A required fact is missing, so the outcome is unknown. The known difference is still listed.',
   },
-  compare: 'Agreed and observed',
   agreed: 'Agreed',
   observed: 'Observed',
+  now: 'Now',
   lines: { fare: 'Fare', fee: 'Airport and service fee', baggage: 'Baggage', total: 'Total', room: 'Room, two nights', cancellation: 'Cancellation', item: 'Paper lantern', stock: 'Stock', text: 'Text', visibility: 'Visibility' },
   values: { cabin8: 'Cabin bag, 8 kg', free: 'Free until 10 Feb 2027', paid: 'Non-refundable', draft: 'The approved draft', members: 'Members only', public: 'Public' },
   notProvided: 'Not provided',
@@ -97,7 +97,7 @@ const ru: Play = {
   missing: 'Убрать обязательный факт',
   soldOut: 'Обнулить остаток',
   retries: 'Идентичные повторы',
-  ackLost: 'Потерять подтверждение доставки',
+  ackLost: 'Потерять подтверждение получения',
   recover: 'Запустить восстановление доставки',
   recoverNote: 'Восстановление отправляет квитанцию ещё раз. Заказ не повторяется.',
   reset: 'Сбросить',
@@ -108,15 +108,15 @@ const ru: Play = {
   said: {
     committed: 'Выполнено. Один эффект, подтверждён обратным чтением.',
     retried: 'Выполнено. Копий запроса с тем же результатом: {n}. Эффект по-прежнему один.',
-    ackLost: 'Выполнено. Подтверждение доставки ожидается.',
+    ackLost: 'Выполнено. Подтверждение получения ожидается.',
     recovered: 'Доставка восстановлена. Эффект по-прежнему один, второй проход восстановления ничего не находит.',
     review: 'Пересмотр. Условия изменились после одобрения, поэтому ничего не сделано и не списано.',
     sold_out: 'Нет в наличии. Известно, что остаток равен нулю, поэтому ничего не заказано.',
     hold: 'Удержание. Нет обязательного факта, поэтому исход неизвестен. Известное расхождение всё равно показано.',
   },
-  compare: 'Согласовано и наблюдается',
   agreed: 'Согласовано',
   observed: 'Наблюдается',
+  now: 'Сейчас',
   lines: { fare: 'Тариф', fee: 'Аэропортовый и сервисный сбор', baggage: 'Багаж', total: 'Итого', room: 'Номер, две ночи', cancellation: 'Отмена', item: 'Бумажный фонарь', stock: 'Остаток', text: 'Текст', visibility: 'Видимость' },
   values: { cabin8: 'Ручная кладь, 8 кг', free: 'Бесплатно до 10 февраля 2027', paid: 'Невозвратный', draft: 'Одобренный черновик', members: 'Только участники', public: 'Публично' },
   notProvided: 'Не предоставлено',
@@ -173,7 +173,7 @@ const lv: Play = {
   missing: 'Noņemt obligātu faktu',
   soldOut: 'Iestatīt atlikumu uz nulli',
   retries: 'Identiski atkārtojumi',
-  ackLost: 'Pazaudēt piegādes apstiprinājumu',
+  ackLost: 'Pazaudēt saņemšanas apstiprinājumu',
   recover: 'Palaist piegādes atkopšanu',
   recoverNote: 'Atkopšana nosūta kvīti vēlreiz. Pasūtījums netiek atkārtots.',
   reset: 'Atiestatīt',
@@ -184,15 +184,15 @@ const lv: Play = {
   said: {
     committed: 'Izpildīts. Viens efekts, apstiprināts ar nolasīšanu.',
     retried: 'Izpildīts. Pieprasījuma kopijas ar to pašu rezultātu: {n}. Efekts joprojām ir viens.',
-    ackLost: 'Izpildīts. Piegādes apstiprinājums tiek gaidīts.',
+    ackLost: 'Izpildīts. Saņemšanas apstiprinājums tiek gaidīts.',
     recovered: 'Piegāde atkopta. Efekts joprojām ir viens, un otrā atkopšanas reize neko neatrod.',
     review: 'Pārskatīšana. Nosacījumi mainījās pēc apstiprināšanas, tāpēc nekas nav izdarīts un nekas nav iekasēts.',
     sold_out: 'Izpārdots. Ir zināms, ka atlikums ir nulle, tāpēc nekas nav pasūtīts.',
     hold: 'Aizturēts. Trūkst obligāta fakta, tāpēc iznākums nav zināms. Zināmā atšķirība joprojām ir parādīta.',
   },
-  compare: 'Saskaņots un novērots',
   agreed: 'Saskaņots',
   observed: 'Novērots',
+  now: 'Tagad',
   lines: { fare: 'Tarifs', fee: 'Lidostas un apkalpošanas nodeva', baggage: 'Bagāža', total: 'Kopā', room: 'Numurs, divas naktis', cancellation: 'Atcelšana', item: 'Papīra laterna', stock: 'Atlikums', text: 'Teksts', visibility: 'Redzamība' },
   values: { cabin8: 'Rokas bagāža, 8 kg', free: 'Bez maksas līdz 2027. gada 10. februārim', paid: 'Neatmaksājams', draft: 'Apstiprinātais melnraksts', members: 'Tikai dalībniekiem', public: 'Publisks' },
   notProvided: 'Nav norādīts',
@@ -241,5 +241,7 @@ export function sentence(o: Outcome, k: Knobs, c: Play) {
   if (k.ackLost) return k.recovered ? c.said.recovered : c.said.ackLost;
   return o.copies > 1 ? c.said.retried.replace('{n}', String(o.copies)) : c.said.committed;
 }
+// What stands beside the agreed terms: read back after an effect, or only on offer now when nothing was done.
+export const beside = (o: Outcome, c: Play) => (o.state === 'committed' ? c.observed : c.now);
 export const TONES = { committed: 'held', review: 'alert', sold_out: 'over', hold: 'open', match: 'held', mismatch: 'alert', unknown: 'open', acknowledged: 'held', pending: 'open' } as const;
 export type { Scenario };

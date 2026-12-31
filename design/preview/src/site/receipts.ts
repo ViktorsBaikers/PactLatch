@@ -56,12 +56,13 @@ export async function samples() {
     return { schema: PACKET, signature_state: 'signed', payload, signature: await sign(payload, now.secret) };
   };
   const valid = await receipt(review);
-  const foreign = await receipt({ ...done, issuer: 'elsewhere.example' }, other);
+  const foreign = await receipt({ ...done, receipt_id: 'rcp-else-0017', issuer: 'elsewhere.example' }, other);
   return {
     keys,
     files: {
       valid: file(valid),
-      'valid-archived-key': file(await receipt({ ...done, issued_at: '2026-06-03T08:00:04Z', facts_as_of: '2026-06-03T08:00:01Z' }, old)),
+      quickstart: file(await receipt(done)),
+      'valid-archived-key': file(await receipt({ ...done, receipt_id: 'rcp-demo-0005', issued_at: '2026-06-03T08:00:04Z', facts_as_of: '2026-06-03T08:00:01Z' }, old)),
       // The signed receipt with one figure altered afterwards.
       invalid: file({ ...valid, payload: { ...valid.payload, effect_count: 1, effect: 'committed' } }),
       'unknown-issuer': file({ ...foreign, keys: [{ kid: other.kid, public_key: other.public_key }] }),

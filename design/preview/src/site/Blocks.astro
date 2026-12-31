@@ -9,8 +9,8 @@ import { bands, levelBands } from '../system/scenes/seal';
 import type { Locale } from '../system/shared/fixture';
 import Act from './Act.astro';
 import Cell from './Cell.astro';
-import { channel, file } from '../app/copy/common';
-import type { Block } from './spec';
+import { channel, file, lists } from '../app/copy/common';
+import { breaks, tie, type Block, type Cell as Value } from './spec';
 
 interface Props {
   blocks: Block[];
@@ -21,11 +21,24 @@ interface Props {
 const { blocks, id, locale = 'en' } = Astro.props;
 const w = channel(locale);
 const f = file(locale);
+const l = lists(locale);
 const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 ---
 
 {
   blocks.map((b, n) => {
+    if (b.kind === 'facts' && b.fold)
+      return (
+        <details class="evidence">
+          <summary>
+            {b.fold}
+            <Icon name="chevron" />
+          </summary>
+          <div class="evidence__body">
+            <Astro.self blocks={[{ kind: 'facts', rows: b.rows }]} id={`${id}-fold-${n}`} />
+          </div>
+        </details>
+      );
     if (b.kind === 'facts')
       return (
         <dl class="facts">
@@ -65,10 +78,11 @@ const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
                     <span class="meter__bar" aria-hidden="true" data-full={row.share >= 1 ? '' : undefined} style={`--share:${Math.min(row.share, 1)}`}>
                       <span class="meter__fill" />
                       {row.ticks?.map((at) => (
-                        <span class="meter__tick" style={`--at:${at}`} />
+                        <span class="meter__tick" style={`--at:${typeof at === 'number' ? at : at[0]}`} />
                       ))}
                     </span>
                   )}
+                  {row.ticks?.some((at) => typeof at !== 'number') && <span class="note">{row.ticks.flatMap((at) => (typeof at === 'number' ? [] : [at[1]])).join(', ')}</span>}
                 </td>
                 <td role="cell" data-label={b.head[2]}>
                   {row.limit}
@@ -101,7 +115,7 @@ const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
           </thead>
           <tbody role="rowgroup">
             {b.rows.map((row) => (
-              <tr role="row" hidden={out(row)} {...Object.fromEntries(Object.entries(row.keys ?? {}).map(([key, value]) => [`data-${key}`, value]))}>
+              <tr role="row" hidden={out(row)} aria-current={row.current ? 'true' : undefined} {...Object.fromEntries(Object.entries(row.keys ?? {}).map(([key, value]) => [`data-${key}`, value]))}>
                 {row.cells.map((cell, i) =>
                   i === 0 ? (
                     <th role="rowheader" scope="row">
@@ -120,8 +134,22 @@ const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
         {b.pager && (
           <nav class="pager" aria-label={b.pager.label}>
             <p>{b.pager.said}</p>
-            {b.pager.prev && <a href={b.pager.prev.href}>{b.pager.prev.text}</a>}
-            {b.pager.next && <a href={b.pager.next.href}>{b.pager.next.text}</a>}
+            {b.pager.prev && <a class="btn--text" href={b.pager.prev.href}>{b.pager.prev.text}</a>}
+            {b.pager.next && <a class="btn--text" href={b.pager.next.href}>{b.pager.next.text}</a>}
+            {b.pager.pages && (
+              <form class="pager__jump" method="get" action={b.pager.to}>
+                <label class="field__label" for={`${id}-page-${n}`}>
+                  {l.page}
+                </label>
+                <input class="input" id={`${id}-page-${n}`} name="page" type="number" inputmode="numeric" min="1" max={b.pager.pages} value={b.pager.page ?? 1} required />
+                <span class="note">
+                  {l.of} {b.pager.pages}
+                </span>
+                <button class="btn btn--compact" type="submit">
+                  {l.go}
+                </button>
+              </form>
+            )}
           </nav>
         )}
         </>
@@ -152,7 +180,7 @@ const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
               </div>
             )}
           </div>
-          <pre class="codeblock" tabindex="0" lang="en" aria-label={b.label}><code>{b.text}</code></pre>
+          <pre class="codeblock" tabindex="0" lang="en" aria-label={b.label}><code data-selected={b.selected ? '' : undefined}>{b.text}</code></pre>
         </div>
       );
     if (b.kind === 'notice')
@@ -163,10 +191,20 @@ const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
             {b.title && <p class="notice__title">{b.title}</p>}
             <p>{b.text}</p>
             {b.action && (
-              <a class="quiet" href={b.action.href}>
+              <a class={b.button ? 'btn notice__act' : 'quiet'} href={b.action.href}>
                 {b.action.text}
               </a>
             )}
+            {b.dismiss &&
+              (b.dismiss.href ? (
+                <a class="btn notice__act" href={b.dismiss.href}>
+                  {b.dismiss.text}
+                </a>
+              ) : (
+                <button class="btn notice__act" type="button" data-dismiss>
+                  {b.dismiss.text}
+                </button>
+              ))}
           </div>
         </div>
       );
@@ -175,9 +213,17 @@ const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
       const all = next?.kind === 'table' ? next.rows : [];
       const want = b.fields.filter((field) => field.value).map((field) => [field.name, field.value] as const);
       const shown = all.filter((row) => want.every(([name, value]) => row.keys?.[name] === value)).length;
+      // A list longer than its page cannot be counted from the rows of the page: the choice is sent, not applied here.
+      const paged = next?.kind === 'table' && Boolean(next.pager);
       return (
         <>
-          <form class:list={['filter', b.cols && `filter--${b.cols}`]} role="search" aria-label={b.label} data-filter>
+          <form class="sift" role="search" aria-label={b.label} method="get" data-filter data-filter-paged={paged ? '' : undefined}>
+            <details class:list={['sift__fold', b.fold && 'sift__fold--all']} data-fold-at={b.fold ? '999rem' : undefined} open={!b.fold}>
+              <summary>
+                {b.label}
+                <Icon name="chevron" />
+              </summary>
+              <div class:list={['filter', b.cols && `filter--${b.cols}`]}>
             {b.fields.map((field) => (
               <div class="field">
                 <label class="field__label" for={`${id}-${field.name}`}>
@@ -192,11 +238,18 @@ const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
                 </select>
               </div>
             ))}
+              </div>
+            </details>
+            {paged && (
+              <button class="btn btn--compact sift__go" type="submit">
+                {l.apply}
+              </button>
+            )}
             <p class="filter__said">
               <span role="status" data-filter-said={b.said}>
                 {b.said.replace('{n}', String(shown)).replace('{all}', String(all.length))}
               </span>
-              <a class="quiet" href={b.clear.href}>
+              <a class="quiet" href={b.clear.href} data-filter-clear hidden={want.length === 0}>
                 {b.clear.text}
               </a>
             </p>
@@ -214,7 +267,7 @@ const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
         <form class="form" action={b.action} method="get">
           {b.fields.map((field) => (
             <div class="field">
-              {!field.choices && !field.readonly && (
+              {!field.choices && !field.readonly && field.type !== 'checkbox' && (
                 <label class="field__label" for={`${id}-${field.name}`}>
                   {field.label}
                 </label>
@@ -223,8 +276,8 @@ const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
                 <fieldset class="options" aria-describedby={field.hint || field.error ? `${id}-${field.name}-hint` : undefined}>
                   <legend class="field__label">{field.label}</legend>
                   {field.choices.map(([value, label, hint]) => (
-                    <label class="radio">
-                      <input class="visually-hidden" type="radio" name={field.name} value={value} checked={value === field.value} required={field.required} />
+                    <label class="radio" data-disabled={b.off ? '' : undefined}>
+                      <input class="visually-hidden" type="radio" name={field.name} disabled={Boolean(b.off)} value={value} checked={value === field.value} required={field.required} />
                       <span class="radio__ring" aria-hidden="true" />
                       <span>
                         {label}
@@ -236,10 +289,18 @@ const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
               ) : field.readonly ? (
                 <>
                   <p class="field__label">{field.label}</p>
-                  <p class:list={[field.code && 'code']}>{field.value}</p>
+                  {field.code ? <p class="code" set:html={breaks(field.value ?? '')} /> : <p>{field.value}</p>}
                 </>
+              ) : field.type === 'checkbox' ? (
+                <label class="check" data-disabled={b.off ? '' : undefined}>
+                  <input class="visually-hidden" type="checkbox" name={field.name} disabled={Boolean(b.off)} checked={field.value === 'on'} required={field.required} aria-describedby={field.hint || field.error ? `${id}-${field.name}-hint` : undefined} />
+                  <span class="check__box" aria-hidden="true">
+                    <Icon name="check" />
+                  </span>
+                  <span>{field.label}</span>
+                </label>
               ) : field.options ? (
-                <select class="input" id={`${id}-${field.name}`} name={field.name} required={field.required}>
+                <select class="input" id={`${id}-${field.name}`} name={field.name} disabled={Boolean(b.off)} required={field.required} aria-invalid={field.error ? 'true' : undefined} aria-describedby={field.hint || field.error ? `${id}-${field.name}-hint` : undefined}>
                   {field.options.map(([value, label]) => (
                     <option value={value} selected={value === field.value}>
                       {label}
@@ -248,7 +309,7 @@ const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
                 </select>
               ) : field.type === 'file' ? (
                 <span class="filepick">
-                  <input class="visually-hidden" id={`${id}-${field.name}`} name={field.name} type="file" required={field.required} aria-describedby={field.hint || field.error ? `${id}-${field.name}-hint` : undefined} data-file />
+                  <input class="visually-hidden" id={`${id}-${field.name}`} name={field.name} type="file" required={field.required} disabled={Boolean(b.off)} aria-describedby={field.hint || field.error ? `${id}-${field.name}-hint` : undefined} data-file />
                   <label class="btn" for={`${id}-${field.name}`}>
                     {f.choose}
                   </label>
@@ -257,9 +318,9 @@ const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
                   </span>
                 </span>
               ) : field.area ? (
-                <textarea class="input" id={`${id}-${field.name}`} name={field.name} required={field.required} aria-invalid={field.error ? 'true' : undefined} aria-describedby={field.hint || field.error ? `${id}-${field.name}-hint` : undefined}>{field.value}</textarea>
+                <textarea class="input" id={`${id}-${field.name}`} name={field.name} disabled={Boolean(b.off)} required={field.required} aria-invalid={field.error ? 'true' : undefined} aria-describedby={field.hint || field.error ? `${id}-${field.name}-hint` : undefined}>{field.value}</textarea>
               ) : (
-                <input class:list={['input', field.code && 'input--code']} id={`${id}-${field.name}`} name={field.name} type={field.type ?? 'text'} value={field.value} required={field.required} autocomplete={field.type === 'email' ? 'email' : 'off'} aria-invalid={field.error ? 'true' : undefined} aria-describedby={field.hint || field.error ? `${id}-${field.name}-hint` : undefined} />
+                <input class:list={['input', field.code && 'input--code']} id={`${id}-${field.name}`} name={field.name} type={field.type ?? 'text'} value={field.value} disabled={Boolean(b.off)} required={field.required} autocomplete={field.type === 'email' ? 'email' : 'off'} aria-invalid={field.error ? 'true' : undefined} aria-describedby={field.hint || field.error ? `${id}-${field.name}-hint` : undefined} />
               )}
               {field.error ? (
                 <p class="field__error" id={`${id}-${field.name}-hint`}>
@@ -276,11 +337,18 @@ const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
             </div>
           ))}
           <div class="acts">
-            <button class="btn btn--primary" type="submit" disabled={Boolean(b.off)}>
+            <button class:list={['btn', b.final ? 'btn--ink' : 'btn--primary']} type="submit" disabled={Boolean(b.off)}>
               {b.submit}
             </button>
-            {b.cancel && <Act link={b.cancel} />}
-            {b.off && <span class="note">{b.off}</span>}
+            {b.off && !b.cancel?.decides && <span class="note">{b.off}</span>}
+            {b.cancel && b.off && b.cancel.decides ? (
+              <button class="btn" type="button" disabled>
+                {b.cancel.text}
+              </button>
+            ) : (
+              b.cancel && <Act link={b.cancel} />
+            )}
+            {b.off && b.cancel?.decides && <span class="note">{b.off}</span>}
           </div>
           {b.note && <p class="note">{b.note}</p>}
         </form>
@@ -288,9 +356,16 @@ const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
     if (b.kind === 'acts')
       return (
         <div class="acts">
-          {b.links.map((link) => (
-            <Act link={link} />
-          ))}
+          {b.links.map((link) =>
+            b.off ? (
+              <button class="btn" type="button" disabled>
+                {link.text}
+              </button>
+            ) : (
+              <Act link={link} />
+            ),
+          )}
+          {b.off && <span class="note">{b.off}</span>}
         </div>
       );
     if (b.kind === 'text') return <p class={b.sim ? 'sim' : 'note'}>{b.text}</p>;
@@ -299,7 +374,7 @@ const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
         <ol class="history">
           {b.items.map((item) => (
             <li>
-              <time>{item.time}</time>
+              <time>{tie(item.time)}</time>
               <div class="history__what">
                 <span class="history__who">{item.who}</span>
                 <span>{item.what}</span>
@@ -411,7 +486,7 @@ const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
     if (b.kind === 'device')
       return (
         <div class="device sample">
-          <p class="code">{b.address}</p>
+          <p class="code" set:html={breaks(b.address)} />
           <p class="device__code code">
             <code>{b.code}</code>
           </p>
@@ -431,7 +506,7 @@ const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
     if (b.kind === 'passport')
       return (
         <div class="pass">
-          <Pass client:load locale={locale} first={b.view} />
+          <Pass client:load locale={locale} first={b.view} views={['owner', 'forum', 'hotel']} />
           <div class="pass__seal">
             <Seal id="seal" bands={bands} />
           </div>
@@ -574,7 +649,7 @@ const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
               </span>
               <span>
                 {item.unread && <span class="note">{item.unread}, </span>}
-                <time>{item.time}</time>
+                <time>{tie(item.time)}</time>
               </span>
               {item.text && <span class="notes__text">{item.text}</span>}
             </li>
@@ -595,6 +670,8 @@ const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
         </div>
       );
     if (b.kind === 'mail') {
+      // Both renderings take the parts of the body in the same order.
+      const order: ('paras' | 'rows' | 'action')[] = b.order ?? ['paras', 'rows', 'action'];
       const text = [
         `${w.subject}: ${b.subject}`,
         `${w.from}: ${b.from}`,
@@ -602,9 +679,10 @@ const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
         '',
         b.head,
         '',
-        ...b.paras.flatMap((para) => [para, '']),
-        ...(b.rows ? [...b.rows.map(([name, value]) => `${name}: ${value}`), ''] : []),
-        ...(b.action ? [`${b.action.text}: ${b.action.url}`, ''] : []),
+        ...(b.lead ? [b.lead, ''] : []),
+        ...order.flatMap((part) =>
+          part === 'paras' ? b.paras.flatMap((para) => [para, '']) : part === 'rows' ? (b.rows ? [...b.rows.map(([name, value]) => `${name}: ${value}`), ''] : []) : b.action ? [`${b.action.text}: ${b.action.url}`, ''] : [],
+        ),
         '-- ',
         ...b.foot,
       ].join('\n');
@@ -621,19 +699,24 @@ const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
                 PactLatch
               </p>
               <h3 class="mail__head">{b.head}</h3>
-              {b.paras.map((para) => (
-                <p>{para}</p>
-              ))}
-              {b.rows && <Astro.self blocks={[{ kind: 'facts', rows: b.rows }]} id={`${id}-rows-${n}`} />}
-              {b.action && (
-                <>
-                  <a class="btn btn--primary" href={b.action.href}>
-                    {b.action.text}
-                  </a>
-                  <p class="note">
-                    {w.orOpen} <span class="code">{b.action.url}</span>
-                  </p>
-                </>
+              {b.lead && <p class="mail__lead">{b.lead}</p>}
+              {order.map((part) =>
+                part === 'paras' ? (
+                  b.paras.map((para) => <p>{para}</p>)
+                ) : part === 'rows' ? (
+                  b.rows && <Astro.self blocks={[{ kind: 'facts', rows: b.rows.map(([name, value, now]): [string, Value] => [name, now ? { text: value, now: true } : /^[a-z]{2,4}_[0-9a-z]{5,}$/.test(value) ? { text: value, code: true } : value]) }]} id={`${id}-rows-${n}`} />
+                ) : (
+                  b.action && (
+                    <>
+                      <a class="btn btn--primary" href={b.action.href}>
+                        {b.action.text}
+                      </a>
+                      <p class="note">
+                        {w.orOpen} <span class="code" set:html={breaks(b.action.url)} />
+                      </p>
+                    </>
+                  )
+                ),
               )}
               <footer class="mail__foot">
                 {b.foot.map((line) => (
@@ -646,7 +729,7 @@ const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
             <h2 class="work__h" id={`${id}-text-${n}`}>
               {w.text}
             </h2>
-            <pre class="mail__text">{text}</pre>
+            <pre class="mail__text" set:html={breaks(text, false)} />
           </section>
         </div>
       );
@@ -675,7 +758,7 @@ const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
                 <div class="doc__head">
                   {i === 0 ? <h1>{b.title}</h1> : <p class="leaf__title">{b.title}</p>}
                   <p>
-                    <span class="code">{b.id}</span> {b.issued}
+                    <span class="code" set:html={breaks(b.id)} /> {tie(b.issued)}
                   </p>
                 </div>
               </header>
@@ -697,7 +780,7 @@ const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
       return (
         <figure class="msg">
           <figcaption>{b.from}</figcaption>
-          <pre class="msg__text">{b.lines.join('\n')}</pre>
+          <pre class="msg__text" set:html={breaks(b.lines.join('\n'), false)} />
         </figure>
       );
     if (b.kind === 'sites')
@@ -731,7 +814,7 @@ const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
     const lines = (count: number, widths: number[]) => Array.from({ length: count }, (_, i) => <span class="skeleton" style={`--w:${widths[i % widths.length]}%`} />);
     return (
       <div class="loading" aria-busy="true">
-        <p class="note">{b.text}</p>
+        {b.text && <p class="note">{b.text}</p>}
         {b.shape
           ? b.shape.map(([kind, rows]) => (
               <div class={`loading__part loading__part--${kind}`} aria-hidden="true">

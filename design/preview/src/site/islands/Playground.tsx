@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import type { Locale } from '../../system/shared/fixture';
 import { money } from '../../system/shared/fixture';
-import { TONES, play, sentence, shown } from '../copy/play';
+import { TONES, beside, play, sentence, shown } from '../copy/play';
 import { SCENARIOS, START, decision, simulate, type Knobs, type Scenario } from '../engine';
 import { Icon, Latch, Status } from './Status';
 
@@ -127,12 +127,12 @@ export default function Playground({ locale, scenario: first, knobs: preset, jso
           </div>
         </dl>
         <table className="cmp cmp--rec">
-          <caption className="visually-hidden">{c.compare}</caption>
+          <caption className="visually-hidden">{`${c.agreed}, ${beside(o, c)}`}</caption>
           <thead>
             <tr>
               <td />
               <th scope="col">{c.agreed}</th>
-              <th scope="col">{c.observed}</th>
+              <th scope="col">{beside(o, c)}</th>
             </tr>
           </thead>
           <tbody>
@@ -140,7 +140,7 @@ export default function Playground({ locale, scenario: first, knobs: preset, jso
               <tr key={line.id} data-changed={line.changed ? '' : undefined}>
                 <th scope="row">{c.lines[line.id as keyof typeof c.lines]}</th>
                 <td data-label={c.agreed}>{shown(line.agreed, c, locale)}</td>
-                <td data-label={c.observed}>{shown(line.observed, c, locale)}</td>
+                <td data-label={beside(o, c)}>{shown(line.observed, c, locale)}</td>
               </tr>
             ))}
           </tbody>

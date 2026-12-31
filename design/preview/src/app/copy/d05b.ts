@@ -1,10 +1,10 @@
 // D05, the administrator's objects: agent applications, credentials, receipt signing keys, event recipients, notification rules and quotas.
 // Every name, identifier, address and number is fictional. A secret shown here is a sample that opens nothing.
 import type { Locale } from '../../system/shared/fixture';
-import { say3, type Block, type Cell } from '../../site/spec';
+import { say3, type Block, type Cell, type Row } from '../../site/spec';
 import type { AppBuild, AppSpec, Entry } from '../spec';
-import { when } from './common';
-import { unsent } from './d05c';
+import { trace, when } from './common';
+import { held, unsent } from './d05c';
 import { deal, mark } from './deal';
 import { IDS, OPS_IDS, ORG, SERVICES, STAFF, ops } from './ops';
 
@@ -12,16 +12,17 @@ const APPS = {
   desk: { name: 'Atlas desktop', id: 'app_atlas_desk' },
   service: { name: 'Atlas service', id: 'app_atlas_svc' },
   script: { name: 'Stock check script', id: 'app_stock_check' },
+  fresh: { name: 'Report builder', id: 'app_report_builder' },
 };
 const AUDIENCE = `https://api.pactlatch.example/${ORG.slug}/test`;
 const MCP_URL = `https://mcp.pactlatch.example/${ORG.slug}/test`;
-const REDIRECTS = ['http://127.0.0.1:8765/callback', `https://atlas.${ORG.domain}/callback`];
-const STDIO = JSON.stringify({ mcpServers: { pactlatch: { command: 'pactlatch', args: ['mcp', '--client-id', APPS.desk.id, '--audience', AUDIENCE] } } }, null, 2);
+const REDIRECTS = ['http://127.0.0.1:8765/callback', `https://reports.${ORG.domain}/callback`];
+const STDIO = JSON.stringify({ mcpServers: { pactlatch: { command: 'pactlatch', args: ['mcp', '--client-id', APPS.fresh.id, '--audience', AUDIENCE] } } }, null, 2);
 const SCRIPT = `pactlatch propose --action ${SERVICES.stores.action} --input request.json`;
 
 const CRED = { fresh: 'cred_test_ct_42', erp: 'cred_test_erp_12', gone: 'cred_test_dev_03' };
 // Samples: the word EXAMPLE and the tail say so in the value itself.
-const SAMPLE = { fresh: 'plt_test_EXAMPLE_not_a_real_secret_42', rotated: 'plt_test_EXAMPLE_not_a_real_secret_41' };
+const SAMPLE = { fresh: 'plt_test_EXAMPLE_no_secret_42', rotated: 'plt_test_EXAMPLE_no_secret_41' };
 const CI = `ci.${ORG.domain}`;
 const JOBS = ['contract-tests', 'nightly-readback'];
 
@@ -29,9 +30,10 @@ const KID = { next: 'kid_2027_01', old: ['kid_2026_08', 'kid_2026_05'] };
 const ALGORITHM = 'EdDSA (Ed25519)';
 const KEY_SET = `https://keys.pactlatch.example/${ORG.slug}/receipts.json`;
 
-const HOOK = { ok: 'Ops hook', bad: 'ERP', chat: 'Team chat' };
+const HOOK = { ok: 'Ops hook', bad: 'ERP', chat: 'Team chat', fresh: 'Receipt archive' };
+const ARCHIVE_URL = `https://archive.${ORG.domain}/pactlatch`;
 const CHAT_URL = `https://chat.${ORG.domain}/hooks/ops`;
-const EVENTS = { bad: 'evt_3n7h4c', chat: 'evt_3n9m2d', test: 'evt_test_8k2d' };
+const EVENTS = { bad: 'evt_3n7h4c', chat: 'evt_3n9m2d', test: 'evt_test_8k2d', testBad: 'evt_test_8k3f' };
 const DIGEST = { sent: 'sha256:5e1c…9b40', other: 'sha256:a3f7…02d6' };
 const bare = (url: string) => url.replace('https://', '');
 const mail = (name: string) => `${name.split(' ')[0].toLowerCase()}@${ORG.domain}`;
@@ -41,6 +43,7 @@ type Meter = Extract<Block, { kind: 'meter' }>;
 const words = (locale: Locale) => {
   const x = say3(locale);
   return {
+    named: (name: string, id: string, href?: string): Cell[] => [{ text: name, href }, { text: id, code: true }],
     copy: { action: x('Copy', 'Скопировать', 'Kopēt'), done: x('Copied.', 'Скопировано.', 'Nokopēts.'), failed: x('Not copied. The text is selected: press Ctrl+C.', 'Не скопировано. Текст выделен: нажмите Ctrl+C.', 'Nav nokopēts. Teksts ir iezīmēts: nospiediet Ctrl+C.') },
     sample: x('Demonstration data: the secret above is a sample and opens nothing.', 'Демонстрационные данные: секрет выше — образец и ничего не открывает.', 'Demonstrācijas dati: augstāk redzamais noslēpums ir paraugs un neko neatver.'),
     test: x('Test', 'Тест', 'Tests'),
@@ -54,7 +57,7 @@ const words = (locale: Locale) => {
     history: x('History', 'История', 'Vēsture'),
     todo: x('What to do', 'Что делать', 'Ko darīt'),
     none: x('No limit', 'Без предела', 'Bez robežas'),
-    today: (time: string) => x(`Today, ${time}`, `Сегодня, ${time}`, `Šodien, ${time}`),
+    today: (time: string) => x(`29 Dec 2026, ${time}`, `29 декабря 2026, ${time}`, `2026. gada 29. decembrī, ${time}`),
     keeps: { text: x('Keeps working', 'Продолжает работать', 'Turpina darboties'), tone: 'held' } as Cell,
   };
 };
@@ -65,7 +68,7 @@ const apps: AppBuild = (state, locale, w) => {
   const d = when(locale);
   const frame = ops(locale).frame(STAFF.developer);
   const title = x('Agent applications', 'Приложения агентов', 'Aģentu lietotnes');
-  const register = x('Register an application', 'Добавить приложение', 'Reģistrēt lietotni');
+  const register = x('Register an application', 'Зарегистрировать приложение', 'Reģistrēt lietotni');
   const toList = x('Back to applications', 'К списку приложений', 'Atpakaļ pie lietotnēm');
   const ways = { stdio: x('MCP over stdio', 'MCP через stdio', 'MCP caur stdio'), http: 'Streamable HTTP', script: x('Script without AI', 'Скрипт без ИИ', 'Skripts bez MI') };
   const n = {
@@ -79,37 +82,40 @@ const apps: AppBuild = (state, locale, w) => {
     propose: x('Read and propose', 'Чтение и предложения', 'Lasīšana un priekšlikumi'),
     execute: x('Read, propose and execute', 'Чтение, предложения и исполнение', 'Lasīšana, priekšlikumi un izpilde'),
   };
-  const active: Cell = { text: x('Active', 'Активно', 'Aktīva'), tone: 'held' };
+  const active: Cell = { text: x('Active', 'Активно', 'Aktīva'), tone: 'lit' };
+  const suspended = (since: string): Cell => ({ text: x('Suspended', 'Приостановлено', 'Apturēta'), tone: 'open', note: since });
+  // The applications as a list. off: those suspended, each with the time; more: a row that was just added.
+  const list = (off: Partial<Record<'desk' | 'script', string>>, to: { app?: string; script?: string } = {}, more: Row[] = []): AppSpec => ({
+    title,
+    lead: x(
+      `An application is the client through which an agent reaches the actions of ${ORG.name}. Its scopes limit what it may ask for; a person still decides outside the model.`,
+      `Приложение — это клиент, через который агент обращается к действиям ${ORG.name}. Области доступа ограничивают, о чём оно может просить; решение по-прежнему принимает человек вне модели.`,
+      `Lietotne ir klients, caur kuru aģents piekļūst ${ORG.name} darbībām. Piekļuves tvērumi ierobežo, ko tā drīkst lūgt; lēmumu joprojām pieņem cilvēks ārpus modeļa.`,
+    ),
+    actsAt: 'head',
+    acts: { register },
+    blocks: [
+      {
+        kind: 'table',
+        caption: x(`${3 + more.length} agent applications in Test`, `Приложений агентов в тестовой среде: ${3 + more.length}`, `Aģentu lietotnes testa vidē: ${3 + more.length}`),
+        head: [x('Application', 'Приложение', 'Lietotne'), n.way, n.scopes, x('Last used', 'Использовано', 'Izmantota'), t.state],
+        rows: [
+          ...more,
+          { cells: [t.named(APPS.desk.name, APPS.desk.id, to.app), ways.stdio, sets.propose, { text: t.today('14:05 EET'), part: true }, off.desk ? suspended(off.desk) : active] },
+          { cells: [t.named(APPS.service.name, APPS.service.id), ways.http, sets.execute, { text: t.today('13:58 EET'), part: true }, active] },
+          { cells: [t.named(APPS.script.name, APPS.script.id, to.script), ways.script, sets.read, { text: x('27 Dec 2026', '27 декабря 2026', '2026. gada 27. decembrī'), part: true }, off.script ? suspended(off.script) : active] },
+        ],
+      },
+    ],
+  });
+  const since = x('Since 28 Dec 2026', 'С 28 декабря 2026', 'Kopš 2026. gada 28. decembra');
   const states: Record<string, () => AppSpec> = {
-    list: () => ({
-      title,
-      lead: x(
-        `An application is the client through which an agent reaches the actions of ${ORG.name}. Its scopes limit what it may ask for; a person still decides outside the model.`,
-        `Приложение — это клиент, через который агент обращается к действиям ${ORG.name}. Области доступа ограничивают, о чём оно может просить; решение по-прежнему принимает человек вне модели.`,
-        `Lietotne ir klients, caur kuru aģents piekļūst ${ORG.name} darbībām. Piekļuves tvērumi ierobežo, ko tā drīkst lūgt; lēmumu joprojām pieņem cilvēks ārpus modeļa.`,
-      ),
-      actsAt: 'head',
-      acts: { register },
-      blocks: [
-        {
-          kind: 'table',
-          caption: x('3 agent applications in Test', '3 приложения агентов в среде «Тест»', '3 aģentu lietotnes vidē «Tests»'),
-          head: [x('Application', 'Приложение', 'Lietotne'), n.way, n.scopes, x('Last used', 'Использовано', 'Izmantota'), t.state],
-          rows: [
-            { cells: [{ text: APPS.desk.name, note: APPS.desk.id }, ways.stdio, sets.propose, { text: t.today('14:05 EET'), part: true }, active] },
-            { cells: [{ text: APPS.service.name, note: APPS.service.id }, ways.http, sets.execute, { text: t.today('13:58 EET'), part: true }, active] },
-            {
-              cells: [
-                { text: APPS.script.name, href: w.state('suspended'), note: APPS.script.id },
-                ways.script,
-                sets.read,
-                { text: x('27 Dec 2026', '27 декабря 2026', '2026. gada 27. decembrī'), part: true },
-                { text: x('Suspended', 'Приостановлено', 'Apturēta'), tone: 'alert', note: x('Since 28 Dec 2026', 'С 28 декабря 2026', 'Kopš 2026. gada 28. decembra') },
-              ],
-            },
-          ],
-        },
-      ],
+    list: () => list({ script: since }, { app: w.to('open'), script: w.state('suspended') }),
+    'list-registered': () => list({ script: since }, { app: w.to('open'), script: w.state('suspended') }, [{ cells: [t.named(APPS.fresh.name, APPS.fresh.id), ways.stdio, sets.propose, x('Not used yet', 'Ещё не использовалось', 'Vēl nav izmantota'), active] }]),
+    'list-resumed': () => list({}, { app: w.to('open') }),
+    'list-suspended': () => ({
+      ...list({ desk: d.now, script: since }),
+      top: [{ kind: 'notice', title: x(`${APPS.desk.name} is suspended`, `Приостановлено: ${APPS.desk.name}`, `Apturēta: ${APPS.desk.name}`), text: x(`Suspended by ${STAFF.developer} on ${d.now}. Its new requests are refused. What it already started is finished.`, `Приостановил ${STAFF.developer}, ${d.now}. Новые запросы получают отказ, уже начатое завершается.`, `Apturēja ${STAFF.developer}, ${d.now}. Jauni pieprasījumi tiek atteikti, jau sāktais tiek pabeigts.`) }],
     }),
     register: () => ({
       title: x('Register an agent application', 'Регистрация приложения агента', 'Aģenta lietotnes reģistrācija'),
@@ -118,7 +124,7 @@ const apps: AppBuild = (state, locale, w) => {
         'Среда «Тест». Регистрация даёт приложению идентификатор и области доступа, но не даёт доступа, который не одобрил человек.',
         'Vide «Tests». Reģistrācija dod lietotnei identifikatoru un piekļuves tvērumus, bet ne piekļuvi, ko nav apstiprinājis cilvēks.',
       ),
-      events: { 'not-sent': x('The application was not registered', 'Приложение не зарегистрировано', 'Lietotne nav reģistrēta') },
+      events: { 'not-sent': x('No answer came', 'Ответа не было', 'Atbildes nebija') },
       blocks: [
         {
           kind: 'form',
@@ -126,7 +132,7 @@ const apps: AppBuild = (state, locale, w) => {
           submit: x('Register', 'Зарегистрировать', 'Reģistrēt'),
           cancel: { text: t.cancel, href: w.state('list'), kind: 'quiet' },
           fields: [
-            { name: 'name', label: x('Name', 'Название', 'Nosaukums'), value: APPS.desk.name, required: true },
+            { name: 'name', label: x('Name', 'Название', 'Nosaukums'), value: APPS.fresh.name, required: true },
             { name: 'way', label: n.way, value: 'stdio', options: [['stdio', ways.stdio], ['http', ways.http], ['script', ways.script]] },
             {
               name: 'audience',
@@ -163,19 +169,19 @@ const apps: AppBuild = (state, locale, w) => {
       ],
     }),
     connect: () => ({
-      title: x(`Connect ${APPS.desk.name}`, `Подключение ${APPS.desk.name}`, `${APPS.desk.name} pievienošana`),
+      title: x(`Connect ${APPS.fresh.name}`, `Подключение ${APPS.fresh.name}`, `${APPS.fresh.name} pievienošana`),
       lead: x(
-        `${APPS.desk.name} is registered. A public client has no secret: it signs in with PKCE, and a person approves on a PactLatch page.`,
-        `Приложение ${APPS.desk.name} зарегистрировано. У публичного клиента нет секрета: он входит по PKCE, а одобряет человек на странице PactLatch.`,
-        `Lietotne ${APPS.desk.name} ir reģistrēta. Publiskam klientam nav noslēpuma: tas pierakstās ar PKCE, un apstiprina cilvēks PactLatch lapā.`,
+        `${APPS.fresh.name} is registered. A public client has no secret: it signs in with PKCE, and a person approves on a PactLatch page.`,
+        `Приложение ${APPS.fresh.name} зарегистрировано. У публичного клиента нет секрета: он входит по PKCE, а одобряет человек на странице PactLatch.`,
+        `Lietotne ${APPS.fresh.name} ir reģistrēta. Publiskam klientam nav noslēpuma: tas pierakstās ar PKCE, un apstiprina cilvēks PactLatch lapā.`,
       ),
       blocks: [
         {
           kind: 'facts',
           rows: [
-            [x('Client ID', 'Идентификатор клиента', 'Klienta ID'), { text: APPS.desk.id, code: true }],
+            [x('Client ID', 'Идентификатор клиента', 'Klienta ID'), { text: APPS.fresh.id, code: true }],
             [n.audience, { text: AUDIENCE, code: true }],
-            [n.redirects, { text: REDIRECTS[0], code: true }],
+            [n.redirects, REDIRECTS.map((text) => ({ text, code: true }))],
             [n.scopes, [sets.propose, { text: 'list, preview, status, verify, propose', code: true }]],
             [
               x('Decisions', 'Решения', 'Lēmumi'),
@@ -215,7 +221,42 @@ const apps: AppBuild = (state, locale, w) => {
       ],
       acts: { back: { text: toList, kind: 'quiet' } },
     }),
-    'register-not-sent': () => unsent(locale, states.register(), x('The application was not registered', 'Приложение не зарегистрировано', 'Lietotne nav reģistrēta')),
+    active: () => ({
+      title: APPS.desk.name,
+      lead: x(`It may ask for actions of ${ORG.name} within its scopes. A person approves each proposal outside the model.`, `Оно может просить о действиях ${ORG.name} в пределах своих областей доступа. Каждое предложение одобряет человек вне модели.`, `Tā drīkst lūgt ${ORG.name} darbības savu tvērumu robežās. Katru priekšlikumu apstiprina cilvēks ārpus modeļa.`),
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [t.state, active],
+            [x('Client ID', 'ID клиента', 'Klienta ID'), { text: APPS.desk.id, code: true }],
+            [n.way, ways.stdio],
+            [n.scopes, sets.propose],
+            [x('Last used', 'Использовано', 'Izmantota'), t.today('14:05 EET')],
+          ],
+        },
+      ],
+      acts: { suspend: { text: x('Suspend it', 'Приостановить', 'Apturēt'), kind: 'plain' }, back: { text: toList, kind: 'quiet' } },
+    }),
+    'suspend-confirm': () => ({
+      ...states.active(),
+      dialog: {
+        title: x(`Suspend ${APPS.desk.name}?`, `Приостановить ${APPS.desk.name}?`, `Apturēt ${APPS.desk.name}?`),
+        ends: [
+          [x('New requests', 'Новые запросы', 'Jauni pieprasījumi'), x('Refused at once, with the reason', 'Получают отказ сразу, с причиной', 'Tiek atteikti uzreiz, ar iemeslu')],
+          [x('Operations it already started', 'Уже начатые операции', 'Jau sāktās operācijas'), x('Finish, and their results stay readable', 'Завершаются, результаты остаются доступны', 'Tiek pabeigtas, rezultāti paliek lasāmi')],
+          [x('Registration, grants, history', 'Регистрация, поручения, история', 'Reģistrācija, pilnvarojumi, vēsture'), x('Kept', 'Сохраняются', 'Paliek')],
+          [x('To undo', 'Чтобы отменить', 'Lai atceltu'), x('Resume it here', 'Возобновите его здесь', 'Atsāciet to šeit')],
+          [t.right, 'agent_apps.manage'],
+        ],
+        field: { label: x('Reason, kept in the audit log', 'Причина, остаётся в журнале аудита', 'Iemesls, paliek audita žurnālā'), area: true },
+      },
+      acts: {
+        confirm: { text: x('Suspend the application', 'Приостановить приложение', 'Apturēt lietotni'), kind: 'ink' },
+        keep: { text: x('Keep it active', 'Оставить активным', 'Atstāt aktīvu'), kind: 'quiet', focus: true },
+      },
+    }),
+    'register-not-sent': () => unsent(locale, w.pair, states.register()),
     suspended: () => ({
       title: x(`${APPS.script.name} is suspended`, `Приложение ${APPS.script.name} приостановлено`, `Lietotne ${APPS.script.name} ir apturēta`),
       lead: x(
@@ -296,7 +337,7 @@ const apps: AppBuild = (state, locale, w) => {
       acts: { register },
     }),
   };
-  const spec = states[state]?.();
+  const spec = state === 'stale' || state === 'offline' ? held(locale, w, state, list({ script: since }), SAID['D05-AGENT-APPS']) : states[state]?.();
   return spec && { ...spec, frame };
 };
 
@@ -325,43 +366,70 @@ const credentials: AppBuild = (state, locale, w) => {
     tests: x('Run test operations', 'Запуск тестовых операций', 'Testa operāciju palaišana'),
     read: x('Read only', 'Только чтение', 'Tikai lasīšana'),
   };
-  const active: Cell = { text: x('Active', 'Активен', 'Aktīva'), tone: 'held' };
+  const active: Cell = { text: x('Active', 'Активен', 'Aktīva'), tone: 'lit' };
   const create = x('Create a credential', 'Создать ключ доступа', 'Izveidot atslēgu');
   const toList = x('Back to credentials', 'К учётным данным', 'Atpakaļ pie atslēgām');
-  const keep = [{ text: x('Keep it as it is', 'Оставить как есть', 'Atstāt, kā ir'), href: w.state('list'), kind: 'quiet' as const, focus: true }];
   // The actions of one row stand in that row.
   const act = (): Cell[] => [
     { text: x('Rotate', 'Сменить', 'Nomainīt'), href: w.to('rotate') },
     { text: x('Revoke', 'Отозвать', 'Atsaukt'), href: w.to('revoke') },
   ];
-  const body = (links: boolean): Block[] => [
-    {
-      kind: 'table',
-      caption: x('3 test credentials. A secret is never shown here.', '3 ключа доступа среды «Тест». Секреты здесь не показываются.', '3 testa vides piekļuves atslēgas. Noslēpumi šeit netiek rādīti.'),
-      head: [n.credential, n.scope, n.created, x('Last used', 'Использован', 'Izmantota'), t.state, ...(links ? [x('Rotation', 'Смена', 'Nomaiņa'), x('Revocation', 'Отзыв', 'Atsaukšana')] : [])],
-      rows: [
-        { cells: [{ text: name, note: old }, scopes.tests, d.registered, { text: t.today('14:02 EET'), part: true }, active, ...(links ? act() : [])] },
-        { cells: [{ text: 'ERP sync', note: CRED.erp }, scopes.read, x('12 Nov 2026', '12 ноября 2026', '2026. gada 12. novembrī'), { text: x('28 Dec 2026', '28 декабря 2026', '2026. gada 28. decembrī'), part: true }, active, ...(links ? act() : [])] },
-        {
-          cells: [
-            { text: x('Laptop of Tomas', 'Ноутбук Томаса', 'Tomasa klēpjdators'), note: CRED.gone },
-            scopes.read,
-            x('20 Nov 2026', '20 ноября 2026', '2026. gada 20. novembrī'),
-            { text: x('2 Dec 2026', '2 декабря 2026', '2026. gada 2. decembrī'), part: true },
-            { text: x('Revoked', 'Отозван', 'Atsaukta'), tone: 'over', note: x('3 Dec 2026', '3 декабря 2026', '2026. gada 3. decembrī') },
-            ...(links ? [x('Cannot be rotated', 'Сменить нельзя', 'Nomainīt nevar'), x('Already revoked', 'Уже отозван', 'Jau atsaukta')] : []),
-          ],
-        },
-      ],
-    },
-  ];
+  // The list as it stands: before an act, right after one, and while the outcome of one is not known. links: the actions of a row.
+  type View = 'now' | 'created' | 'rotated' | 'revoked' | 'unknown';
+  const body = (links: boolean, view: View = 'now'): Block[] => {
+    const term = x('until 29 Mar 2027', 'до 29 марта 2027', 'līdz 2027. gada 29. martam');
+    const ended = (note: string): Cell => ({ text: x('Revoked', 'Отозван', 'Atsaukta'), tone: 'over', note });
+    const ci: Record<View, Cell> = {
+      now: active,
+      created: active,
+      rotated: { text: x('Replaced, still works', 'Заменён, ещё действует', 'Nomainīta, vēl darbojas'), tone: 'open', note: x(`until ${d.until}`, `до ${d.until}`, `līdz ${d.until}`) },
+      revoked: ended(d.now),
+      unknown: { text: x('Not known', 'Неизвестно', 'Nav zināms'), tone: 'open' },
+    };
+    const rows: Row[] = [
+      ...(view === 'created' ? [{ cells: [t.named('Contract tests', CRED.fresh), scopes.tests, { text: d.now, note: term }, x('Not used yet', 'Ещё не использован', 'Vēl nav izmantota'), active] }] : []),
+      ...(view === 'rotated' ? [{ cells: [t.named(name, next), scopes.tests, { text: d.now, note: term }, x('Not used yet', 'Ещё не использован', 'Vēl nav izmantota'), active] }] : []),
+      { cells: [t.named(name, old), scopes.tests, { text: d.registered, note: x('until 1 Feb 2027', 'до 1 февраля 2027', 'līdz 2027. gada 1. februārim') }, { text: t.today('14:02 EET'), part: true }, ci[view], ...(links ? act() : [])] },
+      { cells: [t.named('ERP sync', CRED.erp), scopes.read, { text: x('12 Nov 2026', '12 ноября 2026', '2026. gada 12. novembrī'), note: x('until 10 Feb 2027', 'до 10 февраля 2027', 'līdz 2027. gada 10. februārim') }, { text: x('28 Dec 2026', '28 декабря 2026', '2026. gada 28. decembrī'), part: true }, active, ...(links ? act() : [])] },
+      {
+        cells: [
+          t.named(x('Laptop of Tomas', 'Ноутбук Томаса', 'Tomasa klēpjdators'), CRED.gone),
+          scopes.read,
+          x('20 Nov 2026', '20 ноября 2026', '2026. gada 20. novembrī'),
+          { text: x('2 Dec 2026', '2 декабря 2026', '2026. gada 2. decembrī'), part: true },
+          ended(x('3 Dec 2026', '3 декабря 2026', '2026. gada 3. decembrī')),
+          ...(links ? [x('Cannot be rotated', 'Сменить нельзя', 'Nomainīt nevar'), x('Already revoked', 'Уже отозван', 'Jau atsaukta')] : []),
+        ],
+      },
+    ];
+    return [
+      {
+        kind: 'table',
+        caption: x(`${rows.length} test credentials. A secret is never shown here.`, `Ключей доступа тестовой среды: ${rows.length}. Секреты здесь не показываются.`, `Testa vides piekļuves atslēgas: ${rows.length}. Noslēpumi šeit netiek rādīti.`),
+        head: [n.credential, n.scope, n.created, x('Last used', 'Использован', 'Izmantota'), t.state, ...(links ? [x('Rotation', 'Смена', 'Nomaiņa'), x('Revocation', 'Отзыв', 'Atsaukšana')] : [])],
+        rows,
+      },
+    ];
+  };
+  // A rotation or a revocation that got no answer: the outcome is not claimed, and the list is where it is read.
+  const silent = (text: string): AppSpec => ({
+    title,
+    lead,
+    top: [{ kind: 'notice', alert: true, title: x('No answer came', 'Ответа не было', 'Atbildes nebija'), text }],
+    blocks: [{ kind: 'facts', rows: [[x('Trace ID', 'Идентификатор трассировки', 'Trases ID'), { text: trace(w.pair), code: true }]] }, ...body(false, 'unknown')],
+    acts: { again: { text: x('Open the confirmation again', 'Открыть подтверждение', 'Atvērt apstiprinājumu'), kind: 'primary' }, back: { text: toList, kind: 'quiet' } },
+  });
   const states: Record<string, () => AppSpec> = {
-    list: () => ({
+    list: () => ({ title, lead, actsAt: 'head', acts: { create, live: { text: x('Live credentials', 'Ключи рабочей среды', 'Darba vides atslēgas'), kind: 'quiet' } }, blocks: body(true) }),
+    'list-created': () => ({ title, lead, actsAt: 'head', acts: { create }, blocks: body(false, 'created') }),
+    'list-rotated': () => ({ title, lead, actsAt: 'head', acts: { create }, blocks: body(false, 'rotated') }),
+    revoked: () => ({
       title,
       lead,
       actsAt: 'head',
       acts: { create },
-      blocks: body(true),
+      top: [{ kind: 'notice', title: x(`${name} is revoked`, `Отозван: ${name}`, `Atsaukta: ${name}`), text: x(`${old} stopped working on ${d.now}, revoked by ${STAFF.developer}. ${JOBS.join(' and ')} at ${CI} are refused until they get another credential.`, `${old} не работает с ${d.now}, отзыв: ${STAFF.developer}. ${JOBS.join(' и ')} на ${CI} получают отказ, пока им не дадут другой ключ.`, `${old} nedarbojas kopš ${d.now}, atsauca ${STAFF.developer}. ${JOBS.join(' un ')} uz ${CI} saņem atteikumu, līdz tiem iedos citu atslēgu.`) }],
+      blocks: body(false, 'revoked'),
     }),
     create: () => ({
       title: x('Create a test credential', 'Новый ключ доступа для теста', 'Jauna testa piekļuves atslēga'),
@@ -370,7 +438,7 @@ const credentials: AppBuild = (state, locale, w) => {
         'Он действует только в среде «Тест» и никогда не работает в рабочей среде. Секрет будет показан один раз, на следующей странице.',
         'Tā darbojas tikai vidē «Tests» un nekad nedarbojas darba vidē. Noslēpums tiks parādīts vienreiz, nākamajā lapā.',
       ),
-      events: { 'not-sent': x('The credential was not created', 'Ключ доступа не создан', 'Piekļuves atslēga nav izveidota') },
+      events: { 'not-sent': x('No answer came', 'Ответа не было', 'Atbildes nebija') },
       blocks: [
         {
           kind: 'form',
@@ -410,17 +478,15 @@ const credentials: AppBuild = (state, locale, w) => {
         },
       ],
     }),
-    'create-not-sent': () =>
-      unsent(
+    'create-not-sent': () => {
+      const spec = unsent(
         locale,
+        w.pair,
         states.create(),
-        x('The credential was not created', 'Ключ доступа не создан', 'Piekļuves atslēga nav izveidota'),
-        x(
-          'No answer came in 10 seconds. What you entered is kept below. No credential exists and no secret was made. Send it again; a second attempt cannot create two.',
-          'Ответ не пришёл за 10 секунд. Всё, что вы ввели, сохранено ниже. Ключа нет, и секрет не создан. Отправьте ещё раз: повторная попытка не создаст два ключа.',
-          'Atbilde nepienāca 10 sekunžu laikā. Viss, ko ievadījāt, ir saglabāts zemāk. Atslēgas nav, un noslēpums nav izveidots. Sūtiet vēlreiz: atkārtots mēģinājums neizveidos divas atslēgas.',
-        ),
-      ),
+        x('It is not known whether the credential was created. The list of credentials shows whether it exists. Its secret is shown once only: if it exists and you did not see the secret, rotate it.', 'Неизвестно, создан ли ключ. Есть ли он, видно в списке учётных данных. Секрет показывается только один раз: если ключ есть, а секрета вы не видели, смените его.', 'Nav zināms, vai atslēga ir izveidota. Vai tā pastāv, redzams akreditācijas datu sarakstā. Noslēpumu rāda tikai vienreiz: ja atslēga ir, bet noslēpumu neredzējāt, nomainiet to.'),
+      );
+      return { ...spec, acts: { list: { text: x('Look in the list', 'Посмотреть в списке', 'Skatīt sarakstā'), kind: 'quiet' } } };
+    },
     'reveal-once': () => ({
       title: x('Copy the secret now', 'Скопируйте секрет сейчас', 'Nokopējiet noslēpumu tagad'),
       lead: x(
@@ -482,9 +548,13 @@ const credentials: AppBuild = (state, locale, w) => {
           [t.right, 'credentials.manage'],
         ],
       },
-      acts: { rotate: { text: x('Rotate the credential', 'Сменить ключ', 'Nomainīt atslēgu'), kind: 'primary' } },
-      extra: keep,
+      acts: {
+        rotate: { text: x('Rotate the credential', 'Сменить ключ', 'Nomainīt atslēgu'), kind: 'primary', says: x(`The new credential is active at once and its secret is shown once. ${old} works until ${d.until}.`, `Новый ключ активен сразу, его секрет показывается один раз. ${old} действует до ${d.until}.`, `Jaunā atslēga ir aktīva uzreiz, un tās noslēpums tiek rādīts vienreiz. ${old} darbojas līdz ${d.until}.`) },
+        keep: { text: x('Keep it as it is', 'Оставить как есть', 'Atstāt, kā ir'), says: x(`Nothing changes. ${old} keeps working, and no new secret is made.`, `Ничего не меняется. ${old} продолжает действовать, новый секрет не создаётся.`, `Nekas nemainās. ${old} turpina darboties, un jauns noslēpums netiek izveidots.`), focus: true },
+      },
+      events: { 'not-sent': x('No answer came', 'Ответа не было', 'Atbildes nebija') },
     }),
+    'rotate-not-sent': () => silent(x(`It is not known whether ${name} was rotated. If it was, the new secret was never shown and ${old} still works until ${d.until}. Confirm again: the same request never makes two credentials.`, `Неизвестно, выполнена ли смена ключа ${name}. Если да, новый секрет никто не видел, а ${old} работает до ${d.until}. Подтвердите ещё раз: один и тот же запрос не создаёт двух ключей.`, `Nav zināms, vai ${name} ir nomainīta. Ja ir, jauno noslēpumu neviens nav redzējis, un ${old} darbojas līdz ${d.until}. Apstipriniet vēlreiz: viens un tas pats pieprasījums neizveido divas atslēgas.`)),
     rotated: () => ({
       title: x(`${name} was rotated: copy the new secret now`, `Ключ ${name} сменён: скопируйте новый секрет сейчас`, `${name} atslēga nomainīta: nokopējiet jauno noslēpumu tagad`),
       lead: x(
@@ -542,16 +612,20 @@ const credentials: AppBuild = (state, locale, w) => {
         ),
         ends: [
           [old, x('Stops working at once', 'Сразу перестаёт работать', 'Uzreiz pārstāj darboties')],
-          [`${JOBS[0]}, ${CI}`, x('Used it today at 14:02 EET. Its next run is refused.', 'Пользовался им сегодня в 14:02 EET. Следующий запуск будет отклонён.', 'Izmantoja to šodien 14:02 EET. Nākamā palaišana tiks noraidīta.')],
-          [`${JOBS[1]}, ${CI}`, x('Used it today at 03:10 EET. Its next run is refused.', 'Пользовался им сегодня в 03:10 EET. Следующий запуск будет отклонён.', 'Izmantoja to šodien 03:10 EET. Nākamā palaišana tiks noraidīta.')],
+          [`${JOBS[0]}, ${CI}`, x(`Used it on ${t.today('14:02 EET')}. Its next run is refused.`, `Использован ${t.today('14:02 EET')}. Следующий запуск получит отказ.`, `Izmantota ${t.today('14:02 EET')}. Nākamais palaidums saņems atteikumu.`)],
+          [`${JOBS[1]}, ${CI}`, x(`Used it on ${t.today('03:10 EET')}. Its next run is refused.`, `Использован ${t.today('03:10 EET')}. Следующий запуск получит отказ.`, `Izmantota ${t.today('03:10 EET')}. Nākamais palaidums saņems atteikumu.`)],
           [x('Operations already accepted', 'Уже принятые операции', 'Jau pieņemtās operācijas'), x('Finish, and their results stay readable', 'Завершаются, результаты остаются доступны для чтения', 'Tiek pabeigtas, un rezultāti paliek lasāmi')],
           [t.history, x('Kept, with who revoked and when', 'Сохраняется: кто отозвал и когда', 'Saglabājas: kas atsauca un kad')],
           [t.right, 'credentials.manage'],
         ],
       },
-      acts: { revoke: { text: x('Revoke now', 'Отозвать сейчас', 'Atsaukt tagad'), kind: 'ink' } },
-      extra: keep,
+      acts: {
+        revoke: { text: x('Revoke now', 'Отозвать сейчас', 'Atsaukt tagad'), kind: 'ink', says: x(`${old} stops working at once, and the next run of each client is refused. This cannot be undone.`, `${old} сразу перестаёт действовать, следующий запуск каждого клиента будет отклонён. Отменить это нельзя.`, `${old} uzreiz pārstāj darboties, un katra klienta nākamā palaišana tiks noraidīta. To nevar atcelt.`) },
+        keep: { text: x('Keep it as it is', 'Оставить как есть', 'Atstāt, kā ir'), says: x(`Nothing changes. ${old} keeps working.`, `Ничего не меняется. ${old} продолжает действовать.`, `Nekas nemainās. ${old} turpina darboties.`), focus: true },
+      },
+      events: { 'not-sent': x('No answer came', 'Ответа не было', 'Atbildes nebija') },
     }),
+    'revoke-not-sent': () => silent(x(`It is not known whether ${old} was revoked. Treat it as working until the list says Revoked. Confirm again: revoking twice changes nothing more.`, `Неизвестно, отозван ли ${old}. Считайте его действующим, пока в списке не появится «Отозван». Подтвердите ещё раз: повторный отзыв ничего больше не меняет.`, `Nav zināms, vai ${old} ir atsaukta. Uzskatiet to par derīgu, līdz sarakstā parādās «Atsaukta». Apstipriniet vēlreiz: atkārtota atsaukšana neko vairāk nemaina.`)),
     'live-locked': () => ({
       title: x('Live credentials are locked', 'Ключи рабочей среды закрыты', 'Darba vides atslēgas ir slēgtas'),
       lead: x(
@@ -565,7 +639,7 @@ const credentials: AppBuild = (state, locale, w) => {
           rows: [
             [x('Live', 'Рабочая среда', 'Darba vide'), { text: x('Not enabled', 'Не включена', 'Nav ieslēgta'), tone: 'open' }],
             [x('Who can enable it', 'Кто может включить', 'Kas var ieslēgt'), x(`Only the owner, ${STAFF.owner}`, `Только владелец, ${STAFF.owner}`, `Tikai īpašnieks, ${STAFF.owner}`)],
-            [x('What you can do', 'Что можете сделать вы', 'Ko varat darīt jūs'), [x(`Ask ${STAFF.owner} to enable Live. After that a live credential is created on this page.`, `Попросите владельца (${STAFF.owner}) включить рабочую среду. После этого ключ для неё создаётся на этой странице.`, `Lūdziet īpašniekam (${STAFF.owner}) ieslēgt darba vidi. Pēc tam tās atslēgu izveido šajā lapā.`), mail(STAFF.owner)]],
+            [x('What you can do', 'Что можете сделать вы', 'Ko varat darīt jūs'), [x(`Ask ${STAFF.owner} to enable Live. After that the owner or an administrator creates a live credential here. A developer works in Test only.`, `Попросите пользователя ${STAFF.owner} включить рабочую среду. После этого владелец или администратор создаст здесь ключ рабочей среды. Разработчик работает только в тестовой.`, `Palūdziet, lai ${STAFF.owner} ieslēdz darba vidi. Pēc tam īpašnieks vai administrators šeit izveido darba vides atslēgu. Izstrādātājs strādā tikai testa vidē.`), mail(STAFF.owner)]],
             [x('Never copied from Test', 'Из среды «Тест» не копируются', 'No vides «Tests» netiek kopēti'), x('Secrets, credentials and decisions', 'Секреты, ключи доступа и решения', 'Noslēpumi, piekļuves atslēgas un lēmumi')],
           ],
         },
@@ -588,7 +662,7 @@ const credentials: AppBuild = (state, locale, w) => {
       acts: { create },
     }),
   };
-  const spec = states[state]?.();
+  const spec = state === 'stale' || state === 'offline' ? held(locale, w, state, { title, lead, actsAt: 'head', acts: { create }, blocks: body(false) }, SAID['D05-CREDENTIALS']) : states[state]?.();
   return spec && { ...spec, frame };
 };
 
@@ -607,31 +681,55 @@ const keys: AppBuild = (state, locale, w) => {
   };
   const toActive = x('Back to the active key', 'К активному ключу', 'Pie aktīvās atslēgas');
   const only: Cell = { text: x('Verifies only', 'Только проверка', 'Tikai pārbauda'), tone: 'over' };
+  // The active key. more: when it stops signing and which key follows it.
+  const signing = (acts: AppSpec['acts'], more: [string, Cell][] = []): AppSpec => ({
+    title: x('Receipt signing key', 'Ключ подписи квитанций', 'Kvīšu parakstīšanas atslēga'),
+    lead: x(
+      `Every new receipt of ${ORG.name} is signed with one active key. A verifier finds the key by its kid.`,
+      `Каждая новая квитанция ${ORG.name} подписывается одним активным ключом. Проверяющий находит ключ по его kid.`,
+      `Katra jauna ${ORG.name} kvīts tiek parakstīta ar vienu aktīvu atslēgu. Pārbaudītājs atrod atslēgu pēc tās kid.`,
+    ),
+    marks: [
+      [n.key, { text: x('Active', 'Активен', 'Aktīva'), tone: 'lit' }],
+      [n.service, { text: x('Answers', 'Отвечает', 'Atbild'), tone: 'held', note: x('Checked 29 Dec 2026, 14:09 EET', 'Проверено 29 декабря 2026 в 14:09 EET', 'Pārbaudīts 2026. gada 29. decembrī 14:09 EET'), part: true }],
+    ],
+    blocks: [
+      {
+        kind: 'facts',
+        rows: [
+          ['kid', { text: IDS.key, code: true }],
+          [n.algorithm, ALGORITHM],
+          [x('Signs since', 'Подписывает с', 'Paraksta kopš'), since],
+          ...more,
+          [x('Private key', 'Закрытый ключ', 'Privātā atslēga'), { text: x('Stays in the key service. It is never shown or exported.', 'Остаётся в службе ключей. Не показывается и не выгружается.', 'Paliek atslēgu dienestā. Netiek rādīta un netiek eksportēta.'), withheld: true }],
+          [n.set, { text: KEY_SET, code: true }],
+        ],
+      },
+    ],
+    acts,
+  });
   const states: Record<string, () => AppSpec> = {
-    active: () => ({
-      title: x('Receipt signing key', 'Ключ подписи квитанций', 'Kvīšu parakstīšanas atslēga'),
-      lead: x(
-        `Every new receipt of ${ORG.name} is signed with one active key. A verifier finds the key by its kid.`,
-        `Каждая новая квитанция ${ORG.name} подписывается одним активным ключом. Проверяющий находит ключ по его kid.`,
-        `Katra jauna ${ORG.name} kvīts tiek parakstīta ar vienu aktīvu atslēgu. Pārbaudītājs atrod atslēgu pēc tās kid.`,
-      ),
-      marks: [
-        [n.key, { text: x('Active', 'Активен', 'Aktīva'), tone: 'lit' }],
-        [n.service, { text: x('Answers', 'Отвечает', 'Atbild'), tone: 'held', note: x('Checked 29 Dec 2026, 14:09 EET', 'Проверено 29 декабря 2026 в 14:09 EET', 'Pārbaudīts 2026. gada 29. decembrī 14:09 EET'), part: true }],
-      ],
+    active: () => signing({ rotate: x('Plan a rotation', 'Запланировать смену', 'Plānot nomaiņu'), archive: x('Open the key archive', 'Открыть архив ключей', 'Atvērt atslēgu arhīvu') }),
+    'active-planned': () => signing({ planned: x('Open the planned rotation', 'Открыть плановую смену', 'Atvērt plānoto nomaiņu'), archive: { text: x('Open the key archive', 'Открыть архив ключей', 'Atvērt atslēgu arhīvu'), kind: 'quiet' } }, [
+      [x('Signs until', 'Подписывает до', 'Paraksta līdz'), o.at.rotation],
+      [x('Key after it', 'Следующий ключ', 'Nākamā atslēga'), { text: KID.next, code: true }],
+    ]),
+    'rotation-canceled': () => ({
+      ...signing({ rotate: x('Plan a rotation', 'Запланировать смену', 'Plānot nomaiņu'), archive: x('Open the key archive', 'Открыть архив ключей', 'Atvērt atslēgu arhīvu') }),
+      top: [{ kind: 'notice', title: x('The rotation is canceled', 'Смена ключа отменена', 'Nomaiņa ir atcelta'), text: x(`Canceled by ${STAFF.admin} on ${d.now}. ${KID.next} was deleted and signed nothing. The present key signs with no end date.`, `Отмена: ${STAFF.admin}, ${d.now}. ${KID.next} удалён, им ничего не подписано. Нынешний ключ подписывает без даты окончания.`, `Atcēla ${STAFF.admin}, ${d.now}. ${KID.next} ir dzēsta un neko nav parakstījusi. Pašreizējā atslēga paraksta bez beigu datuma.`) }],
+    }),
+    'rotation-plan': () => ({
+      title: x('Plan a key rotation', 'Планирование смены ключа', 'Atslēgas nomaiņas plānošana'),
+      lead: x('A new key is created now and signs from the day you choose. Until then the present key signs.', 'Новый ключ создаётся сейчас и начинает подписывать в выбранный вами день. До этого подписывает нынешний.', 'Jaunā atslēga tiek izveidota tagad un sāk parakstīt jūsu izvēlētajā dienā. Līdz tam paraksta pašreizējā.'),
       blocks: [
         {
-          kind: 'facts',
-          rows: [
-            ['kid', { text: IDS.key, code: true }],
-            [n.algorithm, ALGORITHM],
-            [x('Signs since', 'Подписывает с', 'Paraksta kopš'), since],
-            [x('Private key', 'Закрытый ключ', 'Privātā atslēga'), { text: x('Stays in the key service. It is never shown or exported.', 'Остаётся в службе ключей. Не показывается и не выгружается.', 'Paliek atslēgu dienestā. Netiek rādīta un netiek eksportēta.'), withheld: true }],
-            [n.set, { text: KEY_SET, code: true }],
-          ],
+          kind: 'form',
+          action: w.to('plan'),
+          submit: x('Plan the rotation', 'Запланировать смену', 'Plānot nomaiņu'),
+          cancel: { text: t.cancel, href: w.state('active'), kind: 'quiet' },
+          fields: [{ name: 'from', label: x('The new key signs from, 00:00 UTC', 'Новый ключ подписывает с, 00:00 UTC', 'Jaunā atslēga paraksta no, 00:00 UTC'), value: '15', options: [['08', x('8 Jan 2027', '8 января 2027', '2027. gada 8. janvāris')], ['15', x('15 Jan 2027', '15 января 2027', '2027. gada 15. janvāris')], ['01', x('1 Feb 2027', '1 февраля 2027', '2027. gada 1. februāris')]], hint: x('A key set stored offline has to be renewed before this day.', 'Набор ключей, сохранённый без сети, нужно обновить до этого дня.', 'Bezsaistē glabāts atslēgu komplekts līdz šai dienai jāatjauno.') }],
         },
       ],
-      acts: { rotate: x('Plan a rotation', 'Запланировать ротацию', 'Plānot rotāciju'), archive: x('Open the key archive', 'Открыть архив ключей', 'Atvērt atslēgu arhīvu') },
     }),
     rotation: () => ({
       title: x('Planned key rotation', 'Плановая ротация ключа', 'Plānota atslēgas rotācija'),
@@ -686,8 +784,10 @@ const keys: AppBuild = (state, locale, w) => {
           [t.right, 'signing_keys.manage'],
         ],
       },
-      acts: { confirm: { text: x('Cancel the rotation', 'Отменить ротацию', 'Atcelt rotāciju'), kind: 'ink' } },
-      extra: [{ text: x('Keep the rotation', 'Оставить ротацию', 'Paturēt rotāciju'), href: w.state('rotation'), kind: 'quiet', focus: true }],
+      acts: {
+        confirm: { text: x('Cancel the rotation', 'Отменить ротацию', 'Atcelt rotāciju'), kind: 'ink', says: x(`The key ${KID.next} is deleted, and the present key keeps signing with no end date.`, `Ключ ${KID.next} удаляется, нынешний ключ продолжает подписывать без даты окончания.`, `Atslēga ${KID.next} tiek dzēsta, un pašreizējā atslēga turpina parakstīt bez beigu datuma.`) },
+        keep: { text: x('Keep the rotation', 'Оставить ротацию', 'Paturēt rotāciju'), says: x(`Nothing changes. The rotation stays planned.`, `Ничего не меняется. Ротация остаётся запланированной.`, `Nekas nemainās. Rotācija paliek ieplānota.`), focus: true },
+      },
     }),
     archived: () => ({
       title: x('Archive of public keys', 'Архив открытых ключей', 'Publisko atslēgu arhīvs'),
@@ -699,10 +799,9 @@ const keys: AppBuild = (state, locale, w) => {
       blocks: [
         {
           kind: 'table',
-          caption: x(`Public keys of ${ORG.name}: one signs, two only verify`, `Открытые ключи ${ORG.name}: один подписывает, два только проверяют`, `${ORG.name} publiskās atslēgas: viena paraksta, divas tikai pārbauda`),
+          caption: x(`Archived keys of ${ORG.name}: 2`, `Ключи ${ORG.name} в архиве: 2`, `${ORG.name} arhivētās atslēgas: 2`),
           head: ['kid', n.algorithm, x('Signed from', 'Подписывал с', 'Parakstīja no'), x('Signed until', 'Подписывал до', 'Parakstīja līdz'), t.state],
           rows: [
-            { cells: [{ text: IDS.key, code: true }, ALGORITHM, x('15 Nov 2026', '15 ноября 2026', '2026. gada 15. novembra'), x('In use', 'Используется', 'Tiek lietota'), { text: x('Signs now', 'Подписывает сейчас', 'Paraksta tagad'), tone: 'lit' }] },
             { cells: [{ text: KID.old[0], code: true }, ALGORITHM, x('15 Aug 2026', '15 августа 2026', '2026. gada 15. augusta'), x('15 Nov 2026', '15 ноября 2026', '2026. gada 15. novembrim'), only] },
             { cells: [{ text: KID.old[1], code: true }, ALGORITHM, x('15 May 2026', '15 мая 2026', '2026. gada 15. maija'), x('15 Aug 2026', '15 августа 2026', '2026. gada 15. augustam'), only] },
           ],
@@ -727,13 +826,9 @@ const keys: AppBuild = (state, locale, w) => {
     }),
     'kms-unavailable': () => ({
       title: x('Key service unavailable', 'Служба ключей недоступна', 'Atslēgu dienests nav pieejams'),
-      lead: x(
-        'Receipts issued since 13:52 EET wait for their signature. No operation runs again: each result gets one signature when the service answers.',
-        'Квитанции, выпущенные с 13:52 EET, ждут подписи. Ни одна операция не повторяется: каждый результат получит одну подпись, когда служба ответит.',
-        'Kopš 13:52 EET izdotās kvītis gaida parakstu. Neviena operācija netiek atkārtota: katrs rezultāts saņems vienu parakstu, kad dienests atbildēs.',
-      ),
+      lead: x(`Receipts issued since ${t.today('13:52 EET')} wait for their signature. No operation runs again: each result gets one signature when the service answers.`, `Квитанции, выпущенные с ${t.today('13:52 EET')}, ждут подписи. Ни одна операция не повторяется: каждый результат получит одну подпись, когда служба ответит.`, `Kopš ${t.today('13:52 EET')} izdotās kvītis gaida parakstu. Neviena operācija netiek atkārtota: katrs rezultāts saņems vienu parakstu, kad dienests atbildēs.`),
       marks: [
-        [n.service, { text: x('Does not answer', 'Не отвечает', 'Neatbild'), tone: 'alert', note: x('Since 13:52 EET', 'С 13:52 EET', 'Kopš 13:52 EET') }],
+        [n.service, { text: x('Does not answer', 'Не отвечает', 'Neatbild'), tone: 'alert', note: x(`Since ${t.today('13:52 EET')}`, `С ${t.today('13:52 EET')}`, `Kopš ${t.today('13:52 EET')}`) }],
         [x('New receipts', 'Новые квитанции', 'Jaunās kvītis'), { text: x('Wait for a signature', 'Ждут подписи', 'Gaida parakstu'), tone: 'open' }],
       ],
       top: [
@@ -834,35 +929,127 @@ const recipients: AppBuild = (state, locale, w) => {
   const add = x('Add a recipient', 'Добавить получателя', 'Pievienot saņēmēju');
   const toList = x('Back to recipients', 'К списку получателей', 'Atpakaļ pie saņēmējiem');
   const receives: Cell = { text: x('Receives events', 'Получает события', 'Saņem notikumus'), tone: 'held', note: x('Since 3 Nov 2026', 'С 3 ноября 2026', 'Kopš 2026. gada 3. novembra') };
-  const unacked: Cell = { text: x('Sent without an ACK', 'Отправляется без подтверждения получения', 'Tiek sūtīts bez saņemšanas apstiprinājuma'), tone: 'open', note: x('Since 10 Dec 2026', 'С 10 декабря 2026', 'Kopš 2026. gada 10. decembra') };
+  const unacked: Cell = { text: dl.sent_unconfirmed.text, tone: 'open', note: x('Since 10 Dec 2026', 'С 10 декабря 2026', 'Kopš 2026. gada 10. decembra') };
   const notDue = x('Not due', 'Не требуется', 'Nav vajadzīgs');
   const isolated: Cell = { text: x('Isolated', 'Изолирован', 'Izolēts'), tone: 'alert', note: x('Since 28 Dec 2026, 16:20 EET', 'С 28 декабря 2026, 16:20 EET', 'Kopš 2026. gada 28. decembra, 16:20 EET') };
-  const missed: Cell = { text: x('Not acknowledged', 'Получение не подтверждено', 'Saņemšana nav apstiprināta'), tone: 'alert' };
+  const missed: Cell = { text: x('Not acknowledged', 'Получение не подтверждено', 'Saņemšana nav apstiprināta'), tone: 'open' };
   const again = x(`Test ${HOOK.bad} again`, `Проверить ${HOOK.bad} ещё раз`, `Pārbaudīt ${HOOK.bad} vēlreiz`);
   const resume = x('Resume delivery', 'Возобновить доставку', 'Atsākt piegādi');
   const fields = x('The event ID, the digest of what was stored and the version', 'Идентификатор события, хеш сохранённого и версия', 'Notikuma ID, saglabātā jaucējvērtība un versija');
+  // The recipients. to: the pages of the three; more: one just added; gone: the first one was removed.
+  const list = (to: { ok?: string; bad?: string; chat?: string } = {}, more: Row[] = [], gone = false): AppSpec => ({
+    title,
+    lead: x(
+      'Each recipient has its own cursor. An event counts as delivered only when the recipient acknowledges it with the digest of what it stored.',
+      'У каждого получателя свой курсор. Событие считается доставленным, только когда получатель подтвердил получение хешем того, что сохранил.',
+      'Katram saņēmējam ir savs kursors. Notikums skaitās piegādāts tikai tad, kad saņēmējs apstiprina saņemšanu ar saglabātā jaucējvērtību.',
+    ),
+    actsAt: 'head',
+    acts: { add },
+    blocks: [
+      {
+        kind: 'table',
+        caption: x(`Recipients in Test: ${(gone ? 2 : 3) + more.length}`, `Получателей в тестовой среде: ${(gone ? 2 : 3) + more.length}`, `Saņēmēji testa vidē: ${(gone ? 2 : 3) + more.length}`),
+        head: [n.recipient, n.events, n.cursor, n.lastAck, t.state],
+        rows: [
+          ...more,
+          ...(gone ? [] : [{ cells: [{ text: HOOK.ok, href: to.ok, note: bare(OPS_IDS.recipientOk) }, x('Receipts, revocations', 'Квитанции, отзывы', 'Kvītis, atsaukumi'), { text: OPS_IDS.event, code: true }, { text: t.today('14:08 EET'), part: true }, receives] }]),
+          { cells: [{ text: HOOK.bad, href: to.bad, note: bare(OPS_IDS.recipientBad) }, x('Receipts', 'Квитанции', 'Kvītis'), { text: EVENTS.bad, code: true, note: x('Stopped here', 'Остановлен здесь', 'Apstājies šeit') }, { text: x('Never', 'Не было', 'Nav bijis'), part: true }, isolated] },
+          { cells: [{ text: HOOK.chat, href: to.chat, note: bare(CHAT_URL) }, x('Incidents', 'Инциденты', 'Incidenti'), { text: EVENTS.chat, code: true }, { text: notDue, part: true }, unacked] },
+        ],
+      },
+    ],
+  });
+  const tested = (who: string, address: string): AppSpec => ({
+    title: x('Test delivery acknowledged', 'Тестовая доставка получена', 'Testa piegāde saņemta'),
+    lead: x(
+      `${who} stored the test event and returned a digest that matches the one PactLatch sent.`,
+      `${who} сохранил тестовое событие и вернул хеш, совпадающий с отправленным PactLatch.`,
+      `${who} saglabāja testa notikumu un atgrieza jaucējvērtību, kas sakrīt ar PactLatch nosūtīto.`,
+    ),
+    marks: [[n.delivery, mark(dl.acknowledged)]],
+    blocks: [
+      {
+        kind: 'facts',
+        rows: [
+          [n.recipient, [who, { text: address, code: true }]],
+          [x('Test event', 'Тестовое событие', 'Testa notikums'), { text: EVENTS.test, code: true }],
+          [n.sent, d.now],
+          [x('Digest sent', 'Отправленный хеш', 'Nosūtītā jaucējvērtība'), { text: DIGEST.sent, code: true }],
+          [x('Digest returned', 'Возвращённый хеш', 'Atgrieztā jaucējvērtība'), [{ text: DIGEST.sent, code: true }, { text: x('Matches', 'Совпадает', 'Sakrīt'), tone: 'held' }]],
+          [x('Cursor', 'Курсор', 'Kursors'), x('Not moved: a test event carries fictional data and is marked as a test.', 'Не сдвинут: тестовое событие несёт вымышленные данные и помечено как тест.', 'Nav pārvietots: testa notikums satur izdomātus datus un ir atzīmēts kā tests.')],
+        ],
+      },
+    ],
+    acts: { back: { text: toList, kind: 'quiet' } },
+  });
+  // One recipient that acknowledges: its settings before and after a change.
+  const single = (changed: boolean): AppSpec => ({
+    title: HOOK.ok,
+    lead: x('It receives events in order and acknowledges each with the digest of what it stored.', 'Он получает события по порядку и подтверждает каждое хешем сохранённого.', 'Tas saņem notikumus secībā un apstiprina katru ar saglabātā jaucējvērtību.'),
+    blocks: [
+      {
+        kind: 'facts',
+        rows: [
+          [t.state, receives],
+          [n.address, { text: OPS_IDS.recipientOk, code: true }],
+          [n.events, changed ? { text: x('Receipts, revocations, incidents', 'Квитанции, отзывы, инциденты', 'Kvītis, atsaukumi, incidenti'), now: true, note: x(`changed ${d.now}`, `изменено ${d.now}`, `mainīts ${d.now}`) } : x('Receipts, revocations', 'Квитанции, отзывы', 'Kvītis, atsaukumi')],
+          [n.contract, x('With the ACK contract', 'С контрактом ACK', 'Ar ACK līgumu')],
+          [n.cursor, { text: OPS_IDS.event, code: true }],
+          [n.lastAck, t.today('14:08 EET')],
+        ],
+      },
+    ],
+  });
   const states: Record<string, () => AppSpec> = {
-    list: () => ({
-      title,
-      lead: x(
-        'Each recipient has its own cursor. An event counts as delivered only when the recipient acknowledges it with the digest of what it stored.',
-        'У каждого получателя свой курсор. Событие считается доставленным, только когда получатель подтвердил получение хешем того, что сохранил.',
-        'Katram saņēmējam ir savs kursors. Notikums skaitās piegādāts tikai tad, kad saņēmējs apstiprina saņemšanu ar saglabātā jaucējvērtību.',
-      ),
-      actsAt: 'head',
-      acts: { add, test: { text: x(`Test ${HOOK.ok}`, `Проверить ${HOOK.ok}`, `Pārbaudīt ${HOOK.ok}`), kind: 'plain' } },
+    list: () => ({ ...list({ ok: w.to('open'), bad: w.to('isolated'), chat: w.to('unconfirmed') }), acts: { add, test: { text: x(`Test ${HOOK.ok}`, `Проверить ${HOOK.ok}`, `Pārbaudīt ${HOOK.ok}`), kind: 'plain' } } }),
+    'list-added': () => ({
+      ...list({}, [{ cells: [{ text: HOOK.fresh, note: bare(ARCHIVE_URL) }, x('Receipts', 'Квитанции', 'Kvītis'), x('From the next event', 'Со следующего события', 'No nākamā notikuma'), { text: x('None yet', 'Пока нет', 'Vēl nav'), part: true }, { text: x('Added, not tested', 'Добавлен, не проверен', 'Pievienots, nav pārbaudīts'), tone: 'open', note: d.now }] }]),
+      acts: { add, test: { text: x(`Test ${HOOK.fresh}`, `Проверить: ${HOOK.fresh}`, `Pārbaudīt: ${HOOK.fresh}`), kind: 'quiet' } },
+    }),
+    'test-new-ok': () => tested(HOOK.fresh, ARCHIVE_URL),
+    removed: () => ({
+      ...list({}, [], true),
+      top: [{ kind: 'notice', title: x(`${HOOK.ok} is removed`, `Получатель ${HOOK.ok} удалён`, `Saņēmējs ${HOOK.ok} ir noņemts`), text: x(`Removed by ${STAFF.admin} on ${d.now}. Nothing is sent to it any more. The receipts stay here.`, `Удаление: ${STAFF.admin}, ${d.now}. Ему больше ничего не отправляется. Квитанции остаются здесь.`, `Noņēma ${STAFF.admin}, ${d.now}. Tam vairs nekas netiek sūtīts. Kvītis paliek šeit.`) }],
+    }),
+    recipient: () => ({ ...single(false), acts: { edit: { text: x('Change or pause', 'Изменить или остановить', 'Mainīt vai apturēt'), kind: 'primary' }, remove: { text: x('Remove the recipient', 'Удалить получателя', 'Noņemt saņēmēju'), kind: 'plain' }, back: { text: toList, kind: 'quiet' } } }),
+    edit: () => ({
+      title: x(`Change ${HOOK.ok}`, `Изменение: ${HOOK.ok}`, `Mainīt: ${HOOK.ok}`),
+      lead: x('A change holds from the next event. What was already sent stays as it is.', 'Изменение действует со следующего события. Уже отправленное остаётся как есть.', 'Izmaiņa ir spēkā no nākamā notikuma. Jau nosūtītais paliek, kā ir.'),
       blocks: [
         {
-          kind: 'table',
-          caption: x('3 recipients in Test', '3 получателя в среде «Тест»', '3 saņēmēji vidē «Tests»'),
-          head: [n.recipient, n.events, n.cursor, n.lastAck, t.state],
-          rows: [
-            { cells: [{ text: HOOK.ok, note: bare(OPS_IDS.recipientOk) }, x('Receipts, revocations', 'Квитанции, отзывы', 'Kvītis, atsaukumi'), { text: OPS_IDS.event, code: true }, { text: t.today('14:08 EET'), part: true }, receives] },
-            { cells: [{ text: HOOK.bad, href: w.state('isolated'), note: bare(OPS_IDS.recipientBad) }, x('Receipts', 'Квитанции', 'Kvītis'), { text: EVENTS.bad, code: true, note: x('Stopped here', 'Остановлен здесь', 'Apstājies šeit') }, { text: x('Never', 'Не было', 'Nav bijis'), part: true }, isolated] },
-            { cells: [{ text: HOOK.chat, href: w.state('unconfirmed'), note: bare(CHAT_URL) }, x('Incidents', 'Инциденты', 'Incidenti'), { text: EVENTS.chat, code: true }, { text: notDue, part: true }, unacked] },
+          kind: 'form',
+          action: w.to('save'),
+          submit: x('Save the change', 'Сохранить изменение', 'Saglabāt izmaiņu'),
+          cancel: { text: t.cancel, href: w.state('recipient'), kind: 'quiet' },
+          fields: [
+            { name: 'address', label: n.address, value: OPS_IDS.recipientOk, readonly: true, code: true, hint: x('Another address is another recipient: add it, test it, then remove this one.', 'Другой адрес — это другой получатель: добавьте его, проверьте и потом удалите этого.', 'Cita adrese ir cits saņēmējs: pievienojiet to, pārbaudiet un tad noņemiet šo.') },
+            { name: 'events', label: n.events, value: 'all', options: [['both', x('Receipts and revocations', 'Квитанции и отзывы', 'Kvītis un atsaukumi')], ['all', x('Receipts, revocations, incidents', 'Квитанции, отзывы, инциденты', 'Kvītis, atsaukumi, incidenti')]] },
+            { name: 'sending', label: x('Sending', 'Отправка', 'Sūtīšana'), value: 'on', choices: [['on', x('Send as they come', 'Отправлять по мере появления', 'Sūtīt, tiklīdz rodas')], ['off', x('Pause', 'Приостановить', 'Apturēt'), x('Events wait in order at the cursor. After 24 hours each moves to the undelivered receipts.', 'События ждут по порядку у курсора. Через 24 часа каждое переходит в недоставленные квитанции.', 'Notikumi gaida secībā pie kursora. Pēc 24 stundām katrs pāriet uz nepiegādātajām kvītīm.')]] },
           ],
         },
       ],
+    }),
+    changed: () => ({
+      ...single(true),
+      top: [{ kind: 'notice', title: x('The change is saved', 'Изменение сохранено', 'Izmaiņa ir saglabāta'), text: x(`Changed by ${STAFF.admin}. ${HOOK.ok} gets incidents too, from the next event.`, `Изменил ${STAFF.admin}. ${HOOK.ok} получает и инциденты, со следующего события.`, `Mainīja ${STAFF.admin}. ${HOOK.ok} saņem arī incidentus, no nākamā notikuma.`) }],
+      acts: { test: { text: x(`Test ${HOOK.ok}`, `Проверить: ${HOOK.ok}`, `Pārbaudīt: ${HOOK.ok}`), kind: 'quiet' }, back: { text: toList, kind: 'quiet' } },
+    }),
+    'remove-confirm': () => ({
+      ...single(false),
+      dialog: {
+        title: x(`Remove ${HOOK.ok}?`, `Удалить получателя ${HOOK.ok}?`, `Noņemt saņēmēju ${HOOK.ok}?`),
+        ends: [
+          [x('New events', 'Новые события', 'Jauni notikumi'), x('Not sent to it from this moment', 'С этого момента ему не отправляются', 'No šī brīža tam netiek sūtīti')],
+          [x('Receipts and revocations', 'Квитанции и отзывы', 'Kvītis un atsaukumi'), x('Kept here. No other recipient acknowledges them in Test.', 'Остаются здесь. Другого получателя, который их подтверждает, в тестовой среде нет.', 'Paliek šeit. Testa vidē nav cita saņēmēja, kas tos apstiprina.')],
+          [x('Its cursor and history', 'Его курсор и история', 'Tā kursors un vēsture'), x('Kept in the audit log. Adding it again starts from the next event.', 'Остаются в журнале аудита. При повторном добавлении он начнёт со следующего события.', 'Paliek audita žurnālā. Pievienojot vēlreiz, tas sāks no nākamā notikuma.')],
+          [t.right, 'subscriptions.manage'],
+        ],
+      },
+      acts: {
+        confirm: { text: x('Remove the recipient', 'Удалить получателя', 'Noņemt saņēmēju'), kind: 'ink' },
+        keep: { text: x('Keep it', 'Оставить', 'Paturēt'), kind: 'quiet', focus: true },
+      },
     }),
     add: () => ({
       title: x('Add an event recipient', 'Новый получатель событий', 'Jauns notikumu saņēmējs'),
@@ -871,7 +1058,7 @@ const recipients: AppBuild = (state, locale, w) => {
         'Получатель начнёт со следующего события. Ничто из уже выпущенного ему не отправляется.',
         'Saņēmējs sāks ar nākamo notikumu. Nekas no jau izdotā tam netiek sūtīts.',
       ),
-      events: { 'not-sent': x('The recipient was not saved', 'Получатель не сохранён', 'Saņēmējs nav saglabāts') },
+      events: { 'not-sent': x('No answer came', 'Ответа не было', 'Atbildes nebija') },
       blocks: [
         {
           kind: 'form',
@@ -879,11 +1066,11 @@ const recipients: AppBuild = (state, locale, w) => {
           submit: x('Save the recipient', 'Сохранить получателя', 'Saglabāt saņēmēju'),
           cancel: { text: t.cancel, href: w.state('list'), kind: 'quiet' },
           fields: [
-            { name: 'name', label: x('Name', 'Название', 'Nosaukums'), value: HOOK.ok, required: true },
+            { name: 'name', label: x('Name', 'Название', 'Nosaukums'), value: HOOK.fresh, required: true },
             {
               name: 'address',
               label: n.address,
-              value: OPS_IDS.recipientOk,
+              value: ARCHIVE_URL,
               type: 'url',
               code: true,
               required: true,
@@ -892,7 +1079,7 @@ const recipients: AppBuild = (state, locale, w) => {
             {
               name: 'events',
               label: n.events,
-              value: 'both',
+              value: 'receipts',
               options: [
                 ['both', x('Receipts and revocations', 'Квитанции и отзывы', 'Kvītis un atsaukumi')],
                 ['receipts', x('Receipts', 'Квитанции', 'Kvītis')],
@@ -928,7 +1115,7 @@ const recipients: AppBuild = (state, locale, w) => {
             {
               name: 'secret',
               label: x('Secret reference for the transport signature', 'Ссылка на секрет для транспортной подписи', 'Atsauce uz noslēpumu transporta parakstam'),
-              value: 'secrets/test/ops-hook-signing',
+              value: 'secrets/test/archive-signing',
               code: true,
               hint: x('The name of the secret, never its value. PactLatch reads the value when it signs a delivery.', 'Имя секрета, а не его значение. PactLatch читает значение, когда подписывает доставку.', 'Noslēpuma nosaukums, nekad tā vērtība. PactLatch nolasa vērtību, kad paraksta piegādi.'),
             },
@@ -936,30 +1123,8 @@ const recipients: AppBuild = (state, locale, w) => {
         },
       ],
     }),
-    'add-not-sent': () => unsent(locale, states.add(), x('The recipient was not saved', 'Получатель не сохранён', 'Saņēmējs nav saglabāts')),
-    'test-ok': () => ({
-      title: x('Test delivery acknowledged', 'Тестовая доставка получена', 'Testa piegāde saņemta'),
-      lead: x(
-        `${HOOK.ok} stored the test event and returned a digest that matches the one PactLatch sent.`,
-        `${HOOK.ok} сохранил тестовое событие и вернул хеш, совпадающий с отправленным PactLatch.`,
-        `${HOOK.ok} saglabāja testa notikumu un atgrieza jaucējvērtību, kas sakrīt ar PactLatch nosūtīto.`,
-      ),
-      marks: [[n.delivery, mark(dl.acknowledged)]],
-      blocks: [
-        {
-          kind: 'facts',
-          rows: [
-            [n.recipient, [HOOK.ok, { text: OPS_IDS.recipientOk, code: true }]],
-            [x('Test event', 'Тестовое событие', 'Testa notikums'), { text: EVENTS.test, code: true }],
-            [n.sent, d.now],
-            [x('Digest sent', 'Отправленный хеш', 'Nosūtītā jaucējvērtība'), { text: DIGEST.sent, code: true }],
-            [x('Digest returned', 'Возвращённый хеш', 'Atgrieztā jaucējvērtība'), [{ text: DIGEST.sent, code: true }, { text: x('Matches', 'Совпадает', 'Sakrīt'), tone: 'held' }]],
-            [x('Cursor', 'Курсор', 'Kursors'), x('Not moved: a test event carries fictional data and is marked as a test.', 'Не сдвинут: тестовое событие несёт вымышленные данные и помечено как тест.', 'Nav pārvietots: testa notikums satur izdomātus datus un ir atzīmēts kā tests.')],
-          ],
-        },
-      ],
-      acts: { back: { text: toList, kind: 'quiet' } },
-    }),
+    'add-not-sent': () => unsent(locale, w.pair, states.add()),
+    'test-ok': () => tested(HOOK.ok, OPS_IDS.recipientOk),
     'test-failed': () => ({
       title: x('Test delivery not acknowledged', 'Тестовая доставка: получение не подтверждено', 'Testa piegāde: saņemšana nav apstiprināta'),
       lead: x(
@@ -1054,11 +1219,7 @@ const recipients: AppBuild = (state, locale, w) => {
         {
           kind: 'notice',
           title: x(`${HOOK.bad} must answer with an ACK`, `${HOOK.bad} должен отвечать ACK`, `${HOOK.bad} jāatbild ar ACK`),
-          text: x(
-            'It must return the event ID, the digest of what it stored and the version. Until then its receipts wait among the undelivered receipts.',
-            'Он должен возвращать идентификатор события, хеш сохранённого и версию. До тех пор его квитанции ждут среди недоставленных квитанций.',
-            'Tam jāatgriež notikuma ID, saglabātā jaucējvērtība un versija. Līdz tam tā kvītis gaida starp nepiegādātajām kvītīm.',
-          ),
+          text: x('It must return the event ID, the digest of what it stored and the version. Until then its receipts wait here in order.', 'Он должен возвращать идентификатор события, хеш сохранённого и версию. До тех пор его квитанции ждут здесь по порядку.', 'Tam jāatgriež notikuma ID, saglabātā jaucējvērtība un versija. Līdz tam tā kvītis gaida šeit secībā.'),
         },
       ],
       blocks: [
@@ -1072,6 +1233,7 @@ const recipients: AppBuild = (state, locale, w) => {
                 [n.address, { text: OPS_IDS.recipientBad, code: true }],
                 [x('Cause', 'Причина', 'Iemesls'), x('It answers 200 without the ACK contract', 'Отвечает 200 без контракта ACK', 'Atbild 200 bez ACK līguma')],
                 [n.cursor, { text: EVENTS.bad, code: true }],
+                [x('Waits from the cursor', 'Ждёт с курсора', 'Gaida no kursora'), x('6 receipts, the oldest since 28 Dec 2026, 16:20 EET', '6 квитанций, самая старая с 28 декабря 2026, 16:20 EET', '6 kvītis, vecākā kopš 2026. gada 28. decembra, 16:20 EET')],
               ],
               note: x(
                 'Its events are kept in order from the cursor. Resending a receipt sends the original one with the same event ID and runs no operation again.',
@@ -1088,7 +1250,7 @@ const recipients: AppBuild = (state, locale, w) => {
           rows: [
             [
               x('After 24 hours without an ACK', 'Через 24 часа без ACK', 'Pēc 24 stundām bez ACK'),
-              x(`An event for ${HOOK.bad} moves to the undelivered receipts.`, `Событие для ${HOOK.bad} переходит в недоставленные квитанции.`, `Notikums saņēmējam ${HOOK.bad} pāriet uz nepiegādātajām kvītīm.`),
+              x('A receipt leaves this queue for the undelivered receipts, and a person resends it from there.', 'Квитанция уходит из этой очереди в недоставленные, и оттуда её отправляет человек.', 'Kvīts no šīs rindas pāriet uz nepiegādātajām, un no turienes to nosūta cilvēks.'),
             ],
             [x('The results themselves', 'Сами результаты', 'Paši rezultāti'), x('Not changed: delivery never changes what happened.', 'Не меняются: доставка никогда не меняет то, что произошло.', 'Nemainās: piegāde nekad nemaina to, kas notika.')],
           ],
@@ -1097,6 +1259,7 @@ const recipients: AppBuild = (state, locale, w) => {
       acts: {
         test: again,
         resume: { text: resume, kind: 'plain', off: x('Opens after a test delivery is acknowledged', 'Станет доступно, когда тестовая доставка будет получена', 'Kļūs pieejams, kad testa piegāde būs saņemta') },
+        tests: { text: x('See the failed tests', 'Посмотреть неудачные тесты', 'Skatīt neizdevušos testus'), kind: 'quiet' },
         queue: { text: x('See undelivered receipts', 'Открыть недоставленные', 'Atvērt nepiegādātās'), kind: 'quiet' },
       },
     }),
@@ -1116,7 +1279,7 @@ const recipients: AppBuild = (state, locale, w) => {
           kind: 'facts',
           rows: [
             [n.recipient, [HOOK.bad, { text: OPS_IDS.recipientBad, code: true }]],
-            [x('Test event', 'Тестовое событие', 'Testa notikums'), { text: EVENTS.test, code: true }],
+            [x('Test event', 'Тестовое событие', 'Testa notikums'), { text: EVENTS.testBad, code: true }],
             [n.sent, d.now],
             [x('Digest sent', 'Отправленный хеш', 'Nosūtītā jaucējvērtība'), { text: DIGEST.sent, code: true }],
             [x('Digest returned', 'Возвращённый хеш', 'Atgrieztā jaucējvērtība'), [{ text: DIGEST.sent, code: true }, { text: x('Matches', 'Совпадает', 'Sakrīt'), tone: 'held' }]],
@@ -1128,11 +1291,7 @@ const recipients: AppBuild = (state, locale, w) => {
     }),
     resumed: () => ({
       title: x(`Delivery to ${HOOK.bad} resumed`, `Доставка получателю ${HOOK.bad} возобновлена`, `Piegāde saņēmējam ${HOOK.bad} ir atsākta`),
-      lead: x(
-        'Its events are sent in order from the cursor, each once. A receipt that already moved to the undelivered receipts is resent from there, by a person.',
-        'Его события отправляются по порядку начиная с курсора, каждое один раз. Квитанцию, которая уже перешла в недоставленные, оттуда повторно отправляет человек.',
-        'Tā notikumi tiek sūtīti secībā no kursora, katrs vienreiz. Kvīti, kas jau pārgājusi uz nepiegādātajām, no turienes atkārtoti nosūta cilvēks.',
-      ),
+      lead: x('The 6 receipts that waited are sent in order from the cursor. The same one may arrive more than once, with the same event ID. A receipt older than 24 hours is resent by a person.', '6 ожидавших квитанций отправляются по порядку с курсора. Одна и та же может прийти не раз, с тем же идентификатором события. Квитанцию старше 24 часов отправляет человек.', '6 gaidošās kvītis tiek sūtītas secībā no kursora. Viena un tā pati var pienākt vairākkārt, ar to pašu notikuma ID. Kvīti, kas vecāka par 24 stundām, nosūta cilvēks.'),
       marks: [[t.state, { text: x('Receives events', 'Получает события', 'Saņem notikumus'), tone: 'held', note: x('Since 29 Dec 2026, 14:10 EET', 'С 29 декабря 2026, 14:10 EET', 'Kopš 2026. gada 29. decembra, 14:10 EET') }]],
       blocks: [
         {
@@ -1165,7 +1324,7 @@ const recipients: AppBuild = (state, locale, w) => {
       acts: { add },
     }),
   };
-  const spec = states[state]?.();
+  const spec = state === 'stale' || state === 'offline' ? held(locale, w, state, list(), SAID['D05-SUBSCRIPTIONS']) : states[state]?.();
   return spec && { ...spec, frame };
 };
 
@@ -1179,7 +1338,7 @@ const notify: AppBuild = (state, locale, w) => {
   const no = x('No', 'Нет', 'Nē');
   const n = {
     event: x('Event', 'Событие', 'Notikums'),
-    cabinet: x('In the cabinet', 'В кабинете', 'Kabinetā'),
+    cabinet: x('In the console', 'В консоли', 'Konsolē'),
     email: x('Email', 'Письмо', 'E-pasts'),
     webhook: 'Webhook',
     repeats: x('Repeats', 'Повторы', 'Atkārtojumi'),
@@ -1209,55 +1368,58 @@ const notify: AppBuild = (state, locale, w) => {
     incident: x('An incident was opened or updated', 'Инцидент открыт или обновлён', 'Incidents atvērts vai atjaunināts'),
   };
   const toRules = x('Back to the rules', 'К правилам', 'Atpakaļ pie noteikumiem');
+  // email: whether operators get an email about an undelivered receipt; filled: what stands in the form.
+  const rules = (filled = false, email = false): AppSpec => ({
+    title: x('Notification rules', 'Правила уведомлений', 'Paziņojumu noteikumi'),
+    lead: x(
+      'Who is told about what, and through which channel. Repeats of the same event are folded into one notice.',
+      'Кому и по какому каналу сообщается о событиях. Повторы одного события сворачиваются в одно уведомление.',
+      'Kam un pa kuru kanālu tiek ziņots par notikumiem. Viena notikuma atkārtojumi tiek apvienoti vienā paziņojumā.',
+    ),
+    events: { 'not-sent': x('No answer came', 'Ответа не было', 'Atbildes nebija') },
+    blocks: [
+      {
+        kind: 'table',
+        caption: x('Rules in Test, one row per event', 'Правила среды «Тест», одна строка на событие', 'Noteikumi vidē «Tests», viena rinda katram notikumam'),
+        head: [n.event, n.cabinet, n.email, n.webhook, n.repeats],
+        rows: [
+          { cells: [{ text: events.decision, note: to.approver }, yes, yes, no, once.operation] },
+          { cells: [{ text: events.unknown, note: to.operators }, yes, yes, HOOK.ok, once.operation] },
+          { cells: [{ text: events.undelivered, note: to.operators }, yes, email ? yes : no, no, once.hour] },
+          { cells: [{ text: events.revocation, note: to.both }, yes, yes, HOOK.ok, once.day] },
+          { cells: [{ text: events.quota, note: to.owners }, yes, yes, no, once.period] },
+          { cells: [{ text: events.rotation, note: to.admins }, yes, yes, no, once.rotation] },
+          { cells: [{ text: events.incident, note: to.operators }, yes, yes, HOOK.chat, once.update] },
+        ],
+      },
+      {
+        kind: 'text',
+        text: x(
+          'A notice opens a page behind sign-in and carries no full details. No call, voice code or sound is ever required.',
+          'Уведомление открывает страницу после входа и не содержит полных реквизитов. Звонок, голосовой код или звук не обязательны никогда.',
+          'Paziņojums atver lapu aiz pierakstīšanās un nesatur pilnus rekvizītus. Zvans, balss kods vai skaņa nekad nav obligāti.',
+        ),
+      },
+      { kind: 'head', text: x('Change one rule', 'Изменить одно правило', 'Mainīt vienu noteikumu') },
+      {
+        kind: 'form',
+        action: w.to('save'),
+        submit: x('Save the rule', 'Сохранить правило', 'Saglabāt noteikumu'),
+        fields: [
+          { name: 'event', label: n.event, value: 'undelivered', options: Object.entries(events).map(([id, text]): [string, string] => [id, text]) },
+          { name: 'cabinet', label: n.cabinet, value: 'yes', options: [['yes', yes], ['no', no]] },
+          { name: 'email', label: n.email, value: filled ? 'yes' : 'no', options: [['yes', yes], ['no', no]] },
+          { name: 'webhook', label: n.webhook, value: '', options: [['', no], ['ops', HOOK.ok], ['chat', HOOK.chat]] },
+          { name: 'repeats', label: n.repeats, value: 'hour', options: [['operation', once.operation], ['hour', once.hour], ['day', once.day]] },
+        ],
+      },
+    ],
+    acts: { status: x('See delivery status', 'Открыть статус доставки', 'Atvērt piegādes statusu') },
+  });
   const states: Record<string, () => AppSpec> = {
-    rules: () => ({
-      title: x('Notification rules', 'Правила уведомлений', 'Paziņojumu noteikumi'),
-      lead: x(
-        'Who is told about what, and through which channel. Repeats of the same event are folded into one notice.',
-        'Кому и по какому каналу сообщается о событиях. Повторы одного события сворачиваются в одно уведомление.',
-        'Kam un pa kuru kanālu tiek ziņots par notikumiem. Viena notikuma atkārtojumi tiek apvienoti vienā paziņojumā.',
-      ),
-      events: { 'not-sent': x('The rule was not saved', 'Правило не сохранено', 'Noteikums nav saglabāts') },
-      blocks: [
-        {
-          kind: 'table',
-          caption: x('Rules in Test, one row per event', 'Правила среды «Тест», одна строка на событие', 'Noteikumi vidē «Tests», viena rinda katram notikumam'),
-          head: [n.event, n.cabinet, n.email, n.webhook, n.repeats],
-          rows: [
-            { cells: [{ text: events.decision, note: to.approver }, yes, yes, no, once.operation] },
-            { cells: [{ text: events.unknown, note: to.operators }, yes, yes, HOOK.ok, once.operation] },
-            { cells: [{ text: events.undelivered, note: to.operators }, yes, no, HOOK.ok, once.hour] },
-            { cells: [{ text: events.revocation, note: to.both }, yes, yes, HOOK.ok, once.day] },
-            { cells: [{ text: events.quota, note: to.owners }, yes, yes, no, once.period] },
-            { cells: [{ text: events.rotation, note: to.admins }, yes, yes, no, once.rotation] },
-            { cells: [{ text: events.incident, note: to.operators }, yes, yes, HOOK.ok, once.update] },
-          ],
-        },
-        {
-          kind: 'text',
-          text: x(
-            'A notice opens a page behind sign-in and carries no full details. No call, voice code or sound is ever required.',
-            'Уведомление открывает страницу после входа и не содержит полных реквизитов. Звонок, голосовой код или звук не обязательны никогда.',
-            'Paziņojums atver lapu aiz pierakstīšanās un nesatur pilnus rekvizītus. Zvans, balss kods vai skaņa nekad nav obligāti.',
-          ),
-        },
-        { kind: 'head', text: x('Change one rule', 'Изменить одно правило', 'Mainīt vienu noteikumu') },
-        {
-          kind: 'form',
-          action: w.to('save'),
-          submit: x('Save the rule', 'Сохранить правило', 'Saglabāt noteikumu'),
-          fields: [
-            { name: 'event', label: n.event, value: 'undelivered', options: Object.entries(events).map(([id, text]): [string, string] => [id, text]) },
-            { name: 'cabinet', label: n.cabinet, value: 'yes', options: [['yes', yes], ['no', no]] },
-            { name: 'email', label: n.email, value: 'yes', options: [['yes', yes], ['no', no]] },
-            { name: 'webhook', label: n.webhook, value: 'ops', options: [['', no], ['ops', HOOK.ok]] },
-            { name: 'repeats', label: n.repeats, value: 'hour', options: [['operation', once.operation], ['hour', once.hour], ['day', once.day]] },
-          ],
-        },
-      ],
-      acts: { status: x('See delivery status', 'Открыть статус доставки', 'Atvērt piegādes statusu') },
-    }),
-    'not-saved': () => unsent(locale, states.rules(), x('The rule was not saved', 'Правило не сохранено', 'Noteikums nav saglabāts')),
+    rules: () => rules(),
+    'rules-saved': () => rules(true, true),
+    'not-saved': () => unsent(locale, w.pair, rules(true)),
     saved: () => ({
       title: x('The rule is saved', 'Правило сохранено', 'Noteikums saglabāts'),
       lead: x(
@@ -1274,7 +1436,7 @@ const notify: AppBuild = (state, locale, w) => {
           rows: [
             { term: n.cabinet, both: yes },
             { term: n.email, a: no, b: yes, changed: true, why: x(`Changed by ${STAFF.admin} at 14:10 EET`, `Изменила ${STAFF.admin} в 14:10 EET`, `Mainīja ${STAFF.admin} 14:10 EET`) },
-            { term: n.webhook, both: HOOK.ok },
+            { term: n.webhook, both: no },
             { term: n.repeats, both: once.hour },
           ],
         },
@@ -1284,21 +1446,13 @@ const notify: AppBuild = (state, locale, w) => {
     }),
     status: () => ({
       title: x('Notification delivery status', 'Статус доставки уведомлений', 'Paziņojumu piegādes statuss'),
-      lead: x(
-        'Each notice and each channel has its own state. A letter that a mail server accepted is not yet a letter that a person read.',
-        'У каждого уведомления и каждого канала своё состояние. Письмо, принятое почтовым сервером, ещё не письмо, прочитанное человеком.',
-        'Katram paziņojumam un katram kanālam ir savs stāvoklis. Vēstule, ko pieņēmis pasta serveris, vēl nav vēstule, ko izlasījis cilvēks.',
-      ),
+      lead: x('Each notice and each channel has its own state. An email that a mail server accepted is not yet an email that a person read.', 'У каждого уведомления и каждого канала своё состояние. Письмо, принятое почтовым сервером, ещё не письмо, прочитанное человеком.', 'Katram paziņojumam un katram kanālam ir savs stāvoklis. E-pasts, ko pieņēmis pasta serveris, vēl nav e-pasts, ko izlasījis cilvēks.'),
       top: [
         {
           kind: 'notice',
           alert: true,
           title: x('One email came back', 'Одно письмо вернулось', 'Viena vēstule atgriezās'),
-          text: x(
-            `The notice about the quota did not reach ${mail(STAFF.owner)}. The same notice waits in the cabinet of ${STAFF.owner}, where it is read after sign-in. Check the address in the account settings.`,
-            `Уведомление о квоте не дошло до ${mail(STAFF.owner)}. То же уведомление ждёт в кабинете пользователя ${STAFF.owner}, где его читают после входа. Проверьте адрес в настройках учётной записи.`,
-            `Paziņojums par kvotu nesasniedza ${mail(STAFF.owner)}. Tas pats paziņojums gaida lietotāja ${STAFF.owner} kabinetā, kur to lasa pēc pierakstīšanās. Pārbaudiet adresi konta iestatījumos.`,
-          ),
+          text: x(`The notice about the quota did not reach ${mail(STAFF.owner)}. The same notice waits in the console, where ${STAFF.owner} reads it after signing in.`, `Уведомление о квоте не дошло до ${mail(STAFF.owner)}. То же уведомление ждёт в консоли, где ${STAFF.owner} прочитает его после входа.`, `Paziņojums par kvotu nesasniedza ${mail(STAFF.owner)}. Tas pats paziņojums gaida konsolē, kur ${STAFF.owner} to izlasīs pēc pierakstīšanās.`),
         },
       ],
       blocks: [
@@ -1309,16 +1463,32 @@ const notify: AppBuild = (state, locale, w) => {
           rows: [
             { cells: [{ text: events.incident, note: OPS_IDS.incident }, n.cabinet, STAFF.operator, { text: x('Queued', 'В очереди', 'Rindā'), tone: 'open' }, x('In the queue since 14:10 EET', 'В очереди с 14:10 EET', 'Rindā kopš 14:10 EET')] },
             { cells: [{ text: events.quota, note: to.owners }, n.email, mail(STAFF.owner), { text: x('Bounced', 'Возвращено', 'Atgriezts'), tone: 'alert' }, x('Address refused, 14:09 EET', 'Адрес отклонён, 14:09 EET', 'Adrese noraidīta, 14:09 EET')] },
-            { cells: [{ text: events.revocation, note: SERVICES.hotel.name }, n.email, mail(STAFF.admin), { text: x('Deferred', 'Отложено', 'Atlikts'), tone: 'open' }, x('Next attempt 14:25 EET, in 15 min', 'Следующая попытка 14:25 EET, через 15 мин', 'Nākamais mēģinājums 14:25 EET, pēc 15 min')] },
+            { cells: [{ text: events.rotation, note: KID.next }, n.email, mail(STAFF.admin), { text: x('Deferred', 'Отложено', 'Atlikts'), tone: 'open' }, x('Next attempt 14:25 EET, in 15 min', 'Следующая попытка 14:25 EET, через 15 мин', 'Nākamais mēģinājums 14:25 EET, pēc 15 min')] },
             { cells: [{ text: events.unknown, note: OPS_IDS.storesLate }, n.cabinet, STAFF.operator, { text: x('Delivered', 'Доставлено', 'Piegādāts'), tone: 'held' }, x('Opened, 12:46 EET', 'Открыто, 12:46 EET', 'Atvērts, 12:46 EET')] },
             { cells: [{ text: events.unknown, note: OPS_IDS.storesLate }, n.email, mail(STAFF.operator), { text: x('Accepted', 'Принято', 'Pieņemts'), tone: 'open' }, x('Mail server accepted, 12:45 EET', 'Принято сервером, 12:45 EET', 'Serveris pieņēma, 12:45 EET')] },
             { cells: [{ text: events.unknown, note: OPS_IDS.storesLate }, n.webhook, HOOK.ok, { text: x('Delivered', 'Доставлено', 'Piegādāts'), tone: 'held' }, x('ACK, digest matches, 12:44 EET', 'ACK, хеш совпал, 12:44 EET', 'ACK, jaucējvērtība sakrīt, 12:44 EET')] },
           ],
-          pager: { label: x('Pages', 'Страницы', 'Lapas'), said: x('Rows 1 to 6 of 212', 'Строки 1–6 из 212', 'Rindas 1.–6. no 212'), next: { text: x('Next 6', 'Следующие 6', 'Nākamās 6'), href: w.state('status') } },
+          pager: { label: x('Pages', 'Страницы', 'Lapas'), said: x('Rows 1 to 6 of 212', 'Строки 1–6 из 212', 'Rindas 1.–6. no 212'), next: { text: x('Next 6', 'Следующие 6', 'Nākamās 6'), href: w.state('status') }, pages: 36, page: 1, to: w.state('status') },
         },
         o.demo,
       ],
-      acts: { back: { text: toRules, kind: 'quiet' } },
+      acts: { failed: { text: x('Show the failed ones', 'Показать неудачные', 'Rādīt neizdevušos'), kind: 'quiet' }, back: { text: toRules, kind: 'quiet' } },
+    }),
+    'status-failed': () => ({
+      title: x('Notices that did not arrive', 'Недошедшие уведомления', 'Nesasniegušie paziņojumi'),
+      lead: x('A notice that a channel refused is not sent there again until the address is put right.', 'Уведомление, от которого канал отказался, туда больше не отправляется, пока адрес не исправлен.', 'Paziņojums, ko kanāls atteica, tur vairs netiek sūtīts, līdz adrese ir izlabota.'),
+      blocks: [
+        {
+          kind: 'table',
+          caption: x('1 failed of 212 notices of 29 Dec 2026', 'Не дошло 1 из 212 уведомлений за 29 декабря 2026', 'Nesasniedza 1 no 212 paziņojumiem 2026. gada 29. decembrī'),
+          head: [x('Notice', 'Уведомление', 'Paziņojums'), x('Channel', 'Канал', 'Kanāls'), x('To', 'Кому', 'Kam'), t.state, x('How it is known', 'Откуда известно', 'Kā zināms')],
+          rows: [
+            { cells: [{ text: events.quota, note: to.owners }, n.email, mail(STAFF.owner), { text: x('Bounced', 'Возвращено', 'Atgriezts'), tone: 'alert' }, x('Address refused, 14:09 EET', 'Адрес отклонён, 14:09 EET', 'Adrese noraidīta, 14:09 EET')] },
+          ],
+        },
+        { kind: 'facts', rows: [[x('Address on record', 'Адрес в профиле', 'Adrese profilā'), [{ text: mail(STAFF.owner), code: true }, x(`Only ${STAFF.owner} changes it, in the account settings.`, `Изменить его может только ${STAFF.owner} в настройках учётной записи.`, `To maina tikai ${STAFF.owner} konta iestatījumos.`)]]] },
+      ],
+      acts: { members: { text: x('Open the members', 'Открыть участников', 'Atvērt dalībniekus'), kind: 'quiet' }, all: { text: x('Show all notices', 'Показать все', 'Rādīt visus'), kind: 'quiet' } },
     }),
   };
   const spec = states[state]?.();
@@ -1339,7 +1509,7 @@ const quotas: AppBuild = (state, locale) => {
       'Использование в среде «Тест» 29 декабря 2026, на 14:10 EET. Две отметки на каждой шкале — уведомления при 70% и 90%.',
       'Izlietojums vidē «Tests» 2026. gada 29. decembrī, plkst. 14:10 EET. Divas atzīmes uz katras joslas ir paziņojumi pie 70% un 90%.',
     ),
-    head: o.meterHead,
+    head: [x('Measure', 'Показатель', 'Rādītājs'), x('Now', 'Сейчас', 'Tagad'), x('Limit', 'Предел', 'Robeža'), x('Basis', 'Основа', 'Pamats')],
     rows: [
       {
         name: x('Commands in the present minute', 'Команды за текущую минуту', 'Komandas pašreizējā minūtē'),
@@ -1373,7 +1543,7 @@ const quotas: AppBuild = (state, locale) => {
   };
   const told = { text: x('Change who is told', 'Изменить, кому сообщается', 'Mainīt, kam tiek ziņots'), kind: 'quiet' as const };
   const next = {
-    apps: x('See the applications that send commands', 'Открыть приложения, которые отправляют команды', 'Atvērt lietotnes, kas sūta komandas'),
+    apps: x('Open the agent applications', 'Открыть приложения агентов', 'Atvērt aģentu lietotnes'),
     raise: { text: x('Ask for a higher limit', 'Запросить более высокий предел', 'Lūgt augstāku robežu'), kind: 'plain' as const },
     notify: told,
   };
@@ -1387,6 +1557,23 @@ const quotas: AppBuild = (state, locale) => {
       ),
       blocks: [meter(42), rules, o.demo],
       acts: { notify: told },
+    }),
+    'at-70': () => ({
+      title: x('A quota is at 70 percent', 'Квота достигла 70 процентов', 'Kvota sasniegusi 70 procentus'),
+      lead: x(
+        'Commands in the present minute reached 84 of 120, which is 70% of the limit. Nothing is refused; the next notice comes at 90%, which is 108.',
+        'Число команд за текущую минуту достигло 84 из 120, это 70% предела. Ничто не отклоняется; следующее уведомление будет при 90%, то есть при 108.',
+        'Komandu skaits pašreizējā minūtē sasniedza 84 no 120, tas ir 70% no robežas. Nekas netiek noraidīts; nākamais paziņojums būs pie 90%, tas ir, pie 108.',
+      ),
+      top: [
+        {
+          kind: 'notice',
+          title: x('The first notice was sent', 'Отправлено первое уведомление', 'Nosūtīts pirmais paziņojums'),
+          text: x(`${STAFF.owner} and ${STAFF.admin} were told at 14:09 EET, when it passed 70%. The operators are told at 90%.`, `${STAFF.owner} и ${STAFF.admin} извещены в 14:09 EET, при переходе через 70%. Операторов известят при 90%.`, `${STAFF.owner} un ${STAFF.admin} informēti 14:09 EET, kad tika pārsniegti 70%. Operatorus informēs pie 90%.`),
+        },
+      ],
+      blocks: [meter(84), rules, o.demo],
+      acts: next,
     }),
     'near-limit': () => ({
       title: x('A quota is at 80 percent', 'Квота достигла 80 процентов', 'Kvota sasniegusi 80 procentus'),
@@ -1479,11 +1666,87 @@ const quotas: AppBuild = (state, locale) => {
   return spec && { ...spec, frame };
 };
 
+// What is old, what is held and what can still be done, said for each screen in its own words.
+const SAID: Record<string, NonNullable<Entry['says']>> = {
+  'D05-AGENT-APPS': {
+    stale: [
+      'The limit is 15 minutes. An application may have been added or revoked since; refresh before you change one.',
+      'Предел — 15 минут. За это время приложение могли добавить или отозвать; обновите страницу, прежде чем что-то менять.',
+      'Robeža ir 15 minūtes. Pa šo laiku lietotni varēja pievienot vai atsaukt; atsvaidziniet, pirms kaut ko maināt.',
+    ],
+    reopen: [
+      'You opened the agent applications again. The list is the one the server holds, and no application was created twice.',
+      'Вы снова открыли приложения агентов. Список взят с сервера, и ни одно приложение не создано дважды.',
+      'Jūs atvērāt aģentu lietotnes vēlreiz. Saraksts ir tāds, kāds tas ir serverī, un neviena lietotne nav izveidota divreiz.',
+    ],
+  },
+  'D05-CREDENTIALS': {
+    stale: [
+      'The limit is 15 minutes. A credential may have been rotated or revoked since; refresh before you rotate or revoke one.',
+      'Предел — 15 минут. За это время учётные данные могли сменить или отозвать; обновите страницу, прежде чем менять или отзывать их.',
+      'Robeža ir 15 minūtes. Pa šo laiku akreditācijas datus varēja nomainīt vai atsaukt; atsvaidziniet, pirms tos maināt vai atsaucat.',
+    ],
+    reopen: [
+      'You opened the credentials again. No secret is shown a second time, and nothing was rotated or revoked while the page was closed.',
+      'Вы снова открыли учётные данные. Секрет второй раз не показывается, и пока страница была закрыта, ничего не сменили и не отозвали.',
+      'Jūs atvērāt akreditācijas datus vēlreiz. Noslēpums otrreiz netiek rādīts, un, kamēr lapa bija aizvērta, nekas nav nomainīts vai atsaukts.',
+    ],
+  },
+  'D05-SIGNING-KEYS': {
+    stale: [
+      'The limit is 15 minutes. A key may have been rotated or archived since; refresh before you start a rotation.',
+      'Предел — 15 минут. За это время ключ могли сменить или отправить в архив; обновите страницу, прежде чем начинать смену.',
+      'Robeža ir 15 minūtes. Pa šo laiku atslēgu varēja nomainīt vai arhivēt; atsvaidziniet, pirms sākat nomaiņu.',
+    ],
+    reopen: [
+      'You opened the signing keys again. The active key is the one the server holds, and no rotation was started twice.',
+      'Вы снова открыли ключи подписи. Действующий ключ — тот, который хранит сервер, и ни одна смена не начата дважды.',
+      'Jūs atvērāt parakstīšanas atslēgas vēlreiz. Aktīvā atslēga ir tā, kas ir serverī, un neviena nomaiņa nav sākta divreiz.',
+    ],
+  },
+  'D05-SUBSCRIPTIONS': {
+    stale: [
+      'The limit is 15 minutes. A delivery may have been acknowledged or have failed since; refresh before you change a recipient.',
+      'Предел — 15 минут. За это время доставку могли подтвердить, или она могла не удаться; обновите страницу, прежде чем менять получателя.',
+      'Robeža ir 15 minūtes. Pa šo laiku piegāde varēja tikt apstiprināta vai neizdoties; atsvaidziniet, pirms maināt saņēmēju.',
+    ],
+    reopen: [
+      'You opened the recipients again. Deliveries went on while the page was closed, and no test message was sent twice.',
+      'Вы снова открыли получателей. Пока страница была закрыта, доставка шла своим чередом, и ни одно тестовое сообщение не отправлено дважды.',
+      'Jūs atvērāt saņēmējus vēlreiz. Kamēr lapa bija aizvērta, piegāde turpinājās, un neviens testa ziņojums nav nosūtīts divreiz.',
+    ],
+  },
+  'D05-NOTIFY': {
+    stale: [
+      'The limit is 15 minutes. Another person may have changed a rule since; refresh before you edit one.',
+      'Предел — 15 минут. За это время правило мог изменить кто-то другой; обновите страницу, прежде чем его править.',
+      'Robeža ir 15 minūtes. Pa šo laiku noteikumu varēja mainīt kāds cits; atsvaidziniet, pirms to labojat.',
+    ],
+    reopen: [
+      'You opened the notification rules again. The rules are as they were last saved, and no notice was sent twice.',
+      'Вы снова открыли правила уведомлений. Правила такие, какими их сохранили в последний раз, и ни одно уведомление не отправлено дважды.',
+      'Jūs atvērāt paziņojumu noteikumus vēlreiz. Noteikumi ir tādi, kādi tie saglabāti pēdējo reizi, un neviens paziņojums nav nosūtīts divreiz.',
+    ],
+  },
+  'D05-QUOTAS': {
+    stale: [
+      'The limit is 15 minutes. Usage is counted by the minute, so these numbers are not the present load; refresh to see it.',
+      'Предел — 15 минут. Расход считается по минутам, поэтому эти числа не показывают нынешнюю нагрузку; обновите страницу, чтобы её увидеть.',
+      'Robeža ir 15 minūtes. Patēriņu skaita pa minūtēm, tāpēc šie skaitļi nerāda pašreizējo slodzi; atsvaidziniet, lai to redzētu.',
+    ],
+    reopen: [
+      'You opened the quotas again. The numbers are read from the server anew, and opening the page counts against no quota.',
+      'Вы снова открыли квоты. Числа прочитаны с сервера заново, и открытие страницы не расходует ни одну квоту.',
+      'Jūs atvērāt kvotas vēlreiz. Skaitļi ir nolasīti no servera no jauna, un lapas atvēršana netērē nevienu kvotu.',
+    ],
+  },
+};
+
 export const d05b: Record<string, Entry> = {
-  'D05-AGENT-APPS': { build: apps, frame: 'console', nav: 'apps', base: 'list', noun: ['the agent applications', 'приложения агентов', 'aģentu lietotnes'], part: ['The last use of each application', 'последнее использование каждого приложения', 'katras lietotnes pēdējā izmantošana'] },
-  'D05-CREDENTIALS': { build: credentials, frame: 'console', nav: 'credentials', base: 'list', noun: ['the credentials', 'учётные данные', 'akreditācijas dati'], part: ['The last use of each credential', 'последнее использование каждого ключа доступа', 'katras piekļuves atslēgas pēdējā izmantošana'] },
-  'D05-SIGNING-KEYS': { build: keys, frame: 'console', nav: 'keys', base: 'active', noun: ['the signing keys', 'ключи подписи', 'parakstīšanas atslēgas'], part: ['The state of the key service', 'состояние службы ключей', 'atslēgu dienesta stāvoklis'] },
-  'D05-SUBSCRIPTIONS': { build: recipients, frame: 'console', nav: 'recipients', base: 'list', noun: ['the event recipients', 'получатели событий', 'notikumu saņēmēji'], part: ['The last ACK of each recipient', 'последний ACK каждого получателя', 'katra saņēmēja pēdējais ACK'] },
-  'D05-NOTIFY': { build: notify, frame: 'console', nav: 'notify', base: 'rules', noun: ['the notification rules', 'правила уведомлений', 'paziņojumu noteikumi'], part: ['The delivery status', 'статус доставки', 'piegādes statuss'] },
-  'D05-QUOTAS': { build: quotas, frame: 'console', nav: 'quotas', base: 'usage', noun: ['the quotas', 'квоты', 'kvotas'], part: ['The present use', 'текущее использование', 'pašreizējais izlietojums'] },
+  'D05-AGENT-APPS': { build: apps, frame: 'console', nav: 'apps', base: 'list', noun: ['the agent applications', 'приложения агентов', 'aģentu lietotnes'], part: ['The last use of each application', 'последнее использование каждого приложения', 'katras lietotnes pēdējā izmantošana'], says: SAID['D05-AGENT-APPS'] },
+  'D05-CREDENTIALS': { build: credentials, frame: 'console', nav: 'credentials', base: 'list', noun: ['the credentials', 'учётные данные', 'akreditācijas dati'], part: ['The last use of each credential', 'последнее использование каждого ключа доступа', 'katras piekļuves atslēgas pēdējā izmantošana'], says: SAID['D05-CREDENTIALS'] },
+  'D05-SIGNING-KEYS': { build: keys, frame: 'console', nav: 'keys', base: 'active', noun: ['the signing keys', 'ключи подписи', 'parakstīšanas atslēgas'], part: ['The state of the key service', 'состояние службы ключей', 'atslēgu dienesta stāvoklis'], says: SAID['D05-SIGNING-KEYS'] },
+  'D05-SUBSCRIPTIONS': { build: recipients, frame: 'console', nav: 'recipients', base: 'list', noun: ['the event recipients', 'получатели событий', 'notikumu saņēmēji'], part: ['The last ACK of each recipient', 'последний ACK каждого получателя', 'katra saņēmēja pēdējais ACK'], says: SAID['D05-SUBSCRIPTIONS'] },
+  'D05-NOTIFY': { build: notify, frame: 'console', nav: 'notify', base: 'rules', noun: ['the notification rules', 'правила уведомлений', 'paziņojumu noteikumi'], part: ['The delivery status', 'статус доставки', 'piegādes statuss'], says: SAID['D05-NOTIFY'] },
+  'D05-QUOTAS': { build: quotas, frame: 'console', nav: 'quotas', base: 'usage', noun: ['the quotas', 'квоты', 'kvotas'], part: ['The present use', 'текущее использование', 'pašreizējais izlietojums'], says: SAID['D05-QUOTAS'] },
 };

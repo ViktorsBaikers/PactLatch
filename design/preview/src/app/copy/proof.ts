@@ -28,7 +28,7 @@ export const proof = (locale: Locale) => {
   } satisfies Record<string, Cell>;
   const partner = {
     none: { text: x('None claimed', 'Не заявлено', 'Nav apgalvota'), tone: 'over' },
-    unconfirmed: { text: x('Not confirmed', 'Не подтверждено', 'Nav apstiprināta'), tone: 'over' },
+    unconfirmed: { text: x('Not confirmed', 'Не подтверждено', 'Nav apstiprināta'), tone: 'open' },
   } satisfies Record<string, Cell>;
   const market = {
     none: { text: x('Not submitted', 'Не подано', 'Nav iesniegts'), tone: 'over' },
@@ -110,7 +110,7 @@ export const proof = (locale: Locale) => {
       [labels.model, host.profile === 'L1' ? labels.models.member : labels.models.linked],
       [labels.guarantee, { text: 'remote', code: true }],
       [labels.source, x('The stored object, read back through the host', 'Сохранённый объект, перечитанный через хост', 'Saglabātais objekts, nolasīts caur resursdatoru')],
-      [labels.method, x('Conformance set in CI', 'Конформанс-набор в CI', 'Atbilstības komplekts CI')],
+      [labels.method, x('Conformance set in CI', 'Набор проверок соответствия в CI', 'Atbilstības komplekts CI')],
       [labels.environment, env(host)],
       [labels.tested, dates.tested],
       [labels.commit, { text: '4c1d9e7', code: true }],
@@ -128,6 +128,8 @@ export const proof = (locale: Locale) => {
     const shop = ['WOO', 'MAGENTO', 'PRESTA', 'SHOPIFY', 'WHMCS'].includes(host.id);
     const noMember = x('An order needs a customer account', 'Заказу нужен аккаунт покупателя', 'Pasūtījumam vajag klienta kontu');
     const noRead = x('Offered only where the stored object can be read back', 'Предлагается только там, где сохранённый объект можно перечитать', 'Piedāvā tikai tur, kur saglabāto objektu var nolasīt');
+    // The WooCommerce shop has a member of its own that orders; the other shops of the list need the account of a customer.
+    const order: Cell = host.id === 'WOO' ? { ...(typeof lower === 'string' ? { text: lower } : lower), note: x('A separate member with a customer role', 'Отдельный участник с ролью покупателя', 'Atsevišķs dalībnieks ar klienta lomu') } : shop ? no(noMember) : lower;
     const row = (name: string, cells: Cell[]): Row => ({ cells: [name, ...cells] });
     return {
       kind: 'table',
@@ -136,8 +138,8 @@ export const proof = (locale: Locale) => {
       rows: [
         row('L1 Identity', [own, own, own]),
         row('L2 Access', [lower, own, lower]),
-        row('L3 Actions', [shop ? no(noMember) : lower, lower, lower]),
-        row('L4 Verification', [shop ? no(noMember) : lower, lower, host.id === 'CMS' ? no(noRead) : lower]),
+        row('L3 Actions', [order, lower, lower]),
+        row('L4 Verification', [order, lower, host.id === 'CMS' ? no(noRead) : lower]),
         row('observe', [lower, lower, lower]),
       ],
     };

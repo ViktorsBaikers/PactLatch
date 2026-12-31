@@ -3,16 +3,17 @@
 .scrim[data-entering] { animation: fade var(--dur-short) linear; }
 .modal { width: min(100%, 34rem); max-height: 100%; overflow: auto; border: var(--rule-hair) solid var(--color-ink); background: var(--color-paper); }
 .modal[data-entering] { animation: rise var(--dur-short) var(--ease-out); }
-.dialog { display: grid; gap: var(--space-lg); padding: var(--space-xl); outline: none; }
+.dialog { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-lg); padding: var(--space-xl); outline: none; }
 .dialog__title { font-size: var(--text-title); }
 .dialog__acts { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
 /* What an action ends, listed before it is taken. */
 .conseq { border-top: var(--rule-hair) solid var(--color-rule); }
 .conseq li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--space-lg); padding-block: var(--space-xs); border-bottom: var(--rule-hair) solid var(--color-rule); font-size: var(--text-sm); }
+.conseq li > * { min-width: 0; overflow-wrap: anywhere; }
 @keyframes fade { from { opacity: 0; } }
 @media (max-width: 40rem) {
-  .scrim { place-items: end stretch; padding: 0; }
-  .modal { width: 100%; border-inline: 0; border-bottom: 0; }
+  .scrim { place-items: end stretch; padding: 0; background: color-mix(in oklch, var(--color-paper) 94%, transparent); }
+  .modal { width: 100%; }
   .dialog { padding: var(--space-lg) var(--gutter) var(--space-xl); }
   .dialog__acts .btn { flex: 1 1 100%; }
 }

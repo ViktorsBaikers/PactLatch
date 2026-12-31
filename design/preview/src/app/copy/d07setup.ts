@@ -2,8 +2,8 @@
 // Every site, role, secret name, address and version is an example. A platform's name says which host a package is written for; no partnership is claimed.
 import { say3, type Block, type Cell, type Field, type Link } from '../../site/spec';
 import type { AppBuild, AppSpec, Entry, Three } from '../spec';
-import { ORG, trace, when } from './common';
-import { HOST_UI, PKG_VERSION, hostEntries, hostFrame, pick3, type Host, type HostId } from './hosts';
+import { ORG, noAnswer, trace, when } from './common';
+import { HOST_UI, PKG_VERSION, askedObject, hostEntries, hostFrame, pick3, testObject, type Host, type HostId } from './hosts';
 import { proof } from './proof';
 
 // What the descriptor of a host does not hold. All of it is invented for the preview.
@@ -17,6 +17,9 @@ interface Local {
   // An older version of the host, found when the requirement is the host's own version. Without one the requirement is PHP 8.2 and PHP 7.4 is found.
   old?: string;
 }
+// The way out of the private network, named where it is set and where a check fails.
+const PROXY = `http://proxy.${ORG.domain}:3128`;
+const ROOTS = '/etc/pactlatch/roots.pem';
 const WP_CONFIG: Three = ['A constant in wp-config.php', 'Константа в wp-config.php', 'Konstante failā wp-config.php'];
 const ADMINISTRATOR: Three = ['Administrator', 'Администратор', 'Administrators'];
 const EDITOR: Three = ['Editor', 'Редактор', 'Redaktors'];
@@ -78,8 +81,8 @@ const build =
       test: x('Test', 'Тест', 'Tests'),
       live: x('Live', 'Рабочая среда', 'Darba vide'),
       env: x('Environment', 'Среда', 'Vide'),
-      issuer: x('Issuer', 'Эмитент', 'Izdevējs (emitents)'),
-      version: x('Instance version', 'Версия сервера', 'Servera versija'),
+      issuer: x('Issuer', 'Эмитент', 'Emitents'),
+      version: x('Installation version', 'Версия сервера', 'Servera versija'),
       clock: x('Clock difference', 'Расхождение часов', 'Pulksteņu starpība'),
       signin: x("People's sign-in", 'Вход людей', 'Cilvēku pierakstīšanās'),
       unchanged: x('Unchanged', 'Без изменений', 'Bez izmaiņām'),
@@ -93,29 +96,16 @@ const build =
       network: x('Network settings', 'Сетевые настройки', 'Tīkla iestatījumi'),
       root: x('Limited access to the site root', 'Ограниченный доступ к корню сайта', 'Ierobežota piekļuve vietnes saknei'),
       never: x('Never required', 'Никогда не требуется', 'Nekad nav vajadzīgs'),
-      saved: x('Saved', 'Сохранено', 'Saglabāts'),
-      sent: x('Sent', 'Отправлено', 'Nosūtīts'),
-      kept: x('Your input', 'Ваш ввод', 'Jūsu ievade'),
-      keptAll: x('Kept in the form below, as you typed it', 'Сохранён в форме ниже, как вы его ввели', 'Saglabāta zemāk esošajā veidlapā, kā to ievadījāt'),
-      why: x('Why', 'Почему', 'Kāpēc'),
-      noAnswer: x(`The server of ${host.site} did not answer in 10 seconds`, `Сервер ${host.site} не ответил за 10 секунд`, `${host.site} serveris neatbildēja 10 sekunžu laikā`),
       again: x('Send again', 'Отправить снова', 'Sūtīt vēlreiz'),
       toSetup: { text: x('Back to setup', 'К настройке', 'Atpakaļ uz iestatīšanu'), kind: 'quiet' as const },
       setUp: x('Set up the connection', 'Настроить подключение', 'Izveidot savienojumu'),
     };
     const staff: Cell[] = [{ text: ui.staff, code: true }, admin];
     const under = UNDER[host.id];
-    // A form that was not sent: what was typed stays, and the page says why and what to do.
-    const unsent = (): Block => ({
-      kind: 'notice',
-      alert: true,
-      title: x('Not sent', 'Не отправлено', 'Nav nosūtīts'),
-      text: x(
-        `The server of ${host.site} did not answer in 10 seconds, so nothing was saved. What you typed is kept below. Check that the site is reachable, then send again.`,
-        `Сервер ${host.site} не ответил за 10 секунд, поэтому ничего не сохранено. Введённое вами осталось ниже. Убедитесь, что сайт доступен, и отправьте снова.`,
-        `${host.site} serveris neatbildēja 10 sekunžu laikā, tāpēc nekas nav saglabāts. Jūsu ievadītais ir saglabāts zemāk. Pārliecinieties, ka vietne ir sasniedzama, un sūtiet vēlreiz.`,
-      ),
-    });
+    const traced: [string, Cell] = [x('Trace ID', 'Идентификатор запроса', 'Pieprasījuma ID'), { text: trace(w.pair), code: true }];
+    // A form that got no answer: what was typed stays, and whether it arrived is not known.
+    const none = noAnswer(locale);
+    const unsent: Block[] = [{ kind: 'notice', alert: true, title: none.title, text: none.text }, { kind: 'facts', rows: [traced] }];
     const waiting: Cell = { text: x('Waiting', 'Ожидается', 'Gaida'), tone: 'open' };
     const unchecked: Cell = { text: x('Not checked yet', 'Ещё не проверялось', 'Vēl nav pārbaudīts'), tone: 'open' };
     const quiet = (to: string, text: string): Link => ({ text, href: w.state(to), kind: 'quiet' });
@@ -125,25 +115,26 @@ const build =
       items: [x('Install', 'Установка', 'Instalēšana'), x('Connect', 'Подключение', 'Savienojums'), x('Permissions', 'Права', 'Tiesības'), x('Check', 'Проверка', 'Pārbaude')],
       at: n,
     });
+    const rootLink = x('Limited root access', 'Доступ к корню ограничен', 'Ierobežota saknes piekļuve');
     // What only this host has, reached from the first page of its setup.
     const also: Partial<Record<HostId, Link[]>> = {
       WP: [quiet('network', x('Network and sites', 'Сеть и сайты', 'Tīkls un vietnes'))],
       WOO: [quiet('storage', x('Order storage', 'Хранение заказов', 'Pasūtījumu glabāšana'))],
       WHMCS: [quiet('contract-only', p.labels.level)],
       SHOPIFY: [quiet('oauth', x('Requested access', 'Запрошенный доступ', 'Pieprasītā piekļuve'))],
-      CMS: [quiet('generator', x('Connector generator', 'Генератор коннектора', 'Savienotāja ģenerators')), quiet('root-limited', t.root)],
-      PRIVATE: [quiet('no-ingress', t.network), quiet('offline-packages', t.offline), quiet('root-limited', t.root)],
+      CMS: [quiet('generator', x('Connector generator', 'Генератор коннектора', 'Savienotāja ģenerators')), quiet('root-limited', rootLink)],
+      PRIVATE: [quiet('no-ingress', t.network), quiet('offline-packages', t.offline), quiet('root-limited', rootLink)],
     };
     const connectTitle = x(`Connect ${host.platform}`, `Подключение ${host.platform}`, `${host.platform} pievienošana`);
     // The connection: the address, the issuer, the environment, and the secret by its name only.
     const fields = (bad: boolean): Field[] => [
       {
         name: 'url',
-        label: x('Address of your PactLatch instance', 'Адрес вашего сервера PactLatch', 'Jūsu PactLatch servera adrese'),
+        label: x('Address of your PactLatch installation', 'Адрес вашего сервера PactLatch', 'Jūsu PactLatch servera adrese'),
         value: bad ? `http://id.${host.domain}` : url,
         code: true,
         required: true,
-        hint: x('The instance you run or chose yourself. Nothing is registered anywhere else.', 'Сервер, который вы держите или выбрали сами. Больше нигде ничего не регистрируется.', 'Serveris, ko uzturat vai izvēlējāties pats. Nekur citur nekas netiek reģistrēts.'),
+        hint: x('The installation you run or chose yourself. Nothing is registered anywhere else.', 'Сервер, который вы держите или выбрали сами. Больше нигде ничего не регистрируется.', 'Serveris, ko uzturat vai izvēlējāties pats. Nekur citur nekas netiek reģistrēts.'),
         ...(bad ? { error: x('This address does not start with https://. Nothing was saved and nothing was sent.', 'Этот адрес начинается не с https://. Ничего не сохранено и никуда не отправлено.', 'Šī adrese nesākas ar https://. Nekas nav saglabāts, un nekas nav nosūtīts.') } : {}),
       },
       {
@@ -152,7 +143,7 @@ const build =
         value: url,
         code: true,
         required: true,
-        hint: x('A passport is accepted only when this issuer signed it.', 'Паспорт принимается, только если его подписал этот эмитент.', 'Pase tiek pieņemta tikai tad, ja to parakstījis šis izdevējs (emitents).'),
+        hint: x('A passport is accepted only when this issuer signed it.', 'Паспорт принимается, только если его подписал этот эмитент.', 'Pase tiek pieņemta tikai tad, ja to parakstījis šis emitents.'),
       },
       {
         name: 'env',
@@ -190,7 +181,7 @@ const build =
             ),
           },
     ];
-    const connectLead = (second: string) => `${x(`Tell ${host.site} which PactLatch instance to trust.`, `Укажите, какому серверу PactLatch доверяет ${host.site}.`, `Norādiet, kuram PactLatch serverim uzticas ${host.site}.`)} ${second}`;
+    const connectLead = (second: string) => `${x(`Tell ${host.site} which PactLatch installation to trust.`, `Укажите, какому серверу PactLatch доверяет ${host.site}.`, `Norādiet, kuram PactLatch serverim uzticas ${host.site}.`)} ${second}`;
     const roles = Array.from(new Set([admin, approver, reader])).map((role): [string, string] => [role, role]);
 
     const common: Record<string, () => AppSpec> = {
@@ -208,46 +199,52 @@ const build =
             rows: [
               [p.labels.platform, `${host.platform} ${host.version}`],
               [x('Connection', 'Подключение', 'Savienojums'), { text: x('None yet', 'Пока нет', 'Vēl nav'), tone: 'open' }],
-              [x('Still missing', 'Ещё не хватает', 'Vēl trūkst'), x('The address of your PactLatch instance, roles, a connection check', 'Адреса вашего сервера PactLatch, ролей, проверки связи', 'Jūsu PactLatch servera adreses, lomu, savienojuma pārbaudes')],
+              [x('Still missing', 'Ещё не хватает', 'Vēl trūkst'), x('The address of your PactLatch installation, roles, a connection check', 'Адреса вашего сервера PactLatch, ролей, проверки связи', 'Jūsu PactLatch servera adreses, lomu, savienojuma pārbaudes')],
               [x('Registered outside this site', 'Зарегистрировано вне сайта', 'Reģistrēts ārpus vietnes'), t.nothing],
               [t.signin, t.unchanged],
               [x('Agents', 'Агенты', 'Aģenti'), x('None can sign in until the check passes', 'Не могут войти, пока не пройдёт проверка', 'Nevar pierakstīties, līdz pārbaude ir izturēta')],
             ],
           },
         ],
-        acts: { connect: t.setUp, place: x(`See where it sits in ${host.platform}`, `Где это находится в ${host.platform}`, `Skatīt, kur tas atrodas ${host.platform} vidē`) },
+        acts: { connect: t.setUp, place: x('See where it sits', 'Где это находится', 'Skatīt, kur tas atrodas') },
         extra: also[host.id] ?? [],
       }),
-      // The host's own container, drawn once: its menu stands in the frame of every page, and this page says the rest in words.
-      'in-admin': () => ({
-        title: x(`Where PactLatch sits in ${host.platform}`, `Где PactLatch находится в ${host.platform}`, `Kur PactLatch atrodas ${host.platform} vidē`),
-        lead: x(
-          `The ${pkg} adds one page to the admin of ${host.site} and follows what that admin already does.`,
-          `${cap} добавляет одну страницу в админку ${host.site} и следует тому, как эта админка уже устроена.`,
-          `${cap} pievieno vienu lapu ${host.site} administrācijai un ievēro to, kā šī administrācija jau ir veidota.`,
-        ),
-        blocks: [
-          {
-            kind: 'facts',
-            rows: [
-              [
-                x('In the menu', 'В меню', 'Izvēlnē'),
-                [pick3(locale, host.where), ui.menu.place === 'side' ? x('The menu stands at the side of every page', 'Меню стоит сбоку на каждой странице', 'Izvēlne ir katras lapas sānā') : x('The menu runs along the top of every page', 'Меню идёт вдоль верха каждой страницы', 'Izvēlne ir katras lapas augšā')],
+      // The host's own list of packages, in its own columns and with its own row actions: the one page of this admin that is not PactLatch's.
+      'in-admin': () => {
+        const { page, head, ops, under, byName, mid, other } = ui.list;
+        const p3 = (three: Three) => pick3(locale, three);
+        const open = w.state('connect');
+        const row = (name: string, version: string, about: string, ours: boolean) => {
+          const link = (text: string): Cell => (ours ? { text, href: open } : text);
+          const all: Cell[] = byName ? ops.map(p3) : [link(p3(ops[0])), ...ops.slice(1).map(p3)];
+          return { cells: under ? [[name, ...all], about, version] : [byName ? link(name) : name, mid ? p3(mid) : version, all] };
+        };
+        return {
+          title: x(`PactLatch in the admin of ${host.platform}`, `PactLatch в панели управления ${host.platform}`, `PactLatch ${host.platform} administrācijā`),
+          lead: x(`${p3(page)}: the ${pkg} is listed with the others.`, `${p3(page)}: ${pkg} стоит в общем списке.`, `${p3(page)}: PactLatch ir kopējā sarakstā.`),
+          blocks: [
+            { kind: 'notice', text: x(`PactLatch ${PKG_VERSION} is installed. Set up the connection to use it.`, `PactLatch ${PKG_VERSION} установлен. Чтобы им пользоваться, настройте подключение.`, `PactLatch ${PKG_VERSION} ir instalēts. Lai to lietotu, izveidojiet savienojumu.`) },
+            {
+              kind: 'table',
+              caption: p3(page),
+              head: head.map(p3),
+              rows: [
+                row('PactLatch', PKG_VERSION, x('Admits agents as local members of their own', 'Допускает агентов как отдельных местных участников', 'Pielaiž aģentus kā atsevišķus vietējos dalībniekus'), true),
+                row(p3(other), '3.1', x('Demonstration entry', 'Пример для демонстрации', 'Demonstrācijas ieraksts'), false),
               ],
-              [x('Address of the page', 'Адрес страницы', 'Lapas adrese'), { text: host.address, code: true }],
-              [x('Called here', 'Здесь называется', 'Šeit saucas'), x(`${cap}; its tabs are ${pick3(locale, ui.settings)} and ${pick3(locale, ui.log)}`, `${cap}; его вкладки — «${pick3(locale, ui.settings)}» и «${pick3(locale, ui.log)}»`, `${cap}; tā cilnes ir «${pick3(locale, ui.settings)}» un «${pick3(locale, ui.log)}»`)],
-              [x('Head of a page', 'Шапка страницы', 'Lapas galva'), pick3(locale, ui.heading)],
-              [x('Notices', 'Уведомления', 'Paziņojumi'), pick3(locale, ui.notices)],
-              [x('Tables', 'Таблицы', 'Tabulas'), pick3(locale, ui.tables)],
-              [x('Settings are kept in', 'Настройки хранятся в', 'Iestatījumi glabājas'), pick3(locale, ui.keeps)],
-              [pick3(locale, ui.fact[0]), pick3(locale, ui.fact[2])],
-              [x('Signed in here as', 'Вы вошли как', 'Šeit pierakstījies'), staff],
-              [x('Other pages of this admin', 'Другие страницы этой админки', 'Citas šīs administrācijas lapas'), t.unchanged],
-            ],
-          },
-        ],
-        acts: { connect: t.setUp, back: t.toSetup },
-      }),
+            },
+            {
+              kind: 'facts',
+              rows: [
+                [x('In the menu', 'В меню', 'Izvēlnē'), p3(host.where)],
+                [x('Address of the page', 'Адрес страницы', 'Lapas adrese'), { text: host.address, code: true }],
+                [x('Settings are kept in', 'Настройки хранятся в', 'Iestatījumi glabājas'), p3(ui.keeps)],
+              ],
+            },
+          ],
+          acts: { connect: t.setUp, back: t.toSetup },
+        };
+      },
       'requirements-failed': () => ({
         title: x(`${host.platform}: requirement not met`, `${host.platform}: требование не выполнено`, `${host.platform}: prasība nav izpildīta`),
         lead: x(
@@ -293,7 +290,7 @@ const build =
           },
         ],
         events: {
-          rejected: x('The address is refused: it does not start with https://', 'Адрес не принят: он начинается не с https://', 'Adrese nav pieņemta: tā nesākas ar https://'),
+          rejected: x('The address is refused', 'Адрес не принят', 'Adrese nav pieņemta'),
           'not-sent': x('The form could not be sent', 'Форму не удалось отправить', 'Veidlapu neizdevās nosūtīt'),
         },
       }),
@@ -305,8 +302,8 @@ const build =
       }),
       'not-sent': () => ({
         title: connectTitle,
-        lead: x('The connection was not sent, and nothing was saved. Everything you typed is still here.', 'Подключение не отправлено, ничего не сохранено. Всё, что вы ввели, осталось здесь.', 'Savienojums nav nosūtīts, un nekas nav saglabāts. Viss jūsu ievadītais joprojām ir šeit.'),
-        top: [steps(1), unsent()],
+        lead: x('Whether the connection was saved is not known yet.', 'Сохранено ли подключение, пока неизвестно.', 'Vai savienojums ir saglabāts, vēl nav zināms.'),
+        top: [steps(1), ...unsent],
         blocks: [{ kind: 'form', action: w.to('save'), submit: t.again, fields: fields(false) }],
       }),
       'test-mode': () => ({
@@ -343,7 +340,7 @@ const build =
             kind: 'facts',
             rows: [
               [t.env, { text: t.test, tone: 'lit' }],
-              [x('Test operation', 'Тестовая операция', 'Testa darbība'), [pick3(locale, host.object.label), { text: x('Verified', 'Проверено', 'Pārbaudīts'), tone: 'held' }]],
+              [x('Test operation', 'Тестовая операция', 'Testa darbība'), [pick3(locale, testObject(host)), { text: x('Verified', 'Проверено', 'Pārbaudīts'), tone: 'held' }]],
               [x('Asked by', 'Запросил', 'Pieprasīja'), staff],
             ],
           },
@@ -375,7 +372,7 @@ const build =
             kind: 'facts',
             rows: [
               [t.env, { text: t.live, tone: 'held' }],
-              [x('Switched', 'Переключено', 'Pārslēgts'), when(locale).now],
+              [x('Switched', 'Переключено', 'Pārslēgts'), x('29 Dec 2026, 14:30 EET', '29 декабря 2026, 14:30 EET', '2026. gada 29. decembrī, 14:30 EET')],
               [x('Switched by', 'Переключил', 'Pārslēdza'), staff],
               [x('Test receipts', 'Тестовые квитанции', 'Testa kvītis'), x('Kept, and still marked as test', 'Сохранены и по-прежнему с пометкой «тест»', 'Saglabātas un joprojām ar atzīmi «tests»')],
               [x('Local members and their rights', 'Локальные участники и их права', 'Lokālie dalībnieki un to tiesības'), t.unchanged],
@@ -433,7 +430,7 @@ const build =
               },
             ],
             note: x(
-              'The check that follows only reads from your PactLatch instance. It changes nothing on this site.',
+              'The check that follows only reads from your PactLatch installation. It changes nothing on this site.',
               'Проверка, которая последует, только читает с вашего сервера PactLatch. На этом сайте она ничего не меняет.',
               'Sekojošā pārbaude tikai lasa no jūsu PactLatch servera. Šajā vietnē tā neko nemaina.',
             ),
@@ -443,8 +440,8 @@ const build =
       }),
       'permissions-not-saved': () => ({
         title: x(`${host.platform}: roles and rights`, `${host.platform}: роли и права`, `${host.platform}: lomas un tiesības`),
-        lead: x('The roles were not sent, and the earlier ones still hold. Your choice is kept below.', 'Роли не отправлены, действуют прежние. Ваш выбор сохранён ниже.', 'Lomas nav nosūtītas, un spēkā ir iepriekšējās. Jūsu izvēle ir saglabāta zemāk.'),
-        top: [steps(2), unsent()],
+        lead: x('Whether the roles were saved is not known yet.', 'Сохранены ли роли, пока неизвестно.', 'Vai lomas ir saglabātas, vēl nav zināms.'),
+        top: [steps(2), ...unsent],
         blocks: [
           {
             kind: 'form',
@@ -476,14 +473,14 @@ const build =
             ],
           },
         ],
-        acts: { back: x('Back to the site', 'Вернуться на сайт', 'Atpakaļ uz vietni') },
+        acts: { back: { text: x('Back to the site', 'Вернуться на сайт', 'Atpakaļ uz vietni'), kind: 'quiet' } },
       }),
       checking: () => ({
         title: x(`Checking the ${host.platform} connection`, `Проверка подключения ${host.platform}`, `${host.platform} savienojuma pārbaude`),
         lead: x(
-          'Three facts are being read from your PactLatch instance: its version, its clock and its issuer. Nothing is written on either side.',
+          'Three facts are being read from your PactLatch installation: its version, its clock and its issuer. Nothing is written on either side.',
           'С вашего сервера PactLatch читаются три факта: версия, время и эмитент. Ни на одной стороне ничего не записывается.',
-          'No jūsu PactLatch servera tiek nolasīti trīs fakti: versija, pulkstenis un izdevējs (emitents). Nevienā pusē nekas netiek rakstīts.',
+          'No jūsu PactLatch servera tiek nolasīti trīs fakti: versija, pulkstenis un emitents. Nevienā pusē nekas netiek rakstīts.',
         ),
         top: [steps(3)],
         blocks: [
@@ -491,14 +488,14 @@ const build =
           { kind: 'busy', text: x(`Waiting for ${url}.`, `Ждём ответа от ${url}.`, `Gaida atbildi no ${url}.`), rows: 1 },
         ],
         events: {
-          ok: x('All three facts were read and hold', 'Все три факта прочитаны и подтверждены', 'Visi trīs fakti nolasīti un apstiprināti'),
-          failed: x('The instance did not answer', 'Сервер не ответил', 'Serveris neatbildēja'),
+          ok: x('All three facts hold', 'Все три факта подтверждены', 'Visi trīs fakti apstiprināti'),
+          failed: x('The installation did not answer', 'Сервер не ответил', 'Serveris neatbildēja'),
         },
       }),
       'check-ok': () => ({
         title: x(`Connection verified: ${host.platform}`, `Подключение проверено: ${host.platform}`, `Savienojums pārbaudīts: ${host.platform}`),
         lead: x(
-          'Three facts were read from your PactLatch instance, and each holds on its own. One test operation is the next step.',
+          'Three facts were read from your PactLatch installation, and each holds on its own. One test operation is the next step.',
           'С вашего сервера PactLatch прочитаны три факта, каждый подтверждён отдельно. Следующий шаг: одна тестовая операция.',
           'No jūsu PactLatch servera nolasīti trīs fakti, un katrs apstiprināts atsevišķi. Nākamais solis ir viena testa darbība.',
         ),
@@ -512,12 +509,12 @@ const build =
           {
             kind: 'facts',
             rows: [
-              [x('PactLatch instance', 'Сервер PactLatch', 'PactLatch serveris'), { text: url, code: true }],
+              [x('PactLatch installation', 'Сервер PactLatch', 'PactLatch serveris'), { text: url, code: true }],
               [t.issuer, { text: url, code: true }],
-              [x('Checked', 'Проверено', 'Pārbaudīts'), when(locale).now],
+              [x('Checked', 'Проверено', 'Pārbaudīts'), x('29 Dec 2026, 13:58 EET', '29 декабря 2026, 13:58 EET', '2026. gada 29. decembrī, 13:58 EET')],
               [t.env, t.test],
               [t.changed, t.nothing],
-              [x('Object of the test operation', 'Объект тестовой операции', 'Testa darbības objekts'), pick3(locale, host.object.label)],
+              [x('Object of the test operation', 'Объект тестовой операции', 'Testa darbības objekts'), pick3(locale, askedObject(host))],
             ],
           },
           {
@@ -534,7 +531,7 @@ const build =
       'check-failed': () => ({
         title: x(`Check failed: ${host.platform}`, `Проверка не прошла: ${host.platform}`, `Pārbaude neizdevās: ${host.platform}`),
         lead: x(
-          `${host.site} could not verify its PactLatch instance. Nothing was switched on, and no agent can sign in.`,
+          `${host.site} could not verify its PactLatch installation. Nothing was switched on, and no agent can sign in.`,
           `${host.site}: проверить сервер PactLatch не удалось. Ничего не включено, агенты войти не могут.`,
           `${host.site}: PactLatch serveri pārbaudīt neizdevās. Nekas nav ieslēgts, un aģenti nevar pierakstīties.`,
         ),
@@ -544,7 +541,7 @@ const build =
             kind: 'parts',
             items: [
               {
-                title: x('The instance did not answer', 'Сервер не ответил', 'Serveris neatbildēja'),
+                title: x('The installation did not answer', 'Сервер не ответил', 'Serveris neatbildēja'),
                 status: { text: x('The cause now', 'Причина сейчас', 'Iemesls šobrīd'), tone: 'alert' },
                 rows: [
                   [x('Seen', 'Что видно', 'Kas redzams'), x(`No answer from ${url} in 10 seconds`, `Нет ответа от ${url} за 10 секунд`, `Nav atbildes no ${url} 10 sekunžu laikā`)],
@@ -556,23 +553,24 @@ const build =
                       `Pārliecinieties, ka ${host.site} serveris drīkst sūtīt izejošus pieprasījumus uz šo adresi, un pārbaudiet vēlreiz`,
                     ),
                   ],
-                  [x('Trace ID', 'Идентификатор запроса', 'Pieprasījuma ID'), { text: trace(w.pair), code: true }],
+                  ...(host.id === 'PRIVATE' ? ([[x('Proxy it went through', 'Через какой прокси', 'Caur kuru starpniekserveri'), { text: PROXY, code: true }], [x('Trusted roots', 'Доверенные корни', 'Uzticamās saknes'), { text: ROOTS, code: true }]] as [string, Cell][]) : []),
+                  traced,
                 ],
               },
               {
-                title: x('The instance refused the request', 'Сервер отклонил запрос', 'Serveris noraidīja pieprasījumu'),
+                title: x('The installation refused the request', 'Сервер отклонил запрос', 'Serveris noraidīja pieprasījumu'),
                 status: unchecked,
                 rows: oauth
                   ? [
-                      [t.means, x('The instance answered and did not accept this store', 'Сервер ответил, но не принял этот магазин', 'Serveris atbildēja, bet nepieņēma šo veikalu')],
-                      [t.fix, x('Compare the issuer in the Connect step with the one your instance shows', 'Сравните эмитента на шаге «Подключение» с тем, что показывает ваш сервер', 'Salīdziniet izdevēju (emitentu) solī «Savienojums» ar to, ko rāda jūsu serveris')],
+                      [t.means, x('The installation answered and did not accept this store', 'Сервер ответил, но не принял этот магазин', 'Serveris atbildēja, bet nepieņēma šo veikalu')],
+                      [t.fix, x('Compare the issuer in the Connect step with the one your installation shows', 'Сравните эмитента на шаге «Подключение» с тем, что показывает ваш сервер', 'Salīdziniet emitentu solī «Savienojums» ar to, ko rāda jūsu serveris')],
                     ]
                   : [
-                      [t.means, x(`The secret behind ${L.secret} is not the one the instance expects`, `Секрет под именем ${L.secret} не тот, которого ждёт сервер`, `Noslēpums ar nosaukumu ${L.secret} nav tas, ko serveris gaida`)],
+                      [t.means, x(`The secret behind ${L.secret} is not the one the installation expects`, `Секрет под именем ${L.secret} не тот, которого ждёт сервер`, `Noslēpums ar nosaukumu ${L.secret} nav tas, ko serveris gaida`)],
                       [
                         t.fix,
                         x(
-                          `Issue a new secret at your instance, put it in the same place, and keep the name ${L.secret} here`,
+                          `Issue a new secret at your installation, put it in the same place, and keep the name ${L.secret} here`,
                           `Выпустите на сервере новый секрет, положите его в то же место и оставьте здесь имя ${L.secret}`,
                           `Izdodiet serverī jaunu noslēpumu, ielieciet to tajā pašā vietā un atstājiet šeit nosaukumu ${L.secret}`,
                         ),
@@ -586,12 +584,12 @@ const build =
                   [
                     t.means,
                     x(
-                      `The instance speaks a protocol version that the ${pkg} ${PKG_VERSION} does not`,
+                      `The installation speaks a protocol version that the ${pkg} ${PKG_VERSION} does not`,
                       `Сервер использует версию протокола, которой нет в PactLatch ${PKG_VERSION} для ${host.platform}`,
                       `Serveris lieto protokola versiju, kuras nav PactLatch ${PKG_VERSION} laidienā platformai ${host.platform}`,
                     ),
                   ],
-                  [t.fix, x('Update whichever is older. The check names both versions once the instance answers', 'Обновите то, что старше. Проверка назовёт обе версии, когда сервер ответит', 'Atjauniniet to, kas ir vecāks. Pārbaude nosauks abas versijas, kad serveris atbildēs')],
+                  [t.fix, x('Update whichever is older. The check names both versions once the installation answers', 'Обновите то, что старше. Проверка назовёт обе версии, когда сервер ответит', 'Atjauniniet to, kas ir vecāks. Pārbaude nosauks abas versijas, kad serveris atbildēs')],
                 ],
               },
             ],
@@ -620,7 +618,9 @@ const build =
                   [x('Access of the package', 'Доступ пакета', 'Pakotnes piekļuve'), x('Its own folder only: the root of the site is closed to it', 'Только своя папка: корень сайта для него закрыт', 'Tikai sava mape: vietnes sakne tai ir slēgta')],
                   [x('Placed at the root of the domain', 'Размещается в корне домена', 'Tiek novietots domēna saknē'), t.nothing],
                   [x('Metadata of this site', 'Метаданные этого сайта', 'Šīs vietnes metadati'), { text: `${site}/pactlatch/metadata.json`, code: true }],
-                  [x('How control is shown', 'Чем подтверждается контроль', 'Kā tiek pierādīta kontrole'), x('Your PactLatch instance reads a signed answer from that address', 'Ваш сервер PactLatch читает подписанный ответ с этого адреса', 'Jūsu PactLatch serveris nolasa parakstītu atbildi no šīs adreses')],
+                  [x('How control is shown', 'Чем подтверждается контроль', 'Kā tiek pierādīta kontrole'), host.id === 'PRIVATE'
+                      ? x('Your PactLatch installation, inside the same network, reads a signed answer from that address. Nothing answers outside it', 'Ваш сервер PactLatch в той же сети читает подписанный ответ с этого адреса. Извне по нему ничего не отвечает', 'Jūsu PactLatch serveris tajā pašā tīklā nolasa parakstītu atbildi no šīs adreses. Ārpus tīkla tā neatbild')
+                      : x('Your PactLatch installation reads a signed answer from that address', 'Ваш сервер PactLatch читает подписанный ответ с этого адреса', 'Jūsu PactLatch serveris nolasa parakstītu atbildi no šīs adreses')],
                   [x('Ownership of the root domain', 'Владение корневым доменом', 'Saknes domēna īpašumtiesības'), t.never],
                   [x('What an agent is given', 'Что получает агент', 'Ko saņem aģents'), x('The full address of the site, never the bare domain', 'Полный адрес сайта, а не один домен', 'Pilna vietnes adrese, nevis tikai domēns')],
                 ],
@@ -670,7 +670,7 @@ const build =
               caption: x('2 sites', '2 сайта', '2 vietnes'),
               head: [x('Site', 'Сайт', 'Vietne'), x('Address', 'Адрес', 'Adrese'), x('Connection', 'Подключение', 'Savienojums'), x('Agents', 'Агенты', 'Aģenti')],
               rows: [
-                { cells: [host.site, { text: host.domain, code: true }, { text: x('Connected', 'Подключён', 'Savienota'), tone: 'lit' }, x('3 local members', '3 местных участника', '3 vietējie dalībnieki')] },
+                { cells: [host.site, { text: host.domain, code: true }, { text: x('Connected', 'Подключён', 'Savienota'), tone: 'lit' }, x('6 local members', '6 местных участников', '6 vietējie dalībnieki')] },
                 { cells: [NOTES.name, { text: `${host.domain}${NOTES.path}`, code: true }, { text: x('Not connected', 'Не подключён', 'Nav savienota'), tone: 'open' }, t.none] },
               ],
             },
@@ -699,7 +699,7 @@ const build =
                 [x('Named on', 'Где назван', 'Kur nosaukta'), x('Every screen, beside the environment', 'На каждом экране, рядом со средой', 'Katrā ekrānā, blakus videi')],
                 [x('Listed here', 'Показано здесь', 'Šeit rādīts'), x(`Local members, operations and journal of ${host.site}`, `Местные участники, операции и журнал ${host.site}`, `${host.site} vietējie dalībnieki, darbības un žurnāls`)],
                 [x(`Data of ${NOTES.name}`, `Данные ${NOTES.name}`, `${NOTES.name} dati`), { text: x('Never listed here', 'Здесь не показываются', 'Šeit netiek rādīti'), withheld: true }],
-                [x('To work with another site', 'Чтобы работать с другим сайтом', 'Lai strādātu ar citu vietni'), x('Open PactLatch from the admin of that site', 'Откройте PactLatch из админки того сайта', 'Atveriet PactLatch no tās vietnes administrācijas')],
+                [x('To work with another site', 'Чтобы работать с другим сайтом', 'Lai strādātu ar citu vietni'), x('Open PactLatch from the admin of that site', 'Откройте PactLatch из панели управления того сайта', 'Atveriet PactLatch no tās vietnes administrācijas')],
               ],
             },
           ],
@@ -729,7 +729,7 @@ const build =
             p.demo,
           ],
           acts: { back: t.toSetup },
-          extra: [quiet('storage-legacy', x('See the page for storage in posts', 'Страница для хранения в записях', 'Skatīt lapu glabāšanai ierakstos'))],
+          extra: [quiet('storage-legacy', x('See storage in posts', 'Хранение в записях', 'Skatīt glabāšanu ierakstos'))],
         }),
         'storage-legacy': () => ({
           title: x(`${host.platform}: orders kept in posts`, `${host.platform}: заказы хранятся в записях`, `${host.platform}: pasūtījumi glabājas ierakstos`),
@@ -775,7 +775,18 @@ const build =
                 ),
               },
             ],
-            blocks: [...p.card(host), { kind: 'text', text: p.labels.never }],
+            blocks: [
+              p.demo,
+              p.axes(host),
+              {
+                kind: 'facts',
+                rows: [
+                  [p.labels.adapter, `${cap} ${PKG_VERSION}`],
+                  [p.labels.tested, p.dates.tested],
+                  [p.labels.limit, pick3(locale, host.limit)],
+                ],
+              },
+            ],
             acts: { back: t.toSetup },
           };
         },
@@ -784,9 +795,9 @@ const build =
         oauth: () => ({
           title: x(`Install through ${host.platform}`, `Установка через ${host.platform}`, `Instalēšana caur ${host.platform}`),
           lead: x(
-            `PactLatch asks ${host.platform} for three kinds of access and nothing more. You approve or refuse on the screen of ${host.platform} itself, which is not drawn here.`,
-            `PactLatch просит у ${host.platform} три вида доступа и ничего сверх этого. Одобрить или отказаться вы сможете на экране самого ${host.platform}: здесь он не нарисован.`,
-            `PactLatch lūdz ${host.platform} trīs piekļuves veidus un neko vairāk. Apstiprināt vai atteikties varēsiet paša ${host.platform} ekrānā, kas šeit nav zīmēts.`,
+            `PactLatch asks ${host.platform} for three kinds of access and nothing more. You approve or refuse on the screen of ${host.platform} itself.`,
+            `PactLatch просит у ${host.platform} три вида доступа и ничего сверх этого. Одобрить или отказаться вы сможете на экране самого ${host.platform}.`,
+            `PactLatch lūdz ${host.platform} trīs piekļuves veidus un neko vairāk. Apstiprināt vai atteikties varēsiet paša ${host.platform} ekrānā.`,
           ),
           top: [steps(0)],
           blocks: [
@@ -802,20 +813,20 @@ const build =
                 [x('Not asked for', 'Не запрашивается', 'Netiek prasīts'), { text: x('Payments, products, themes, staff accounts', 'Платежи, товары, темы, учётные записи сотрудников', 'Maksājumi, preces, motīvi, darbinieku konti'), withheld: true }],
                 [x('Secret typed here', 'Секрет вводится здесь', 'Šeit ievadāms noslēpums'), t.none],
                 [x('Until you approve', 'Пока вы не одобрили', 'Līdz apstiprināsiet'), x('Nothing is connected', 'Ничего не подключено', 'Nekas nav savienots')],
-                [x('To take the access back', 'Чтобы забрать доступ', 'Lai atņemtu piekļuvi'), x(`Revoke it in the admin of ${host.platform}, at any time`, `Отзовите его в админке ${host.platform} в любой момент`, `Atsauciet to ${host.platform} administrācijā jebkurā brīdī`)],
+                [x('To take the access back', 'Чтобы забрать доступ', 'Lai atņemtu piekļuvi'), x(`Revoke it in the admin of ${host.platform}, at any time`, `Отзовите его в панели управления ${host.platform} в любой момент`, `Atsauciet to ${host.platform} administrācijā jebkurā brīdī`)],
               ],
             },
           ],
           acts: { continue: x(`Continue to ${host.platform}`, `Перейти в ${host.platform}`, `Turpināt uz ${host.platform}`), back: t.toSetup },
           events: {
-            denied: x(`The install is refused at ${host.platform}`, `От установки отказались в ${host.platform}`, `No instalēšanas atteicās ${host.platform} pusē`),
-            interrupted: x(`You come back from ${host.platform} before the end`, `Вы возвращаетесь из ${host.platform} до завершения`, `Jūs atgriežaties no ${host.platform} pirms beigām`),
+            denied: x('The install is refused', 'От установки отказались', 'No instalēšanas atteicās'),
+            interrupted: x('You come back before the end', 'Вы возвращаетесь до завершения', 'Jūs atgriežaties pirms beigām'),
           },
         }),
         'oauth-granted': () => ({
           title: x(`${host.platform}: access granted`, `${host.platform}: доступ выдан`, `${host.platform}: piekļuve piešķirta`),
           lead: x(
-            `${host.platform} confirmed that the store owner approved the three kinds of access. The store is not connected to a PactLatch instance yet.`,
+            `${host.platform} confirmed that the store owner approved the three kinds of access. The store is not connected to a PactLatch installation yet.`,
             `${host.platform} подтвердил, что владелец магазина одобрил три вида доступа. К серверу PactLatch магазин ещё не подключён.`,
             `${host.platform} apstiprināja, ka veikala īpašnieks ir apstiprinājis trīs piekļuves veidus. PactLatch serverim veikals vēl nav pievienots.`,
           ),
@@ -829,7 +840,7 @@ const build =
                 [x('Granted', 'Выдан', 'Piešķirts'), when(locale).now],
                 [x('Read from the store so far', 'Прочитано из магазина', 'Līdz šim nolasīts no veikala'), t.nothing],
                 [t.connected, { text: x('Not yet', 'Ещё нет', 'Vēl nav'), tone: 'open' }],
-                [x('To take the access back', 'Чтобы забрать доступ', 'Lai atņemtu piekļuvi'), x(`Revoke it in the admin of ${host.platform}, at any time`, `Отзовите его в админке ${host.platform} в любой момент`, `Atsauciet to ${host.platform} administrācijā jebkurā brīdī`)],
+                [x('To take the access back', 'Чтобы забрать доступ', 'Lai atņemtu piekļuvi'), x(`Revoke it in the admin of ${host.platform}, at any time`, `Отзовите его в панели управления ${host.platform} в любой момент`, `Atsauciet to ${host.platform} administrācijā jebkurā brīdī`)],
               ],
             },
           ],
@@ -933,17 +944,17 @@ const build =
           lead: x(
             `The ${pkg} runs inside your network and opens no port to the internet. It only sends outgoing requests, through your proxy, to the issuer you name.`,
             `${cap} работает внутри вашей сети и не открывает наружу ни одного порта. Он отправляет только исходящие запросы: через ваш прокси, к эмитенту, которого вы назвали.`,
-            `${cap} darbojas jūsu tīklā un neatver internetam nevienu portu. Tā sūta tikai izejošus pieprasījumus: caur jūsu starpniekserveri, pie jūsu norādītā izdevēja (emitenta).`,
+            `${cap} darbojas jūsu tīklā un neatver internetam nevienu portu. Tā sūta tikai izejošus pieprasījumus: caur jūsu starpniekserveri, pie jūsu norādītā emitenta.`,
           ),
           blocks: [
             {
               kind: 'facts',
               rows: [
                 [x('Public ingress', 'Вход извне', 'Ieeja no ārpuses'), x('None: no port is open to the internet', 'Нет: наружу не открыт ни один порт', 'Nav: internetam nav atvērts neviens ports')],
-                [x('Outgoing requests', 'Исходящие запросы', 'Izejošie pieprasījumi'), x('Only to the issuer below, through the proxy', 'Только к эмитенту ниже, через прокси', 'Tikai pie zemāk norādītā izdevēja (emitenta), caur starpniekserveri')],
-                [x('Custom issuer', 'Свой эмитент', 'Pašu izdevējs (emitents)'), [{ text: url, code: true }, x(`Run by ${ORG.name}`, `Ведёт ${ORG.name}`, `Uztur ${ORG.name}`)]],
-                [x('Proxy', 'Прокси', 'Starpniekserveris'), { text: `http://proxy.${ORG.domain}:3128`, code: true }],
-                [x('Trusted roots', 'Доверенные корни', 'Uzticamās saknes'), [{ text: '/etc/pactlatch/roots.pem', code: true }, x(`1 root: ${ORG.name} Internal CA`, `1 корень: ${ORG.name} Internal CA`, `1 sakne: ${ORG.name} Internal CA`)]],
+                [x('Outgoing requests', 'Исходящие запросы', 'Izejošie pieprasījumi'), x('Only to the issuer below, through the proxy', 'Только к эмитенту ниже, через прокси', 'Tikai pie zemāk norādītā emitenta, caur starpniekserveri')],
+                [x('Custom issuer', 'Свой эмитент', 'Pašu emitents'), [{ text: url, code: true }, x(`Run by ${ORG.name}`, `Ведёт ${ORG.name}`, `Uztur ${ORG.name}`)]],
+                [x('Proxy', 'Прокси', 'Starpniekserveris'), { text: PROXY, code: true }],
+                [x('Trusted roots', 'Доверенные корни', 'Uzticamās saknes'), [{ text: ROOTS, code: true }, x(`1 root: ${ORG.name} Internal CA`, `1 корень: ${ORG.name} Internal CA`, `1 sakne: ${ORG.name} Internal CA`)]],
                 [x('Public certificate authorities', 'Публичные центры сертификации', 'Publiskās sertifikācijas iestādes'), x('Not trusted here', 'Здесь не считаются доверенными', 'Šeit netiek uzskatītas par uzticamām')],
                 [x('Metadata', 'Метаданные', 'Metadati'), x('Private and approved by hand: nothing is published at a public address', 'Закрытые, утверждены вручную: по публичному адресу ничего не публикуется', 'Privāti un apstiprināti ar roku: publiskā adresē nekas netiek publicēts')],
                 [x('Registered at an outside cloud', 'Зарегистрировано во внешнем облаке', 'Reģistrēts ārējā mākonī'), t.nothing],
@@ -992,7 +1003,14 @@ const build =
 
     const spec = (extra[host.id]?.[state] ?? common[state])?.();
     if (!spec) return undefined;
-    const frame = hostFrame(locale, host.id, 'SETUP', state === 'live' ? 'live' : 'test');
+    // The head never contradicts the page under it: the storage that was found, the access that was not given, the tabs of a package that is not active.
+    const odd: Record<string, string> = {
+      'storage-legacy': x('Posts', 'Записи', 'Ieraksti'),
+      oauth: x('Not granted yet', 'Ещё не выдан', 'Vēl nav piešķirta'),
+      'oauth-denied': x('Refused', 'Отклонён', 'Atteikta'),
+      'oauth-interrupted': x('Not granted yet', 'Ещё не выдан', 'Vēl nav piešķirta'),
+    };
+    const frame = hostFrame(locale, host.id, 'SETUP', { env: state === 'live' ? 'live' : 'test', fact: odd[state], tabs: state === 'requirements-failed' ? ['SETUP'] : undefined });
     // The page about the whole network names the network where every other page names one site.
     if (state === 'network' && frame.admin?.facts) frame.admin.facts = [[pick3(locale, ui.fact[0]), x(`${host.domain}, 2 sites`, `${host.domain}, 2 сайта`, `${host.domain}, 2 vietnes`)], frame.admin.facts[1]];
     return { ...spec, frame };
@@ -1001,4 +1019,4 @@ const build =
 const noun = (host: Host): Three => [`the PactLatch setup of ${host.site}`, `настройка PactLatch на ${host.site}`, `PactLatch iestatīšana vietnē ${host.site}`];
 const missing: Three = ['The connection check', 'проверка связи', 'savienojuma pārbaude'];
 
-export const d07setup: Record<string, Entry> = hostEntries('SETUP', build, noun, missing);
+export const d07setup: Record<string, Entry> = hostEntries('SETUP', build, noun, missing, (host) => [`Setup on ${host.platform}`, `Настройка на ${host.platform}`, `Iestatīšana: ${host.platform}`]);

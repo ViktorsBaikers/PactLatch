@@ -24,7 +24,8 @@
 .console__menu > ul { position: static; min-width: 0; padding: 0; border: 0; border-top: var(--rule-hair) solid var(--color-rule); }
 .console__nav h2 { margin-block-start: var(--space-lg); font-family: var(--font-body); font-size: var(--text-xs); font-weight: var(--weight-medium); letter-spacing: 0; color: var(--color-muted); }
 
-.work__head { display: grid; gap: var(--space-sm); justify-items: start; }
+.work__head { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-sm); justify-items: start; }
+.work__head > * { max-width: 100%; }
 .work__head .lead { max-width: 60ch; font-size: var(--text-lg); line-height: 1.5; }
 .work__head .axes { justify-self: stretch; margin-block-start: var(--space-sm); }
 .work__h { margin-block-start: var(--space-lg); font-size: var(--text-title); line-height: 1.2; }
@@ -45,7 +46,7 @@
 /* A status, an identifier and a link in a table are never broken: the cell beside them gives way. */
 /* A table never makes the page wider than its window, where the rest would be cut off: a status and a head wrap. A link stays on one line. */
 :is(.console__main, .gate) .table :is(.status, thead th) { white-space: normal; }
-@media (min-width: 40.01rem) { :is(.console__main, .gate) .table a { white-space: nowrap; } }
+@media (min-width: 64.01rem) { :is(.console__main, .gate) .table a { white-space: nowrap; } }
 :is(.console__main, .gate, .host) .status { align-items: baseline; white-space: normal; }
 .off { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs) var(--space-sm); }
 /* What the system does next, offered as links so that every transition of the prototype can be walked. */
@@ -62,6 +63,9 @@ dialog.modal { margin: auto; padding: 0; width: min(100% - 2 * var(--gutter), 34
 dialog.modal::backdrop { background: color-mix(in oklch, var(--color-paper) 82%, transparent); }
 .dialog .choice { grid-template-columns: minmax(0, 1fr); gap: var(--space-2xs); }
 .dialog .choice .btn { justify-self: start; }
+
+/* The strip of the demonstration story is no part of the product: it stands above the frame, under a dashed rule like every other mark of the prototype. */
+.story { display: grid; gap: 0; padding-block: var(--space-xs); border-bottom: var(--rule-hair) dashed var(--color-rule); }
 
 /* A page before sign-in, and a decision asked by a service: one narrow column and nothing else to press. */
 .gate { display: grid; grid-template-columns: minmax(0, 44rem); justify-content: center; gap: var(--space-lg); align-content: start; padding-block: var(--space-2xl) var(--section-gap); }
@@ -96,7 +100,6 @@ dialog.modal::backdrop { background: color-mix(in oklch, var(--color-paper) 82%,
   .gate { padding-block-start: var(--space-xl); }
   .console { gap: var(--space-md); padding-block-start: var(--space-md); }
   /* The head under the path already names the page. */
-  .crumbs li[aria-current] { display: none; }
   .granted .rights li { flex-direction: column; gap: 0; }
 }
 
@@ -146,6 +149,7 @@ table.cmp.cmp--pair, :is(.console__main, .gate) .history time { font-variant-num
 .mail .facts dd { overflow-wrap: anywhere; }
 .mail__brand { display: inline-flex; align-items: center; gap: var(--space-xs); font-weight: var(--weight-strong); }
 .mail__head { font-size: var(--text-title); line-height: 1.2; }
+.mail__lead { font-size: var(--text-lg); line-height: 1.4; }
 .mail__foot { display: grid; gap: var(--space-2xs); padding-block-start: var(--space-sm); border-top: var(--rule-hair) solid var(--color-rule); font-size: var(--text-xs); color: var(--color-muted); }
 :is(.mail__text, .msg__text, .term__out) { margin: 0; padding: var(--space-md); background: var(--color-paper-2); font-family: var(--font-plain); font-size: var(--text-sm); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 [data-rendering="html"] .mail__part[data-part="text"], [data-rendering="text"] .mail__part[data-part="html"] { display: none; }
@@ -158,6 +162,8 @@ table.cmp.cmp--pair, :is(.console__main, .gate) .history time { font-variant-num
 .term__screen:focus-visible { outline: var(--rule-strong) solid var(--color-focus); outline-offset: 2px; }
 .term__out { box-sizing: content-box; width: 80ch; }
 [data-columns="120"] .term__out { width: 120ch; }
+/* A command inside a work screen is read on a phone too: only a page that is the terminal itself keeps its 80 columns. */
+@media (max-width: 40rem) { :is(.console__main, .gate) .term__out { box-sizing: border-box; width: auto; } }
 .term__cmd, .term [data-mark="strong"] { font-weight: var(--weight-strong); }
 .term [data-mark="alert"] { color: var(--color-accent); font-weight: var(--weight-strong); }
 .term [data-mark="muted"] { color: var(--color-muted); }
@@ -176,6 +182,7 @@ table.cmp.cmp--pair, :is(.console__main, .gate) .history time { font-variant-num
   .container.channel { max-width: none; padding: 0; gap: 0; }
   .channel > .sim, .variants { display: none; }
   .leaves { gap: 0; }
+  html, body, .leaf { background: none; }
   .leaf { border: 0; break-after: page; }
 }
 
@@ -215,6 +222,8 @@ table.cmp.cmp--pair, :is(.console__main, .gate) .history time { font-variant-num
 .levels li b { font-weight: var(--weight-medium); }
 .levels li > span:last-child { grid-column: 1 / -1; font-size: var(--text-sm); color: var(--color-muted); }
 .levels .status { white-space: normal; }
+/* On a phone the name stands above its state: side by side a long state is printed over the name. */
+@media (max-width: 30rem) { .levels li { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 40rem) {
   .levels { grid-template-columns: minmax(0, 1fr); }
   .levels .seal { width: min(100%, 14rem); justify-self: center; }
@@ -225,13 +234,18 @@ table.cmp.cmp--pair, :is(.console__main, .gate) .history time { font-variant-num
 .top--fig > .top__fig { grid-column: 2; grid-row: 1 / span 5; align-self: start; justify-self: stretch; }
 .top__fig .levels { grid-template-columns: minmax(0, 1fr); }
 .top__fig .levels .seal { width: min(100%, 16rem); justify-self: center; }
+/* Where the two columns of the first screen are wide, the seal stands beside its list, so the list ends with the head and is not cut at the fold. */
+@media (min-width: 72rem) {
+  .top__fig .levels { grid-template-columns: minmax(0, 9rem) minmax(0, 1fr); gap: var(--space-lg); align-items: start; }
+  .top__fig .levels .seal { width: 100%; }
+}
 @media (max-width: 56rem) {
   .top--fig { grid-template-columns: minmax(0, 1fr); }
   .top--fig > .top__fig { grid-column: 1; grid-row: auto; }
 }
 .steps a { display: inline-flex; align-items: center; min-height: var(--target); color: inherit; }
 @media (max-width: 40rem) {
-  .plugin .table--stack :is(tbody, tfoot) :is(th, td)[data-label] { grid-template-columns: 5.5rem minmax(0, 1fr); gap: var(--space-sm); }
+  .plugin .table--stack :is(tbody, tfoot) :is(th, td)[data-label] { grid-template-columns: 7rem minmax(0, 1fr); gap: var(--space-sm); }
 }
 .console.console--bare { grid-template-columns: minmax(0, 1fr); }
 .console--bare .console__side { display: none; }
@@ -277,6 +291,10 @@ table.cmp.cmp--pair, :is(.console__main, .gate) .history time { font-variant-num
 @media (max-width: 40rem) {
   .loading__part--figure { grid-template-columns: minmax(0, 1fr); }
   .loading__ring { width: min(100%, 10rem); justify-self: center; }
+}
+@media (max-width: 40rem) {
+  /* On a phone a host folds its menu; the present item says where the page lives. */
+  .host__menu li:not([aria-current]) { display: none; }
 }
 /* The host's own menu, drawn only to show where the package's page lives: plain words, no link, the present item under the accent. */
 .host__menu { display: flex; flex-wrap: wrap; gap: 0 var(--space-lg); margin: 0; padding: 0 0 var(--space-xs); list-style: none; border-bottom: var(--rule-hair) solid var(--color-rule); font-size: var(--text-sm); color: var(--color-muted); }

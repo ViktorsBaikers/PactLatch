@@ -32,8 +32,8 @@ const path = section && (spec.crumb || section.text !== spec.title);
         <li>
           <a href={section.href}>{section.text}</a>
         </li>
-        {spec.crumb && <li>{spec.crumb}</li>}
-        <li aria-current="page">{spec.title}</li>
+        {/* The title of the page stands right below: the path does not say it a second time. */}
+        {spec.crumb && spec.crumb !== spec.title && <li>{spec.crumb}</li>}
       </ol>
     </nav>
   )

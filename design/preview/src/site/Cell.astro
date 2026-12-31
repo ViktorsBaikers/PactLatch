@@ -1,6 +1,6 @@
 ---
 import Status from '../system/Status.astro';
-import type { Cell } from './spec';
+import { breaks, tie, type Cell } from './spec';
 
 interface Props {
   value: Cell | Cell[];
@@ -10,18 +10,18 @@ const values = [Astro.props.value].flat().map((value) => (typeof value === 'stri
 
 {
   values.map((v) => (
-    <span data-withheld={v.withheld ? '' : undefined}>
+    <span data-withheld={v.withheld ? '' : undefined} data-now={v.now ? '' : undefined}>
       {v.tone ? (
-        <Status tone={v.tone}>{v.text}</Status>
+        <Status tone={v.tone}>{tie(v.text)}</Status>
       ) : v.href ? (
-        <a href={v.href}>{v.text}</a>
+        <a class={v.code ? 'code' : undefined} href={v.href}>{tie(v.text)}</a>
       ) : v.code ? (
-        <span class:list={['code', v.text.length <= 20 && 'code--whole']}>{v.text}</span>
+        <span class:list={['code', v.text.length <= 20 && 'code--whole']} set:html={breaks(v.text)} />
       ) : (
-        v.text
+        tie(v.text)
       )}
       {v.demo && <span class="demo">{v.demo}</span>}
-      {v.note && <span class="note"> {v.note}</span>}
+      {v.note && <span class="note"> {tie(v.note)}</span>}
     </span>
   ))
 }

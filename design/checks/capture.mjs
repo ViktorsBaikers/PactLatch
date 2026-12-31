@@ -104,7 +104,28 @@ for (const t of targets) {
       const png = await page.screenshot({ fullPage: whole });
       // The page clips what leaves it sideways, so its scroll width says nothing. The frame of the whole page does: it is as wide as the content.
       const wide = png.readUInt32BE(16) / (await page.evaluate(() => devicePixelRatio));
-      if (whole && wide > size.width) find('OVERFLOW', `the page is ${wide} px wide in a window of ${size.width} px`);
+      if (whole && wide > size.width) {
+        // Name what sticks out: the innermost elements whose right edge is past the window, so the finding says what to fix.
+        const past = await page.evaluate((w) => {
+          const out = [...document.querySelectorAll('body *')].filter((x) => x.getClientRects().length && x.getBoundingClientRect().right > w + 0.5);
+          return out
+            .filter((x) => !out.some((y) => y !== x && x.contains(y)))
+            .slice(0, 3)
+            .map((x) => `${x.localName}${x.classList.length ? `.${[...x.classList].join('.')}` : ''} "${(x.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 40)}" to ${Math.round(x.getBoundingClientRect().right)} px`);
+        }, size.width);
+        find('OVERFLOW', `the page is ${wide} px wide in a window of ${size.width} px${past.length ? `: ${past.join('; ')}` : ''}`);
+      }
+      // A label that leaves its button, and a part of a dialog that leaves its sheet, are cut although the page itself is as wide as its window.
+      const cut = await page.evaluate(() => {
+        const name = (x) => `${x.localName}${x.classList.length ? `.${[...x.classList].join('.')}` : ''} "${(x.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 40)}"`;
+        const labels = [...document.querySelectorAll('.btn')].filter((x) => x.getClientRects().length && x.scrollWidth > x.clientWidth + 1).map(name);
+        const parts = [...document.querySelectorAll('[role="dialog"], [role="alertdialog"]')].flatMap((box) => {
+          const edge = box.getBoundingClientRect().right;
+          return [...box.querySelectorAll('*')].filter((x) => x.getClientRects().length && !x.closest('pre') && x.getBoundingClientRect().right > edge + 0.5).map(name);
+        });
+        return [...new Set([...labels, ...parts])].slice(0, 3);
+      });
+      if (whole && cut.length) find('OVERFLOW', `cut inside its own box: ${cut.join('; ')}`);
       frame = `${t.pair}/${key}.png`;
       fs.mkdirSync(path.dirname(path.join(FRAMES, frame)), { recursive: true });
       fs.writeFileSync(path.join(FRAMES, frame), png);

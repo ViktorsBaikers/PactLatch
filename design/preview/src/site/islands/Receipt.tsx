@@ -1,7 +1,7 @@
 // The receipt on the home page: one switch raises the flight's fee after approval, and the same engine as the playground answers.
 import { useState } from 'react';
 import type { Locale } from '../../system/shared/fixture';
-import { play, sentence, shown } from '../copy/play';
+import { beside, play, sentence, shown } from '../copy/play';
 import { START, simulate } from '../engine';
 import { Latch } from './Status';
 
@@ -19,12 +19,12 @@ export default function Receipt({ locale, change: first, more, href }: { locale:
         {sentence(o, knobs, c)}
       </p>
       <table className="cmp cmp--sum cmp--rec">
-        <caption className="visually-hidden">{c.compare}</caption>
+        <caption className="visually-hidden">{`${c.agreed}, ${beside(o, c)}`}</caption>
         <thead>
           <tr>
             <td />
             <th scope="col">{c.agreed}</th>
-            <th scope="col">{c.observed}</th>
+            <th scope="col">{beside(o, c)}</th>
           </tr>
         </thead>
         <tbody>
@@ -32,7 +32,7 @@ export default function Receipt({ locale, change: first, more, href }: { locale:
             <tr key={line.id} data-changed={line.changed ? '' : undefined}>
               <th scope="row">{c.lines[line.id as keyof typeof c.lines]}</th>
               <td data-label={c.agreed}>{shown(line.agreed, c, locale)}</td>
-              <td data-label={c.observed}>{shown(line.observed, c, locale)}</td>
+              <td data-label={beside(o, c)}>{shown(line.observed, c, locale)}</td>
             </tr>
           ))}
         </tbody>

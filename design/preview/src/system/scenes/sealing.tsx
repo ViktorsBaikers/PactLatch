@@ -6,15 +6,18 @@ import { SITES, SITE_IDS, owner, type Locale, type SiteId } from '../shared/fixt
 import type { View } from '../shared/flow';
 import type { Latch } from '../shared/latches';
 
-export function Who({ locale, value, onChange }: { locale: Locale; value: View; onChange: (next: View) => void }) {
+// views: the readers that can be chosen here; left out, the owner and every site.
+export function Who({ locale, value, onChange, views }: { locale: Locale; value: View; onChange: (next: View) => void; views?: View[] }) {
   const c = copy(locale);
   return (
     <RadioGroup className="who" orientation="horizontal" value={value} onChange={(next) => onChange(next as View)}>
       <Label className="who__label">{c.view.label}</Label>
-      <Radio className="who__opt" value="owner">
-        {owner}
-      </Radio>
-      {SITE_IDS.map((each) => (
+      {(!views || views.includes('owner')) && (
+        <Radio className="who__opt" value="owner">
+          {owner}
+        </Radio>
+      )}
+      {SITE_IDS.filter((each) => !views || views.includes(each)).map((each) => (
         <Radio key={each} className="who__opt" value={each}>
           {SITES[each].name}
         </Radio>

@@ -19,7 +19,8 @@ const c = copy(locale);
   <Seal id={`${id}-seal`} bands={termBands} />
   <figcaption class="sum">
     <span class="sum__was">
-      {c.labels.agreed} {amount(AGREED.total, locale)}
+      <span class="sum__label">{c.labels.agreed}</span>
+      {amount(AGREED.total, locale)}
       <span class="visually-hidden">{CURRENCY}</span>
     </span>
     <span class="sum__now">

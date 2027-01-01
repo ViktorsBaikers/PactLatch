@@ -166,22 +166,23 @@ jobs:
           echo "$ARCHIVE_SHA256  $archive" | sha256sum --check --quiet
           mkdir -p "$DIST"
           tar -C "$DIST" --zstd -xf "$archive"
+      # The kept packages fit the image they were taken on.
+      - name: Version of the runner image
+        id: image
+        run: echo "version=$ImageVersion" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ~/.cache/ms-playwright
-          key: chromium-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('design/checks/package-lock.json') }}
-      # A package mirror that does not answer held this step for the whole job once; now each try has a limit.
+          path: |
+            ~/.cache/ms-playwright
+            ~/.cache/browser-packages
+          key: browser-${{ runner.os }}-${{ runner.arch }}-${{ steps.image.outputs.version }}-${{ hashFiles('design/checks/package-lock.json', 'design/checks/browser.sh') }}
       - name: Install the browser
-        timeout-minutes: 8
+        timeout-minutes: 15
         working-directory: design/checks
         run: |
           set -euo pipefail
           npm ci --no-audit --no-fund
-          for try in 1 2 3; do
-            timeout --kill-after=10 150 npx playwright install --with-deps chromium && exit 0
-            echo "try $try did not finish"
-          done
-          exit 1
+          PACKAGES="$HOME/.cache/browser-packages" bash browser.sh
       - name: Frames and accessibility
         env:
           ROOT: ${{ github.workspace }}

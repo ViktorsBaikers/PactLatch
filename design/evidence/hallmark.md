@@ -57,12 +57,14 @@ The system is locked by [`../../DESIGN.md`](../../DESIGN.md), so no theme was de
 | [52988527187](https://github.com/ViktorsBaikers/PactLatch/actions/runs/52988527187) | 10 | 5 | 58 on 4 pairs, 44d on 1, all of D02 and D03; 59 on 3, 77 on 2 |
 | [53132297864](https://github.com/ViktorsBaikers/PactLatch/actions/runs/53132297864) | 3 | 1 | 44d on 1 pair (D02-HOME/no-script), 49a on 1 (D01-REQUEST-NEW/confirm-dropped); 39b on the same |
 | [53147745774](https://github.com/ViktorsBaikers/PactLatch/actions/runs/53147745774) | 0 | 0 | none |
+| [53167641706](https://github.com/ViktorsBaikers/PactLatch/actions/runs/53167641706) | 2 | 0 | 49a on 2 pairs (D14-MODERATION/decide-confirm, D07-PRESTA-AGENTS/refuse-reason), at 320 px. Neither label wraps: with reduced motion every property still had a transition of 0.01 ms, and the two dialogs were measured before their padding arrived. `88ed146` removes the transition |
+| [53174320458](https://github.com/ViktorsBaikers/PactLatch/actions/runs/53174320458) | 0 | 0 | none |
 
 No gate is waived for any drawn group. The findings and their fixes are F-03 to F-07, F-09, F-10, F-12, F-14, F-16 to F-18, F-20 and F-22 in [`author-audit.md`](author-audit.md). The detector reads pages of the `web` and `host` matrices: of D08 it read the 57 states that are screens and not the 117 that are an email, a printed page, terminal output or an agent's message.
 
 ## Warnings, answered
 
-The detector's warnings do not block. Run 53147745774 has 481, counted over both stages, the first screen and the full page. D02 and D03: gate 58 × 116, gate 77 × 84, gate F19 × 13, gate F20 × 12. The other groups: gate F19 × 236, gate 58 × 10, gate 77 × 8, gate F17 × 2.
+The detector's warnings do not block. Runs 53147745774 and 53174320458 have the same 481 on the states, counted over both stages, the first screen and the full page. D02 and D03: gate 58 × 116, gate 77 × 84, gate F19 × 13, gate F20 × 12. The other groups: gate F19 × 236, gate 58 × 10, gate 77 × 8, gate F17 × 2.
 
 | Gate | What it says | Answer |
 |---|---|---|

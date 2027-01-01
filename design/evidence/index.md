@@ -2,7 +2,7 @@
 
 Written by the author of the design (an AI coding assistant working for the owner in this repository). No person has reviewed the design or tested it by hand. AI models in fresh contexts, which did not draw it, read it six times from the frames of CI; that is not a review by a person.
 
-This folder says what was checked, by what, and what was not. The numbers come from CI run [53147745774](https://github.com/ViktorsBaikers/PactLatch/actions/runs/53147745774) on commit `4bbde6e`; a later run supersedes them, and its summary is on the run's page. Results by ID are run artifacts and are not committed: `results/{screen_id}/{state_id}.json` in the artifact `design-report`, and the frames `frames/{screen_id}/{state_id}/{width}_{theme}_{locale}.png` in the encrypted artifacts `review-N` (how to open them is in [`../README.md`](../README.md)).
+This folder says what was checked, by what, and what was not. The numbers come from CI run [53174320458](https://github.com/ViktorsBaikers/PactLatch/actions/runs/53174320458) on commit `fa35c8b`, which took the whole matrix; a later run supersedes them, and its summary is on the run's page. Results by ID are run artifacts and are not committed: `results/{screen_id}/{state_id}.json` in the artifact `design-report`, and the frames `frames/{screen_id}/{state_id}/{width}_{theme}_{locale}.png` in the encrypted artifacts `review-N` (how to open them is in [`../README.md`](../README.md)).
 
 | File | Holds |
 |---|---|
@@ -61,6 +61,9 @@ Every automated check ran in GitHub Actions. Nothing was built, rendered, linted
 | [52988527187](https://github.com/ViktorsBaikers/PactLatch/actions/runs/52988527187) | `56ee847` | 3,855 of 3,870 states verified, 15 ready, 114,074 frames, no violation, 47 gaps: a table of members wider than 1280 px, six pages of the site, two missing sources. One shard ran out of time while installing the browser and was run again. Read by the fifth audit ([`audit-5.md`](audit-5.md)) |
 | [53132297864](https://github.com/ViktorsBaikers/PactLatch/actions/runs/53132297864) | `19d423f` | 3,938 of 3,940 states verified, 2 ready, 116,174 frames, no violation, 6 gaps: two pages of the detector, two missing sources. Read by the sixth audit ([`audit-6.md`](audit-6.md)) |
 | [53147745774](https://github.com/ViktorsBaikers/PactLatch/actions/runs/53147745774) | `4bbde6e` | All 3,975 states verified, 117,224 frames, no violation, no finding of the detector, 2 gaps: two missing sources. One shard ran out of time while installing the browser and was run again. The 35 new states were looked at by the author, not by a new reader |
+| [53167641706](https://github.com/ViktorsBaikers/PactLatch/actions/runs/53167641706) | `6fb2d61` | The first run of the rebuilt CI, the whole matrix in 18 minutes instead of 126. 3,973 of 3,975 states verified: the detector read two dialogs at 320 px one frame too early, see [`hallmark.md`](hallmark.md) |
+| [53172268966](https://github.com/ViktorsBaikers/PactLatch/actions/runs/53172268966) | `88ed146` | No report: one of 19 shards could not install the browser from a slow package mirror. The other 18 had no finding |
+| [53174320458](https://github.com/ViktorsBaikers/PactLatch/actions/runs/53174320458) | `fa35c8b` | The whole matrix in 17 minutes. All 3,975 states verified, 117,224 frames, no violation, no finding of the detector, the same 2 gaps |
 
 ## Status by group
 

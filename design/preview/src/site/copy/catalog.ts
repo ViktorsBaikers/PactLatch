@@ -7,8 +7,8 @@ import { to } from '../routes';
 import { facts, say3, type Block, type Cell, type Field, type Link, type Row, type Section, type Tone } from '../spec';
 
 type Say = ReturnType<typeof say3>;
-// A date in a table stays on one line; the long Latvian one may break after its year.
-export const oneLine = (date: string) => date.replace(/ /g, '\u00a0').replace('gada\u00a0', 'gada ');
+// The day of a date in a table stays with its month; the year may go to the next line of a narrow column.
+export const oneLine = (date: string) => date.replace(/(\d\.?) (?=\p{L}{3,}(?: \d|$))/gu, '$1\u00a0');
 // The invented product that carries the registry's results: no level stands beside the name of a real platform.
 export const CMS = 'Example CMS';
 const CARD = 'D03-INTEGRATION';
@@ -109,7 +109,6 @@ export const integrations: Draw = (state, locale) => {
   return {
     title: x('Integrations', 'Интеграции', 'Integrācijas'),
     lead: x('Find your platform, what it can guarantee and how far it was checked.', 'Найдите свою платформу, её гарантии и то, насколько она проверена.', 'Atrodiet savu platformu, tās garantijas un to, cik tālu tā pārbaudīta.'),
-    more: [sim(x)],
     // The list answers the question of the page, so it comes first and the marks are explained under it.
     legend: {
       id: 'levels',
@@ -145,7 +144,7 @@ export const integrations: Draw = (state, locale) => {
             clear: { text: x('Clear filters', 'Сбросить фильтры', 'Notīrīt filtrus'), href: to(locale, 'D03-INTEGRATIONS/all') },
             none: { title: x('No integration matches', 'Ничего не подходит', 'Nekas neatbilst'), text: x('Clear the filters, or generate an adapter for a service that is not listed.', 'Сбросьте фильтры или сгенерируйте адаптер для сервиса, которого нет в списке.', 'Notīriet filtrus vai ģenerējiet adapteri pakalpojumam, kura nav sarakstā.'), action: generate },
           },
-          { kind: 'table', caption: x('Demonstration entries', 'Демонстрационные записи', 'Demonstrācijas ieraksti'), head: [x('Integration', 'Интеграция', 'Integrācija'), x('Guarantee', 'Гарантия', 'Garantija'), x('Evidence', 'Доказательство', 'Pierādījums')], rows },
+          { kind: 'table', caption: x('Demonstration: nothing was tested, no partnership claimed', 'Демонстрация: ничего не проверялось, партнёрство не заявляется', 'Demonstrācija: nekas nav pārbaudīts, partnerība netiek apgalvota'), head: [x('Integration', 'Интеграция', 'Integrācija'), x('Guarantee', 'Гарантия', 'Garantija'), x('Evidence', 'Доказательство', 'Pierādījums')], rows },
           { kind: 'acts', links: [{ text: x('Quickstart', 'Быстрый старт', 'Ātrais sākums'), href: to(locale, 'D03-QUICKSTART/routes'), kind: 'quiet' }, generate] },
         ],
       },
@@ -202,7 +201,11 @@ export const integration: Draw = (state, locale) => {
     const checks: Section = {
       id: 'download',
       title: x('Three checks', 'Три проверки', 'Trīs pārbaudes'),
-      blocks: [{ kind: 'code', label: x('In this order, once there is a file', 'В таком порядке, когда файл появится', 'Šādā secībā, kad fails būs'), text: 'sha256sum --check pactlatch-example-cms-2.1.0.zip.sha256\ngh attestation verify pactlatch-example-cms-2.1.0.zip --repo ViktorsBaikers/PactLatch\ngh attestation verify pactlatch-example-cms-2.1.0.zip --repo ViktorsBaikers/PactLatch --predicate-type https://spdx.dev/Document' }, example],
+      blocks: [{ kind: 'code', label: x('In this order, once there is a file', 'В таком порядке, когда файл появится', 'Šādā secībā, kad fails būs'), text: 'sha256sum --check pactlatch-example-cms-2.1.0.zip.sha256\ngh attestation verify pactlatch-example-cms-2.1.0.zip --repo ViktorsBaikers/PactLatch\ngh attestation verify pactlatch-example-cms-2.1.0.zip --repo ViktorsBaikers/PactLatch --predicate-type https://spdx.dev/Document' }, { kind: 'facts', rows: [
+        [x('Checksum', 'Контрольная сумма', 'Kontrolsumma'), [x('The file is whole', 'Файл цел', 'Fails ir vesels'), { text: x('Fails if one byte differs', 'Не пройдёт, если отличается один байт', 'Neizdodas, ja atšķiras viens baits') }]],
+        [x('Provenance', 'Происхождение', 'Izcelsme'), [x('This repository built it', 'Его собрал этот репозиторий', 'To uzbūvēja šis repozitorijs'), { text: x('Fails if it was built elsewhere', 'Не пройдёт, если собран в другом месте', 'Neizdodas, ja uzbūvēts citur') }]],
+        ['SBOM', [x('It lists the parts of this file', 'В нём перечислены компоненты этого файла', 'Tajā ir šī faila sastāvdaļas'), { text: x('Fails without a list for this file', 'Не пройдёт без списка для этого файла', 'Neizdodas bez šī faila saraksta') }]],
+      ] }, { kind: 'text', sim: true, text: x('Example commands.', 'Примеры команд.', 'Komandu piemēri.') }],
     };
     return {
       title: x('Install the Example CMS plugin', 'Установка плагина для Example CMS', 'Example CMS spraudņa instalēšana'),

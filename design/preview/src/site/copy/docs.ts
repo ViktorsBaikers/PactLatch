@@ -3,7 +3,7 @@
 import type { Locale } from '../../system/shared/fixture';
 import { PAGES, to } from '../routes';
 import type { Draw } from '../figure';
-import { facts, type Block, type Build, type Cell, type Link, type Listed, type Row, type Section } from '../spec';
+import { facts, say3, type Block, type Build, type Cell, type Link, type Listed, type PageSpec, type Row, type Section } from '../spec';
 
 const go = (locale: Locale, id: keyof typeof PAGES, text: string, kind?: Link['kind']): Link => ({ text, href: to(locale, PAGES[id].pair), kind });
 const rows = (list: Cell[][]): Row[] => list.map((cells) => ({ cells }));
@@ -21,10 +21,10 @@ const code = (locale: Locale, text: string, extra: Partial<Extract<Block, { kind
 
 const INDEX = {
   en: { title: 'Docs', lead: 'Find the page by what you need to do.', quick: 'Quickstart', api: 'API reference', protocol: 'Protocol', parts: [{ title: 'Integrate', rows: [['Sign-in at level 1', 'Connect a forum at L1'], ['Existing accounts', 'Delegate to an agent'], ['Companies', 'Roles, curators and limits'], ['Any REST service', 'Generate an adapter']] }, { title: 'Install and operate', rows: [['Install', 'Compose, systemd, Helm'], ['Upgrade', 'One migration, one owner'], ['Recover', 'After a lost confirmation'], ['Observe', 'Metrics and alerts']] }, { title: 'Understand', rows: [['Protocol', 'Axes, profiles and states'], ['Receipts', 'Format and verification'], ['Glossary', 'Terms in three languages'], ['Questions', 'What PactLatch does not promise']] }, { title: 'Stop, compare and prove', rows: [['Revocation', 'Confirmed by each service'], ['Policy simulation', 'Try a policy, change nothing'], ['Effective rights', 'What was granted, what holds'], ['Dispute packet', 'Check one on your device']] }] as Listed[] },
-  ru: { title: 'Документация', lead: 'Найдите страницу по тому, что вам нужно сделать.', quick: 'Быстрый старт', api: 'Справочник API', protocol: 'Протокол', parts: [{ title: 'Интеграция', rows: [['Вход на уровне 1', 'Подключить форум на L1'], ['Существующие аккаунты', 'Делегировать агенту'], ['Компании', 'Роли, кураторы и лимиты'], ['Любой REST-сервис', 'Сгенерировать адаптер']] }, { title: 'Установка и эксплуатация', rows: [['Установка', 'Compose, systemd, Helm'], ['Обновление', 'Одна миграция, один владелец'], ['Восстановление', 'После потери подтверждения'], ['Наблюдение', 'Метрики и оповещения']] }, { title: 'Устройство', rows: [['Протокол', 'Оси, профили и состояния'], ['Квитанции', 'Формат и проверка'], ['Глоссарий', 'Термины на трёх языках'], ['Вопросы', 'Чего PactLatch не обещает']] }, { title: 'Остановить, сверить, доказать', rows: [['Отзыв', 'Подтверждает каждый сервис'], ['Моделирование политики', 'Проверить, ничего не меняя'], ['Действующие права', 'Что выдано и что действует'], ['Досье спора', 'Проверить на устройстве']] }] as Listed[] },
+  ru: { title: 'Документация', lead: 'Найдите страницу по тому, что вам нужно сделать.', quick: 'Быстрый старт', api: 'Справочник API', protocol: 'Протокол', parts: [{ title: 'Интеграция', rows: [['Вход на уровне 1', 'Подключить форум на L1'], ['Существующие аккаунты', 'Делегировать агенту'], ['Компании', 'Роли, кураторы и лимиты'], ['Любой REST-сервис', 'Сгенерировать адаптер']] }, { title: 'Установка и эксплуатация', rows: [['Установка', 'Compose, systemd, Helm'], ['Обновление', 'Одна миграция, один владелец'], ['Восстановление', 'После потери подтверждения'], ['Наблюдение', 'Метрики и оповещения']] }, { title: 'Устройство', rows: [['Протокол', 'Оси, профили и состояния'], ['Квитанции', 'Формат и проверка'], ['Глоссарий', 'Термины на трёх языках'], ['Вопросы', 'Чего PactLatch не обещает']] }, { title: 'Остановить, сверить, доказать', rows: [['Отзыв', 'Подтверждает каждый сервис'], ['Симуляция политики', 'Проверить, ничего не меняя'], ['Действующие права', 'Что выдано и что действует'], ['Досье спора', 'Проверить на устройстве']] }] as Listed[] },
   lv: { title: 'Dokumentācija', lead: 'Atrodiet lapu pēc tā, kas jums jāizdara.', quick: 'Ātrais sākums', api: 'API uzziņa', protocol: 'Protokols', parts: [{ title: 'Integrācija', rows: [['Pierakstīšanās 1. līmenī', 'Pieslēgt forumu L1 līmenī'], ['Esošie konti', 'Deleģēt aģentam'], ['Uzņēmumi', 'Lomas, kuratori un limiti'], ['Jebkurš REST pakalpojums', 'Ģenerēt adapteri']] }, { title: 'Instalēšana un darbināšana', rows: [['Instalēšana', 'Compose, systemd, Helm'], ['Atjaunināšana', 'Viena migrācija, viens īpašnieks'], ['Atkopšana', 'Pēc zaudēta apstiprinājuma'], ['Novērošana', 'Metrikas un brīdinājumi']] }, { title: 'Uzbūve', rows: [['Protokols', 'Asis, profili un stāvokļi'], ['Kvītis', 'Formāts un pārbaude'], ['Glosārijs', 'Termini trīs valodās'], ['Jautājumi', 'Ko PactLatch nesola']] }, { title: 'Apturēt, salīdzināt, pierādīt', rows: [['Atsaukšana', 'Apstiprina katrs pakalpojums'], ['Politikas simulācija', 'Izmēģināt, neko nemainot'], ['Spēkā esošās tiesības', 'Piešķirtais un spēkā esošais'], ['Strīda pakete', 'Pārbaudīt savā ierīcē']] }] as Listed[] },
 };
-const TARGETS = [[ARTICLE, ARTICLE, ARTICLE, ARTICLE], ['D02-SELFHOST/default', ARTICLE, ARTICLE, ARTICLE], ['D03-PROTOCOL/overview', 'D03-PROTOCOL/receipt', 'D03-PROTOCOL/glossary', ARTICLE], ['D13-REVOCATION/summary-1-of-3', 'D05-POLICY-SIM/result', 'D12-GRANT/diverged', 'D03-VERIFY/packet-dispute']];
+const TARGETS = [[ARTICLE, ARTICLE, ARTICLE, ARTICLE], ['D02-SELFHOST/default', ARTICLE, ARTICLE, ARTICLE], ['D03-PROTOCOL/overview', 'D03-PROTOCOL/receipt', 'D03-PROTOCOL/glossary', ARTICLE], ['D03-DOCS/revocation', 'D03-DOCS/simulation', 'D03-DOCS/effective-rights', 'D03-VERIFY/packet-dispute']];
 
 const ART = {
   en: {
@@ -66,11 +66,129 @@ const ART = {
 };
 const RUNTIMES = [['WordPress', 'wp plugin install pactlatch.zip --activate'], ['Node', 'npm install @pactlatch/sdk']] as const;
 
+// The last part of an article about the product: its rows, then the way to the product screen and what opening it needs.
+const ending = (locale: Locale, pair: string, text: string, needs: string, part: Listed): Section => {
+  const section = facts('product', part);
+  return { ...section, blocks: [...section.blocks, { kind: 'acts', links: [{ text, href: to(locale, pair), kind: 'quiet' }] }, { kind: 'text', text: needs }] };
+};
+// Three short articles on what the product does when access ends, is tried or differs. Each ends at its product screen, which needs a sign-in.
+const ABOUT: Record<string, (x: ReturnType<typeof say3>, locale: Locale) => PageSpec> = {
+  revocation: (x, locale) => ({
+    title: x('How a revocation works', 'Как работает отзыв', 'Kā darbojas atsaukšana'),
+    lead: x('PactLatch stops giving access. Each service then confirms the end for itself.', 'PactLatch перестаёт выдавать доступ. Затем каждый сервис сам подтверждает окончание.', 'PactLatch vairs nedod piekļuvi. Pēc tam katrs pakalpojums pats apstiprina beigas.'),
+    sections: [
+      facts('agent', {
+        title: x('One agent, many services', 'Один агент, много сервисов', 'Viens aģents, daudzi pakalpojumi'),
+        rows: [
+          [x('Name', 'Имя', 'Vārds'), x('Its own at every service, such as member-42', 'Своё в каждом сервисе, например member-42', 'Savs katrā pakalpojumā, piemēram, member-42')],
+          [x('Password', 'Пароль', 'Parole'), x('Yours is never shared', 'Ваш никому не передаётся', 'Jūsu parole nevienam netiek nodota')],
+          [x('Decision', 'Решение', 'Lēmums'), x('Each service decides for itself', 'Каждый сервис решает сам', 'Katrs pakalpojums lemj pats')],
+        ],
+      }),
+      facts('confirmed', {
+        title: x('What a service confirms', 'Что подтверждает сервис', 'Ko apstiprina pakalpojums'),
+        lead: x('Only the last of the three ends the wait.', 'Ожидание заканчивает только последнее из трёх.', 'Gaidīšanu beidz tikai pēdējais no trim.'),
+        rows: [
+          [x('Stored', 'Сохранено', 'Saglabāts'), x('The notice arrived. Access may still work', 'Уведомление получено. Доступ ещё может работать', 'Paziņojums saņemts. Piekļuve vēl var darboties')],
+          [x('Applied', 'Применено', 'Piemērots'), x('The service says the new rule is in force', 'Сервис сообщил, что новое правило действует', 'Pakalpojums ziņo, ka jaunais noteikums ir spēkā')],
+          [x('Verified', 'Проверено', 'Pārbaudīts'), x('A check was refused because of the revocation', 'Проверка получила отказ из-за отзыва', 'Pārbaude saņēma atteikumu atsaukšanas dēļ')],
+        ],
+      }),
+      ending(locale, 'D13-REVOCATION/summary-1-of-3', x('Open a revocation', 'Открыть отзыв', 'Atvērt atsaukšanu'), x('Needs a sign-in.', 'Нужен вход.', 'Jāpierakstās.'), {
+        title: x('Until it is verified', 'Пока не проверено', 'Kamēr nav pārbaudīts'),
+        lead: x('An end at PactLatch is not yet an end at the service.', 'Окончание в PactLatch ещё не означает окончания в сервисе.', 'Beigas PactLatch vēl nav beigas pakalpojumā.'),
+        rows: [
+          [x('After 30 seconds', 'Через 30 секунд', 'Pēc 30 sekundēm'), x('Shown as overdue, and the operator is told', 'Показано как просроченное, оператор уведомлён', 'Parādīts kā nokavēts, operators informēts')],
+          [x('Service offline', 'Сервис недоступен', 'Pakalpojums bezsaistē'), x('Checked again when it returns', 'Проверяется снова, когда вернётся', 'Pārbauda vēlreiz, kad tas atgriežas')],
+          [x('Already done', 'Уже выполнено', 'Jau izpildīts'), x('Stays done', 'Остаётся выполненным', 'Paliek izpildīts')],
+        ],
+      }),
+    ],
+  }),
+  simulation: (x, locale) => ({
+    title: x('Try a policy', 'Как испытать политику', 'Kā izmēģināt politiku'),
+    lead: x('See which decisions a new policy would change, before it decides anything.', 'Узнайте, какие решения изменит новая политика, пока она ещё ничего не решает.', 'Uzziniet, kurus lēmumus mainītu jauna politika, pirms tā kaut ko izlemj.'),
+    sections: [
+      facts('compared', {
+        title: x('What is compared', 'Что сравнивается', 'Ko salīdzina'),
+        rows: [
+          [x('Policies', 'Политики', 'Politikas'), x('Two fixed versions', 'Две неизменяемые версии', 'Divas nemainīgas versijas')],
+          [x('Facts', 'Факты', 'Fakti'), x('The same anonymized sample for both', 'Одна обезличенная выборка для обеих', 'Viena anonimizēta izlase abām')],
+          [x('Source', 'Источник', 'Avots'), x('Your administrator supplies the sample', 'Выборку даёт ваш администратор', 'Izlasi sniedz jūsu administrators')],
+        ],
+      }),
+      facts('report', {
+        title: x('What the report shows', 'Что показывает отчёт', 'Ko rāda pārskats'),
+        rows: [
+          [x('Changes', 'Изменения', 'Izmaiņas'), x('Between allow, extra consent, manual review and deny', 'Между разрешением, дополнительным согласием, ручной проверкой и запретом', 'Starp atļauju, papildu piekrišanu, manuālu pārbaudi un aizliegumu')],
+          [x('Missing facts', 'Нет фактов', 'Trūkst faktu'), x('Counted apart, with the reasons', 'Считаются отдельно, с причинами', 'Skaitīti atsevišķi, ar iemesliem')],
+          [x('Coverage', 'Охват', 'Aptvērums'), x('The share that both versions could decide', 'Доля, которую смогли решить обе версии', 'Daļa, ko varēja izlemt abas versijas')],
+        ],
+      }),
+      ending(locale, 'D05-POLICY-SIM/result', x('Open a simulation', 'Открыть симуляцию', 'Atvērt simulāciju'), x('Needs a sign-in and the right to edit policies.', 'Нужны вход и право менять политики.', 'Jāpierakstās, un vajag tiesības mainīt politikas.'), {
+        title: x('What does not change', 'Что не меняется', 'Kas nemainās'),
+        rows: [
+          [x('Access', 'Доступы', 'Piekļuves'), x('No right is given or taken', 'Права не выдаются и не отнимаются', 'Tiesības netiek ne piešķirtas, ne atņemtas')],
+          [x('Services', 'Сервисы', 'Pakalpojumi'), x('Nothing is sent, reserved or spent', 'Ничего не отправляется, не резервируется и не тратится', 'Nekas netiek sūtīts, rezervēts vai tērēts')],
+          [x('Publishing', 'Публикация', 'Publicēšana'), x('Still needs its usual approval', 'Требует обычного одобрения', 'Joprojām vajag parasto apstiprinājumu')],
+        ],
+      }),
+    ],
+  }),
+  'effective-rights': (x, locale) => {
+    const yes = x('Yes', 'Да', 'Jā');
+    const no = x('No', 'Нет', 'Nē');
+    const holds: Cell = { text: yes, tone: 'held' };
+    const fails: Cell = { text: no, tone: 'over' };
+    return {
+      title: x('Effective rights', 'Действующие права', 'Spēkā esošās tiesības'),
+      lead: x('The owner grants and the service allows. The smaller of the two holds.', 'Владелец выдаёт, сервис разрешает. Действует меньшее из двух.', 'Īpašnieks piešķir, pakalpojums atļauj. Spēkā ir mazākais no abiem.'),
+      sections: [
+        {
+          id: 'example',
+          title: x('One agent at a forum', 'Один агент на форуме', 'Viens aģents forumā'),
+          blocks: [
+            {
+              kind: 'table',
+              caption: x('An example', 'Пример', 'Piemērs'),
+              head: [x('Right', 'Право', 'Tiesības'), x('Granted', 'Выдано', 'Piešķirtas'), x('Service allows', 'Сервис разрешает', 'Pakalpojums atļauj'), x('Holds', 'Действует', 'Spēkā')],
+              rows: rows([
+                [x('Read', 'Читать', 'Lasīt'), yes, yes, holds],
+                [x('Write drafts', 'Писать черновики', 'Rakstīt melnrakstus'), yes, no, fails],
+                [x('Publish', 'Публиковать', 'Publicēt'), no, yes, fails],
+              ]),
+            },
+          ],
+        },
+        facts('differ', {
+          title: x('When the two differ', 'Когда они расходятся', 'Kad tie atšķiras'),
+          rows: [
+            [x('Service allows more', 'Сервис разрешает больше', 'Pakalpojums atļauj vairāk'), x('The grant does not grow', 'Поручение не расширяется', 'Pilnvarojums nepaplašinās')],
+            [x('Service allows less', 'Сервис разрешает меньше', 'Pakalpojums atļauj mazāk'), x('The limit holds as soon as it is known', 'Ограничение действует, как только о нём известно', 'Ierobežojums ir spēkā, tiklīdz tas ir zināms')],
+            [x('Explicit ban', 'Явный запрет', 'Tiešs aizliegums'), x('Always comes first', 'Всегда важнее', 'Vienmēr ir svarīgāks')],
+          ],
+        }),
+        ending(locale, 'D12-GRANT/diverged', x('Open a grant', 'Открыть поручение', 'Atvērt pilnvarojumu'), x('Needs a sign-in.', 'Нужен вход.', 'Jāpierakstās.'), {
+          title: x('When the two are compared', 'Когда их сверяют', 'Kad tos salīdzina'),
+          lead: x('A comparison changes no rights.', 'Сверка не меняет прав.', 'Salīdzināšana tiesības nemaina.'),
+          rows: [
+            [x('After a change', 'После изменения', 'Pēc izmaiņām'), x('Of a role, a curator or a policy', 'Роли, куратора или политики', 'Lomā, kuratorā vai politikā')],
+            [x('Before an action', 'Перед действием', 'Pirms darbības'), x('When the action is sensitive', 'Если действие чувствительное', 'Ja darbība ir jutīga')],
+            [x('On a schedule', 'По расписанию', 'Pēc grafika'), x('Every 15 minutes', 'Каждые 15 минут', 'Ik pēc 15 minūtēm')],
+          ],
+        }),
+      ],
+    };
+  },
+};
+
 export const docs: Build = (state, locale) => {
   if (state === 'index') {
     const t = INDEX[locale];
     return { title: t.title, lead: t.lead, acts: [go(locale, 'quickstart', t.quick), go(locale, 'api', t.api), go(locale, 'protocol', t.protocol)], sections: t.parts.map((part, n) => facts(`part-${n + 1}`, { ...part, rows: part.rows.map(([name, text], i) => [name, { text: text as string, href: to(locale, TARGETS[n][i]) }]) })) };
   }
+  const about = ABOUT[state];
+  if (about) return { ...about(say3(locale), locale), acts: [go(locale, 'docs', ART[locale].all, 'quiet')] };
   // An article that is not translated is read in English inside the localised shell.
   const said = state === 'untranslated' ? 'en' : locale;
   const t = ART[said];
@@ -201,7 +319,7 @@ const API = {
   endpointLead: 'Save terms as an offer. Nothing is executed until it is approved and checked again.', request: 'Request', response: { title: 'Responses', rows: [['201', 'The offer. Above the grant, it waits for a decision'], ['409', 'The key was used for other terms'], ['422', 'The service cannot give the guarantee asked for'], ['202', 'From POST /executions: the outcome is not known yet. Look up the operation_id']] } as Listed, changed: { title: 'When terms change', lead: 'The fee rose before payment, so nothing was charged.' },
   schemaTitle: 'Operation', schemaLead: 'One action, where it stands, and what may be done next.', fields: 'Fields', fieldsCaption: 'Fields of an operation', fieldsHead: ['Field', 'Type', 'Meaning'], fieldRows: [['state', 'string', 'Where the action stands'], ['verification', 'string', 'pending, match, mismatch or unknown'], ['delivery', 'string', 'Whether the result reached you'], ['effect', 'string', 'What was changed, or none'], ['next_actions', 'array', 'What you may do now']],
   errorsLead: 'Every error says whether to retry and what you may do next.', codes: 'Codes', codesCaption: 'Problems by status', codesHead: ['Status', 'Means', 'Retry'], codeRows: [['403', 'Refused, such as grant_revoked', 'No'], ['409', 'The key or the state conflicts', 'No: read the operation'], ['422', 'A guarantee the service cannot give', 'No: ask for another one'], ['429', 'Full, nothing was admitted', 'Yes, after Retry-After'], ['503', 'Unavailable, nothing was accepted', 'Look the operation up, then repeat with the same key']],
-  outcomes: { title: 'Outcomes, not errors', rows: [['review', 'The terms changed. Read the diff, then ask for a new offer'], ['202', 'Admitted, and the outcome is not known yet. Look up the operation_id, never send it again']] } as Listed,
+  outcomes: { title: 'Outcomes, not errors', rows: [['review', 'The terms changed. Read the diff, then ask for a new offer'], ['202', 'Admitted, and the outcome is not known yet. Look up the operation_id, never send it again'], ['sold_out', 'Nothing was left. The answer is final, and nothing was charged']] } as Listed,
   body: { title: 'Fields of a problem', rows: [['type, title, status', 'As in RFC 9457'], ['code', 'Stable, for programs'], ['retryable', 'Whether the same call may succeed'], ['trace_id', 'Quote it to support']] } as Listed,
 };
 const ENGLISH = { ru: 'Справочник API ведётся только на английском языке.', lv: 'API uzziņa ir tikai angļu valodā.' };

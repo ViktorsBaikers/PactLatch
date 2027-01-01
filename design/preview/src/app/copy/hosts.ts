@@ -357,7 +357,7 @@ export const HOSTS: Record<HostId, Host> = {
     where: ['Administration, then PactLatch', 'Администрирование, затем PactLatch', 'Administrēšana, tad PactLatch'],
     address: '/internal/admin/pactlatch',
     object: { one: ['inventory issue', 'выдача оборудования', 'inventāra izsniegums'], acc: ['inventory issue', 'выдачу оборудования', 'inventāra izsniegumu'], gen: ['inventory issue', 'выдачи оборудования', 'inventāra izsnieguma'], label: ['Issue of laptop L-0412', 'Выдача ноутбука L-0412', 'Klēpjdatora L-0412 izsniegums'] },
-    agentRole: ['Stores clerk (service agent)', 'Кладовщик (служебный агент)', 'Noliktavas darbinieks (dienesta aģents)'],
+    agentRole: ['Stores clerk', 'Кладовщик', 'Noliktavas darbinieks'],
     adminRole: ['stores-admins', 'stores-admins', 'stores-admins'],
     db: 'PostgreSQL 16',
     proof: 'local',

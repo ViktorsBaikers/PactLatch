@@ -5,7 +5,7 @@ import { say3, type Block, type Cell } from '../../site/spec';
 import type { AppBuild, AppSpec, Entry } from '../spec';
 import { ORG_IDP } from '../ids';
 import { PEOPLE, when } from './common';
-import { clock, disclosed, silence, unsent, withheld } from './d10';
+import { clock, disclosed, either, sendAgain, silence, unsent, withheld } from './d10';
 import { HOSTS, HOST_UI, PERSONAL_ISSUER, PKG_VERSION, pick3 } from './hosts';
 import { ops, ORG, POLICY, REPLAY, SERVICES, STAFF } from './ops';
 import { proof } from './proof';
@@ -112,7 +112,7 @@ const wizard: AppBuild = (state, locale, w) => {
       {
         kind: 'form',
         action: w.to('next'),
-        submit: t.next,
+        submit: top ? sendAgain(locale) : t.next,
         fields: [
           {
             name: 'goal',
@@ -671,6 +671,59 @@ const profiles: AppBuild = (state, locale, w) => {
   const same = x('Untouched', 'Не затронут', 'Nav skarta');
   const cancel = x('Cancel', 'Отменить', 'Atcelt');
   const member = { text: x('Open the local member', 'Открыть местного участника', 'Atvērt vietējo dalībnieku'), kind: 'quiet' as const };
+  const withdrawn = x('Withdrawn', 'Отозвано', 'Atsaukts');
+  const toProfiles = x('Back to the profiles', 'К профилям', 'Atpakaļ pie profiliem');
+  // The step as a form. top: the message of a step that got no answer, above the same form.
+  const extending = (top?: Block[]): AppSpec => ({
+    title: x('Extend L1 to L4', 'Расширение с L1 до L4', 'Paplašināšana no L1 līdz L4'),
+    frame,
+    top,
+    lead: x(
+      `${WP.site} opened a shop, so L2, L3 and L4 are added. The step grants nothing: each owner is asked for new rights separately.`,
+      `${WP.site} открыл магазин, поэтому добавляются L2, L3 и L4. Сам шаг ничего не выдаёт: новые права у каждого владельца спрашивают отдельно.`,
+      `${WP.site} atvēra veikalu, tāpēc tiek pievienoti L2, L3 un L4. Pats solis neko nepiešķir: jaunas tiesības katram īpašniekam prasa atsevišķi.`,
+    ),
+    blocks: [
+      t.levels('on', 'asked', 'asked', 'asked', 'none'),
+      // K05: what is proven for the added profiles and where it ends stands before the button that adds them.
+      {
+        kind: 'facts',
+        rows: [
+          [x('Evidence for L2, L3 and L4', 'Доказательства для L2, L3 и L4', 'L2, L3 un L4 pierādījumi'), p.levels['contract-only']],
+          [x(`Limit of ${WP.platform} ${WP.version}`, `Ограничение ${WP.platform} ${WP.version}`, `${WP.platform} ${WP.version} ierobežojums`), pick3(locale, WP.limit)],
+          [x('The shop needs its own package', 'Магазину нужен свой пакет', 'Veikalam vajag savu pakotni'), [`${WOO.platform} ${WOO.version}, ${pick3(locale, WOO.pkg)} ${PKG_VERSION}`, pick3(locale, WOO.limit)]],
+        ],
+      },
+      {
+        kind: 'form',
+        action: w.to('apply'),
+        submit: top ? sendAgain(locale) : x('Add the chosen profiles', 'Добавить профили', 'Pievienot profilus'),
+        cancel: top ? w.link('withdraw', x('Withdraw the change', 'Отозвать изменение', 'Atsaukt izmaiņas'), 'quiet') : { text: cancel, href: w.to('cancel'), kind: 'quiet' },
+        fields: [
+          {
+            name: 'levels',
+            label: x('Which profiles to add?', 'Какие профили добавить?', 'Kurus profilus pievienot?'),
+            value: 'l4',
+            choices: [
+              ['l4', 'L2, L3, L4', x('For a shop: an agent orders for a person and gets a receipt.', 'Для магазина: агент заказывает для человека и получает квитанцию.', 'Veikalam: aģents pasūta cilvēka vārdā un saņem kvīti.')],
+              ['l3', 'L2, L3', x('Orders without proof of the result.', 'Заказы без доказательства результата.', 'Pasūtījumi bez rezultāta pierādījuma.')],
+              ['l2', 'L2', x('An agent acts for a person, but places no order.', 'Агент действует от имени человека, но не заказывает.', 'Aģents rīkojas cilvēka vārdā, bet nepasūta.')],
+            ],
+          },
+        ],
+      },
+      {
+        kind: 'facts',
+        rows: [
+          [connection, step(1, 2)],
+          [x('Kept', 'Сохраняется', 'Saglabājas'), [subject, x(`The role ${t.role} and the whole journal. ${registered}.`, `Роль «${t.role}» и весь журнал. ${registered}.`, `Loma «${t.role}» un viss žurnāls. ${registered}.`)]],
+          [x('The test member', 'Тестовый участник', 'Testa dalībnieks'), [{ text: TEST, code: true }, x('Stayed in the test environment, not carried over', 'Остался в тестовой среде, не перенесён', 'Palika testa vidē, netika pārnests')]],
+          [x('New right, asked after this step', 'Новое право, запрашивается после шага', 'Jaunas tiesības, prasa pēc soļa'), [right, x(`${its}. The name is not disclosed to this site.`, `${its}. Имя этому сайту не раскрывается.`, `${its}. Vārds šai vietnei netiek atklāts.`), { text: x('Not asked yet', 'Ещё не запрошено', 'Vēl nav prasīts'), tone: 'open' }]],
+          [x('Clients for the new levels', 'Клиенты для новых профилей', 'Klienti jaunajiem profiliem'), x('Agent SDK and MCP clients: L2, L3 and L4. Poppy clients: L2, and L3 with the Operations extension.', 'SDK агента и клиенты MCP: L2, L3 и L4. Клиенты Poppy: L2, а L3 с расширением Operations.', 'Aģenta SDK un MCP klienti: L2, L3 un L4. Poppy klienti: L2, bet L3 ar paplašinājumu Operations.')],
+        ],
+      },
+    ],
+  });
   const states: Record<string, () => AppSpec> = {
     current: () => ({
       title,
@@ -705,54 +758,28 @@ const profiles: AppBuild = (state, locale, w) => {
       ],
       acts: { add: { text: x('Add profiles', 'Добавить профили', 'Pievienot profilus'), kind: 'quiet' } },
     }),
-    upgrade: () => ({
-      title: x('Extend L1 to L4', 'Расширение с L1 до L4', 'Paplašināšana no L1 līdz L4'),
+    upgrade: () => ({ ...extending(), events: { 'not-sent': silence(locale) } }),
+    'upgrade-not-sent': () => extending(unsent(locale, w.pair)),
+    'upgrade-withdrawn': () => ({
+      title: x('The withdrawal is recorded', 'Отзыв расширения записан', 'Paplašināšanas atsaukums ir ierakstīts'),
       frame,
       lead: x(
-        `${WP.site} opened a shop, so L2, L3 and L4 are added. The step grants nothing: each owner is asked for new rights separately.`,
-        `${WP.site} открыл магазин, поэтому добавляются L2, L3 и L4. Сам шаг ничего не выдаёт: новые права у каждого владельца спрашивают отдельно.`,
-        `${WP.site} atvēra veikalu, tāpēc tiek pievienoti L2, L3 un L4. Pats solis neko nepiešķir: jaunas tiesības katram īpašniekam prasa atsevišķi.`,
+        'Only L1 is on. If L2, L3 and L4 had been added before the withdrawal, they are off again.',
+        'Включён только L1. Если L2, L3 и L4 успели добавиться до отзыва, они снова выключены.',
+        'Ieslēgts ir tikai L1. Ja L2, L3 un L4 pirms atsaukuma bija pievienoti, tie atkal ir izslēgti.',
       ),
       blocks: [
-        t.levels('on', 'asked', 'asked', 'asked', 'none'),
-        // K05: what is proven for the added profiles and where it ends stands before the button that adds them.
+        t.levels('on', 'off', 'off', 'off', 'none'),
         {
           kind: 'facts',
           rows: [
-            [x('Evidence for L2, L3 and L4', 'Доказательства для L2, L3 и L4', 'L2, L3 un L4 pierādījumi'), p.levels['contract-only']],
-            [x(`Limit of ${WP.platform} ${WP.version}`, `Ограничение ${WP.platform} ${WP.version}`, `${WP.platform} ${WP.version} ierobežojums`), pick3(locale, WP.limit)],
-            [x('The shop needs its own package', 'Магазину нужен свой пакет', 'Veikalam vajag savu pakotni'), [`${WOO.platform} ${WOO.version}, ${pick3(locale, WOO.pkg)} ${PKG_VERSION}`, pick3(locale, WOO.limit)]],
-          ],
-        },
-        {
-          kind: 'form',
-          action: w.to('apply'),
-          submit: x('Add the chosen profiles', 'Добавить профили', 'Pievienot profilus'),
-          cancel: { text: cancel, href: w.to('cancel'), kind: 'quiet' },
-          fields: [
-            {
-              name: 'levels',
-              label: x('Which profiles to add?', 'Какие профили добавить?', 'Kurus profilus pievienot?'),
-              value: 'l4',
-              choices: [
-                ['l4', 'L2, L3, L4', x('For a shop: an agent orders for a person and gets a receipt.', 'Для магазина: агент заказывает для человека и получает квитанцию.', 'Veikalam: aģents pasūta cilvēka vārdā un saņem kvīti.')],
-                ['l3', 'L2, L3', x('Orders without proof of the result.', 'Заказы без доказательства результата.', 'Pasūtījumi bez rezultāta pierādījuma.')],
-                ['l2', 'L2', x('An agent acts for a person, but places no order.', 'Агент действует от имени человека, но не заказывает.', 'Aģents rīkojas cilvēka vārdā, bet nepasūta.')],
-              ],
-            },
-          ],
-        },
-        {
-          kind: 'facts',
-          rows: [
-            [connection, step(1, 2)],
-            [x('Kept', 'Сохраняется', 'Saglabājas'), [subject, x(`The role ${t.role} and the whole journal. ${registered}.`, `Роль «${t.role}» и весь журнал. ${registered}.`, `Loma «${t.role}» un viss žurnāls. ${registered}.`)]],
-            [x('The test member', 'Тестовый участник', 'Testa dalībnieks'), [{ text: TEST, code: true }, x('Stayed in the test environment, not carried over', 'Остался в тестовой среде, не перенесён', 'Palika testa vidē, netika pārnests')]],
-            [x('New right, asked after this step', 'Новое право, запрашивается после шага', 'Jaunas tiesības, prasa pēc soļa'), [right, x(`${its}. The name is not disclosed to this site.`, `${its}. Имя этому сайту не раскрывается.`, `${its}. Vārds šai vietnei netiek atklāts.`), { text: x('Not asked yet', 'Ещё не запрошено', 'Vēl nav prasīts'), tone: 'open' }]],
-            [x('Clients for the new levels', 'Клиенты для новых профилей', 'Klienti jaunajiem profiliem'), x('Agent SDK and MCP clients: L2, L3 and L4. Poppy clients: L2, and L3 with the Operations extension.', 'SDK агента и клиенты MCP: L2, L3 и L4. Клиенты Poppy: L2, а L3 с расширением Operations.', 'Aģenta SDK un MCP klienti: L2, L3 un L4. Poppy klienti: L2, bet L3 ar paplašinājumu Operations.')],
+            [withdrawn, d.yesterday.replace('09:40', '09:42')],
+            [x('New rights', 'Новые права', 'Jaunās tiesības'), x('None given', 'Не выданы', 'Nav dotas')],
+            [t.subject, [subject, { text: x('Kept', 'Сохранён', 'Saglabāts'), tone: 'held' }]],
           ],
         },
       ],
+      acts: { back: { text: toProfiles, kind: 'quiet' } },
     }),
     // Right after the step: the profiles are on, and nobody was asked for a right yet.
     upgraded: () => ({
@@ -834,6 +861,47 @@ const profiles: AppBuild = (state, locale, w) => {
         apply: { text: x('Switch off L3 and L4', 'Отключить L3 и L4', 'Izslēgt L3 un L4'), says: x('New orders stop now. L1 and L2 stay on.', 'Новые заказы прекращаются сразу. L1 и L2 остаются включены.', 'Jauni pasūtījumi apstājas uzreiz. L1 un L2 paliek ieslēgti.') },
         cancel: { text: x('Keep L4', 'Оставить L4', 'Paturēt L4'), says: x('Nothing changes.', 'Ничего не меняется.', 'Nekas nemainās.') },
       },
+      events: { 'not-sent': silence(locale) },
+    }),
+    'downgrade-not-sent': () => ({
+      title: x('Is the site limited to L2?', 'Ограничен ли сайт до L2?', 'Vai vietne ir ierobežota līdz L2?'),
+      frame,
+      top: unsent(locale, w.pair, false),
+      blocks: [
+        {
+          kind: 'facts',
+          rows: either(
+            locale,
+            x('L3 and L4 are off, and new orders are refused', 'L3 и L4 выключены, новые заказы отклоняются', 'L3 un L4 ir izslēgti, jauni pasūtījumi tiek noraidīti'),
+            x('L3 and L4 are on, and agents can still order', 'L3 и L4 включены, агенты ещё могут заказывать', 'L3 un L4 ir ieslēgti, aģenti vēl var pasūtīt'),
+          ),
+        },
+      ],
+      acts: {
+        apply: { text: sendAgain(locale), kind: 'primary' },
+        withdraw: { text: x('Withdraw the limit', 'Отозвать ограничение', 'Atsaukt ierobežojumu'), kind: 'quiet' },
+      },
+    }),
+    'downgrade-withdrawn': () => ({
+      title: x('The withdrawal is recorded', 'Отзыв ограничения записан', 'Ierobežojuma atsaukums ir ierakstīts'),
+      frame,
+      lead: x(
+        'L3 and L4 are on. If the limit had arrived before the withdrawal, orders refused meanwhile are not sent again.',
+        'L3 и L4 включены. Если ограничение успело дойти до отзыва, отклонённые за это время заказы заново не отправляются.',
+        'L3 un L4 ir ieslēgti. Ja ierobežojums pienāca pirms atsaukuma, pa to laiku noraidītie pasūtījumi netiek sūtīti vēlreiz.',
+      ),
+      blocks: [
+        t.levels('on', 'on', 'on', 'on', 'none'),
+        {
+          kind: 'facts',
+          rows: [
+            [withdrawn, clock(locale, '14:34')],
+            [t.subject, [subject, { text: x('Kept', 'Сохранён', 'Saglabāts'), tone: 'held' }]],
+            [x('Results and receipts', 'Результаты и квитанции', 'Rezultāti un kvītis'), { text: x('Stay readable', 'Остаются для чтения', 'Paliek lasāmi'), tone: 'held' }],
+          ],
+        },
+      ],
+      acts: { back: { text: toProfiles, kind: 'quiet' } },
     }),
     downgraded: () => ({
       title: x('Limited to L2', 'Ограничено до L2', 'Ierobežots līdz L2'),
@@ -982,7 +1050,7 @@ const simulation: AppBuild = (state, locale, w) => {
       {
         kind: 'form',
         action: w.to('import'),
-        submit: x('Import the sample', 'Импортировать выборку', 'Importēt izlasi'),
+        submit: top ? sendAgain(locale) : x('Import the sample', 'Импортировать выборку', 'Importēt izlasi'),
         fields: [
           {
             name: 'sample',

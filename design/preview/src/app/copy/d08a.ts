@@ -5,6 +5,7 @@ import { SITES, agent, airline, money, type Locale } from '../../system/shared/f
 import { say3, type Block, type Cell, type Link, type Row } from '../../site/spec';
 import type { AppBuild, AppSpec, Entry, Say } from '../spec';
 import { ORG, PEOPLE, frame as shell, standard as shared, trace, when } from './common';
+import { noAck } from './d01b';
 import { OPS_IDS, POLICY } from './ops';
 import { GRANT_LEFT, HOTEL_LIMIT, IDS, ITEMS, deal, mark, type State } from './deal';
 
@@ -2339,6 +2340,7 @@ const mailOps: AppBuild = (state, locale, w) => {
   const { d } = t;
   const to = ELIN;
   const why = t.why.ops;
+  const silent = noAck(locale);
   const packet: [string, string] = [x('Dispute packet', 'Досье спора', 'Strīda pakete'), IDS.packet];
   // The packet belongs to the person who exported it, so that person gets both messages about it.
   const gone = x('30 Dec 2026, 15:30 EET', '30 декабря 2026, 15:30 EET', '2026. gada 30. decembrim, 15:30 EET');
@@ -2346,7 +2348,7 @@ const mailOps: AppBuild = (state, locale, w) => {
   const states: Record<string, () => AppSpec> = {
     'dead-letter': () =>
       t.letter(
-        x('Receipt not delivered', 'Квитанция не доставлена', 'Kvīts nav piegādāta'),
+        x('Receipt not acknowledged', 'Ответа о получении квитанции нет', 'Atbildes par kvīts saņemšanu nav'),
         x(
           'Sent to operations when the attempts to deliver a receipt have ended and none was acknowledged.',
           'Отправляется дежурным, когда попытки доставить квитанцию закончились и ни на одну не пришёл ответ о получении.',
@@ -2354,18 +2356,18 @@ const mailOps: AppBuild = (state, locale, w) => {
         ),
         {
           to,
-          subject: `${d.delivery.dead_letter.text}: ${x(`receipt ${IDS.receipt}`, `квитанция ${IDS.receipt}`, `kvīts ${IDS.receipt}`)}`,
+          subject: `${silent.text}: ${x(`receipt ${IDS.receipt}`, `квитанция ${IDS.receipt}`, `kvīts ${IDS.receipt}`)}`,
           preheader: x(
             'The operation itself is not affected. A redelivery never runs it again.',
             'Сама операция не затронута. Повторная доставка никогда не выполняет её заново.',
             'Pati operācija nav skarta. Atkārtota piegāde to nekad neizpilda vēlreiz.',
           ),
-          head: `${d.axes.delivery}: ${d.delivery.dead_letter.text}`,
+          head: `${d.axes.delivery}: ${silent.text}`,
           paras: [
             x(
-              'The receipt was sent again and again for 24 hours, and the recipient never acknowledged it. The attempts have stopped.',
-              'Квитанция отправлялась снова и снова 24 часа, но получатель так и не сообщил о её получении. Попытки прекращены.',
-              'Kvīts tika sūtīta atkal un atkal 24 stundas, bet saņēmējs par tās saņemšanu tā arī nepaziņoja. Mēģinājumi ir pārtraukti.',
+              'The receipt was sent again and again for 24 hours, and the recipient has not acknowledged it. The attempts have stopped.',
+              'Квитанция отправлялась снова и снова 24 часа, но ответа о получении от получателя нет. Попытки прекращены.',
+              'Kvīts tika sūtīta atkal un atkal 24 stundas, bet atbildes par saņemšanu no saņēmēja nav. Mēģinājumi ir pārtraukti.',
             ),
             x(
               'What happened in the operation is not changed by this: the action and the fact check are stated as they were.',
@@ -2382,7 +2384,7 @@ const mailOps: AppBuild = (state, locale, w) => {
             t.row.action(d.action.committed),
             t.row.ticket(d.at.issued),
             t.row.check(d.check.match),
-            t.row.delivery(d.delivery.dead_letter),
+            t.row.delivery(silent),
             [x('First attempt', 'Первая попытка', 'Pirmais mēģinājums'), d.at.issued],
             [x('Last attempt', 'Последняя попытка', 'Pēdējais mēģinājums'), t.day(30, '14:14')],
             t.inTest,

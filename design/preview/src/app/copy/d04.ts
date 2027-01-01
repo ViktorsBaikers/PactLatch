@@ -113,7 +113,7 @@ const records = (locale: Locale) => {
   const match: Cell = { text: t.match, tone: 'held' };
   // An acknowledgement says the recipient received the result. It confirms nothing about the result itself.
   const acked = x('Acknowledged', 'Получена', 'Saņemta');
-  const unacked = x('Not acknowledged', 'Не получена', 'Nav saņemta');
+  const unacked = x('Not acknowledged', 'Ответа о получении нет', 'Atbildes par saņemšanu nav');
   const deadline = x('29 Dec 2026, 14:40 EET', '29 декабря 2026, 14:40 EET', '2026. gada 29. decembrī, 14:40 EET');
   const cols = {
     service: x('Service', 'Сервис', 'Pakalpojums'),
@@ -1055,6 +1055,11 @@ const onboard: AppBuild = (state, locale, w) => {
     [t.delivery, delivery],
   ];
   const matched: Cell = { text: t.match, tone: 'held' };
+  const later = {
+    text: x('Later', 'Позже', 'Vēlāk'),
+    kind: 'plain' as const,
+    says: x('Your personal workspace opens. The organization stays as it is.', 'Откроется личный кабинет. Организация остаётся как есть.', 'Atvērsies personīgais kabinets. Organizācija paliek, kā ir.'),
+  };
   const states: Record<string, () => AppSpec> = {
     service: () => ({
       title,
@@ -1099,11 +1104,27 @@ const onboard: AppBuild = (state, locale, w) => {
           kind: 'quiet',
           says: x('For a service of your own. The documentation opens.', 'Для собственного сервиса. Откроется документация.', 'Pašu veidotam pakalpojumam. Atvērsies dokumentācija.'),
         },
-        home: {
-          text: x('Later', 'Позже', 'Vēlāk'),
-          kind: 'plain',
-          says: x('Your personal workspace opens. The organization stays as it is.', 'Откроется личный кабинет. Организация остаётся как есть.', 'Atvērsies personīgais kabinets. Organizācija paliek, kā ir.'),
+        home: later,
+      },
+      events: { connected: x('The service answered', 'Сервис ответил', 'Pakalpojums atbildēja') },
+    }),
+    // The same organization, one step on. Its service has no name here, and the guide is public: no page of another organization opens.
+    'new-organization-connected': () => ({
+      title: x('The first service is connected', 'Первый сервис подключён', 'Pirmais pakalpojums ir pievienots'),
+      frame: { org: NEW_ORG.name, env: 'test' },
+      lead: x(
+        'Step 2 of 5. The service answers. Next, connect the agent that will run the trial in step 3.',
+        'Шаг 2 из 5. Сервис отвечает. Теперь подключите агента, который выполнит пробу на шаге 3.',
+        '2. solis no 5. Pakalpojums atbild. Tagad pievienojiet aģentu, kas 3. solī veiks izmēģinājumu.',
+      ),
+      blocks: [steps(1), { kind: 'facts', rows: [[service[0], connected], [t.live, { text: t.notEnabled, tone: 'open' }]] }],
+      acts: {
+        guide: {
+          text: x('Open the quickstart', 'Открыть быстрый старт', 'Atvērt ātro sākumu'),
+          kind: 'primary',
+          says: x('The public guide: ways to a first verified result and what each one needs.', 'Открытое руководство: пути к первому проверенному результату и что нужно для каждого.', 'Publiska pamācība: ceļi līdz pirmajam pārbaudītajam rezultātam un kas katram vajadzīgs.'),
         },
+        home: later,
       },
     }),
     stale: () => again(d04['D04-ONBOARD'], 'stale', locale, w, states.service()),
@@ -1197,7 +1218,7 @@ const onboard: AppBuild = (state, locale, w) => {
         'Результат проверен. Сообщение отправлено, но тестовый получатель ещё не сообщил о получении.',
         'Rezultāts ir pārbaudīts. Ziņa ir nosūtīta, bet testa saņēmējs par saņemšanu vēl nav paziņojis.',
       ),
-      marks: parts(matched, { text: x('Not acknowledged', 'Не получена', 'Nav saņemta'), tone: 'open' }),
+      marks: parts(matched, { text: x('Not acknowledged', 'Ответа о получении нет', 'Atbildes par saņemšanu nav'), tone: 'open' }),
       blocks: [
         steps(2),
         {

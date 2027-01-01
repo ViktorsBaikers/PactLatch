@@ -383,7 +383,7 @@ const print: AppBuild = (state, locale) => {
                 },
                 {
                   title: x('Freshness', 'Свежесть', 'Svaigums'),
-                  status: { text: x(`Facts as of ${d.at.observed}`, `Факты на ${d.at.observed}`, `Fakti uz ${d.at.observed}`), tone: 'open' },
+                  status: { text: x(`Charge read ${d.at.observed}`, `Списание прочитано ${d.at.observed}`, `Maksājums nolasīts ${d.at.observed}`), tone: 'open' },
                   note: x('Later events, such as a correction or a refund, are not known from this page.', 'Более поздние события, например исправление или возврат, по этой странице неизвестны.', 'Vēlāki notikumi, piemēram, labojums vai atmaksa, no šīs lapas nav zināmi.'),
                 },
                 {

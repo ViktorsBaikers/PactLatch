@@ -1549,6 +1549,9 @@ const buildLog = (host: Host): AppBuild => (state, locale, w) => {
       ...(host.id === 'WHMCS' ? [{ cells: ['14:16 EET', what.foreign, x('Not shown', 'Не показан', 'Netiek rādīts'), { text: x('Refused, nothing changed', 'Отклонено, ничего не изменилось', 'Noraidīts, nekas nemainījās'), tone: 'over' }], keys: today('result'), part: 'rest' } satisfies Item] : []),
       { cells: [hm(d.at.acked), what.delivery, holds(end) ? [result, mono(RECORD[host.id].receipt)] : result, mark(d.delivery.acknowledged)], keys: today('result'), part: 'story' },
       ...(host.id === 'WHMCS' && holds(end)
+        ? [{ cells: [hm(d.at.acked), what.delivery, [{ text: 'VPS-2', href: at(locale, 'D07-WHMCS-OP/renewed') }, mono(RENEWAL.receipt)], mark(d.delivery.acknowledged)], keys: today('result'), part: 'story' } satisfies Item]
+        : []),
+      ...(host.id === 'WHMCS' && holds(end)
         ? [{ cells: [hm(d.at.observed), what.renewal, [{ text: 'VPS-2', href: at(locale, 'D07-WHMCS-OP/renewed') }, mono(RENEWAL.operation), mono(RENEWAL.receipt)], { text: d.action.committed.text, tone: d.action.committed.tone, note: x('service period until 5 Feb 2027', 'срок услуги до 5 февраля 2027', 'pakalpojuma periods līdz 2027. gada 5. februārim') }], keys: today('result'), part: 'story' } satisfies Item]
         : []),
       { cells: [hm(d.at.observed), what.result, [result, mono(RECORD[host.id].operation)], { text: d.action.committed.text, tone: d.action.committed.tone, note: sum && testSum(locale, sum) }], keys: today('result'), part: 'story' },

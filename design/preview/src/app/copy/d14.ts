@@ -49,13 +49,39 @@ const orgFrame = (user: string = PEOPLE.curator): Frame => ({ org: ORG.name, env
 const cloudFrame: Frame = { platform: 'cloud', user: REVIEWER };
 
 // A request that was sent and got no answer: what is known, over the same form, and the trace of the request.
-export const unanswered = (locale: Locale, pair: string, text?: string): Block[] => {
+// kept: what the person typed is on the page or stored; without a form there is nothing to keep.
+export const unanswered = (locale: Locale, pair: string, kept = true): Block[] => {
   const x = say3(locale);
   const n = noAnswer(locale);
   return [
-    { kind: 'notice', alert: true, title: n.title, text: text ?? n.text },
+    {
+      kind: 'notice',
+      alert: true,
+      title: n.title,
+      text: kept
+        ? n.text
+        : x(
+            'It is not known whether PactLatch received this. Send it again: the same request is never carried out twice.',
+            'Неизвестно, получил ли это PactLatch. Отправьте ещё раз: один и тот же запрос дважды не выполняется.',
+            'Nav zināms, vai PactLatch to saņēma. Nosūtiet vēlreiz: viens un tas pats pieprasījums divreiz netiek izpildīts.',
+          ),
+    },
     { kind: 'facts', rows: [[x('Trace ID', 'Идентификатор запроса', 'Pieprasījuma ID'), { text: trace(pair), code: true }]] },
   ];
+};
+// A decision that got no answer, by its own name: it may be in force already.
+const undecided = (locale: Locale, pair: string, where: Pick<AppSpec, 'crumb' | 'frame' | 'nav'>, act: string, why: string, arrived: string): AppSpec => {
+  const x = say3(locale);
+  return {
+    title: x('Is the decision recorded?', 'Записано ли решение?', 'Vai lēmums ir ierakstīts?'),
+    ...where,
+    top: unanswered(locale, pair),
+    blocks: [{ kind: 'facts', rows: [[x('You decided', 'Вы решили', 'Jūs izlēmāt'), { text: act, now: true }], [x('Reason', 'Причина', 'Iemesls'), why], [x('If it arrived', 'Если решение дошло', 'Ja lēmums pienāca'), arrived]] }],
+    acts: {
+      confirm: { text: x('Send it again', 'Отправить ещё раз', 'Nosūtīt vēlreiz'), kind: 'ink' },
+      withdraw: { text: x('Withdraw the decision', 'Отозвать решение', 'Atsaukt lēmumu'), kind: 'quiet' },
+    },
+  };
 };
 
 const words = (locale: Locale) => {
@@ -416,10 +442,27 @@ const policy: AppBuild = (state, locale, w) => {
     [x('Asks to', 'Просит', 'Lūdz'), x(`Reserve one laptop at ${stores}`, `Забронировать один ноутбук в ${stores}`, `Rezervēt vienu klēpjdatoru pakalpojumā ${stores}`)],
     [x('Rule', 'Правило', 'Noteikums'), x('Rule 5: the first sensitive action here', 'Правило 5: первое чувствительное действие здесь', '5. noteikums: pirmā sensitīvā darbība šeit')],
     [x('Facts it read', 'Прочитанные факты', 'Nolasītie fakti'), x('The owner is confirmed, the key is proven, no earlier reservation here', 'Владелец подтверждён, ключ подтверждён, бронирований здесь ещё не было', 'Īpašnieks apstiprināts, atslēga pierādīta, rezervāciju šeit vēl nav bijis')],
-    [x('Its right to issue', 'Его право выдавать', 'Tā tiesības izsniegt'), { text: x('Suspended since 27 Dec 2026, and not part of this request', 'Приостановлено с 27 декабря 2026 и к запросу не относится', 'Apturētas kopš 2026. gada 27. decembra un uz šo pieprasījumu neattiecas') }],
+    [x('Its right to revoke an issue', 'Его право отзывать выдачу', 'Tā tiesības atsaukt izsniegumu'), { text: x('Suspended since 27 Dec 2026, and not part of this request', 'Приостановлено с 27 декабря 2026 и к запросу не относится', 'Apturētas kopš 2026. gada 27. decembra un uz šo pieprasījumu neattiecas') }],
   ];
   const agentName: [string, Cell] = [x('Agent', 'Агент', 'Aģents'), ledger];
   const usedBy = on(29, 'dec', 2026, '15:10');
+  const why = {
+    admit: x('The laptop is on the approved order of 28 Dec 2026', 'Ноутбук есть в утверждённом заказе от 28 декабря 2026', 'Klēpjdators ir 2026. gada 28. decembra apstiprinātajā pasūtījumā'),
+    refuse: x('The request names nobody who receives the laptop', 'В запросе не назван получатель ноутбука', 'Pieprasījumā nav nosaukts klēpjdatora saņēmējs'),
+  };
+  // A decision that was taken back: the request waits as before, and what the first decision may have done is named.
+  const takenBack = (head: string, lead: string, meanwhile: string): AppSpec => ({
+    title: head,
+    frame,
+    lead,
+    marks: [
+      [t.decision, main(x('Withdrawn', 'Отозвано', 'Atsaukts'), 'over')],
+      [x('Recorded at', 'Записано', 'Ierakstīts'), on(29, 'dec', 2026, '14:14')],
+      [x('Refused by itself', 'Отклонится сам', 'Pats tiks noraidīts'), on(30, 'dec', 2026, '13:52')],
+    ],
+    blocks: [{ kind: 'facts', rows: [agentName, ...request.slice(0, 1), [x('In between', 'За это время', 'Pa šo laiku'), meanwhile]] }],
+    acts: { back: { text: x('Open the request', 'Открыть запрос', 'Atvērt pieprasījumu'), kind: 'primary' } },
+  });
   const reasonField = { label: x('Reason, kept in the audit log', 'Причина, хранится в журнале аудита', 'Iemesls, glabājas audita žurnālā'), area: true };
   // The request that waits, under each of its two confirmations too. link: the name of the agent opens its page.
   const waiting = (link?: string): AppSpec => ({
@@ -585,7 +628,7 @@ const policy: AppBuild = (state, locale, w) => {
         title: x('Admit this one request?', 'Допустить этот один запрос?', 'Pielaist šo vienu pieprasījumu?'),
         ends: [
           [x('Ledger may', 'Ledger сможет', 'Ledger drīkstēs'), x(`Reserve one laptop at ${stores}, by ${usedBy}`, `Забронировать один ноутбук в ${stores}, до ${usedBy}`, `Rezervēt vienu klēpjdatoru pakalpojumā ${stores}, līdz ${on(29, 'dec', 2026, '15:10', true)}`)],
-          [x('Issue equipment', 'Выдавать оборудование', 'Izsniegt aprīkojumu'), x('Stays suspended', 'Остаётся приостановленным', 'Paliek apturēts')],
+          [x('Revoke an issue', 'Отзывать выдачу', 'Atsaukt izsniegumu'), x('Stays suspended', 'Остаётся приостановленным', 'Paliek apturēts')],
           [x('The next sensitive action', 'Следующее чувствительное действие', 'Nākamā sensitīvā darbība'), x('Is read by the rules again', 'Снова решают правила', 'Atkal izlemj noteikumi')],
         ],
         field: reasonField,
@@ -594,7 +637,20 @@ const policy: AppBuild = (state, locale, w) => {
         confirm: { text: x('Admit it once', 'Допустить один раз', 'Pielaist vienreiz'), kind: 'primary' },
         cancel: { text: x('Go back', 'Вернуться', 'Atgriezties'), kind: 'quiet', focus: true },
       },
+      events: { 'not-sent': t.noReply },
     }),
+    'admit-not-sent': () =>
+      undecided(locale, w.pair, { frame }, x('Admit the request of Ledger once', 'Допустить запрос Ledger один раз', 'Pielaist Ledger pieprasījumu vienreiz'), why.admit, x(`Ledger may reserve one laptop at ${stores}, by ${usedBy}`, `Ledger может забронировать один ноутбук в ${stores}, до ${usedBy}`, `Ledger drīkst rezervēt vienu klēpjdatoru pakalpojumā ${stores}, līdz ${on(29, 'dec', 2026, '15:10', true)}`)),
+    'admit-withdrawn': () =>
+      takenBack(
+        x('The admission is withdrawn', 'Допуск отозван', 'Pielaide ir atsaukta'),
+        x(
+          `The request waits for a decision again. If the admission had arrived, Ledger and ${stores} are told that it is withdrawn.`,
+          `Запрос снова ждёт решения. Если допуск дошёл, Ledger и ${stores} узнают, что он отозван.`,
+          `Pieprasījums atkal gaida lēmumu. Ja pielaide pienāca, Ledger un ${stores} uzzinās, ka tā atsaukta.`,
+        ),
+        x(`A laptop already reserved stays reserved until ${stores} releases it`, `Уже забронированный ноутбук остаётся за Ledger, пока ${stores} не снимет бронь`, `Jau rezervēts klēpjdators paliek rezervēts, līdz ${stores} to atbrīvo`),
+      ),
     'refuse-confirm': () => ({
       ...waiting(),
       dialog: {
@@ -609,7 +665,20 @@ const policy: AppBuild = (state, locale, w) => {
         confirm: { text: x('Refuse the request', 'Отклонить запрос', 'Noraidīt pieprasījumu'), kind: 'ink' },
         cancel: { text: x('Go back', 'Вернуться', 'Atgriezties'), kind: 'quiet', focus: true },
       },
+      events: { 'not-sent': t.noReply },
     }),
+    'refuse-not-sent': () =>
+      undecided(locale, w.pair, { frame }, x('Refuse the request of Ledger', 'Отклонить запрос Ledger', 'Noraidīt Ledger pieprasījumu'), why.refuse, x('Ledger has the refusal and your reason', 'Ledger получил отказ и вашу причину', 'Ledger ir saņēmis atteikumu un jūsu iemeslu')),
+    'refuse-withdrawn': () =>
+      takenBack(
+        x('The refusal is withdrawn', 'Отказ отозван', 'Atteikums ir atsaukts'),
+        x(
+          'The request waits for a decision again. If the refusal had arrived, Ledger has it and is told that it is withdrawn.',
+          'Запрос снова ждёт решения. Если отказ дошёл, Ledger его получил и узнает, что он отозван.',
+          'Pieprasījums atkal gaida lēmumu. Ja atteikums pienāca, Ledger to ir saņēmis un uzzinās, ka tas atsaukts.',
+        ),
+        x('Ledger need not ask again: its request is the same one', 'Ledger не нужно просить заново: запрос остаётся прежним', 'Ledger nav jālūdz no jauna: pieprasījums paliek tas pats'),
+      ),
     'manual-admitted': () => ({
       title: x('Admitted once', 'Допущено один раз', 'Pielaists vienreiz'),
       frame,
@@ -629,13 +698,13 @@ const policy: AppBuild = (state, locale, w) => {
           items: [
             { name: x(`Reserve one laptop at ${stores}`, `Забронировать один ноутбук в ${stores}`, `Rezervēt vienu klēpjdatoru pakalpojumā ${stores}`), said: x(`Once, by ${usedBy}`, `Один раз, до ${usedBy}`, `Vienreiz, līdz ${on(29, 'dec', 2026, '15:10', true)}`) },
             { name: x('Reserve another one', 'Забронировать ещё один', 'Rezervēt vēl vienu'), said: x('Not admitted: the rules read it again', 'Не допущено: снова решают правила', 'Nav pielaists: atkal lemj noteikumi'), refused: true },
-            { name: x('Issue equipment', 'Выдавать оборудование', 'Izsniegt aprīkojumu'), said: x('Suspended until it is attested', 'Приостановлено до аттестации', 'Apturēts līdz atestācijai'), refused: true },
+            { name: x('Revoke an issue', 'Отзывать выдачу', 'Atsaukt izsniegumu'), said: x('Suspended until it is attested', 'Приостановлено до аттестации', 'Apturēts līdz atestācijai'), refused: true },
           ],
         },
         {
           kind: 'facts',
           rows: [
-            [x('Your reason', 'Ваша причина', 'Jūsu iemesls'), x('The laptop is on the approved order of 28 Dec 2026', 'Ноутбук есть в утверждённом заказе от 28 декабря 2026', 'Klēpjdators ir 2026. gada 28. decembra apstiprinātajā pasūtījumā')],
+            [x('Your reason', 'Ваша причина', 'Jūsu iemesls'), why.admit],
             [x('The action itself', 'Само действие', 'Pati darbība'), x(`Not run yet. ${stores} runs it and reports its own result.`, `Ещё не выполнено. Его выполняет ${stores} и сам сообщает результат.`, `Vēl nav izpildīta. To izpilda ${stores} un pats ziņo rezultātu.`)],
           ],
         },
@@ -666,7 +735,7 @@ const policy: AppBuild = (state, locale, w) => {
         {
           kind: 'facts',
           rows: [
-            [x('Your reason, sent to Ledger', 'Ваша причина, отправлена Ledger', 'Jūsu iemesls, nosūtīts Ledger'), x('The request names nobody who receives the laptop', 'В запросе не назван получатель ноутбука', 'Pieprasījumā nav nosaukts klēpjdatora saņēmējs')],
+            [x('Your reason, sent to Ledger', 'Ваша причина, отправлена Ledger', 'Jūsu iemesls, nosūtīts Ledger'), why.refuse],
             [x('A new request', 'Новый запрос', 'Jauns pieprasījums'), x('Is read by the rules from the start', 'Правила читают с начала', 'Noteikumi lasa no sākuma')],
           ],
         },
@@ -767,18 +836,7 @@ const moderation: AppBuild = (state, locale, w) => {
     accept: x(`The DNS record that proved the domain was absent when read on ${on(29, 'dec', 2026, '09:30')}.`, `Записи DNS, подтверждавшей домен, не было при чтении ${on(29, 'dec', 2026, '09:30')}.`, `DNS ieraksta, kas pierādīja domēnu, nebija, kad to nolasīja ${on(29, 'dec', 2026, '09:30')}.`),
     reject: x('One missing reading does not yet prove a lost domain. The record is read again every day.', 'Одно чтение без записи ещё не доказывает утрату домена. Запись читается заново каждый день.', 'Viena nolasīšana bez ieraksta vēl nepierāda, ka domēns zaudēts. Ierakstu nolasa no jauna katru dienu.'),
   };
-  // A decision that got no answer, by its own name: it may be in force already.
-  const unknownDecision = (act: string, why: string, arrived: string): AppSpec => ({
-    title: x('Is the decision recorded?', 'Записано ли решение?', 'Vai lēmums ir ierakstīts?'),
-    crumb: CASES.domain,
-    frame,
-    top: unanswered(locale, w.pair),
-    blocks: [{ kind: 'facts', rows: [[x('You decided', 'Вы решили', 'Jūs izlēmāt'), { text: act, now: true }], [t.reason, why], [x('If it arrived', 'Если решение дошло', 'Ja lēmums pienāca'), arrived]] }],
-    acts: {
-      confirm: { text: x('Send it again', 'Отправить ещё раз', 'Nosūtīt vēlreiz'), kind: 'ink' },
-      withdraw: { text: x('Withdraw the decision', 'Отозвать решение', 'Atsaukt lēmumu'), kind: 'quiet' },
-    },
-  });
+  const unknownDecision = (act: string, why: string, arrived: string) => undecided(locale, w.pair, { crumb: CASES.domain, frame }, act, why, arrived);
   // The row of the lost domain follows what you did with it.
   const queue = (after?: 'replied' | 'decided'): AppSpec => {
     const lost: Row[] = after === 'decided' ? [] : [{ cells: [{ text: CASES.domain, href: w.to('open') }, { text: x('Complaint', 'Жалоба', 'Sūdzība'), note: x('a lost domain', 'утрата домена', 'zaudēts domēns') }, on(28, 'dec', 2026, '09:30'), after === 'replied' ? { text: x('Replied', 'Отвечено', 'Atbildēts'), note: on(29, 'dec', 2026, '14:10') } : { text: on(29, 'dec', 2026, '17:00'), tone: 'alert', part: true }, on(5, 'jan', 2027)] }];
@@ -1097,9 +1155,9 @@ const appeal: AppBuild = (state, locale, w) => {
     caption: extra ? x('Evidence, 3 files', 'Доказательства, 3 файла', 'Pierādījumi, 3 faili') : x('Evidence, 2 files', 'Доказательства, 2 файла', 'Pierādījumi, 2 faili'),
     head: [x('File', 'Файл', 'Fails'), x('What it shows', 'Что показывает', 'Ko rāda'), x('Added', 'Добавлен', 'Pievienots')],
     rows: [
-      { cells: [id('atlas-requests-2026-12-22.json'), x('One request with one key, sent once', 'Один запрос с одним ключом, отправлен один раз', 'Viens pieprasījums ar vienu atslēgu, nosūtīts vienreiz'), filed] },
+      { cells: [id('requests-22-dec.json'), x('One request with one key, sent once', 'Один запрос с одним ключом, отправлен один раз', 'Viens pieprasījums ar vienu atslēgu, nosūtīts vienreiz'), filed] },
       { cells: [id('hotel-status-notice.txt'), x('The hotel’s own notice of slow booking that evening', 'Сообщение самого отеля о медленном бронировании в тот вечер', 'Pašas viesnīcas paziņojums par lēnu rezervēšanu tajā vakarā'), filed] },
-      ...(extra ? [{ cells: [id('atlas-requests-1800-1810.json'), x('The ten minutes the reviewer asked for', 'Десять минут, которые запросил проверяющий', 'Desmit minūtes, ko lūdza izskatītājs'), repliedAt] as Cell[] }] : []),
+      ...(extra ? [{ cells: [id('requests-10-min.json'), x('The ten minutes the reviewer asked for', 'Десять минут, которые запросил проверяющий', 'Desmit minūtes, ko lūdza izskatītājs'), repliedAt] as Cell[] }] : []),
     ],
   });
   const disputed: Rows = [
@@ -1151,7 +1209,7 @@ const appeal: AppBuild = (state, locale, w) => {
         ],
       },
       { name: 'why', label: x('Why it is wrong, and what should change', 'Почему это неверно и что изменить', 'Kāpēc tas ir nepareizi un kas jāmaina'), area: true, required: true, value: why },
-      { name: 'evidence', label: x('Evidence', 'Доказательства', 'Pierādījumi'), type: 'file', value: why ? 'atlas-requests-2026-12-22.json, 12 KB' : undefined, hint: x('Up to 5 files. Leave out secrets and other people’s data.', 'До 5 файлов. Не прикладывайте секреты и чужие данные.', 'Līdz 5 failiem. Nepievienojiet noslēpumus un citu cilvēku datus.') },
+      { name: 'evidence', label: x('Evidence', 'Доказательства', 'Pierādījumi'), type: 'file', value: why ? 'requests-22-dec.json, 12 KB' : undefined, hint: x('Up to 5 files. Leave out secrets and other people’s data.', 'До 5 файлов. Не прикладывайте секреты и чужие данные.', 'Līdz 5 failiem. Nepievienojiet noslēpumus un citu cilvēku datus.') },
     ],
   });
   const forum = SITES.forum;
@@ -1159,7 +1217,7 @@ const appeal: AppBuild = (state, locale, w) => {
   const blockRows: Rows = [
     [x('Blocked', 'Заблокирован', 'Bloķēts'), [id(forum.link), on(29, 'dec', 2026, '14:10')]],
     [x('Who decides', 'Кто решает', 'Kas lemj'), x(`${forum.name}, by its own procedure. PactLatch cannot lift the block.`, `${forum.name} по своей процедуре. PactLatch не может снять блокировку.`, `${forum.name} pēc savas kārtības. PactLatch bloķēšanu atcelt nevar.`)],
-    [x('Closed meanwhile', 'Пока закрыто', 'Pagaidām slēgts'), x(`Sign-in, reading and drafts at ${forum.name}`, `Вход, чтение и черновики на ${forum.name}`, `Pierakstīšanās, lasīšana un melnraksti ${forum.name}`)],
+    [x('Closed meanwhile', 'Пока закрыто', 'Pagaidām slēgts'), x(`Sign-in, reading and drafts at ${forum.name}, and orders in its shop`, `Вход, чтение и черновики на ${forum.name}, а также заказы в его магазине`, `Pierakstīšanās, lasīšana un melnraksti ${forum.name}, kā arī pasūtījumi tā veikalā`)],
     [x('Other services', 'Другие сервисы', 'Citi pakalpojumi'), x('Not affected and not told', 'Не затронуты и не уведомлены', 'Nav skarti un nav informēti')],
   ];
   // The revocation of 30 Dec 2026 at the hotel: true while its answer is missing and after an answer that confirms nothing.
@@ -1273,6 +1331,26 @@ const appeal: AppBuild = (state, locale, w) => {
   ];
   const fileLeft: [string, string] = [x('The file asked for', 'Запрошенный файл', 'Lūgtais fails'), x('No longer needed', 'Больше не нужен', 'Vairs nav vajadzīgs')];
   const lateStays = x('Stays as it is, with no word about being late', 'Остаётся прежней, без слов об опоздании', 'Paliek, kā ir, bez norādes par nokavēšanos');
+  const lateEnds: [string, string][] = [
+    caseCloses,
+    [x('The record', 'Запись', 'Ieraksts'), lateStays],
+    [newAppeal, x(`Possible until ${on(29, 'jan', 2027)}`, `Возможна до ${on(29, 'jan', 2027)}`, `Iespējama līdz ${on(29, 'jan', 2027, undefined, true)}`)],
+  ];
+  const hotelEnds: [string, string][] = [caseCloses, [x('The revocation', 'Отзыв', 'Atsaukums'), x('Stays in force', 'Остаётся в силе', 'Paliek spēkā')]];
+  const registrationEnds: [string, string][] = [caseCloses, [x('The refusal', 'Отказ', 'Atteikums'), x('Stays in force', 'Остаётся в силе', 'Paliek spēkā')]];
+  // A withdrawal that got no answer: the case may be closed already. what: what the question listed before it.
+  const withdrawUnknown = (no: string, what: [string, string][]): AppSpec => ({
+    title: x('Is the appeal withdrawn?', 'Отозвана ли апелляция?', 'Vai apelācija ir atsaukta?'),
+    crumb: no,
+    lead: x(
+      'Until this is known, count on the case being open. If the withdrawal arrived, this has happened already.',
+      'Пока это неизвестно, считайте, что дело открыто. Если отзыв дошёл, это уже произошло.',
+      'Kamēr tas nav zināms, rēķinieties, ka lieta ir atvērta. Ja atsaukums pienāca, tas jau ir noticis.',
+    ),
+    top: unanswered(locale, w.pair, false),
+    blocks: [{ kind: 'facts', rows: [[t.case, id(no)], ...what] }],
+    acts: { confirm: { text: x('Send it again', 'Отправить ещё раз', 'Nosūtīt vēlreiz'), kind: 'ink' } },
+  });
   const withdrawnTitle = x('The appeal is withdrawn', 'Апелляция отозвана', 'Apelācija ir atsaukta');
   const withdrawnMarks = (at: string): [string, Cell][] => [
     [t.state, ring(x('Withdrawn', 'Отозвана', 'Atsaukta'), 'over')],
@@ -1332,6 +1410,17 @@ const appeal: AppBuild = (state, locale, w) => {
         },
       ],
   });
+  // sent: the same reply after no answer came.
+  const replyForm = (sent = false): Block => ({
+    kind: 'form',
+    action: w.to('reply'),
+    submit: sent ? x('Send it again', 'Отправить ещё раз', 'Nosūtīt vēlreiz') : x('Send the reply', 'Отправить ответ', 'Nosūtīt atbildi'),
+    cancel: w.link('withdraw', withdraw.text, 'quiet'),
+    fields: [
+      { name: 'file', label: x('The request log, 18:00 to 18:10 EET', 'Журнал запросов, 18:00–18:10 EET', 'Pieprasījumu žurnāls, 18:00–18:10 EET'), type: 'file', value: sent ? 'requests-10-min.json, 4 KB' : undefined, required: true },
+      { name: 'note', label: x('Note to the reviewer', 'Заметка проверяющему', 'Piezīme izskatītājam'), area: true, hint: x('Optional. The hotel does not see it.', 'Необязательно. Отель её не видит.', 'Nav obligāti. Viesnīca to neredz.') },
+    ],
+  });
   // The two refusals of Ledger on the operator's list of failed registrations.
   const refusedRows = (at: string): Rows => [
     [x('Agent', 'Агент', 'Aģents'), { text: x('Ledger, version 0.4', 'Ledger, версия 0.4', 'Ledger, versija 0.4'), note: ORG_IDP }],
@@ -1365,7 +1454,10 @@ const appeal: AppBuild = (state, locale, w) => {
       caseForm(fileIt, doNotFile, x('What is wrong, and what should change', 'Что неверно и что изменить', 'Kas ir nepareizi un kas jāmaina'), why, x('The hotel is asked about its own record and is not told who appealed.', 'Отель спрашивают о его собственной записи и не сообщают, кто подал апелляцию.', 'Viesnīcai jautā par tās pašas ierakstu un nepaziņo, kas iesniedza apelāciju.')),
     ],
   });
+  // Elin Sato answers for Ledger, so this appeal is hers from the list of failed registrations to the decision.
+  const elin: Pick<AppSpec, 'frame' | 'nav'> = { frame: orgFrame(STAFF.operator), nav: 'revocations' };
   const registrationForm = (why?: string): AppSpec => ({
+    ...elin,
     title: x('Appeal a refused registration', 'Обжаловать отказ в регистрации', 'Pārsūdzēt reģistrācijas atteikumu'),
     lead: x(
       `Say why the reason ${hotel.name} gave is wrong. Someone other than you reviews it.`,
@@ -1414,6 +1506,7 @@ const appeal: AppBuild = (state, locale, w) => {
       blocks: [path(0), { kind: 'facts', rows: [youWrote(sentText.hotel), ...hotelRows, [x('Filed', 'Подана', 'Iesniegta'), on(30, 'dec', 2026, '12:25')], [x('Decision due', 'Решение до', 'Lēmums līdz'), on(7, 'jan', 2027, '12:25')]] }],
   });
   const registrationFiled = (): AppSpec => ({
+      ...elin,
       title: filedTitle,
       crumb: APPEAL.refusedHotel,
       lead: x(
@@ -1439,19 +1532,7 @@ const appeal: AppBuild = (state, locale, w) => {
     marks: withdrawnMarks(at),
     blocks: [{ kind: 'facts', rows }],
   });
-  // A decision of the reviewer that got no answer, by its own name.
-  const unknownDecision = (act: string, why: string, arrived: string): AppSpec => ({
-    title: x('Is the decision recorded?', 'Записано ли решение?', 'Vai lēmums ir ierakstīts?'),
-    crumb,
-    frame: cloudFrame,
-    nav: 'moderation',
-    top: unanswered(locale, w.pair),
-    blocks: [{ kind: 'facts', rows: [[x('You decided', 'Вы решили', 'Jūs izlēmāt'), { text: act, now: true }], [t.reason, why], [x('If it arrived', 'Если решение дошло', 'Ja lēmums pienāca'), arrived]] }],
-    acts: {
-      confirm: { text: x('Send it again', 'Отправить ещё раз', 'Nosūtīt vēlreiz'), kind: 'ink' },
-      withdraw: { text: x('Withdraw the decision', 'Отозвать решение', 'Atsaukt lēmumu'), kind: 'quiet' },
-    },
-  });
+  const unknownDecision = (act: string, why: string, arrived: string) => undecided(locale, w.pair, { crumb, frame: cloudFrame, nav: 'moderation' }, act, why, arrived);
   const states: Record<string, () => AppSpec> = {
     compose: () => ({
       ...asked(),
@@ -1485,9 +1566,11 @@ const appeal: AppBuild = (state, locale, w) => {
     'hotel-submitted': () => ({ ...hotelFiled(), acts: { revocation: toRevocation, withdraw } }),
     'hotel-withdraw-confirm': () => ({
       ...hotelFiled(),
-      dialog: { title: withdrawAsk, ends: [caseCloses, [x('The revocation', 'Отзыв', 'Atsaukums'), x('Stays in force', 'Остаётся в силе', 'Paliek spēkā')]] },
+      dialog: { title: withdrawAsk, ends: hotelEnds },
       acts: withdrawActs,
+      events: { 'not-sent': t.noReply },
     }),
+    'hotel-withdraw-not-sent': () => withdrawUnknown(APPEAL.hotel, hotelEnds),
     'hotel-withdrawn': () => ({
       ...recorded(hotel.name, on(30, 'dec', 2026, '12:40'), [...hotelRows.slice(0, 2), [x('The revocation', 'Отзыв', 'Atsaukums'), x('Stands. The appeal never touched it.', 'В силе. Апелляция его не касалась.', 'Ir spēkā. Apelācija to neskāra.')]]),
       acts: { revocation: toRevocation },
@@ -1498,27 +1581,31 @@ const appeal: AppBuild = (state, locale, w) => {
     'registration-submitted': () => ({ ...registrationFiled(), acts: { revocations: toQueue, withdraw } }),
     'registration-withdraw-confirm': () => ({
       ...registrationFiled(),
-      dialog: { title: withdrawAsk, ends: [caseCloses, [x('The refusal', 'Отказ', 'Atteikums'), x('Stays in force', 'Остаётся в силе', 'Paliek spēkā')]] },
+      dialog: { title: withdrawAsk, ends: registrationEnds },
       acts: withdrawActs,
+      events: { 'not-sent': t.noReply },
     }),
+    'registration-withdraw-not-sent': () => ({ ...withdrawUnknown(APPEAL.refusedHotel, registrationEnds), ...elin }),
     'registration-withdrawn': () => ({
+      ...elin,
       ...recorded(hotel.name, on(30, 'dec', 2026, '12:45'), [...refusedRows(hotel.name).slice(0, 3), [x('The refusal', 'Отказ', 'Atteikums'), x('Stands. A new appeal is possible.', 'В силе. Можно подать новую апелляцию.', 'Ir spēkā. Var iesniegt jaunu apelāciju.')]]),
       acts: { revocations: toQueue },
     }),
     'registration-in-review': () => ({
+      ...elin,
       title: x('A refused registration in review', 'Отказ в регистрации на проверке', 'Reģistrācijas atteikums tiek izskatīts'),
       crumb: APPEAL.refusedForum,
       lead: x(
-        `${REVIEWER} reviews case ${APPEAL.refusedForum}. She is neither the applicant nor ${forum.name}.`,
-        `Дело ${APPEAL.refusedForum} рассматривает ${REVIEWER}. Она не заявитель и не ${forum.name}.`,
-        `Lietu ${APPEAL.refusedForum} izskata ${REVIEWER}. Viņa nav ne iesniedzēja, ne ${forum.name}.`,
+        `${REVIEWER} reviews case ${APPEAL.refusedForum}. She is neither you nor ${forum.name}.`,
+        `Дело ${APPEAL.refusedForum} рассматривает ${REVIEWER}. Это не вы и не ${forum.name}.`,
+        `Lietu ${APPEAL.refusedForum} izskata ${REVIEWER}. Tā neesat ne jūs, ne ${forum.name}.`,
       ),
       marks: [
         [t.state, ring(x('In review', 'На рассмотрении', 'Tiek izskatīta'), 'open')],
         [t.nextStep, x('Decision with reasons', 'Решение с обоснованием', 'Lēmums ar pamatojumu')],
         [t.due, on(5, 'jan', 2027, '11:30')],
       ],
-      blocks: [path(1), { kind: 'facts', rows: [[wroteLate[0], sentText.registration], ...refusedRows(forum.name), [x('Filed', 'Подана', 'Iesniegta'), on(28, 'dec', 2026, '11:30')]] }],
+      blocks: [path(1), { kind: 'facts', rows: [youWrote(sentText.registration), ...refusedRows(forum.name), [x('Filed', 'Подана', 'Iesniegta'), on(28, 'dec', 2026, '11:30')]] }],
       acts: { registrations: { text: x('Failed registrations', 'Несостоявшиеся регистрации', 'Neizdevušās reģistrācijas'), kind: 'quiet' } },
     }),
     'block-not-sent': () => ({ ...blockForm(sentText.block), top: unanswered(locale, w.pair) }),
@@ -1552,14 +1639,12 @@ const appeal: AppBuild = (state, locale, w) => {
       ...lateSubmitted(),
       dialog: {
         title: withdrawAsk,
-        ends: [
-          caseCloses,
-          [x('The record', 'Запись', 'Ieraksts'), lateStays],
-          [newAppeal, x(`Possible until ${on(29, 'jan', 2027)}`, `Возможна до ${on(29, 'jan', 2027)}`, `Iespējama līdz ${on(29, 'jan', 2027, undefined, true)}`)],
-        ],
+        ends: lateEnds,
       },
       acts: withdrawActs,
+      events: { 'not-sent': t.noReply },
     }),
+    'late-withdraw-not-sent': () => withdrawUnknown(APPEAL.late, lateEnds),
     'late-withdrawn': () => ({
       title: withdrawnTitle,
       crumb: APPEAL.late,
@@ -1677,29 +1762,30 @@ const appeal: AppBuild = (state, locale, w) => {
         ends: factEnds,
       },
       acts: withdrawActs,
+      events: { 'not-sent': t.noReply },
     }),
+    'withdraw-not-sent': () => withdrawUnknown(APPEAL.id, factEnds),
     withdrawn: () => withdrawnFact(on(29, 'dec', 2026, '14:10')),
     'more-evidence': () => ({
       ...evidenceAsked(),
       blocks: [
         ...evidenceAsked().blocks,
-        {
-          kind: 'form',
-          action: w.to('reply'),
-          submit: x('Send the reply', 'Отправить ответ', 'Nosūtīt atbildi'),
-          cancel: w.link('withdraw', withdraw.text, 'quiet'),
-          fields: [
-            { name: 'file', label: x('The request log, 18:00 to 18:10 EET', 'Журнал запросов, 18:00–18:10 EET', 'Pieprasījumu žurnāls, 18:00–18:10 EET'), type: 'file', required: true },
-            { name: 'note', label: x('Note to the reviewer', 'Заметка проверяющему', 'Piezīme izskatītājam'), area: true, hint: x('Optional. The hotel does not see it.', 'Необязательно. Отель её не видит.', 'Nav obligāti. Viesnīca to neredz.') },
-          ],
-        },
+        replyForm(),
       ],
+      events: { 'not-sent': t.noReply },
+    }),
+    'reply-not-sent': () => ({
+      ...evidenceAsked(),
+      top: unanswered(locale, w.pair),
+      blocks: [...evidenceAsked().blocks, replyForm(true)],
     }),
     'evidence-withdraw-confirm': () => ({
       ...evidenceAsked(),
       dialog: { title: withdrawAsk, ends: [...factEnds, fileLeft] },
       acts: withdrawActs,
+      events: { 'not-sent': t.noReply },
     }),
+    'evidence-withdraw-not-sent': () => withdrawUnknown(APPEAL.id, [...factEnds, fileLeft]),
     'evidence-withdrawn': () => withdrawnFact(on(29, 'dec', 2026, '17:05'), [fileLeft]),
     'reply-added': () => ({
       title: x('Your reply is added', 'Ваш ответ добавлен', 'Jūsu atbilde ir pievienota'),
@@ -1791,6 +1877,36 @@ const appeal: AppBuild = (state, locale, w) => {
         },
       ],
       acts: { appeal: { text: x('Ask for independent appeal', 'К независимой апелляции', 'Lūgt neatkarīgu apelāciju'), kind: 'primary' }, denial: { text: x('Open the denial', 'Открыть отказ', 'Atvērt atteikumu'), kind: 'quiet' } },
+      events: { 'not-sent': t.noReply },
+    }),
+    'independent-not-sent': () => ({
+      title: x('Is the second appeal filed?', 'Подана ли вторая апелляция?', 'Vai otrā apelācija ir iesniegta?'),
+      crumb,
+      lead: x('Sending it again never opens a second case.', 'Повторная отправка не откроет второго дела.', 'Atkārtota nosūtīšana otru lietu neatver.'),
+      top: unanswered(locale, w.pair, false),
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [x('Appeals', 'Что обжалуется', 'Ko pārsūdz'), x(`The rejection of ${APPEAL.id}`, `Отклонение ${APPEAL.id}`, `${APPEAL.id} noraidījums`)],
+            [x('If it arrived', 'Если запрос дошёл', 'Ja pieprasījums pienāca'), x(`${SECOND} has the case and decides it`, `Дело у ${SECOND}, решает он`, `Lieta ir pie ${SECOND}, un viņš to izlemj`)],
+            [x('In both cases', 'В обоих случаях', 'Abos gadījumos'), x('The fact is counted and the denial stands', 'Факт учитывается, отказ остаётся в силе', 'Fakts tiek skaitīts, un atteikums paliek spēkā')],
+          ],
+        },
+      ],
+      acts: { appeal: { text: x('Send it again', 'Отправить ещё раз', 'Nosūtīt vēlreiz'), kind: 'primary' }, withdraw },
+    }),
+    'independent-withdrawn': () => ({
+      title: x('The second appeal is withdrawn', 'Вторая апелляция отозвана', 'Otrā apelācija ir atsaukta'),
+      crumb,
+      lead: x(
+        `The rejection of ${APPEAL.id} stands. If the appeal had arrived, ${SECOND} has it and is told that it is withdrawn.`,
+        `Отклонение ${APPEAL.id} остаётся в силе. Если апелляция дошла, она у ${SECOND}, и ему сообщают, что она отозвана.`,
+        `${APPEAL.id} noraidījums paliek spēkā. Ja apelācija pienāca, tā ir pie ${SECOND}, un viņam paziņo, ka tā atsaukta.`,
+      ),
+      marks: withdrawnMarks(on(30, 'dec', 2026, '10:32')),
+      blocks: [{ kind: 'facts', rows: [[newAppeal, x(`Possible until ${on(13, 'jan', 2027)}`, `Возможна до ${on(13, 'jan', 2027)}`, `Iespējama līdz ${on(13, 'jan', 2027, undefined, true)}`)]] }],
+      acts: { back: { text: x('Open the decision', 'Открыть решение', 'Atvērt lēmumu'), kind: 'primary' } },
     }),
     independent: () => ({
       title: x('Sent to another reviewer', 'Передано другому проверяющему', 'Nodots citam izskatītājam'),
@@ -1928,6 +2044,38 @@ const appeal: AppBuild = (state, locale, w) => {
         field: { label: x('What you need, and why', 'Что нужно и зачем', 'Kas vajadzīgs un kāpēc'), area: true },
       },
       acts: { confirm: { text: x('Send the request', 'Отправить запрос', 'Nosūtīt lūgumu'), kind: 'primary' }, cancel: goBack },
+      events: { 'not-sent': t.noReply },
+    }),
+    'ask-not-sent': () => ({
+      title: x('Was the applicant asked?', 'Запрошен ли заявитель?', 'Vai iesniedzējam ir lūgts?'),
+      crumb,
+      frame: cloudFrame,
+      nav: 'moderation',
+      lead: x('Until this is known, count on the decision term as it was.', 'Пока это неизвестно, считайте срок решения прежним.', 'Kamēr tas nav zināms, rēķinieties ar iepriekšējo lēmuma termiņu.'),
+      top: unanswered(locale, w.pair),
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [x('You ask for', 'Вы запрашиваете', 'Jūs lūdzat'), x('The request log, 18:00 to 18:10 EET', 'Журнал запросов, 18:00–18:10 EET', 'Pieprasījumu žurnāls, 18:00–18:10 EET')],
+            [x('If it arrived', 'Если запрос дошёл', 'Ja pieprasījums pienāca'), x('The applicant has it, and the term moves by the days the reply takes', 'Он у заявителя, и срок сдвигается на дни ответа', 'Tas ir pie iesniedzēja, un termiņš pārceļas par atbildes dienām')],
+          ],
+        },
+      ],
+      acts: { confirm: { text: x('Send it again', 'Отправить ещё раз', 'Nosūtīt vēlreiz'), kind: 'primary' }, withdraw: { text: x('Withdraw the request', 'Отозвать запрос', 'Atsaukt pieprasījumu'), kind: 'quiet' } },
+    }),
+    'ask-withdrawn': () => ({
+      title: x('The request is withdrawn', 'Запрос отозван', 'Pieprasījums ir atsaukts'),
+      crumb,
+      frame: cloudFrame,
+      nav: 'moderation',
+      lead: x('The decision term does not move. If the applicant had the request, they are told that it is withdrawn.', 'Срок решения не сдвигается. Если запрос дошёл до заявителя, ему сообщают, что он отозван.', 'Lēmuma termiņš nepārceļas. Ja pieprasījums bija pie iesniedzēja, viņam paziņo, ka tas atsaukts.'),
+      marks: [
+        [x('Request', 'Запрос', 'Pieprasījums'), ring(x('Withdrawn', 'Отозван', 'Atsaukts'), 'over')],
+        [x('Recorded at', 'Записано', 'Ierakstīts'), on(29, 'dec', 2026, '16:32')],
+      ],
+      blocks: [{ kind: 'facts', rows: disputed.slice(0, 2) }],
+      acts: { back: { text: x('Open the case', 'Открыть дело', 'Atvērt lietu'), kind: 'primary' } },
     }),
   };
   return states[state]?.();
@@ -2154,7 +2302,7 @@ const packet: AppBuild = (state, locale, w) => {
         `Пока прекращение не подтверждено, считайте, что ${air} может скачать досье.`,
         `Kamēr pārtraukšana nav apstiprināta, rēķinieties, ka ${air} paketi var lejupielādēt.`,
       ),
-      top: unanswered(locale, w.pair),
+      top: unanswered(locale, w.pair, false),
       blocks: [{ kind: 'facts', rows: [...scope.slice(0, 2), [x('A copy already taken', 'Уже взятая копия', 'Jau paņemta kopija'), { text: x(`Stays with ${air}`, `Остаётся у ${air}`, `Paliek pie ${air}`), note: downloaded }]] }],
       acts: { confirm: { text: x('Send it again', 'Отправить ещё раз', 'Nosūtīt vēlreiz'), kind: 'ink' } },
     }),

@@ -167,6 +167,7 @@ table.cmp.cmp--pair, :is(.console__main, .gate) .history time { font-variant-num
 [data-columns="120"] .term__out { width: 120ch; }
 /* A command inside a work screen is read on a phone too: only a page that is the terminal itself keeps its 80 columns. */
 /* A command scrolls inside its own frame and is never broken in the middle of a code. */
+@media (max-width: 40rem) { .console__main > .choices { justify-self: stretch; } }
 @media (max-width: 40rem) { :is(.console__main, .gate) .term__out { box-sizing: border-box; width: max-content; min-width: 100%; white-space: pre; } }
 .term__cmd, .term [data-mark="strong"] { font-weight: var(--weight-strong); }
 .term [data-mark="alert"] { color: var(--color-accent); font-weight: var(--weight-strong); }

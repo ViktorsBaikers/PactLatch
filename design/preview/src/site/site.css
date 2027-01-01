@@ -80,6 +80,8 @@ html:not(.js) :is(.reader, .work__out > .latch, .themes) { display: none; }
 .work { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--space-xl) var(--space-2xl); align-items: start; padding-block: var(--space-xl) var(--section-gap); }
 .work__in, .work__out { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-lg); justify-items: start; min-width: 0; }
 .work__out > *, .work__in > .notice, .apphead > .notice { justify-self: stretch; }
+/* What follows from a comparison continues its rows: one rule between them, no empty strip. */
+.work__out > .cmp + .facts { margin-block-start: calc(-1 * var(--space-lg)); border-block-start: 0; }
 .work h2 { font-size: var(--text-title); }
 .drop { display: grid; gap: var(--space-sm); justify-items: start; justify-self: stretch; padding: var(--space-xl) var(--space-lg); border: var(--rule-hair) dashed var(--color-ink); }
 /* What a file says about itself after it failed its check: muted, under a head that says so. */
@@ -196,7 +198,7 @@ html:not(.js) :is(.reader, .work__out > .latch, .themes) { display: none; }
 .container:is(.top--obj, .top--list) h1 { font-size: calc(var(--text-display) * 0.72); }
 /* A page that is a list: its first rows are on the first screen. */
 .container.top--list { padding-block-start: var(--space-2xl); }
-.top--list + .sec { padding-block-start: var(--space-2xl); }
+.top--list + .sec { padding-block-start: calc(var(--section-gap) * 0.85); }
 .docs .docs__body .top__obj { justify-self: stretch; margin-block-start: var(--space-sm); }
 @media (max-width: 56rem) {
   .container.top--obj { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; padding-block-start: var(--space-xl); }
@@ -242,6 +244,8 @@ html:not(.js) :is(.reader, .work__out > .latch, .themes) { display: none; }
   .fig__name.code { font-size: var(--text-lg); }
   .fig__serial .code { font-size: var(--text-md); }
 }
+/* On the narrowest phone the longest word of a name fits beside the stamp. */
+@media (max-width: 24rem) { .fig__head { gap: var(--space-md); } .fig__name { font-size: var(--text-lg); } }
 
 /* Each step of the ladder has one ring more than the one before it; the last one has them all and its core is lit. */
 .ledger__obj > .fig--ladder { justify-self: stretch; }

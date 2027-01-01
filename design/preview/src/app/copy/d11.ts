@@ -5,7 +5,7 @@ import { say3, type Block, type Cell, type Tone } from '../../site/spec';
 import type { AppBuild, AppSpec, Entry, Frame } from '../spec';
 import { ORG_IDP } from '../ids';
 import { ORG, PEOPLE, standard, trace, when } from './common';
-import { KEY, agentRole, clock, disclosed, silence, unsent, withheld } from './d10';
+import { KEY, agentRole, clock, disclosed, sendAgain, silence, unsent, withheld } from './d10';
 import { HOSTS } from './hosts';
 import { SERVICES, STAFF } from './ops';
 
@@ -384,7 +384,7 @@ const register: AppBuild = (state, locale, w) => {
       ],
       acts: {
         register: {
-          text: x('Register Atlas', 'Зарегистрировать Atlas', 'Reģistrēt Atlas'),
+          text: top ? sendAgain(locale) : x('Register Atlas', 'Зарегистрировать Atlas', 'Reģistrēt Atlas'),
           says: top
             ? x(
                 'The same request goes again. If Quay Forum has it already, no second account is created.',
@@ -912,7 +912,7 @@ const signin: AppBuild = (state, locale, w) => {
             [x('Issuer', 'Эмитент', 'Emitents'), [mono('id.fernhill.example'), x('Before: pactlatch.example', 'Раньше: pactlatch.example', 'Iepriekš: pactlatch.example')]],
             [x('Version 3', 'Версия 3', '3. versija'), [ring(x('Active', 'Активна', 'Aktīva'), 'lit'), x(`Since ${moved}`, `С ${moved}`, `Kopš ${moved}`)]],
             [x('Version 2', 'Версия 2', '2. versija'), [ring(x('Ended', 'Завершена', 'Beidzās'), 'over'), moved]],
-            [x('Kept', 'Сохранено', 'Saglabāts'), x('Reading and drafts, as you decided on 3 Nov 2026', 'Чтение и черновики, как вы решили 3 ноября 2026', 'Lasīšana un melnraksti, kā nolēmāt 2026. gada 3. novembrī')],
+            [x('Reading and drafts', 'Чтение и черновики', 'Lasīšana un melnraksti'), x('Given again by you on 29 Dec 2026', 'Вы выдали их снова 29 декабря 2026', 'Jūs tās piešķīrāt vēlreiz 2026. gada 29. decembrī')],
             [x('Order in the shop', 'Заказ в магазине', 'Pasūtīt veikalā'), ring(x('Not in force. It needs a new decision of yours.', 'Не действует. Нужно ваше новое решение.', 'Nav spēkā. Vajadzīgs jauns jūsu lēmums.'), 'open')],
             [gets, same],
             kept,
@@ -1127,7 +1127,7 @@ const link: AppBuild = (state, locale, w) => {
       ],
       acts: {
         continue: {
-          text: x('Continue to the rights', 'Перейти к правам', 'Turpināt pie tiesībām'),
+          text: top ? sendAgain(locale) : x('Continue to the rights', 'Перейти к правам', 'Turpināt pie tiesībām'),
           says: x(
             'You decide each right on the next page. The link starts only after that decision.',
             'На следующей странице вы решаете по каждому праву. Привязка начинается только после этого решения.',
@@ -1239,7 +1239,7 @@ const role: AppBuild = (state, locale, w) => {
           kind: 'form',
           action: w.to('assign'),
           cancel: top ? w.link('withdraw', x('Withdraw the assignment', 'Отозвать назначение', 'Atsaukt piešķiršanu'), 'quiet') : w.link('cancel', t.cancel, 'quiet'),
-          submit: x('Assign the role', 'Назначить роль', 'Piešķirt lomu'),
+          submit: top ? sendAgain(locale) : x('Assign the role', 'Назначить роль', 'Piešķirt lomu'),
           ...(top ? { note: x('Withdraw the assignment: if it arrived, it is taken back.', 'Отозвать назначение: если оно дошло, оно отменяется.', 'Atsaukt piešķiršanu: ja tā ir pienākusi, tā tiek atcelta.') } : {}),
           fields: [
             {
@@ -1492,7 +1492,7 @@ const device: AppBuild = (state, locale, w) => {
           kind: 'form',
           action: w.to('continue'),
           cancel: w.link('connections', t.toConnections, 'quiet'),
-          submit: x('Continue', 'Продолжить', 'Turpināt'),
+          submit: top ? sendAgain(locale) : x('Continue', 'Продолжить', 'Turpināt'),
           note: x(
             'The code is in the terminal or the log of the installation. It works once, for 10 minutes, and nothing is confirmed when that time ends.',
             'Код находится в терминале или журнале установки. Он действует один раз, 10 минут, и по истечении этого времени ничего не подтверждается.',

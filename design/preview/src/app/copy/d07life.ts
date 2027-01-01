@@ -1119,8 +1119,8 @@ const buildAgents =
         ]
       : [{ time: registered, who: host.site, what: x(`Registered as ${local}, role ${role}`, `Зарегистрирован как ${local}, роль «${role}»`, `Reģistrēts kā ${local}, loma «${role}»`) }, ...(wp ? [] : [widened]), signed, acted];
 
-    // One sequence of connection versions: 1 is L1 only, 2 adds L2, L3 and L4 in one step when the shop opened (the shop shows it), 3 is the later limit to L2 (every other host shows it).
-    const version = woo ? 2 : 3;
+    // One sequence of connection versions: 1 is L1 only, 2 adds L2, L3 and L4 in one step when the shop opened (the shop shows it), 3 is the later limit to L2 (every other host shows it). At the forum 3 was the grant of the shop, so its limit is 4, as in the center of access.
+    const version = woo ? 2 : host.id === 'WP' ? 4 : 3;
     const rings: Ring[] = woo ? ['on', 'new', 'new', 'new', 'none'] : ['on', 'on', 'off', 'off', 'none'];
     const status: Record<Ring, Cell> = {
       on: { text: x('On', 'Включён', 'Ieslēgts'), tone: 'lit' },

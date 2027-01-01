@@ -71,6 +71,16 @@ export const unsent = (locale: Locale, pair: string, kept = true): Block[] => {
 };
 // The event that leads to such a page, in the words of every group.
 export const silence = (locale: Locale) => say3(locale)('No answer comes', 'Ответ не приходит', 'Atbilde nepienāk');
+// The button of such a page, in the words of its message.
+export const sendAgain = (locale: Locale) => say3(locale)('Send it again', 'Отправить ещё раз', 'Nosūtīt vēlreiz');
+// What holds in either case while the answer is missing.
+export const either = (locale: Locale, arrived: Cell, missed: Cell): Rows => {
+  const x = say3(locale);
+  return [
+    [x('If it arrived', 'Если запрос дошёл', 'Ja pieprasījums ir pienācis'), arrived],
+    [x('If it did not', 'Если не дошёл', 'Ja nav pienācis'), missed],
+  ];
+};
 
 const words = (locale: Locale) => {
   const x = say3(locale);
@@ -168,7 +178,7 @@ const words = (locale: Locale) => {
       const granted = SITES[id].granted.map((each) => right[each]).join(', ');
       const limit = money(LIMITS[id === 'hotel' ? 'reserve' : 'order'] ?? 0, locale);
       const inTotal = x(`up to ${limit} in total`, `всего до ${limit}`, `kopā līdz ${limit}`);
-      if (id === 'hotel') return [{ text: granted, note: x(`one stay up to ${limit}`, `одно проживание до ${limit}`, `viena uzturēšanās līdz ${limit}`) }];
+      if (id === 'hotel') return [{ text: granted, note: x(`up to ${limit} in total, one booking`, `всего до ${limit}, одна бронь`, `kopā līdz ${limit}, viena rezervācija`) }];
       if (id === 'shop') return [{ text: granted, note: inTotal }];
       return [{ text: granted, note: refused || undefined }, { text: x(`Order at ${HOSTS.WOO.site}`, `Заказывать в ${HOSTS.WOO.site}`, `Pasūtīt ${HOSTS.WOO.site}`), note: inTotal }];
     },
@@ -184,7 +194,7 @@ const words = (locale: Locale) => {
     airNote: x(`a grant, ${money(19000, locale)} left, no account there`, `поручение, осталось ${money(19000, locale)}, учётной записи там нет`, `pilnvarojums, atlikuši ${money(19000, locale)}, konta tur nav`),
     airEnded,
     // The same moments as on the page of the connections.
-    last: { forum: clock(locale, '13:23'), hotel: clock(locale, '14:08'), shop: clock(locale, '14:05'), air: clock(locale, '13:25') },
+    last: { forum: clock(locale, '14:12'), hotel: clock(locale, '14:08'), shop: clock(locale, '14:05'), air: clock(locale, '14:12') },
     unknown: x('Unknown', 'Неизвестен', 'Nezināms'),
     ownerOk: x('Owner confirmed', 'Владелец подтверждён', 'Īpašnieks apstiprināts'),
     domainOk: x('Domain confirmed', 'Домен подтверждён', 'Domēns apstiprināts'),
@@ -254,6 +264,42 @@ const words = (locale: Locale) => {
       { kind: 'facts', rows: sent },
     ],
   };
+};
+
+// The three connections after the move to another issuer. No grant was copied: the owner gave each one again at a service that accepted.
+// ended: the shop declined the new issuer. dated: with the day of each decision.
+const afterMove = (locale: Locale, ended: boolean, dated: boolean): Block[] => {
+  const x = say3(locale);
+  const t = words(locale);
+  const on29 = x('Given again on 29 Dec 2026', 'Выдано снова 29 декабря 2026', 'Piešķirts vēlreiz 2026. gada 29. decembrī');
+  const on30 = x('Given again on 30 Dec 2026', 'Выдано снова 30 декабря 2026', 'Piešķirts vēlreiz 2026. gada 30. decembrī');
+  return [
+    {
+      kind: 'table',
+      caption: ended ? x('2 connections moved, 1 ended', '2 подключения перенесены, 1 завершено', '2 savienojumi pārcelti, 1 beidzies') : x('3 connections moved', '3 подключения перенесены', '3 savienojumi pārcelti'),
+      head: [t.cols.service, t.cols.rights, ...(dated ? [x('Your decision', 'Ваше решение', 'Jūsu lēmums')] : []), t.cols.state],
+      rows: SITE_IDS.map((id): { cells: (Cell | Cell[])[] } => {
+        const over = id === 'shop' && ended;
+        return {
+          cells: [
+            dated ? [SITES[id].name, { text: SITES[id].link, code: true }] : SITES[id].name,
+            over ? t.none : (t.rightsOf(id)[0] ?? t.none),
+            ...(dated ? [over ? x('None under the new issuer', 'У нового эмитента нет', 'Pie jaunā emitenta nav') : id === 'shop' ? on30 : on29] : []),
+            over ? { text: x('Ended', 'Завершено', 'Beidzies'), tone: 'over', note: clock(locale, '09:07', 30) } : { text: t.connected, tone: 'lit' },
+          ],
+        };
+      }),
+    },
+    {
+      kind: 'facts',
+      rows: [
+        [
+          x('Not given again', 'Не выдано снова', 'Nav piešķirts vēlreiz'),
+          [x(`Orders at ${HOSTS.WOO.site}`, `Заказы в ${HOSTS.WOO.site}`, `Pasūtījumi ${HOSTS.WOO.site}`), { text: x(`Flights at ${airline.name}`, `Рейсы в ${airline.name}`, `Lidojumi pakalpojumā ${airline.name}`), note: x('each needs a new decision of yours', 'для каждого нужно ваше новое решение', 'katram vajadzīgs jauns jūsu lēmums') }],
+        ],
+      ],
+    },
+  ];
 };
 
 const agentCard: AppBuild = (state, locale, w) => {
@@ -351,7 +397,41 @@ const agentCard: AppBuild = (state, locale, w) => {
       [x('What gives access', 'Что даёт доступ', 'Kas dod piekļuvi'), gives],
     ],
   });
+  // Atlas after the move to another issuer. What can be stopped then is chosen service by service.
+  const moved = (ended: boolean): AppSpec => ({
+    title,
+    lead: ended
+      ? x(
+          `${PEOPLE.owner} owns Atlas, and another issuer vouches for it. Two services accepted the move; ${SITES.shop.name} declined it.`,
+          `Владелец Atlas — ${PEOPLE.owner}, за агента ручается другой эмитент. Два сервиса приняли перенос, ${SITES.shop.name} отказал.`,
+          `Atlas īpašnieks ir ${PEOPLE.owner}, par aģentu galvo cits emitents. Divi pakalpojumi pārcelšanu pieņēma, ${SITES.shop.name} noraidīja.`,
+        )
+      : x(
+          `${PEOPLE.owner} owns Atlas, and another issuer vouches for it. Three services accepted the move.`,
+          `Владелец Atlas — ${PEOPLE.owner}, за агента ручается другой эмитент. Три сервиса приняли перенос.`,
+          `Atlas īpašnieks ir ${PEOPLE.owner}, par aģentu galvo cits emitents. Trīs pakalpojumi pārcelšanu pieņēma.`,
+        ),
+    marks: marks(running, ended ? { text: x('2 services', '2 сервиса', '2 pakalpojumi'), tone: 'lit' } : { text: x('3 services', '3 сервиса', '3 pakalpojumi'), tone: 'lit' }),
+    blocks: [
+      {
+        kind: 'facts',
+        rows: [
+          [stateRow, { text: t.active, tone: 'lit' }],
+          [x('Issuer', 'Эмитент', 'Emitents'), { text: ORG_IDP, code: true, note: x(`before: ${ISSUER}`, `раньше: ${ISSUER}`, `iepriekš: ${ISSUER}`) }],
+        ],
+      },
+      { kind: 'head', text: t.cols.connections },
+      ...afterMove(locale, ended, false),
+    ],
+    acts: {
+      passport: { text: x('Open the passport', 'Открыть паспорт', 'Atvērt pasi'), kind: 'quiet' },
+      connections: { text: x('Open connections', 'Открыть подключения', 'Atvērt savienojumus'), kind: 'quiet' },
+      stop: { text: x('Stop access at a service', 'Закрыть доступ в сервисе', 'Izbeigt piekļuvi'), kind: 'ink' },
+    },
+  });
   const states: Record<string, () => AppSpec> = {
+    moved: () => moved(false),
+    'moved-declined': () => moved(true),
     overview: () => ({
       title,
       lead,
@@ -415,6 +495,45 @@ const agentCard: AppBuild = (state, locale, w) => {
         },
         cancel: { text: x('Keep Atlas active', 'Оставить активным', 'Atstāt aktīvu'), says: t.nothingChanges, focus: true },
       },
+      events: { 'not-sent': silence(locale) },
+    }),
+    'pause-not-sent': () => ({
+      title: x('Is Atlas paused?', 'Приостановлен ли Atlas?', 'Vai Atlas ir apturēts?'),
+      top: unsent(locale, w.pair, false),
+      blocks: [
+        {
+          kind: 'facts',
+          rows: either(
+            locale,
+            x('PactLatch issues Atlas nothing and tells the three services with an account', 'PactLatch ничего не выдаёт Atlas и сообщает трём сервисам с учётной записью', 'PactLatch neko neizdod Atlas un paziņo trim pakalpojumiem ar kontu'),
+            x('Atlas works as before', 'Atlas работает как прежде', 'Atlas darbojas kā iepriekš'),
+          ),
+        },
+      ],
+      acts: {
+        confirm: { text: sendAgain(locale), kind: 'primary' },
+        withdraw: { text: x('Withdraw the pause', 'Отозвать паузу', 'Atsaukt apturēšanu'), kind: 'quiet' },
+      },
+    }),
+    // A pause that had begun is not lifted by a withdrawal alone: the re-check stands before every return.
+    'pause-withdrawn': () => ({
+      title: x('The withdrawal is recorded', 'Отзыв паузы записан', 'Apturēšanas atsaukums ir ierakstīts'),
+      lead: x(
+        'Whether the pause had begun is not known. If it had, Atlas returns after the re-check.',
+        'Неизвестно, успела ли пауза начаться. Если да, Atlas вернётся после повторной проверки.',
+        'Nav zināms, vai apturēšana bija sākusies. Ja bija, Atlas atgriezīsies pēc atkārtotas pārbaudes.',
+      ),
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [x('Withdrawn', 'Отозвано', 'Atsaukts'), { text: clock(locale, '12:02', 30), note: PEOPLE.owner }],
+            [x('A service that was told of the pause', 'Сервис, которому сообщили о паузе', 'Pakalpojums, kam paziņots par apturēšanu'), x('Is told that it is withdrawn', 'Получает сообщение об отзыве', 'Saņem ziņu, ka tā ir atsaukta')],
+            [consents, t.kept],
+          ],
+        },
+      ],
+      acts: { back: { text: t.backAtlas, kind: 'quiet' } },
     }),
     suspended: () => ({
       title,
@@ -730,14 +849,14 @@ const pass: AppBuild = (state, locale, w) => {
     crumb,
     lead: shopEnded
       ? x(
-          'You moved Atlas to another issuer. Two services accepted the move; the shop declined it, and its connection ended.',
-          'Вы перенесли Atlas к другому эмитенту. Два сервиса приняли перенос, магазин отказал, и его подключение завершено.',
-          'Jūs pārcēlāt Atlas pie cita emitenta. Divi pakalpojumi pārcelšanu pieņēma, veikals noraidīja, un tā savienojums ir beidzies.',
+          'Two services accepted the new issuer, and you gave the rights there again. The shop declined it, and its connection ended.',
+          'Два сервиса приняли нового эмитента, и вы выдали права там снова. Магазин отказал, и его подключение завершено.',
+          'Divi pakalpojumi pieņēma jauno emitentu, un jūs tur piešķīrāt tiesības vēlreiz. Veikals noraidīja, un tā savienojums ir beidzies.',
         )
       : x(
-          'You moved Atlas to another issuer. All three services with an account accepted the move, and each kept its own name for Atlas.',
-          'Вы перенесли Atlas к другому эмитенту. Все три сервиса с учётной записью приняли перенос, и каждый сохранил своё имя для Atlas.',
-          'Jūs pārcēlāt Atlas pie cita emitenta. Visi trīs pakalpojumi ar kontu pārcelšanu pieņēma, un katrs saglabāja savu vārdu Atlas aģentam.',
+          'All three services with an account accepted the new issuer. No right was copied: you gave it again at each of them.',
+          'Все три сервиса с учётной записью приняли нового эмитента. Права не копировались: в каждом вы выдали их снова.',
+          'Visi trīs pakalpojumi ar kontu pieņēma jauno emitentu. Tiesības netika kopētas: katrā jūs tās piešķīrāt vēlreiz.',
         ),
     blocks: [
       {
@@ -749,24 +868,11 @@ const pass: AppBuild = (state, locale, w) => {
         ],
       },
       { kind: 'head', text: t.cols.connections },
-      {
-        kind: 'table',
-        caption: shopEnded ? x('2 connections moved, 1 ended', '2 подключения перенесены, 1 завершено', '2 savienojumi pārcelti, 1 beidzies') : x('3 connections moved', '3 подключения перенесены', '3 savienojumi pārcelti'),
-        head: [t.cols.service, t.cols.nameThere, t.cols.state],
-        rows: SITE_IDS.map((id): { cells: Cell[] } => ({
-          cells: [SITES[id].name, { text: SITES[id].link, code: true }, id === 'shop' && shopEnded ? { text: x('Ended', 'Завершено', 'Beidzies'), tone: 'over' } : { text: t.connected, tone: 'lit' }],
-        })),
-      },
-      {
-        kind: 'facts',
-        rows: [
-          [x('Kept at the forum', 'Сохранено на форуме', 'Saglabāts forumā'), x('Reading and drafts', 'Чтение и черновики', 'Lasīšana un melnraksti')],
-          [x('Needs a new decision', 'Нужно новое решение', 'Vajadzīgs jauns lēmums'), x(`Orders at ${HOSTS.WOO.site}, and the grant at ${airline.name}`, `Заказы в ${HOSTS.WOO.site} и поручение в ${airline.name}`, `Pasūtījumi ${HOSTS.WOO.site} un pilnvarojums pakalpojumā ${airline.name}`)],
-        ],
-      },
+      ...afterMove(locale, shopEnded, true),
     ],
     acts: {
       connections: { text: x('Open connections', 'Открыть подключения', 'Atvērt savienojumus'), kind: 'primary' },
+      agent: { text: x('Open Atlas', 'Открыть Atlas', 'Atvērt Atlas'), kind: 'quiet' },
       history: { text: x('Open the history', 'Открыть историю', 'Atvērt vēsturi'), kind: 'quiet' },
     },
   });
@@ -1053,7 +1159,7 @@ const instances: AppBuild = (state, locale, w) => {
     ],
     blocks: [{ kind: 'facts', rows: [[x('To be ended', 'Прекратить', 'Izbeigt'), what], [standard(locale).error.trace, { text: trace(w.pair), code: true }]] }],
     acts: {
-      [act]: { text: x('Send it again', 'Отправить ещё раз', 'Nosūtīt vēlreiz'), kind: 'ink' },
+      [act]: { text: sendAgain(locale), kind: 'ink' },
       list: { text: x('Check the installations', 'Проверить установки', 'Pārbaudīt instalācijas'), kind: 'quiet' },
     },
   });
@@ -1221,6 +1327,26 @@ const instances: AppBuild = (state, locale, w) => {
           says: x('PactLatch stops issuing to Laptop now and tells the services. You restore it yourself.', 'PactLatch сразу перестаёт выдавать паспорта ноутбуку и сообщает сервисам. Восстанавливаете его вы сами.', 'PactLatch uzreiz pārstāj izdot pases klēpjdatoram un paziņo pakalpojumiem. Atjaunojat to jūs pats.'),
         },
         cancel: { text: x('Keep Laptop active', 'Оставить активным', 'Atstāt aktīvu'), says: t.nothingChanges, focus: true },
+      },
+      events: { 'not-sent': silence(locale) },
+    }),
+    'suspend-not-sent': () => ({
+      title: x('Is Laptop paused?', 'Приостановлен ли ноутбук?', 'Vai klēpjdators ir apturēts?'),
+      crumb,
+      top: unsent(locale, w.pair, false),
+      blocks: [
+        {
+          kind: 'facts',
+          rows: either(
+            locale,
+            x('PactLatch issues Laptop no passport and tells the services', 'PactLatch не выдаёт ноутбуку паспортов и сообщает сервисам', 'PactLatch neizdod klēpjdatoram pases un paziņo pakalpojumiem'),
+            x('Laptop still acts as Atlas', 'Ноутбук по-прежнему действует как Atlas', 'Klēpjdators joprojām darbojas kā Atlas'),
+          ),
+        },
+      ],
+      acts: {
+        suspend: { text: sendAgain(locale), kind: 'primary' },
+        list: { text: x('Check the installations', 'Проверить установки', 'Pārbaudīt instalācijas'), kind: 'quiet' },
       },
     }),
     suspended: () => ({
@@ -1624,7 +1750,7 @@ const transfer: AppBuild = (state, locale, w) => {
       {
         kind: 'form',
         action: w.to('send'),
-        submit: x('Send the offer', 'Отправить предложение', 'Nosūtīt piedāvājumu'),
+        submit: top ? sendAgain(locale) : x('Send the offer', 'Отправить предложение', 'Nosūtīt piedāvājumu'),
         ...(top
           ? {
               cancel: w.link('withdraw', withdrawOffer, 'quiet'),
@@ -1781,7 +1907,6 @@ const transfer: AppBuild = (state, locale, w) => {
       },
       events: { 'not-sent': silence(locale) },
     }),
-    // An acceptance is final, so after a lost answer it can only be sent again.
     'accept-not-sent': () => ({
       title: x('Did you accept Atlas?', 'Принят ли Atlas?', 'Vai Atlas ir pieņemts?'),
       crumb,
@@ -1797,7 +1922,36 @@ const transfer: AppBuild = (state, locale, w) => {
           ],
         },
       ],
-      acts: { accept: { text: x('Send it again', 'Отправить ещё раз', 'Nosūtīt vēlreiz'), kind: 'primary' } },
+      acts: { accept: { text: sendAgain(locale), kind: 'primary' }, decline: { text: x('Refuse Atlas', 'Отказаться от Atlas', 'Atteikties no Atlas'), kind: 'quiet' } },
+    }),
+    // Refused after the answer to the acceptance was lost. Ownership can go back; what an arrived acceptance ended does not come back.
+    'accept-withdrawn': () => ({
+      title: x('Your refusal is recorded', 'Ваш отказ записан', 'Jūsu atteikums ir ierakstīts'),
+      crumb,
+      frame: { user: taker },
+      lead: x(
+        `The owner of Atlas is ${giver}, who is told that you refused. This offer is closed for good.`,
+        `Владелец Atlas — ${giver}, ему сообщат об отказе. Это предложение закрыто окончательно.`,
+        `Atlas īpašnieks ir ${giver}, un viņam paziņo par atteikumu. Šis piedāvājums ir slēgts galīgi.`,
+      ),
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [x('Refused', 'Отказ', 'Atteikums'), clock(locale, '14:12')],
+            [
+              x('Your acceptance', 'Ваше согласие', 'Jūsu piekrišana'),
+              {
+                text: x('Not known whether it arrived', 'Неизвестно, дошло ли оно', 'Nav zināms, vai tā pienāca'),
+                tone: 'open',
+                note: x('if it did, it is taken back; the access it ended stays ended', 'если дошло, оно отменено; прекращённый им доступ не возвращается', 'ja pienāca, tā ir atcelta; piekļuve, ko tā izbeidza, neatgriežas'),
+              },
+            ],
+            [x('Your access to Atlas', 'Ваш доступ к Atlas', 'Jūsu piekļuve Atlas'), { text: t.none, tone: 'held' }],
+          ],
+        },
+      ],
+      acts: { agents: { text: x('Open your agents', 'Открыть ваших агентов', 'Atvērt jūsu aģentus'), kind: 'quiet' } },
     }),
     // The receiver's side of a refusal. The former owner reads "declined".
     refused: () => ({
@@ -1978,7 +2132,7 @@ const publishers: AppBuild = (state, locale, w) => {
       {
         kind: 'form',
         action: w.to('check'),
-        submit: x('Check the record', 'Проверить запись', 'Pārbaudīt ierakstu'),
+        submit: top ? sendAgain(locale) : x('Check the record', 'Проверить запись', 'Pārbaudīt ierakstu'),
         cancel: w.link('back', toList.text, 'quiet'),
         fields: [
           {
@@ -2286,7 +2440,7 @@ const publicCard: AppBuild = (state, locale, w) => {
     ],
     acts: {
       publish: {
-        text: x('Publish the card', 'Опубликовать карточку', 'Publicēt kartīti'),
+        text: top ? sendAgain(locale) : x('Publish the card', 'Опубликовать карточку', 'Publicēt kartīti'),
         says: x(
           'These four fields become public and searchable. You can unpublish the card later.',
           'Эти четыре поля становятся публичными и доступными в поиске. Позже карточку можно снять с публикации.',

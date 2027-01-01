@@ -270,8 +270,8 @@ const members: AppBuild = (state, locale, w) => {
                 { text: x('Remove', 'Удалить', 'Noņemt'), href: w.to('remove') },
               ]
             : [
-                x('The directory sets it by group', 'Задаёт каталог, по группе', 'Nosaka katalogs, pēc grupas'),
-                { text: name === STAFF.developer ? x('Deactivated in the directory', 'Деактивирован в каталоге', 'Deaktivizēts katalogā') : x('Deactivate in the directory', 'Деактивировать в каталоге', 'Deaktivizēt katalogā'), href: w.to('directory') },
+                x('Set by the directory', 'Задаёт каталог', 'Nosaka katalogs'),
+                { text: x('In the directory', 'В каталоге', 'Katalogā'), href: w.to('directory') },
               ];
   // synced: the members as they stood after the synchronization of 13:23 EET, each with its state where the list has the last sign-in. now: the members after an act.
   const table = ({ synced = false, acts = false, off, now = synced ? before : people }: { synced?: boolean; acts?: boolean; off?: string; now?: typeof people } = {}): Block => ({
@@ -537,9 +537,9 @@ const members: AppBuild = (state, locale, w) => {
       title: x('Members from the directory', 'Участники из каталога', 'Dalībnieki no kataloga'),
       frame,
       lead: x(
-        'Three of the five members come from the company directory through SCIM, with the role of their group. What the directory controls cannot be changed here.',
-        'Трое из пяти участников приходят из каталога компании по SCIM, с ролью своей группы. То, чем управляет каталог, здесь изменить нельзя.',
-        'Trīs no pieciem dalībniekiem nāk no uzņēmuma kataloga ar SCIM, ar savas grupas lomu. To, ko pārvalda katalogs, šeit mainīt nevar.',
+        'At 13:23 EET three of the five members came from the company directory through SCIM, with the role of their group. One more has joined by invitation since.',
+        'В 13:23 EET трое из пяти участников приходили из каталога компании по SCIM, с ролью своей группы. С тех пор ещё один вступил по приглашению.',
+        '13:23 EET trīs no pieciem dalībniekiem nāca no uzņēmuma kataloga ar SCIM, ar savas grupas lomu. Kopš tā laika vēl viens pievienojies ar uzaicinājumu.',
       ),
       actsAt: 'head',
       acts: { directory: x('Open directory settings', 'Настройки каталога', 'Kataloga iestatījumi'), agents: { text: x('Service agents and curators', 'Служебные агенты и кураторы', 'Dienesta aģenti un kuratori'), kind: 'quiet' } },
@@ -1354,7 +1354,7 @@ const policyPublish: AppBuild = (state, locale, w) => {
         [t.author, STAFF.admin],
         [t.second, STAFF.owner],
         [x('Published', 'Опубликована', 'Publicēta'), d.now],
-        [x('In force everywhere by', 'Действует везде не позже', 'Spēkā visur ne vēlāk kā'), [t.day('14:25'), x('in 15 min', 'через 15 мин', 'pēc 15 min')]],
+        [x('In force everywhere by', 'Действует везде не позже', 'Spēkā visur ne vēlāk kā'), t.day('14:25')],
         [t.version(POLICY.published), x('Kept in history with its author', 'Остаётся в истории со своим автором', 'Paliek vēsturē ar savu autoru')],
       ],
     },

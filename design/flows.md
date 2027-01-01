@@ -24,9 +24,9 @@ Status: design in progress, not accepted. Every state of D01 to D16 is drawn in 
 
 ## What is drawn
 
-Every applicable state of D01 to D16 has a page in the preview: 3,870 states on 224 screens. Whether a page renders clean is said by the `ci` run of its commit and by the `status` the inventory takes from that run.
+Every applicable state of D01 to D16 has a page in the preview: 3,940 states on 224 screens. Whether a page renders clean is said by the `ci` run of its commit and by the `status` the inventory takes from that run.
 
-The inventory holds 5,665 transitions (actions and events), 686 of them between groups. Every one leads to a drawn state; no page leads to the index of a group any more. A normal, busy or empty state has at least one action or event, or is one of the 100 states marked `end: true`, where the task is over and the page says so.
+The inventory holds 5,826 transitions (actions and events), 713 of them between groups. Every one leads to a drawn state; no page leads to the index of a group any more. A normal, busy or empty state has at least one action or event, or is one of the 86 states marked `end: true`, where the task is over and the page says so.
 
 The answers to the repeated independent audit then added 357 states and 959 transitions, pointed 320 at another state and removed 93; a comparison of `inventory.json` with commit `19ac4dd` lists them.
 
@@ -77,7 +77,7 @@ Since D05 and D06 are drawn, "Open a case" on `D02-SUPPORT/channels` opens `D06-
 
 ### Work screens (D01, D04 to D16)
 
-- The transitions come from `inventory.json`, not from the page. A state names an action or an event by its ID and the build looks up where it leads. The build stops, listing every case at once, when a state draws a transition the inventory does not give it or leaves one out. Of the 5,448 transitions of these groups 4,902 are actions a person takes and 546 are events the system produces.
+- The transitions come from `inventory.json`, not from the page. A state names an action or an event by its ID and the build looks up where it leads. The build stops, listing every case at once, when a state draws a transition the inventory does not give it or leaves one out. Of the 5,603 transitions of these groups 5,021 are actions a person takes and 582 are events the system produces.
 - An event is drawn as a link under the words "Simulation. What the system does next", so each path can be walked by hand: for example `D09-NEW/instance-proof` offers "The installation proved its key" and "Another instance answered".
 - The seven standard states (loading, partial, stale, forbidden, error, offline, reopen) are derived from the screen's base state by one rule each, in `preview/src/app/standard.ts`, unless the inventory gives that state a requirement or an action of its own. A partial state adds the part that did not load as a named row; stale and offline keep the data readable and leave the actions of the page in their place, switched off, with the reason said once; forbidden shows the address and nothing about the object.
 - A state whose ID ends in `-confirm` is the question asked over the screen it belongs to: a modal sheet that lists what ends, with the focus on the refusal. The final action is the ink button.
@@ -296,6 +296,8 @@ Alternatives, failures and recovery:
 | the grant has delegated children | `D12-GRANT/delegated` | Revoking the parent stops descendants |
 | the agent keeps asking | `D08-AGENT-MSG/revoked` | Terminal answer |
 | pause instead of revoke | `D12-GRANT/paused` | Reversible |
+| the command sent before the revocation is accepted by the service | `D01-RESULT/revoked-accepted`, `D01-HISTORY/revoked-accepted` | The reserve stays until the records are read |
+| the records of the service are read | `D01-RESULT/revoked-booked`, `D01-RESULT/revoked-not-booked` | The reserve is charged, or released |
 
 <a id="f-05"></a>
 
@@ -588,7 +590,7 @@ AC: AC-011
 |--:|---|---|---|
 | 1 | user | sees the deadline approaching | `D01-APPROVE/expiring-soon` |
 | 2 | system | the deadline is reached | `D01-APPROVE/expired` |
-| 3 | user | asks for new terms | `D01-REQUEST-NEW/confirm` |
+| 3 | user | asks for new terms, after the offer has ended | `D01-REQUEST-NEW/confirm-expired` |
 | 4 | user | is told the request was sent | `D01-REQUEST-NEW/requested` |
 | 5 | user | decides on the new offer | `D01-APPROVE/new-offer` |
 
@@ -598,7 +600,8 @@ Alternatives, failures and recovery:
 |---|---|---|
 | reminder by email | `D08-EMAIL-DECISION/expiring` | Link to the protected form |
 | new terms cannot be requested | `D01-REQUEST-NEW/unavailable` | Reason stated |
-| expired after approval, before admission | `D01-RESULT/expired-approved` | No effect |
+| asked in time, while the offer is still open | `D01-REQUEST-NEW/confirm` | The open offer is closed without approval |
+| expired after approval, before admission | `D01-RESULT/expired-approved`, `D01-REQUEST-NEW/confirm-expired-approved` | No effect; the request for new terms says so |
 | fare deadline at a carrier | `D07-EXT-CARRIER/fare-expired` | New terms |
 
 <a id="f-17"></a>

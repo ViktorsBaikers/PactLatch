@@ -40,6 +40,7 @@ const words = (locale: Locale) => {
     issuer: x('Issuer', 'Эмитент', 'Emitents'),
     nothing: x('Nothing', 'Ничего', 'Nekas'),
     none: x('None', 'Нет', 'Nav'),
+    noReply: x('No answer comes', 'Ответа не приходит', 'Atbilde nepienāk'),
     test: x('Test', 'Тест', 'Tests'),
     live: x('Live', 'Рабочая среда', 'Darba vide'),
     suspended: x('Suspended', 'Приостановлено', 'Apturēts'),
@@ -61,7 +62,9 @@ const orgAgents: AppBuild = (state, locale, w) => {
   const backList = { text: x('Back to the agents', 'К агентам', 'Atpakaļ pie aģentiem'), kind: 'quiet' as const };
   const draft = x(`Write drafts at ${forum}`, `Черновики на ${forum}`, `Melnrakstu rakstīšana ${forum}`);
   const read = x(`Read at ${forum}`, `Чтение на ${forum}`, `Lasīšana ${forum}`);
+  // Ledger issues equipment by a one-time approval; what ran out is its right to take an issue back.
   const issue = x(`Issue equipment at ${SERVICES.stores.name}`, `Выдача оборудования в ${SERVICES.stores.name}`, `Aprīkojuma izsniegšana ${SERVICES.stores.name}`);
+  const undo = x(`Revoke an issue at ${SERVICES.stores.name}`, `Отзыв выдачи в ${SERVICES.stores.name}`, `Izsnieguma atsaukšana ${SERVICES.stores.name}`);
   const book = x(`Book flights at ${air}`, `Бронирование рейсов в ${air}`, `Lidojumu rezervēšana ${air}`);
   const standing = x('Service role, approved 3 Nov 2026', 'Служебная роль, утверждена 3 ноября 2026', 'Dienesta loma, apstiprināta 2026. gada 3. novembrī');
   // Mara Lind approved the new decision; the second person has a day.
@@ -80,20 +83,21 @@ const orgAgents: AppBuild = (state, locale, w) => {
       ),
       marks: [
         [x('Overdue', 'Просрочено', 'Kavēts'), ring(x('1 right', '1 право', '1 tiesība'), 'alert')],
-        [x('Attested', 'Аттестовано', 'Atestēts'), ring(x('3 rights', '3 права', '3 tiesības'), 'held')],
+        [x('Attested', 'Аттестовано', 'Atestēts'), ring(x('4 rights', '4 права', '4 tiesības'), 'held')],
         [x('Wait for a decision', 'Ждут решения', 'Gaida lēmumu'), ring(x('2 rights', '2 права', '2 tiesības'), 'alert')],
       ],
       blocks: [
         {
           kind: 'table',
-          caption: x('6 rights, the overdue one first', '6 прав, сначала просроченное', '6 tiesības, vispirms kavētā'),
+          caption: x('7 rights, the overdue one first', '7 прав, сначала просроченное', '7 tiesības, vispirms kavētā'),
           head: [t.agent, x('Right', 'Право', 'Tiesība'), x('Last attested', 'Последняя аттестация', 'Pēdējā atestācija'), x('Due', 'Срок', 'Termiņš'), t.state],
           rows: [
-            { cells: [{ text: 'Ledger', note: STAFF.operator }, issue, on(28, 'sep', 2026), on(27, 'dec', 2026), ring(x('Overdue 2 days: suspended', 'Просрочено на 2 дня: приостановлено', 'Kavēts 2 dienas: apturēts'), 'alert')] },
+            { cells: [{ text: 'Ledger', note: STAFF.operator }, undo, on(28, 'sep', 2026), on(27, 'dec', 2026), ring(x('Overdue 2 days: suspended', 'Просрочено на 2 дня: приостановлено', 'Kavēts 2 dienas: apturēts'), 'alert')] },
             { cells: [{ text: 'Courier', note: HEIR }, read, { text: on(29, 'dec', 2026), note: x('at the change of curator', 'при смене куратора', 'mainoties kuratoram') }, on(29, 'mar', 2027), ring(x('Attested', 'Аттестовано', 'Atestēts'), 'held')] },
             { cells: [{ text: 'Courier', note: HEIR }, draft, { text: on(3, 'nov', 2026), note: x(`by ${LEAVER}`, `${LEAVER}`, `${LEAVER}`) }, { text: x('With the new decision', 'С новым решением', 'Ar jauno lēmumu'), note: secondDue }, waitsSecond] },
             { cells: [{ text: 'Courier', note: HEIR }, book, { text: on(3, 'nov', 2026), note: x(`by ${LEAVER}`, `${LEAVER}`, `${LEAVER}`) }, { text: x('With the new decision', 'С новым решением', 'Ar jauno lēmumu'), note: secondDue }, waitsSecond] },
             { cells: [{ text: 'Scout', note: HEIR }, x(`Search rooms at ${SITES.hotel.name}`, `Поиск номеров в ${SITES.hotel.name}`, `Numuru meklēšana ${SITES.hotel.name}`), on(14, 'nov', 2026), on(12, 'feb', 2027), ring(x('Attested', 'Аттестовано', 'Atestēts'), 'held')] },
+            { cells: [{ text: 'Ledger', note: STAFF.operator }, issue, { text: on(28, 'dec', 2026), note: x('at the change of role', 'при смене роли', 'mainoties lomai') }, on(28, 'mar', 2027), ring(x('Attested', 'Аттестовано', 'Atestēts'), 'held')] },
             { cells: [{ text: 'Ledger', note: STAFF.operator }, x('Read the stock list', 'Чтение списка запасов', 'Krājumu saraksta lasīšana'), on(14, 'nov', 2026), on(12, 'feb', 2027), ring(x('Attested', 'Аттестовано', 'Atestēts'), 'held')] },
           ],
         },
@@ -127,15 +131,17 @@ const orgAgents: AppBuild = (state, locale, w) => {
   // role: where the name of Courier leads. more: records an import has just made.
   const agentTable = (role?: string, more: Row[] = []): Block => ({
     kind: 'table',
-    caption: more.length ? x('6 service agents, 3 of them imported', '6 служебных агентов, 3 из них импортированы', '6 dienesta aģenti, 3 no tiem importēti') : x('3 service agents', '3 служебных агента', '3 dienesta aģenti'),
+    caption: more.length ? x(`${3 + more.length} service agents, ${more.length} of them imported`, `${3 + more.length} служебных агентов, ${more.length} из них импортированы`, `${3 + more.length} dienesta aģenti, ${more.length} no tiem importēti`) : x('3 service agents', '3 служебных агента', '3 dienesta aģenti'),
     head: [t.agent, x('Service role', 'Служебная роль', 'Dienesta loma'), x('Environment', 'Среда', 'Vide'), x('Answers for it', 'Кто отвечает', 'Kas atbild'), x('Basis of authority', 'Основание полномочий', 'Pilnvaru pamats')],
     rows: [
       { cells: [{ text: 'Courier', href: role }, { text: x(`Draft writer at ${forum}, books at ${air}`, `Автор черновиков на ${forum}, бронирует в ${air}`, `Melnrakstu autors ${forum}, rezervē ${air}`), tone: 'alert', note: x('drafts and booking suspended, need the second decision', 'черновики и бронирование приостановлены, нужно второе решение', 'melnraksti un rezervēšana apturēti, vajadzīgs otrs lēmums') }, t.test, { text: HEIR, note: x('since 29 Dec 2026', 'с 29 декабря 2026', 'kopš 2026. gada 29. decembra') }, { text: x(`Directory group ${GROUPS.forum}`, `Группа каталога ${GROUPS.forum}`, `Kataloga grupa ${GROUPS.forum}`), note: x('attested 29 Dec 2026', 'аттестовано 29 декабря 2026', 'atestēts 2026. gada 29. decembrī'), part: true }] },
-      { cells: ['Ledger', { text: x(`Issues equipment at ${SERVICES.stores.name}`, `Выдаёт оборудование в ${SERVICES.stores.name}`, `Izsniedz aprīkojumu ${SERVICES.stores.name}`), tone: 'alert', note: x('suspended until attested', 'приостановлено до аттестации', 'apturēts līdz atestācijai') }, t.test, STAFF.operator, { text: x(`Directory group ${GROUPS.stores}`, `Группа каталога ${GROUPS.stores}`, `Kataloga grupa ${GROUPS.stores}`), tone: 'alert', note: x('attestation overdue since 27 Dec 2026', 'аттестация просрочена с 27 декабря 2026', 'atestācija kavēta kopš 2026. gada 27. decembra'), part: true }] },
+      { cells: ['Ledger', { text: x(`Issues equipment at ${SERVICES.stores.name}`, `Выдаёт оборудование в ${SERVICES.stores.name}`, `Izsniedz aprīkojumu ${SERVICES.stores.name}`), tone: 'alert', note: x('revoking an issue is suspended until attested', 'отзыв выдачи приостановлен до аттестации', 'izsnieguma atsaukšana apturēta līdz atestācijai') }, t.test, STAFF.operator, { text: x(`Directory group ${GROUPS.stores}`, `Группа каталога ${GROUPS.stores}`, `Kataloga grupa ${GROUPS.stores}`), tone: 'alert', note: x('attestation overdue since 27 Dec 2026', 'аттестация просрочена с 27 декабря 2026', 'atestācija kavēta kopš 2026. gada 27. decembra'), part: true }] },
       { cells: ['Scout', x(`Searches rooms at ${SITES.hotel.name}`, `Ищет номера в ${SITES.hotel.name}`, `Meklē numurus ${SITES.hotel.name}`), t.test, HEIR, { text: x(`Directory group ${GROUPS.travel}`, `Группа каталога ${GROUPS.travel}`, `Kataloga grupa ${GROUPS.travel}`), note: x('attested 14 Nov 2026', 'аттестовано 14 ноября 2026', 'atestēts 2026. gada 14. novembrī'), part: true }] },
       ...more,
     ],
   });
+  // A record an import has just made: it cannot act yet.
+  const fresh = (name: string): Row => ({ cells: [name, { text: x('No role yet', 'Роли пока нет', 'Lomas vēl nav'), tone: 'open' }, t.test, HEIR, { text: x('Waits for proof of its key', 'Ждёт подтверждения ключа', 'Gaida atslēgas pierādījumu'), tone: 'open' }] });
   const states: Record<string, () => AppSpec> = {
     list: () => ({
       title,
@@ -166,15 +172,28 @@ const orgAgents: AppBuild = (state, locale, w) => {
     // After an import: the new records stand beside the working agents, in Test, and none of them can act.
     imported: () => ({
       title,
-      frame: { org: ORG.name, user: HEIR },
+      frame,
       top: [{ kind: 'notice', title: x('3 records were imported', 'Импортировано 3 записи', 'Importēti 3 ieraksti'), text: x('None can act until its installation proves its key and you give it a role.', 'Ни одна не может действовать, пока её установка не подтвердит ключ и вы не выдадите роль.', 'Neviens nevar rīkoties, līdz tā instalācija pierāda atslēgu un jūs piešķirat lomu.') }],
-      blocks: [
-        agentTable(
-          undefined,
-          ['Tally', 'Pilot', 'Beacon'].map((name) => ({ cells: [name, { text: x('No role yet', 'Роли пока нет', 'Lomas vēl nav'), tone: 'open' }, t.test, HEIR, { text: x('Waits for proof of its key', 'Ждёт подтверждения ключа', 'Gaida atslēgas pierādījumu'), tone: 'open' }] })),
-        ),
+      blocks: [agentTable(undefined, ['Tally', 'Pilot', 'Beacon'].map(fresh))],
+      acts: { report: { text: x('Open the import report', 'Открыть отчёт об импорте', 'Atvērt importa pārskatu'), kind: 'quiet' } },
+    }),
+    // The first run of the import: one of its rows failed and has no record here.
+    'imported-first': () => ({
+      title,
+      frame,
+      top: [
+        {
+          kind: 'notice',
+          title: x('2 records were imported', 'Импортировано 2 записи', 'Importēti 2 ieraksti'),
+          text: x(
+            'Neither can act until its installation proves its key and you give it a role. Beacon failed and has no record; its row can be retried in the report.',
+            'Ни одна не может действовать, пока её установка не подтвердит ключ и вы не выдадите роль. Beacon не создан; его строку можно повторить в отчёте.',
+            'Neviens nevar rīkoties, līdz tā instalācija pierāda atslēgu un jūs piešķirat lomu. Beacon nav izveidots; tā rindu var atkārtot pārskatā.',
+          ),
+        },
       ],
-      acts: { recertify: { text: x('Re-attestation: 1 overdue', 'Переаттестация: 1 просрочена', 'Atestācija: 1 kavēta'), kind: 'quiet' }, decision: toDecision },
+      blocks: [agentTable(undefined, ['Tally', 'Pilot'].map(fresh))],
+      acts: { report: { text: x('Back to the import report', 'К отчёту об импорте', 'Atpakaļ pie importa pārskata'), kind: 'primary' } },
     }),
     'curator-leaving': () => ({
       title: x(`${LEAVER} has left`, `${LEAVER} ушёл`, `${LEAVER} ir aizgājis`),
@@ -297,11 +316,80 @@ const orgAgents: AppBuild = (state, locale, w) => {
         accept: { text: x('Accept Courier', 'Принять Courier', 'Pieņemt Courier'), kind: 'primary', says: x('You answer for Courier from now. Drafts and booking stay suspended.', 'С этого момента за Courier отвечаете вы. Черновики и бронирование остаются приостановленными.', 'No šī brīža par Courier atbildat jūs. Melnraksti un rezervēšana paliek apturēti.') },
         refuse: { text: x('Refuse', 'Отказаться', 'Atteikties'), says: x('Courier stays in the queue, and the owner of the organization is told.', 'Courier остаётся в очереди, владельцу организации сообщают.', 'Courier paliek rindā, un organizācijas īpašniekam paziņo.') },
       },
+      events: {
+        'not-sent': x('No answer to the acceptance', 'Нет ответа на принятие', 'Nav atbildes uz pieņemšanu'),
+        'refusal-not-sent': x('No answer to the refusal', 'Нет ответа на отказ', 'Nav atbildes uz atteikumu'),
+      },
+    }),
+    'refusal-not-sent': () => ({
+      title: x('Did you refuse Courier?', 'Отказались ли вы от Courier?', 'Vai esat atteikusies no Courier?'),
+      frame,
+      lead: x('Courier has no curator in either case, and a refusal gives nobody a right.', 'Куратора у Courier нет в любом случае, и отказ никому не даёт прав.', 'Courier kuratora nav nevienā gadījumā, un atteikums nevienam nedod tiesības.'),
+      top: unanswered(locale, w.pair, false),
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [x('If it arrived', 'Если отказ дошёл', 'Ja atteikums pienāca'), x(`Courier is back in the queue, and ${PEOPLE.admin} is told`, `Courier снова в очереди, ${PEOPLE.admin} об этом знает`, `Courier atkal ir rindā, un ${PEOPLE.admin} par to zina`)],
+            [x('You may still accept', 'Принять ещё можно', 'Pieņemt vēl var'), x('Until another person becomes the curator', 'Пока куратором не стал другой человек', 'Kamēr par kuratoru nav kļuvis cits cilvēks')],
+          ],
+        },
+      ],
+      acts: { refuse: { text: x('Send it again', 'Отправить ещё раз', 'Nosūtīt vēlreiz'), kind: 'ink' }, back: { text: x('Open the handover', 'Открыть передачу', 'Atvērt nodošanu'), kind: 'quiet' } },
+    }),
+    'handover-not-sent': () => ({
+      title: x('Did you accept Courier?', 'Приняли ли вы Courier?', 'Vai esat pieņēmusi Courier?'),
+      frame,
+      lead: x('Until this is known, count on Courier having no curator.', 'Пока это неизвестно, считайте, что куратора у Courier нет.', 'Kamēr tas nav zināms, rēķinieties, ka Courier kuratora nav.'),
+      top: unanswered(locale, w.pair, false),
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [x('If it arrived', 'Если принятие дошло', 'Ja pieņemšana pienāca'), x('You answer for Courier', 'За Courier отвечаете вы', 'Par Courier atbildat jūs')],
+            [x('In both cases', 'В обоих случаях', 'Abos gadījumos'), x('Courier reads; drafts and booking stay suspended', 'Courier читает; черновики и бронирование приостановлены', 'Courier lasa; melnraksti un rezervēšana paliek apturēti')],
+          ],
+        },
+      ],
+      acts: { accept: { text: x('Send it again', 'Отправить ещё раз', 'Nosūtīt vēlreiz'), kind: 'primary' }, withdraw: { text: x('Withdraw the acceptance', 'Отозвать принятие', 'Atsaukt pieņemšanu'), kind: 'quiet' } },
+    }),
+    'handover-withdrawn': () => ({
+      title: x('Your acceptance is withdrawn', 'Ваше принятие отозвано', 'Jūsu pieņemšana ir atsaukta'),
+      frame,
+      lead: x(
+        `Nobody answers for Courier. If the acceptance had arrived, ${PEOPLE.admin} has it and is told that it is withdrawn.`,
+        `За Courier никто не отвечает. Если принятие дошло, ${PEOPLE.admin} о нём знает и получит сообщение, что оно отозвано.`,
+        `Par Courier neviens neatbild. Ja pieņemšana pienāca, ${PEOPLE.admin} par to zina un saņems ziņu, ka tā atsaukta.`,
+      ),
+      marks: [
+        [x('Curator of Courier', 'Куратор Courier', 'Courier kurators'), ring(x('Nobody', 'Никто', 'Neviens'), 'alert')],
+        [x('Recorded at', 'Записано', 'Ierakstīts'), on(29, 'dec', 2026, '13:58')],
+      ],
+      blocks: [{ kind: 'facts', rows: [[read, t.inEffect], [x('Drafts and booking', 'Черновики и бронирование', 'Melnraksti un rezervēšana'), noCurator]] }],
+      acts: { back: { text: x('Choose a curator', 'Выбрать куратора', 'Izvēlēties kuratoru'), kind: 'primary' } },
     }),
     recertification: () => ({
       ...attest(),
       actsAt: 'head',
       acts: { remind: { text: x('Remind the curator', 'Напомнить куратору', 'Atgādināt kuratorei'), kind: 'primary' }, decision: toDecision, audit: { text: x('Open the audit log', 'Открыть журнал аудита', 'Atvērt audita žurnālu'), kind: 'quiet' }, back: backList },
+      events: { 'not-sent': t.noReply },
+    }),
+    'remind-not-sent': () => ({
+      title: x('Was the reminder sent?', 'Отправлено ли напоминание?', 'Vai atgādinājums ir nosūtīts?'),
+      frame,
+      lead: x('The right of Ledger stays suspended in either case, until its curator confirms it.', 'Право Ledger в любом случае приостановлено, пока его не подтвердит куратор.', 'Ledger tiesība jebkurā gadījumā ir apturēta, līdz to apstiprina kurators.'),
+      top: unanswered(locale, w.pair, false),
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [x('Reminder to', 'Кому напоминание', 'Atgādinājums'), STAFF.operator],
+            [x('Right', 'Право', 'Tiesība'), undo],
+            [x('If it arrived', 'Если запрос дошёл', 'Ja pieprasījums pienāca'), x('She has one email. Sending again adds no second one.', 'У неё одно письмо. Повторная отправка второго не добавит.', 'Viņai ir viena vēstule. Atkārtota nosūtīšana otru nepievieno.')],
+          ],
+        },
+      ],
+      acts: { remind: { text: x('Send it again', 'Отправить ещё раз', 'Nosūtīt vēlreiz'), kind: 'primary' }, back: backList },
     }),
     reminded: () => ({
       ...attest(true),
@@ -326,13 +414,46 @@ const orgAgents: AppBuild = (state, locale, w) => {
         {
           kind: 'facts',
           rows: [
-            [x('Right', 'Право', 'Tiesība'), issue],
+            [x('Right', 'Право', 'Tiesība'), undo],
             [x('Basis', 'Основание', 'Pamats'), x(`Directory group ${GROUPS.stores}`, `Группа каталога ${GROUPS.stores}`, `Kataloga grupa ${GROUPS.stores}`)],
             [x('Your confirmation', 'Ваше подтверждение', 'Jūsu apstiprinājums'), x('Keeps this right as it was, for 90 days. It adds nothing.', 'Сохраняет это право прежним на 90 дней. Нового не добавляет.', 'Saglabā šo tiesību, kāda tā bija, 90 dienas. Neko nepievieno.')],
           ],
         },
       ],
       acts: { confirm: { text: x('Confirm for 90 days', 'Подтвердить на 90 дней', 'Apstiprināt uz 90 dienām'), kind: 'primary' }, back: { text: x('Leave it suspended', 'Оставить приостановленным', 'Atstāt apturētu'), kind: 'quiet' } },
+      events: { 'not-sent': t.noReply },
+    }),
+    'attest-not-sent': () => ({
+      title: x('Is the right confirmed?', 'Подтверждено ли право?', 'Vai tiesība ir apstiprināta?'),
+      frame: orgFrame(STAFF.operator),
+      lead: x('Until this is known, count on the right staying suspended.', 'Пока это неизвестно, считайте, что право приостановлено.', 'Kamēr tas nav zināms, rēķinieties, ka tiesība ir apturēta.'),
+      top: unanswered(locale, w.pair, false),
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [t.agent, 'Ledger'],
+            [x('Right', 'Право', 'Tiesība'), undo],
+            [x('If it arrived', 'Если подтверждение дошло', 'Ja apstiprinājums pienāca'), x('The right is in effect for 90 days', 'Право действует 90 дней', 'Tiesība ir spēkā 90 dienas')],
+          ],
+        },
+      ],
+      acts: { confirm: { text: x('Send it again', 'Отправить ещё раз', 'Nosūtīt vēlreiz'), kind: 'primary' }, withdraw: { text: x('Withdraw the confirmation', 'Отозвать подтверждение', 'Atsaukt apstiprinājumu'), kind: 'quiet' } },
+    }),
+    'attest-withdrawn': () => ({
+      title: x('Your confirmation is withdrawn', 'Ваше подтверждение отозвано', 'Jūsu apstiprinājums ir atsaukts'),
+      frame: orgFrame(STAFF.operator),
+      lead: x(
+        `The right is suspended. If the confirmation had arrived, Ledger and ${SERVICES.stores.name} are told that it is withdrawn.`,
+        `Право приостановлено. Если подтверждение дошло, Ledger и ${SERVICES.stores.name} узнают, что оно отозвано.`,
+        `Tiesība ir apturēta. Ja apstiprinājums pienāca, Ledger un ${SERVICES.stores.name} uzzinās, ka tas atsaukts.`,
+      ),
+      marks: [
+        [t.state, ring(t.suspended, 'alert')],
+        [x('Recorded at', 'Записано', 'Ierakstīts'), on(29, 'dec', 2026, '14:31')],
+      ],
+      blocks: [{ kind: 'facts', rows: [[x('Right', 'Право', 'Tiesība'), undo], [x('Used in between', 'Если право применялось', 'Ja tiesība tika izmantota'), x('What Ledger did stays on record', 'Сделанное Ledger остаётся в записях', 'Ledger paveiktais paliek ierakstos')]] }],
+      acts: { back: { text: x('Open the right', 'Открыть право', 'Atvērt tiesību'), kind: 'primary' } },
     }),
     attested: () => ({
       title: x('The right is confirmed', 'Право подтверждено', 'Tiesība ir apstiprināta'),
@@ -343,7 +464,7 @@ const orgAgents: AppBuild = (state, locale, w) => {
         [x('Confirmed', 'Подтверждено', 'Apstiprināts'), on(29, 'dec', 2026, '14:30')],
         [x('Next confirmation by', 'Следующее до', 'Nākamais līdz'), on(29, 'mar', 2027, undefined, true)],
       ],
-      blocks: [{ kind: 'facts', rows: [[x('Right', 'Право', 'Tiesība'), issue], [x('Confirmed by', 'Кто подтвердил', 'Kas apstiprināja'), { text: STAFF.operator, note: x('you', 'вы', 'jūs') }]] }],
+      blocks: [{ kind: 'facts', rows: [[x('Right', 'Право', 'Tiesība'), undo], [x('Confirmed by', 'Кто подтвердил', 'Kas apstiprināja'), { text: STAFF.operator, note: x('you', 'вы', 'jūs') }]] }],
       acts: { audit: { text: x('Open the audit log', 'Открыть журнал аудита', 'Atvērt audita žurnālu'), kind: 'quiet' } },
     }),
     'self-approval': () => ({
@@ -664,6 +785,44 @@ const issuers: AppBuild = (state, locale, w) => {
           fields: [{ name: 'fingerprint', label: x('Fingerprint the issuer told you', 'Отпечаток, который назвал эмитент', 'Nospiedums, ko nosauca emitents'), code: true, required: true, hint: x('Get it by phone or another way you already trust, not from the metadata. A different one is refused.', 'Получите его по телефону или иным проверенным путём, не из метаданных. Несовпадающий отклоняется.', 'Saņemiet to pa tālruni vai citā jau uzticamā ceļā, nevis no metadatiem. Atšķirīgu noraida.') }],
         },
       ],
+      events: { 'not-sent': t.noReply },
+    }),
+    'restore-not-sent': () => ({
+      title: x('Is this issuer trusted again?', 'Доверен ли эмитент снова?', 'Vai emitents atkal ir uzticams?'),
+      frame,
+      lead: x(`Until this is known, count on new agents of ${HOME} being admitted.`, `Пока это неизвестно, считайте, что новых агентов ${HOME} допускают.`, `Kamēr tas nav zināms, rēķinieties, ka jaunus ${HOME} aģentus pielaiž.`),
+      top: unanswered(locale, w.pair),
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [t.issuer, id(HOME)],
+            [x('Trust now', 'Доверие сейчас', 'Uzticēšanās tagad'), { text: x('Not known', 'Неизвестно', 'Nav zināms'), tone: 'open', now: true }],
+            [print, id(PRINTS.now)],
+          ],
+        },
+      ],
+      acts: { confirm: { text: x('Send it again', 'Отправить ещё раз', 'Nosūtīt vēlreiz'), kind: 'ink' }, withdraw: { text: x('Withdraw the trust', 'Отозвать доверие', 'Atsaukt uzticēšanos'), kind: 'quiet' } },
+    }),
+    'restore-withdrawn': () => ({
+      title: x('The new key is not trusted', 'Новому ключу не доверяют', 'Jaunajai atslēgai neuzticas'),
+      frame,
+      lead: x(`Your withdrawal is recorded. If the new key of ${HOME} had been trusted meanwhile, that has ended.`, `Ваш отзыв записан. Если новому ключу ${HOME} успели начать доверять, это прекращено.`, `Jūsu atsaukums ir ierakstīts. Ja jaunajai ${HOME} atslēgai pa to laiku bija sākts uzticēties, tas ir beidzies.`),
+      marks: [
+        [x('Trust', 'Доверие', 'Uzticēšanās'), ring(x('Withdrawn', 'Отозвано', 'Atsaukta'), 'over')],
+        [x('Recorded at', 'Записано', 'Ierakstīts'), on(29, 'dec', 2026, '14:22')],
+        [x('Withdrawn by', 'Кто отозвал', 'Kas atsauca'), PEOPLE.admin],
+      ],
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [x('Its agents from now', 'Его агенты с этого момента', 'Tā aģenti no šī brīža'), refused],
+            [x('Admitted in between', 'Допущенные за это время', 'Pa šo laiku pielaistie'), x('Checked at their next request, and refused', 'Проверяются при следующем запросе и отклоняются', 'Tiek pārbaudīti nākamajā pieprasījumā un noraidīti')],
+          ],
+        },
+      ],
+      acts: { back: { text: x('Compare the keys again', 'Сверить ключи снова', 'Salīdzināt atslēgas vēlreiz'), kind: 'primary' } },
     }),
     restored: () => ({
       title,
@@ -763,7 +922,7 @@ const issuers: AppBuild = (state, locale, w) => {
         `Пока это не подтверждено, считайте, что агентов ${HOME} ещё допускают.`,
         `Kamēr tas nav apstiprināts, rēķinieties, ka ${HOME} aģentus vēl pielaiž.`,
       ),
-      top: unanswered(locale, w.pair),
+      top: unanswered(locale, w.pair, false),
       blocks: [
         {
           kind: 'facts',
@@ -831,10 +990,84 @@ const issuers: AppBuild = (state, locale, w) => {
         confirm: { text: x('Turn on local mode', 'Включить локальный режим', 'Ieslēgt lokālo režīmu'), kind: 'ink' },
         cancel: { text: x('Leave it off', 'Оставить выключенным', 'Atstāt izslēgtu'), kind: 'quiet', focus: true },
       },
+      events: { 'not-sent': t.noReply },
+    }),
+    'local-not-sent': () => ({
+      title: x('Is local mode on?', 'Включён ли локальный режим?', 'Vai lokālais režīms ir ieslēgts?'),
+      frame,
+      lead: x('Until it is confirmed, do not count on your network being closed.', 'Пока это не подтверждено, не считайте свою сеть закрытой.', 'Kamēr tas nav apstiprināts, nerēķinieties, ka jūsu tīkls ir slēgts.'),
+      top: unanswered(locale, w.pair, false),
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [x('Local mode now', 'Локальный режим сейчас', 'Lokālais režīms tagad'), { text: x('Not known', 'Неизвестно', 'Nav zināms'), tone: 'open', now: true }],
+            [x('If it is on', 'Если он включён', 'Ja tas ir ieslēgts'), x(`Agents of ${HOME} are refused, and results from outside wait`, `Агентам ${HOME} отказывают, а результаты снаружи ждут`, `${HOME} aģentus noraida, un rezultāti no ārpuses gaida`)],
+          ],
+        },
+      ],
+      acts: { confirm: { text: x('Send it again', 'Отправить ещё раз', 'Nosūtīt vēlreiz'), kind: 'ink' }, withdraw: { text: x('Withdraw the request', 'Отозвать запрос', 'Atsaukt pieprasījumu'), kind: 'quiet' } },
+    }),
+    'local-withdrawn': () => ({
+      title: x('Local mode is off', 'Локальный режим выключен', 'Lokālais režīms ir izslēgts'),
+      frame,
+      lead: x('Your withdrawal is recorded. If local mode had come on meanwhile, it is off again.', 'Ваш отзыв записан. Если локальный режим успел включиться, он снова выключен.', 'Jūsu atsaukums ir ierakstīts. Ja lokālais režīms pa to laiku bija ieslēdzies, tas atkal ir izslēgts.'),
+      marks: [
+        [x('Local mode', 'Локальный режим', 'Lokālais režīms'), ring(x('Off', 'Выключен', 'Izslēgts'), 'over')],
+        [x('Recorded at', 'Записано', 'Ierakstīts'), on(29, 'dec', 2026, '14:16')],
+        [x('Withdrawn by', 'Кто отозвал', 'Kas atsauca'), PEOPLE.admin],
+      ],
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [x(`Agents of ${HOME}`, `Агенты ${HOME}`, `${HOME} aģenti`), x('Accepted as before', 'Принимаются как раньше', 'Tiek pieņemti kā iepriekš')],
+            [x('Refused in between', 'Получившие отказ за это время', 'Pa šo laiku noraidītie'), x('May ask again. PactLatch repeats nothing for them.', 'Могут попросить снова. PactLatch за них ничего не повторяет.', 'Var lūgt vēlreiz. PactLatch viņu vietā neko neatkārto.')],
+          ],
+        },
+      ],
+      acts: { back: { ...backList, kind: 'primary' as const } },
     }),
     'local-on': () => ({
       ...circuit(true),
       acts: { import: { ...toImport, kind: 'primary' }, own: toOwn, 'turn-off': { text: x('Turn off local mode', 'Выключить локальный режим', 'Izslēgt lokālo režīmu'), kind: 'quiet' } },
+      events: { 'not-sent': t.noReply },
+    }),
+    'local-off-not-sent': () => ({
+      title: x('Is local mode off?', 'Выключен ли локальный режим?', 'Vai lokālais režīms ir izslēgts?'),
+      frame,
+      lead: x('Until it is confirmed, count on outside issuers being accepted again.', 'Пока это не подтверждено, считайте, что внешних эмитентов снова принимают.', 'Kamēr tas nav apstiprināts, rēķinieties, ka ārējos emitentus atkal pieņem.'),
+      top: unanswered(locale, w.pair, false),
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [x('Local mode now', 'Локальный режим сейчас', 'Lokālais režīms tagad'), { text: x('Not known', 'Неизвестно', 'Nav zināms'), tone: 'open', now: true }],
+            [x('If it is off', 'Если он выключен', 'Ja tas ir izslēgts'), x(`Agents of ${HOME} are accepted, and the results that waited outside come in`, `Агентов ${HOME} принимают, а ждавшие снаружи результаты приходят`, `${HOME} aģentus pieņem, un rezultāti, kas gaidīja ārpusē, pienāk`)],
+          ],
+        },
+      ],
+      acts: { 'turn-off': { text: x('Send it again', 'Отправить ещё раз', 'Nosūtīt vēlreiz'), kind: 'ink' }, withdraw: { text: x('Withdraw the request', 'Отозвать запрос', 'Atsaukt pieprasījumu'), kind: 'quiet' } },
+    }),
+    'local-off-withdrawn': () => ({
+      title: x('Local mode stays on', 'Локальный режим остаётся включённым', 'Lokālais režīms paliek ieslēgts'),
+      frame,
+      lead: x('Your withdrawal is recorded. If local mode had gone off meanwhile, it is on again.', 'Ваш отзыв записан. Если локальный режим успел выключиться, он снова включён.', 'Jūsu atsaukums ir ierakstīts. Ja lokālais režīms pa to laiku bija izslēdzies, tas atkal ir ieslēgts.'),
+      marks: [
+        [x('Local mode', 'Локальный режим', 'Lokālais režīms'), ring(x('On', 'Включён', 'Ieslēgts'), 'held')],
+        [x('Recorded at', 'Записано', 'Ierakstīts'), on(29, 'dec', 2026, '14:40')],
+        [x('Withdrawn by', 'Кто отозвал', 'Kas atsauca'), PEOPLE.admin],
+      ],
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [x(`Agents of ${HOME}`, `Агенты ${HOME}`, `${HOME} aģenti`), refused],
+            [x('Came in between', 'Пришло за это время', 'Pa šo laiku ienākušais'), x('Results already received stay. Admissions are checked at the next request, and refused.', 'Полученные результаты остаются. Допуски проверяются при следующем запросе и отклоняются.', 'Saņemtie rezultāti paliek. Pielaides pārbauda nākamajā pieprasījumā un noraida.')],
+          ],
+        },
+      ],
+      acts: { back: { text: x('Open local mode', 'Открыть локальный режим', 'Atvērt lokālo režīmu'), kind: 'primary' } },
     }),
     empty: () => ({
       title,
@@ -856,7 +1089,7 @@ const issuers: AppBuild = (state, locale, w) => {
   return states[state]?.();
 };
 
-const migration: AppBuild = (state, locale) => {
+const migration: AppBuild = (state, locale, w) => {
   const x = say3(locale);
   const t = words(locale);
   const on = t.on;
@@ -871,10 +1104,16 @@ const migration: AppBuild = (state, locale) => {
   const kept = (link: string) => x(`${link}, kept by the service`, `${link}, сохранено сервисом`, `${link}, pakalpojums saglabāja`);
   // The seal of the three services: one ring each, lit only when the service decided and the new connection was checked there.
   const seal = (said: string, of: Record<SiteId, { status: Cell; ring: Seal; rows?: Rows }>): Block => ({ kind: 'sites', label, said, items: SITE_IDS.map((site) => ({ site, name: SITES[site].name, ...of[site] })) }) as Block;
-  const done = (link: string, time: string, extra: Rows = []) => ({ status: ring(x('Moved', 'Перенесено', 'Pārcelts'), 'held'), ring: 'on' as Seal, rows: [[decidedAt, { text: time, part: true }], [nameThere, kept(link)], [oldLink, x('Ended', 'Завершено', 'Beidzies')], ...extra] as Rows });
-  const forumDone = (extra?: Rows) => done(forum.link, on(29, 'dec', 2026, '14:24'), extra);
-  const hotelDone = (extra?: Rows) => done(hotel.link, on(29, 'dec', 2026, '14:27'), extra);
-  const notCopied: Rows[number] = [x('Not copied', 'Не копируется', 'Netiek kopēts'), { text: x('Secrets, grants, rating', 'Секреты, поручения, рейтинг', 'Noslēpumi, pilnvarojumi, vērtējums'), withheld: true }];
+  // Nothing is copied: at a service that accepted, the owner gives the grant again on the day of its decision.
+  const given = {
+    forum: x('Reading and drafts', 'Чтение и черновики', 'Lasīšana un melnraksti'),
+    hotel: x('Up to 300.00 EUR in total, one booking', 'Всего до 300,00 EUR, одна бронь', 'Kopā līdz 300,00 EUR, viena rezervācija'),
+    shop: x('Orders up to 50.00 EUR in total', 'Заказы всего до 50,00 EUR', 'Pasūtījumi kopā līdz 50,00 EUR'),
+  };
+  const done = (link: string, time: string, grant: string, givenOn: string, extra: Rows = []) => ({ status: ring(x('Moved', 'Перенесено', 'Pārcelts'), 'held'), ring: 'on' as Seal, rows: [[decidedAt, { text: time, part: true }], [nameThere, kept(link)], [oldLink, x('Ended', 'Завершено', 'Beidzies')], [x('Given again by you', 'Вы выдали снова', 'Jūs piešķīrāt vēlreiz'), { text: grant, note: givenOn }], ...extra] as Rows });
+  const forumDone = (extra?: Rows) => done(forum.link, on(29, 'dec', 2026, '14:24'), given.forum, on(29, 'dec', 2026), extra);
+  const hotelDone = (extra?: Rows) => done(hotel.link, on(29, 'dec', 2026, '14:27'), given.hotel, on(29, 'dec', 2026), extra);
+  const notCopied: Rows[number] = [x('Not copied', 'Не копируется', 'Netiek kopēts'), { text: x('Secrets, rating', 'Секреты, рейтинг', 'Noslēpumi, vērtējums'), withheld: true }];
   const ends: Marks = [
     [x('From', 'Откуда', 'No'), id(HOME)],
     [x('To', 'Куда', 'Uz'), id(OWN)],
@@ -893,8 +1132,8 @@ const migration: AppBuild = (state, locale) => {
   const server: Rows[number] = [x('Server', '«Сервер»', '«Serveris»'), x('Still paused. It proves its key when it resumes.', 'По-прежнему приостановлен. Подтвердит ключ при возобновлении.', 'Joprojām apturēts. Atslēgu pierādīs, kad atsāks darbu.')];
   // What the move left for a new decision.
   const open: Rows = [
-    [forum.name, x('The forum keeps its own permissions: reading and drafts. The right to order needs a new decision.', 'Форум сохраняет свои разрешения: чтение и черновики. Право заказывать требует нового решения.', 'Forums saglabā savas atļaujas: lasīšanu un melnrakstus. Tiesībām pasūtīt vajadzīgs jauns lēmums.')],
-    [SERVICES.air.name, x('The grant for flights was not copied. Atlas cannot book until you decide on it again.', 'Поручение на рейсы не скопировано. Atlas не может бронировать, пока вы не решите о нём заново.', 'Lidojumu pilnvarojums nav kopēts. Atlas nevar rezervēt, līdz par to izlemjat no jauna.')],
+    [x('Orders in the shop of the forum', 'Заказы в магазине форума', 'Pasūtījumi foruma veikalā'), x('Not given again: this right needs a new decision of yours.', 'Не выдано снова: для этого права нужно ваше новое решение.', 'Nav piešķirts vēlreiz: šīm tiesībām vajadzīgs jauns jūsu lēmums.')],
+    [SERVICES.air.name, x('The grant for flights was not given again. Atlas cannot book until you decide on it.', 'Поручение на рейсы не выдано снова. Atlas не может бронировать, пока вы о нём не решите.', 'Lidojumu pilnvarojums nav piešķirts vēlreiz. Atlas nevar rezervēt, līdz par to izlemjat.')],
   ];
   const decideAir = { text: x(`Decide on ${SERVICES.air.name} again`, `Решить о ${SERVICES.air.name} заново`, `Lemt par ${SERVICES.air.name} no jauna`), kind: 'primary' as const };
   const notAsked = x('Not asked again', 'Повторно не запрашивается', 'Atkārtoti netiek jautāts');
@@ -925,6 +1164,10 @@ const migration: AppBuild = (state, locale) => {
           rows: [
             [x('New proof', 'Новое доказательство', 'Jauns pierādījums'), x('You sign in at the new issuer; Laptop proves its key. Server is paused and proves its key when it resumes.', 'Вы входите у нового эмитента; «Ноутбук» подтверждает свой ключ. «Сервер» приостановлен и подтвердит ключ при возобновлении.', 'Jūs pierakstāties pie jaunā emitenta; «Klēpjdators» pierāda savu atslēgu. «Serveris» ir apturēts un atslēgu pierādīs, kad atsāks darbu.')],
             notCopied,
+            [x('You give again', 'Вы выдаёте снова', 'Jūs piešķirat vēlreiz'), {
+              text: `${forum.name}: ${given.forum}. ${hotel.name}: ${given.hotel}. ${shop.name}: ${given.shop}.`,
+              note: x('You are asked for each once its service accepts.', 'О каждом вас спросят, когда сервис примет перенос.', 'Par katru jums jautās, kad pakalpojums pārcelšanu pieņems.'),
+            }],
             [x('At each service', 'В каждом сервисе', 'Katrā pakalpojumā'), x('The old connection ends and a new one is made, only after the service decides', 'Прежнее подключение завершается и создаётся новое — только после решения сервиса', 'Iepriekšējais savienojums beidzas un tiek izveidots jauns tikai pēc pakalpojuma lēmuma')],
             [x('If the old issuer does not answer', 'Если прежний эмитент не отвечает', 'Ja iepriekšējais emitents neatbild'), {
               text: x(
@@ -934,11 +1177,49 @@ const migration: AppBuild = (state, locale) => {
               ),
               note: x('No right is promised: a service that cannot confirm you declines.', 'Права не обещаны: сервис, который не может вас подтвердить, откажет.', 'Tiesības netiek solītas: pakalpojums, kas nevar jūs apstiprināt, atteiks.'),
             }],
-            [SERVICES.air.name, x('Has a grant and no account of Atlas, so nothing moves there. The grant is not copied: you decide on it again.', 'У него есть поручение, но нет учётной записи Atlas, поэтому переносить нечего. Поручение не копируется: вы решаете о нём заново.', 'Tam ir pilnvarojums, bet nav Atlas konta, tāpēc nav ko pārcelt. Pilnvarojums netiek kopēts: par to lemjat no jauna.')],
+            [x('Needs a new decision', 'Нужно новое решение', 'Vajadzīgs jauns lēmums'), x(`Orders in the shop of ${forum.name}, and flights at ${SERVICES.air.name}, which has no account of Atlas to move. The move does not ask for them.`, `Заказы в магазине ${forum.name} и рейсы в ${SERVICES.air.name}, где у Atlas нет учётной записи для переноса. Перенос о них не спрашивает.`, `Pasūtījumi ${forum.name} veikalā un lidojumi ${SERVICES.air.name}, kur Atlas nav konta, ko pārcelt. Pārcelšana par tiem nejautā.`)],
           ],
         },
       ],
       acts: { start: { text: x('Start the move', 'Начать перенос', 'Sākt pārcelšanu'), kind: 'primary' }, back: { text: x('Keep Atlas where it is', 'Оставить Atlas как есть', 'Atstāt Atlas, kur tas ir'), kind: 'quiet' } },
+      events: { 'not-sent': t.noReply },
+    }),
+    'start-not-sent': () => ({
+      title: x('Has the move started?', 'Начался ли перенос?', 'Vai pārcelšana ir sākusies?'),
+      crumb,
+      lead: x('Until this is known, count on the services already being asked.', 'Пока это неизвестно, считайте, что сервисы уже запрашиваются.', 'Kamēr tas nav zināms, rēķinieties, ka pakalpojumiem jau tiek jautāts.'),
+      top: unanswered(locale, w.pair, false),
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [x('Atlas now', 'Atlas сейчас', 'Atlas tagad'), asKnown],
+            [x('If it arrived', 'Если запрос дошёл', 'Ja pieprasījums pienāca'), x('The three services are deciding. One that has decided keeps its decision.', 'Три сервиса решают. Тот, что уже решил, сохраняет своё решение.', 'Trīs pakalpojumi lemj. Tas, kurš jau izlēmis, savu lēmumu patur.')],
+          ],
+        },
+      ],
+      acts: { start: { text: x('Send it again', 'Отправить ещё раз', 'Nosūtīt vēlreiz'), kind: 'primary' }, withdraw: { text: x('Withdraw the move', 'Отозвать перенос', 'Atsaukt pārcelšanu'), kind: 'quiet' } },
+    }),
+    'start-withdrawn': () => ({
+      title: x('The move is withdrawn', 'Перенос отозван', 'Pārcelšana ir atsaukta'),
+      crumb,
+      lead: x('If a service had already been asked, it has the request and is told that it is withdrawn.', 'Если сервис уже получил запрос, ему сообщают, что запрос отозван.', 'Ja pakalpojums pieprasījumu jau bija saņēmis, tam paziņo, ka tas atsaukts.'),
+      marks: [
+        [x('Move', 'Перенос', 'Pārcelšana'), ring(x('Withdrawn', 'Отозван', 'Atsaukta'), 'over')],
+        [x('Recorded at', 'Записано', 'Ierakstīts'), on(29, 'dec', 2026, '14:26')],
+        [t.issuer, id(HOME)],
+      ],
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [x('Connections', 'Подключения', 'Savienojumi'), x('All stay as they were: no service had decided', 'Все остаются прежними: ни один сервис ещё не решил', 'Visi paliek, kā bija: neviens pakalpojums vēl nebija izlēmis')],
+            [x('Grants', 'Поручения', 'Pilnvarojumi'), x('All five stay in force', 'Все пять действуют', 'Visi pieci paliek spēkā')],
+            [x('To move later', 'Чтобы перенести позже', 'Lai pārceltu vēlāk'), x('Start again from the plan. Every service is asked anew.', 'Начните с плана. Каждый сервис будет запрошен заново.', 'Sāciet no plāna. Katram pakalpojumam jautās no jauna.')],
+          ],
+        },
+      ],
+      acts: { back: { text: x('Open Atlas', 'Открыть Atlas', 'Atvērt Atlas'), kind: 'primary' } },
     }),
     'in-progress': () => ({
       title: x('Moving Atlas', 'Atlas переносится', 'Atlas tiek pārcelts'),
@@ -981,6 +1262,7 @@ const migration: AppBuild = (state, locale) => {
           rows: [
             [x('Resuming', 'Возобновление', 'Atsākšana'), x(`Asks ${shop.name} only. The two that moved are not asked again.`, `Запрашивает только ${shop.name}. Два перенесённых повторно не запрашиваются.`, `Jautā tikai ${shop.name}. Abiem pārceltajiem atkārtoti netiek jautāts.`)],
             notCopied,
+            [x(`The grant at ${shop.name}`, `Поручение в ${shop.name}`, `Pilnvarojums ${shop.name}`), x('You are asked to give it again once the shop accepts', 'Вас попросят выдать его снова, когда магазин примет перенос', 'Jums lūgs to piešķirt vēlreiz, kad veikals pārcelšanu pieņems')],
             [x('Until the shop answers', 'Пока магазин не ответит', 'Kamēr veikals neatbild'), x('It is not known whether the request reached it. Asking again never moves the connection twice.', 'Неизвестно, дошёл ли до него запрос. Повторный запрос не перенесёт подключение дважды.', 'Nav zināms, vai pieprasījums to sasniedza. Atkārtots pieprasījums savienojumu divreiz nepārcels.')],
           ],
         },
@@ -1007,6 +1289,24 @@ const migration: AppBuild = (state, locale) => {
         },
       ],
       acts: { finish: { text: x('Finish with 2 of 3 moved', 'Завершить: 2 из 3', 'Pabeigt: 2 no 3'), kind: 'primary' }, connections: { text: x('Open connections', 'Открыть подключения', 'Atvērt savienojumus'), kind: 'quiet' } },
+      events: { 'not-sent': t.noReply },
+    }),
+    'finish-not-sent': () => ({
+      title: x('Is the move finished?', 'Завершён ли перенос?', 'Vai pārcelšana ir pabeigta?'),
+      crumb,
+      lead: x('Nothing at the services depends on it: each has already decided.', 'В сервисах от этого ничего не зависит: каждый уже решил.', 'Pakalpojumos no tā nekas nav atkarīgs: katrs jau ir izlēmis.'),
+      top: unanswered(locale, w.pair, false),
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [x(`${forum.name}, ${hotel.name}`, `${forum.name}, ${hotel.name}`, `${forum.name}, ${hotel.name}`), ring(x('Moved', 'Перенесено', 'Pārcelts'), 'held')],
+            [shop.name, ring(x('Declined', 'Отклонено', 'Noraidīts'), 'over')],
+            [x('If it arrived', 'Если запрос дошёл', 'Ja pieprasījums pienāca'), x('The move is closed. It asks no service again.', 'Перенос закрыт. Сервисы больше не запрашиваются.', 'Pārcelšana ir slēgta. Pakalpojumiem vairs nejautā.')],
+          ],
+        },
+      ],
+      acts: { finish: { text: x('Send it again', 'Отправить ещё раз', 'Nosūtīt vēlreiz'), kind: 'primary' }, connections: { text: x('Open connections', 'Открыть подключения', 'Atvērt savienojumus'), kind: 'quiet' } },
     }),
     'completed-declined': () => ({
       title: x('The move is over: 2 of 3 moved', 'Перенос окончен: 2 из 3', 'Pārcelšana beigusies: 2 no 3'),
@@ -1057,13 +1357,13 @@ const migration: AppBuild = (state, locale) => {
       title: x('The move is complete', 'Перенос завершён', 'Pārcelšana ir pabeigta'),
       crumb,
       lead: x(
-        `All three services decided, and Atlas is now issued by ${OWN}. Each old connection ended at the time shown; each service keeps its own history.`,
-        `Решили все три сервиса, и теперь Atlas выдаёт ${OWN}. Каждое прежнее подключение завершилось в указанное время; каждый сервис хранит свою историю.`,
-        `Izlēma visi trīs pakalpojumi, un tagad Atlas izdod ${OWN}. Katrs iepriekšējais savienojums beidzās norādītajā laikā; katrs pakalpojums glabā savu vēsturi.`,
+        `All three services decided, and Atlas is now issued by ${OWN}. Each old connection ended at the time shown, and you gave its grant again the same day.`,
+        `Решили все три сервиса, и теперь Atlas выдаёт ${OWN}. Каждое прежнее подключение завершилось в указанное время, и в тот же день вы выдали поручение снова.`,
+        `Izlēma visi trīs pakalpojumi, un tagad Atlas izdod ${OWN}. Katrs iepriekšējais savienojums beidzās norādītajā laikā, un tajā pašā dienā jūs pilnvarojumu piešķīrāt vēlreiz.`,
       ),
       marks: ends,
       blocks: [
-        seal(moved(3), { forum: forumDone(), hotel: hotelDone(), shop: done(shop.link, on(30, 'dec', 2026, '09:07')) }),
+        seal(moved(3), { forum: forumDone(), hotel: hotelDone(), shop: done(shop.link, on(30, 'dec', 2026, '09:07'), given.shop, on(30, 'dec', 2026)) }),
         {
           kind: 'facts',
           rows: [
@@ -1134,7 +1434,39 @@ const privacy: AppBuild = (state, locale, w) => {
     [x('Never exported', 'Не выгружается никогда', 'Nekad netiek eksportēts'), { text: x('Private keys of installations, full presentations, tokens', 'Закрытые ключи установок, полные предъявления, токены', 'Instalāciju privātās atslēgas, pilnas uzrādīšanas, žetoni'), withheld: true }],
   ];
   const states: Record<string, () => AppSpec> = {
-    requests: () => ({ title, lead, blocks: [requests], acts: { export: { text: exportAct, kind: 'primary' }, close: closeAct } }),
+    requests: () => ({ title, lead, blocks: [requests], acts: { export: { text: exportAct, kind: 'primary' }, close: closeAct }, events: { 'not-sent': t.noReply } }),
+    'export-not-sent': () => ({
+      title: x('Is the export requested?', 'Запрошена ли выгрузка?', 'Vai eksports ir pieprasīts?'),
+      lead: x('Sending it again never makes a second export. Your data stays as it is.', 'Повторная отправка не создаст второй выгрузки. Ваши данные остаются как есть.', 'Atkārtota nosūtīšana otru eksportu neizveido. Jūsu dati paliek, kā ir.'),
+      top: unanswered(locale, w.pair, false),
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [x('If it arrived', 'Если запрос дошёл', 'Ja pieprasījums pienāca'), x('The file is being prepared. Only you can download it.', 'Файл готовится. Скачать его сможете только вы.', 'Fails tiek gatavots. To varēsiet lejupielādēt tikai jūs.')],
+          ],
+        },
+      ],
+      acts: { export: { text: x('Send it again', 'Отправить ещё раз', 'Nosūtīt vēlreiz'), kind: 'primary' }, withdraw: { text: x('Withdraw the request', 'Отозвать запрос', 'Atsaukt pieprasījumu'), kind: 'quiet' } },
+    }),
+    'export-withdrawn': () => ({
+      title: x('The export is withdrawn', 'Выгрузка отозвана', 'Eksports ir atsaukts'),
+      lead: x('The withdrawal is recorded. If a file had been started, it is deleted.', 'Отзыв записан. Если файл начали готовить, он удалён.', 'Atsaukums ir ierakstīts. Ja failu bija sākts gatavot, tas ir dzēsts.'),
+      marks: [
+        [x('Request', 'Запрос', 'Pieprasījums'), ring(x('Withdrawn', 'Отозван', 'Atsaukts'), 'over')],
+        [x('Recorded at', 'Записано', 'Ierakstīts'), on(29, 'dec', 2026, '14:23')],
+      ],
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [x('Your data', 'Ваши данные', 'Jūsu dati'), x('Stays as it is', 'Остаются как есть', 'Paliek, kā ir')],
+            [x('A new export', 'Новая выгрузка', 'Jauns eksports'), x('Can be requested at any time', 'Её можно запросить в любое время', 'To var pieprasīt jebkurā laikā')],
+          ],
+        },
+      ],
+      acts: { back: { text: x('Back to your data', 'К вашим данным', 'Atpakaļ pie jūsu datiem'), kind: 'primary' } },
+    }),
     'requests-preparing': () => ({ title, lead, blocks: [listed(w.to('open'))], acts: { close: closeAct } }),
     export: () => ({
       title: x('The export is being prepared', 'Выгрузка готовится', 'Eksports tiek gatavots'),
@@ -1191,7 +1523,7 @@ const privacy: AppBuild = (state, locale, w) => {
           [x('Atlas and its 2 installations', 'Atlas и 2 его установки', 'Atlas un tā 2 instalācijas'), x('Revoked for good', 'Отзываются навсегда', 'Tiek atsaukti uz visiem laikiem')],
           [x('4 connections, 5 grants', '4 подключения, 5 поручений', '4 savienojumi, 5 pilnvarojumi'), x('Stopped by PactLatch at once', 'PactLatch останавливает сразу', 'PactLatch aptur uzreiz')],
           [x('Profile, consents, public card', 'Профиль, согласия, карточка', 'Profils, piekrišanas, kartīte'), x('Deleted, your email last', 'Удаляются, почта последней', 'Tiek dzēsti, e-pasts pēdējais')],
-          [x('Receipts of 4 operations', 'Квитанции 4 операций', '4 operāciju kvītis'), x('Kept 5 years, masked', 'Хранятся 5 лет, маскированы', 'Glabājas 5 gadus, maskētas')],
+          [x('8 receipts of operations', '8 квитанций операций', '8 operāciju kvītis'), x('Kept 5 years, masked', 'Хранятся 5 лет, маскированы', 'Glabājas 5 gadus, maskētas')],
           [x('Security entries', 'Записи безопасности', 'Drošības ieraksti'), x('Kept 1 year', 'Хранятся 1 год', 'Glabājas 1 gadu')],
           [x('The record of this deletion', 'Запись об этом удалении', 'Ieraksts par šo dzēšanu'), x('Kept 35 days', 'Хранится 35 дней', 'Glabājas 35 dienas')],
         ],
@@ -1248,7 +1580,7 @@ const privacy: AppBuild = (state, locale, w) => {
           caption: x('3 categories that are kept', '3 сохраняемые категории', '3 glabājamās kategorijas'),
           head: [x('Category', 'Категория', 'Kategorija'), x('Why it is kept', 'Зачем хранится', 'Kāpēc glabājas'), x('Until', 'До', 'Līdz'), x('Who can read it', 'Кто может читать', 'Kas var lasīt')],
           rows: [
-            { cells: [x('Receipts of 4 operations, masked', 'Квитанции 4 операций, маскированные', '4 operāciju kvītis, maskētas'), x('Accounting records of the operations', 'Учётные записи об операциях', 'Operāciju grāmatvedības ieraksti'), on(30, 'dec', 2031, undefined, true), x('An auditor, and you on request', 'Аудитор и вы по запросу', 'Auditors un jūs pēc pieprasījuma')] },
+            { cells: [x('8 receipts of operations, masked', '8 квитанций операций, маскированные', '8 operāciju kvītis, maskētas'), x('Accounting records of the operations', 'Учётные записи об операциях', 'Operāciju grāmatvedības ieraksti'), on(30, 'dec', 2031, undefined, true), x('An auditor, and you on request', 'Аудитор и вы по запросу', 'Auditors un jūs pēc pieprasījuma')] },
             { cells: [x('Security entries of the audit log', 'Записи безопасности в журнале аудита', 'Drošības ieraksti audita žurnālā'), x('To investigate misuse', 'Для расследования злоупотреблений', 'Ļaunprātīgas izmantošanas izmeklēšanai'), on(30, 'dec', 2027, undefined, true), x('An auditor', 'Аудитор', 'Auditors')] },
             { cells: [x('The record of this deletion', 'Запись об этом удалении', 'Ieraksts par šo dzēšanu'), x('So that a restored backup deletes the same data before anyone signs in', 'Чтобы восстановленная копия удалила те же данные до любого входа', 'Lai atjaunota kopija dzēstu tos pašus datus pirms jebkuras pierakstīšanās'), on(3, 'feb', 2027, undefined, true), x('Nobody: it is applied by the system', 'Никто: её применяет система', 'Neviens: to piemēro sistēma')] },
           ],
@@ -1433,6 +1765,42 @@ const sync: AppBuild = (state, locale, w) => {
         },
       ],
       acts: { roles: { text: x('Open the roles', 'Открыть роли', 'Atvērt lomas'), kind: 'quiet' } },
+      events: { 'not-sent': noReply },
+    }),
+    'map-not-sent': () => ({
+      title: x('Is the group mapped?', 'Сопоставлена ли группа?', 'Vai grupa ir kartēta?'),
+      frame,
+      lead: x('Its members get nothing in either case, until a second person approves the mapping.', 'Участники в любом случае ничего не получают, пока сопоставление не утвердит второй человек.', 'Dalībnieki jebkurā gadījumā neko nesaņem, līdz kartēšanu apstiprina otrs cilvēks.'),
+      top: unanswered(locale, w.pair),
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [x('Group', 'Группа', 'Grupa'), id(GROUPS.night)],
+            [x('Role here', 'Роль здесь', 'Loma šeit'), x('Operator', 'Оператор', 'Operators')],
+            [x('If it arrived', 'Если запрос дошёл', 'Ja pieprasījums pienāca'), x(`${PEOPLE.curator} is asked to approve it`, `${PEOPLE.curator} получила запрос на утверждение`, `${PEOPLE.curator} ir lūgta to apstiprināt`)],
+          ],
+        },
+      ],
+      acts: { map: { text: x('Send it again', 'Отправить ещё раз', 'Nosūtīt vēlreiz'), kind: 'primary' }, withdraw: { text: x('Withdraw the mapping', 'Отозвать сопоставление', 'Atsaukt kartēšanu'), kind: 'quiet' } },
+    }),
+    'map-withdrawn': () => ({
+      title: x('The mapping is withdrawn', 'Сопоставление отозвано', 'Kartēšana ir atsaukta'),
+      frame,
+      lead: x(`${GROUPS.night} carries no role. If the mapping had arrived, ${PEOPLE.curator} has the request and is told that it is withdrawn.`, `${GROUPS.night} не даёт роли. Если сопоставление дошло, запрос есть у ${PEOPLE.curator}, и ей сообщают, что он отозван.`, `${GROUPS.night} lomu nedod. Ja kartēšana pienāca, pieprasījums ir pie ${PEOPLE.curator}, un viņai paziņo, ka tas atsaukts.`),
+      marks: [
+        [x('Mapping', 'Сопоставление', 'Kartēšana'), ring(x('Withdrawn', 'Отозвано', 'Atsaukta'), 'over')],
+        [x('Recorded at', 'Записано', 'Ierakstīts'), on(29, 'dec', 2026, '14:20')],
+      ],
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [x('Members of the group', 'Участники группы', 'Grupas dalībnieki'), x('3, with nothing from it', '3, ничего от неё не получают', '3, no tās neko nesaņem')],
+          ],
+        },
+      ],
+      acts: { back: { text: x('Open the groups', 'Открыть группы', 'Atvērt grupas'), kind: 'primary' } },
     }),
     mapped: () => ({
       title: x('The mapping waits for approval', 'Сопоставление ждёт утверждения', 'Kartēšana gaida apstiprinājumu'),
@@ -1541,6 +1909,23 @@ const sync: AppBuild = (state, locale, w) => {
         },
       ],
       acts: { sync: { text: x('Try the synchronization now', 'Синхронизировать сейчас', 'Mēģināt sinhronizēt tagad'), kind: 'primary' }, members: { text: x('Members from the directory', 'Участники из каталога', 'Dalībnieki no kataloga'), kind: 'quiet' } },
+      events: { 'not-sent': noReply },
+    }),
+    'sync-not-sent': () => ({
+      title: x('Is the synchronization running?', 'Идёт ли синхронизация?', 'Vai sinhronizācija notiek?'),
+      frame,
+      lead: x('Until it succeeds, sensitive rights that rest on the directory stay suspended.', 'Пока она не удалась, чувствительные права, основанные на каталоге, приостановлены.', 'Kamēr tā nav izdevusies, sensitīvās tiesības, kas balstās uz katalogu, ir apturētas.'),
+      top: unanswered(locale, w.pair, false),
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [x('Last synchronization', 'Последняя синхронизация', 'Pēdējā sinhronizācija'), lastSync],
+            [x('If it arrived', 'Если запрос дошёл', 'Ja pieprasījums pienāca'), x('One reconciliation is running. Sending again starts no second one.', 'Идёт одна сверка. Повторная отправка второй не начнёт.', 'Notiek viena salīdzināšana. Atkārtota nosūtīšana otru nesāk.')],
+          ],
+        },
+      ],
+      acts: { sync: { text: x('Send it again', 'Отправить ещё раз', 'Nosūtīt vēlreiz'), kind: 'primary' }, members: { text: x('Members from the directory', 'Участники из каталога', 'Dalībnieki no kataloga'), kind: 'quiet' } },
     }),
     empty: () => ({
       title,

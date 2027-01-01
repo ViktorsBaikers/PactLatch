@@ -2139,9 +2139,9 @@ const SAID: Record<string, NonNullable<Entry['says']>> = {
   'D05-SERVICES': {
     offline: COPY,
     stale: [
-      'The limit is 15 minutes. The health of a service may have changed since; refresh before you connect or change one.',
-      'Предел — 15 минут. Готовность сервиса могла с тех пор измениться; обновите страницу, прежде чем подключать или менять сервис.',
-      'Robeža ir 15 minūtes. Pakalpojuma gatavība kopš tā laika varēja mainīties; atsvaidziniet, pirms pievienojat vai maināt pakalpojumu.',
+      'The limit is 15 minutes. The health of a service may have changed since, and a pause of writes is not shown here; refresh before you connect or change one.',
+      'Предел — 15 минут. Готовность сервиса могла с тех пор измениться, а пауза записи здесь не показана; обновите страницу, прежде чем подключать или менять сервис.',
+      'Robeža ir 15 minūtes. Pakalpojuma gatavība kopš tā laika varēja mainīties, un rakstīšanas pauze šeit nav redzama; atsvaidziniet, pirms pievienojat vai maināt pakalpojumu.',
     ],
     reopen: [
       'You opened the services again. Their connections are as the server holds them now, and nothing was connected twice.',

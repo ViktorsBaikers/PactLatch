@@ -361,7 +361,7 @@ Applicability is the inventory's own: each criterion has an evidence type, and `
 
 ## Changed after the audit
 
-On 31 December 2026, at the owner's request. The findings were answered in five rounds, and the design was read again after each of the first three by models in fresh contexts: [`audit-2.md`](audit-2.md), [`audit-3.md`](audit-3.md), [`audit-4.md`](audit-4.md). Each record says what became of every earlier finding. The runs that checked the answers are in [`index.md`](index.md). The first answers were:
+On 31 December 2026, at the owner's request. The findings were answered in six rounds, and the design was read again between them by models in fresh contexts: [`audit-2.md`](audit-2.md), [`audit-3.md`](audit-3.md), [`audit-4.md`](audit-4.md), [`audit-5.md`](audit-5.md). Each record says what became of every earlier finding. The runs that checked the answers are in [`index.md`](index.md). The first answers were:
 
 - The author's two notes are back as `author-audit.md` and `author-critique.md`, and `index.md` and `hallmark.md` cite them for F-xx and C-xx.
 - A-048: `DESIGN.md` section 10 names the refusal of an offer as the one final action taken with one press, as the inventory has it.

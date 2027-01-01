@@ -51,7 +51,7 @@ export const READ: Record<string, { build: Draw; page?: PageId; docs?: boolean; 
 
 // The tree of the docs: each part with the pages under it, in reading order.
 const TREE: [page: PageId, screen: string, states: string[]][] = [
-  ['docs', 'D03-DOCS', ['article']],
+  ['docs', 'D03-DOCS', ['article', 'revocation', 'simulation', 'effective-rights']],
   ['quickstart', 'D03-QUICKSTART', ['l1-forum', 'steps', 'result', 'troubleshoot']],
   ['api', 'D03-API', ['endpoint', 'schema', 'errors']],
   ['protocol', 'D03-PROTOCOL', ['states', 'receipt', 'glossary']],
@@ -66,8 +66,8 @@ export interface Leaf {
 // names: the names of the four parts, from the shell. A page under a part takes its name from its own head.
 export function tree(locale: Locale, pair: string, names: Record<PageId, string>): { items: Leaf[]; prev?: Leaf; next?: Leaf } {
   const [screen, state] = pair.split('/');
-  // Every state of the article is the article, except the one that says the article is not in the version being read.
-  const at = screen !== 'D03-DOCS' || state === 'index' ? pair : state === 'missing-in-version' ? '' : 'D03-DOCS/article';
+  // Every other state of the docs is the first article, except the one that says the article is not in the version being read.
+  const at = screen !== 'D03-DOCS' || state === 'index' || TREE[0][2].includes(state) ? pair : state === 'missing-in-version' ? '' : 'D03-DOCS/article';
   const items = TREE.map(
     ([page, id, states]): Leaf => ({
       text: names[page],

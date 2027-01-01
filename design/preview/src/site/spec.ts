@@ -174,4 +174,5 @@ export const tie = (text: string) =>
     .replace(/(\d{1,2}:\d{2}(?::\d{2})?) (?=[A-Z]{2,5}\b)/g, '$1\u00a0')
     .replace(/(\d) (?=kg|кг|EUR)/g, '$1\u00a0')
     .replace(/\b([a-z]+)-(?=\d{1,3}\b)/g, '$1-\u2060')
-    .replace(/\b([Ee])-(?=pas)/g, '$1-\u2060');
+    .replace(/\b([Ee])-(?=pas)/g, '$1-\u2060')
+    .replace(/\b([A-Z]{1,4})-(?=\d)/g, '$1-\u2060');

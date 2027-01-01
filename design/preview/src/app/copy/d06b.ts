@@ -289,7 +289,7 @@ const monitor: AppBuild = (state, locale, w) => {
         panels({
           delivery: twoDead,
           facts: [attention, x('3 outcomes are not known. One of them waits for a read that Stores desk does not answer.', 'Неизвестны 3 исхода. Один из них ждёт чтения, на которое Stores desk не отвечает.', 'Nav zināmi 3 iznākumi. Viens no tiem gaida nolasīšanu, uz kuru Stores desk neatbild.')],
-          quality: [attention, x('Stores desk does not answer reads. The other two services answer.', 'Stores desk не отвечает на чтение. Два других сервиса отвечают.', 'Stores desk neatbild uz nolasīšanu. Abi pārējie pakalpojumi atbild.')],
+          quality: [attention, x('Stores desk does not answer reads. The other three services answer.', 'Stores desk не отвечает на чтение. Три других сервиса отвечают.', 'Stores desk neatbild uz nolasīšanu. Trīs pārējie pakalpojumi atbild.')],
         }),
         meter(within('Stores desk', 'Stores desk', 'Stores desk'), [
           {
@@ -342,7 +342,7 @@ const monitor: AppBuild = (state, locale, w) => {
         panels({
           delivery: twoDead,
           facts: [attention, x('The mirror of facts has a gap, so it permits no write for Stores desk.', 'В зеркале фактов разрыв, поэтому оно не разрешает запись для Stores desk.', 'Faktu spogulī ir pārrāvums, tāpēc tas neatļauj rakstīšanu pakalpojumam Stores desk.')],
-          quality: [attention, x('The change feed of Stores desk is missing events. The other two services answer and are current.', 'В потоке изменений Stores desk не хватает событий. Два других сервиса отвечают, их данные актуальны.', 'Stores desk izmaiņu plūsmā trūkst notikumu. Abi pārējie pakalpojumi atbild, un to dati ir aktuāli.')],
+          quality: [attention, x('The change feed of Stores desk is missing events. The other three services answer and are current.', 'В потоке изменений Stores desk не хватает событий. Три других сервиса отвечают, их данные актуальны.', 'Stores desk izmaiņu plūsmā trūkst notikumu. Trīs pārējie pakalpojumi atbild, un to dati ir aktuāli.')],
         }),
         meter(within('Change feed of Stores desk', 'Поток изменений Stores desk', 'Stores desk izmaiņu plūsma'), [
           {
@@ -650,7 +650,7 @@ const controls: AppBuild = (state, locale, w) => {
         x('New writes were admitted until 13:31 EET. What was done in that time stays done', 'Новые изменяющие действия допускались до 13:31 EET. Выполненное за это время остаётся выполненным', 'Jauna rakstīšana tika pielaista līdz 13:31 EET. Šajā laikā izpildītais paliek izpildīts'),
       ),
       frame,
-      acts: { back: { text: x('Back to the pause', 'К паузе записи', 'Atpakaļ pie apturēšanas'), kind: 'quiet' } },
+      acts: { recovery: { text: x('Open the reconciliation', 'Открыть сверку', 'Atvērt salīdzināšanu'), kind: 'quiet' } },
     }),
     optimizations: () => ({
       title: x('Optimizations', 'Оптимизации', 'Optimizācijas'),
@@ -2094,7 +2094,7 @@ const environment: AppBuild = (state, locale, w) => {
     'switch-withdrawn': () => ({
       ...un.undone(
         '12:44',
-        x('The environment page names the region that serves.', 'Какой регион обслуживает, видно на странице среды.', 'Kurš reģions apkalpo, redzams vides lapā.'),
+        x(`The switch had already run: ${OPS_IDS.regionStandby} has served since 12:43 EET.`, `Переключение уже прошло: с 12:43 EET обслуживает ${OPS_IDS.regionStandby}.`, `Pārslēgšana jau bija notikusi: kopš 12:43 EET apkalpo ${OPS_IDS.regionStandby}.`),
         x('A switch that has begun is not stopped halfway: it runs to its end, and the people on duty are told', 'Начатое переключение не прерывается на середине: оно доходит до конца, и дежурным об этом сообщают', 'Sākta pārslēgšana netiek pārtraukta pusceļā: tā tiek pabeigta, un dežurantiem par to paziņo'),
         STAFF.cloud,
       ),

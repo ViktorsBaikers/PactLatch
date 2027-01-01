@@ -314,7 +314,7 @@ const queue: AppBuild = (state, locale, w) => {
       fields: [
         { name: 'service', label: x('Service', 'Сервис', 'Pakalpojums'), options: [['', anyOf], ['stores', SERVICES.stores.name], ['air', SERVICES.air.name], ['hotel', SERVICES.hotel.name]], value: chosen.service },
         { name: 'action', label: d.axes.action, options: pick([d.action.committed, d.action.indeterminate, d.action.pending_verification, d.action.investigating, d.action.review, d.action.sold_out]), value: chosen.action },
-        { name: 'delivery', label: d.axes.delivery, options: [...pick([d.delivery.acknowledged, d.delivery.pending]), [lone.code, x('Not acknowledged', 'Не получена', 'Nav saņemta')]], value: chosen.delivery },
+        { name: 'delivery', label: d.axes.delivery, options: [...pick([d.delivery.acknowledged, d.delivery.pending]), [lone.code, x('Not acknowledged', 'Ответа о получении нет', 'Atbildes par saņemšanu nav')]], value: chosen.delivery },
         { name: 'group', label: d.axes.group, options: pick([d.group.none, d.group.partial, d.group.completed, d.group.needs_attention]), value: chosen.group },
       ],
       said,

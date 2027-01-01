@@ -77,6 +77,8 @@ const kit = (locale: Locale) => {
     history: x('History of decisions', 'История решений', 'Lēmumu vēsture'),
     revoke: x('Revoke the grant', 'Отозвать поручение', 'Atsaukt pilnvarojumu'),
     nothing: x('Nothing', 'Ничего', 'Nekas'),
+    // What the grant at Hotel Linden covers, in the words every page uses.
+    oneStay: x(`up to ${eur(HOTEL_LIMIT)} in total, one booking`, `всего до ${eur(HOTEL_LIMIT)}, одна бронь`, `kopā līdz ${eur(HOTEL_LIMIT)}, viena rezervācija`),
     as: x('as', 'как', 'kā'),
     meterHead: [x('Measure', 'Показатель', 'Rādītājs'), x('Now', 'Сейчас', 'Tagad'), x('Limit', 'Предел', 'Robeža'), x('How it is known', 'Откуда известно', 'Kā zināms')] as [string, string, string, string],
     widen: x('To allow more', 'Чтобы разрешить больше', 'Lai atļautu vairāk'),
@@ -144,6 +146,9 @@ const consent: AppBuild = (state, locale, w) => {
       kept(locale, SITES.forum.name),
     ],
   });
+  // Every end of a decision says where what the service answers later is found.
+  const later = (site: string): Rows[number] => [x('Its confirmation', 'Его подтверждение', 'Tā apstiprinājums'), x(`Will appear under Connections, at ${site}`, `Появится в разделе «Подключения», у ${site}`, `Parādīsies sadaļā «Savienojumi», pie ${site}`)];
+  const toList = { connections: { text: t.connections, kind: 'quiet' as const } };
   // A refusal is a record of its own: what was asked and by whom, what stays, and what was sent. A receipt of the service is never assumed.
   const no = (frame: Frame, site: { name: string; link: string }, asked: string, stays: string, title = x('You refused', 'Вы отказались', 'Jūs atteicāties'), time = '14:10', on = day(time)): AppSpec => ({
     title,
@@ -164,16 +169,16 @@ const consent: AppBuild = (state, locale, w) => {
           [x('Who asked', 'Кто просил', 'Kas prasīja'), [agent.name, { text: '', note: x(`as ${site.link} at ${site.name}`, `как ${site.link} в ${site.name}`, `kā ${site.link} pakalpojumā ${site.name}`) }]],
           [x('Refused', 'В чём отказано', 'Kas atteikts'), asked],
           [x('Still works', 'Продолжает работать', 'Joprojām darbojas'), stays],
+          later(site.link === SITES.forum.link ? SITES.forum.name : site.name),
           [x('To change your mind', 'Чтобы передумать', 'Lai pārdomātu'), x('A new request has to start with you. A refusal never turns into consent later.', 'Новый запрос должен начаться с вас. Отказ никогда не превращается в согласие.', 'Jauns pieprasījums jāsāk jums. Atteikums nekad nekļūst par piekrišanu.')],
         ],
       },
     ],
+    acts: toList,
   });
-  // After a refusal that leaves the rights of Atlas as the list of connections shows them, the list is the way on. Every other refusal is an end.
-  const toList = { connections: { text: t.connections, kind: 'quiet' as const } };
   // An answer that got no reply was taken back. PactLatch knows its own end of it; the service either confirmed the withdrawal, or has not yet.
-  // confirmed: the moment of its confirmation. account: false where the service holds nothing of the agent and has nothing to confirm.
-  const takenBack = (frame: Frame, of: { had: string; sent: string; time: string; first?: boolean; who: string; stays?: string; done?: string; confirmed?: string; account?: boolean }): AppSpec => {
+  // at: the service whose line in the list will carry the confirmation, where that is not who. confirmed: the moment of its confirmation. account: false where the service holds nothing of the agent and has nothing to confirm.
+  const takenBack = (frame: Frame, of: { had: string; sent: string; time: string; first?: boolean; who: string; at?: string; stays?: string; done?: string; confirmed?: string; account?: boolean }): AppSpec => {
     const on = of.first ? first(of.time) : day(of.time);
     const told = of.account === false
       ? ring(x('Nothing to confirm', 'Подтверждать нечего', 'Nav ko apstiprināt'), 'held', x('no account there', 'аккаунта там нет', 'konta tur nav'))
@@ -198,11 +203,13 @@ const consent: AppBuild = (state, locale, w) => {
           rows: [
             [x('What you withdrew', 'Что вы отозвали', 'Ko jūs atsaucāt'), [of.had, x(`sent ${of.sent} EET`, `отправлено в ${of.sent} EET`, `nosūtīts ${of.sent} EET`)]],
             ...(of.done ? [[x('Done under it', 'Сделано по нему', 'Paveikts ar to'), of.done] as Rows[number]] : []),
+            ...(of.account === false ? [] : [of.confirmed ? ([x('Still expected', 'Ещё ожидается', 'Vēl gaidāms'), x(`Nothing more from ${of.who}`, `От ${of.who} больше ничего`, `No ${of.who} vairs nekas`)] as Rows[number]) : later(of.at ?? of.who)]),
             ...(of.stays ? [[x('Still works', 'Продолжает работать', 'Joprojām darbojas'), of.stays] as Rows[number]] : []),
             [x('To change your mind', 'Чтобы передумать', 'Lai pārdomātu'), x('A new request has to start with you.', 'Новый запрос должен начаться с вас.', 'Jauns pieprasījums jāsāk jums.')],
           ],
         },
       ],
+      acts: toList,
     };
   };
   // A decision that got no answer: it may be in force already, so it is sent again as it was, or taken back.
@@ -364,7 +371,7 @@ const consent: AppBuild = (state, locale, w) => {
               title: x('Agreed before, unchanged', 'Согласовано раньше, без изменений', 'Saskaņots iepriekš, bez izmaiņām'),
               rows: [
                 [x('Hotel Linden knows', 'Hotel Linden знает', 'Hotel Linden zina'), knows(SITES.hotel)],
-                [x('Rights', 'Права', 'Tiesības'), x(`Search rooms; reserve a stay up to ${eur(HOTEL_LIMIT)}, only with free cancellation`, `Искать номера; бронировать проживание до ${eur(HOTEL_LIMIT)}, только с бесплатной отменой`, `Meklēt numurus; rezervēt uzturēšanos līdz ${eur(HOTEL_LIMIT)}, tikai ar bezmaksas atcelšanu`)],
+                [x('Rights', 'Права', 'Tiesības'), x(`Search rooms; reserve a stay: ${t.oneStay}, only with free cancellation`, `Искать номера; бронировать проживание: ${t.oneStay}, только с бесплатной отменой`, `Meklēt numurus; rezervēt uzturēšanos: ${t.oneStay}, tikai ar bezmaksas atcelšanu`)],
               ],
             },
           ],
@@ -424,7 +431,6 @@ const consent: AppBuild = (state, locale, w) => {
         x('Everything you agreed before: searching, and reserving inside both limits', 'Всё, на что вы согласились раньше: поиск и бронирование в пределах обоих лимитов', 'Viss, kam piekritāt iepriekš: meklēšana un rezervēšana abu limitu robežās'),
       ),
       lead: x('Hotel Linden does not get this field. The rights of Atlas there are unchanged.', 'Hotel Linden не получает это поле. Права Atlas там не изменились.', 'Hotel Linden šo lauku nesaņem. Atlas tiesības tur nav mainījušās.'),
-      acts: toList,
     }),
     'version-change': () => ({
       title: x('Version 2.2 of Atlas asks for consent', 'Версия 2.2 агента Atlas просит согласия', 'Atlas versija 2.2 lūdz piekrišanu'),
@@ -507,7 +513,6 @@ const consent: AppBuild = (state, locale, w) => {
         x('You refused version 2.2', 'Вы отказались от версии 2.2', 'Jūs atteicāties no versijas 2.2'),
       ),
       lead: x('Nothing was granted to version 2.2.', 'Версии 2.2 ничего не выдано.', 'Versijai 2.2 nekas netika piešķirts.'),
-      acts: toList,
     }),
     'two-approvers': () => ({
       title: x('One of two approvals is recorded', 'Записано одно из двух одобрений', 'Ierakstīts viens no diviem apstiprinājumiem'),
@@ -567,9 +572,9 @@ const consent: AppBuild = (state, locale, w) => {
       title: x('Atlas asks to reserve at Hotel Linden', 'Atlas просит бронировать в Hotel Linden', 'Atlas prasa rezervēt Hotel Linden'),
       frame: hotel,
       lead: x(
-        `Without asking you, and only when both limits hold: no more than ${eur(HOTEL_LIMIT)}, and free cancellation. Any other booking comes to you.`,
-        `Не спрашивая вас и только при соблюдении двух ограничений: не дороже ${eur(HOTEL_LIMIT)} и с бесплатной отменой. Любая другая бронь приходит к вам.`,
-        `Jums nejautājot un tikai tad, ja ir spēkā abi ierobežojumi: ne vairāk kā ${eur(HOTEL_LIMIT)} un bezmaksas atcelšana. Jebkura cita rezervācija nonāk pie jums.`,
+        `Without asking you, and only inside both limits: ${t.oneStay}, and free cancellation. Any other booking comes to you.`,
+        `Не спрашивая вас и только в пределах обоих ограничений: ${t.oneStay}, и с бесплатной отменой. Любая другая бронь приходит к вам.`,
+        `Jums nejautājot un tikai abu ierobežojumu robežās: ${t.oneStay}, un ar bezmaksas atcelšanu. Jebkura cita rezervācija nonāk pie jums.`,
       ),
       blocks: [
         {
@@ -585,7 +590,7 @@ const consent: AppBuild = (state, locale, w) => {
         {
           kind: 'facts',
           rows: [
-            [x('The most it can cost', 'Самое большее, во что обойдётся', 'Lielākās iespējamās izmaksas'), x(`${eur(HOTEL_LIMIT)}: one booking under this grant, and no second one`, `${eur(HOTEL_LIMIT)}: одна бронь по этому поручению, второй не будет`, `${eur(HOTEL_LIMIT)}: viena rezervācija ar šo pilnvarojumu, otras nebūs`)],
+            [x('The most it can cost', 'Самое большее, во что обойдётся', 'Lielākās iespējamās izmaksas'), x(`${eur(HOTEL_LIMIT)} in total: one booking under this grant, and no second one`, `Всего ${eur(HOTEL_LIMIT)}: одна бронь по этому поручению, второй не будет`, `Kopā ${eur(HOTEL_LIMIT)}: viena rezervācija ar šo pilnvarojumu, otras nebūs`)],
             [t.search, x('Asked too. It costs nothing.', 'Тоже запрошено. Ничего не стоит.', 'Arī prasīts. Neko nemaksā.')],
             [t.term, t.hotelTerm],
             [t.decideBy, day('14:40')],
@@ -605,17 +610,17 @@ const consent: AppBuild = (state, locale, w) => {
     'hotel-not-sent': () =>
       unanswered(hotel, {
         title: x('Is the grant in force?', 'Действует ли поручение?', 'Vai pilnvarojums ir spēkā?'),
-        lead: x(`You sent a grant of up to ${eur(HOTEL_LIMIT)} at Hotel Linden. Until an answer comes, Atlas may already be able to reserve under it.`, `Вы отправили поручение до ${eur(HOTEL_LIMIT)} в Hotel Linden. Пока ответа нет, Atlas, возможно, уже может бронировать по нему.`, `Jūs nosūtījāt pilnvarojumu līdz ${eur(HOTEL_LIMIT)} pie Hotel Linden. Kamēr atbildes nav, Atlas, iespējams, jau var rezervēt ar to.`),
+        lead: x(`You sent a grant at Hotel Linden: ${t.oneStay}. Until an answer comes, Atlas may already be able to reserve under it.`, `Вы отправили поручение в Hotel Linden: ${t.oneStay}. Пока ответа нет, Atlas, возможно, уже может бронировать по нему.`, `Jūs nosūtījāt pilnvarojumu pie Hotel Linden: ${t.oneStay}. Kamēr atbildes nav, Atlas, iespējams, jau var rezervēt ar to.`),
         sent: x('Search and reserve, inside both limits', 'Поиск и бронирование в пределах обоих лимитов', 'Meklēt un rezervēt abu limitu robežās'),
         at: day('14:07'),
         back: x('If it arrived, it is taken back, and Atlas gets no rights at Hotel Linden.', 'Если оно дошло, оно будет снято, и прав в Hotel Linden у Atlas не будет.', 'Ja tas nonāca, tas tiks atņemts, un Atlas nebūs tiesību Hotel Linden.'),
       }),
-    'hotel-withdrawn': () => takenBack(hotel, { had: x(`The grant of up to ${eur(HOTEL_LIMIT)}`, `Поручение до ${eur(HOTEL_LIMIT)}`, `Pilnvarojums līdz ${eur(HOTEL_LIMIT)}`), sent: '14:07', time: '14:09', who: SITES.hotel.name, stays: x('The connection, without any right', 'Подключение без каких-либо прав', 'Savienojums bez jebkādām tiesībām') }),
+    'hotel-withdrawn': () => takenBack(hotel, { had: x(`The grant: ${t.oneStay}`, `Поручение: ${t.oneStay}`, `Pilnvarojums: ${t.oneStay}`), sent: '14:07', time: '14:09', who: SITES.hotel.name, stays: x('The connection, without any right', 'Подключение без каких-либо прав', 'Savienojums bez jebkādām tiesībām') }),
     'hotel-denied': () =>
       no(
         hotel,
         SITES.hotel,
-        x(`Search rooms, and reserve a stay up to ${eur(HOTEL_LIMIT)} with free cancellation`, `Искать номера и бронировать проживание до ${eur(HOTEL_LIMIT)} с бесплатной отменой`, `Meklēt numurus un rezervēt uzturēšanos līdz ${eur(HOTEL_LIMIT)} ar bezmaksas atcelšanu`),
+        x(`Search rooms, and reserve a stay: ${t.oneStay}, with free cancellation`, `Искать номера и бронировать проживание: ${t.oneStay}, с бесплатной отменой`, `Meklēt numurus un rezervēt uzturēšanos: ${t.oneStay}, ar bezmaksas atcelšanu`),
         x('The connection, without any right, and your own account at Hotel Linden', 'Подключение без каких-либо прав и ваш собственный аккаунт в Hotel Linden', 'Savienojums bez jebkādām tiesībām un jūsu paša konts Hotel Linden'),
         undefined,
         '14:07',
@@ -658,7 +663,7 @@ const consent: AppBuild = (state, locale, w) => {
         at: day('13:23'),
         back: x('If it arrived, it is taken back. Reading and drafts at the forum stay.', 'Если оно дошло, оно будет снято. Чтение и черновики на форуме остаются.', 'Ja tas nonāca, tas tiks atņemts. Lasīšana un melnraksti forumā paliek.'),
       }),
-    'shop-order-withdrawn': () => takenBack(shop, { had: orders, sent: '13:23', time: '13:25', who: FORUM_SHOP.name, stays: x('Reading and drafts at Quay Forum', 'Чтение и черновики на Quay Forum', 'Lasīšana un melnraksti Quay Forum') }),
+    'shop-order-withdrawn': () => takenBack(shop, { had: orders, sent: '13:23', time: '13:25', who: FORUM_SHOP.name, at: SITES.forum.name, stays: x('Reading and drafts at Quay Forum', 'Чтение и черновики на Quay Forum', 'Lasīšana un melnraksti Quay Forum') }),
     'shop-granted': () => ({
       title: x(`Atlas may order at ${FORUM_SHOP.name}`, `Atlas может заказывать в ${FORUM_SHOP.name}`, `Atlas drīkst pasūtīt pie ${FORUM_SHOP.name}`),
       frame: shop,
@@ -677,7 +682,7 @@ const consent: AppBuild = (state, locale, w) => {
       acts: { 'open-grant': { text: x('Open the grant', 'Открыть поручение', 'Atvērt pilnvarojumu'), kind: 'quiet' } },
       events: { 'order-asked': x('Atlas asks for its first order', 'Atlas просит о первом заказе', 'Atlas lūdz pirmo pasūtījumu') },
     }),
-    'shop-denied': () => ({ ...no(shop, FORUM_SHOP, orders, x('The connection, and reading and writing drafts at Quay Forum', 'Подключение, чтение и черновики на Quay Forum', 'Savienojums, lasīšana un melnraksti Quay Forum'), undefined, '13:23'), acts: toList }),
+    'shop-denied': () => no(shop, FORUM_SHOP, orders, x('The connection, and reading and writing drafts at Quay Forum', 'Подключение, чтение и черновики на Quay Forum', 'Savienojums, lasīšana un melnraksti Quay Forum'), undefined, '13:23'),
     'policy-activation': () => ({
       title: x(`Version ${POLICY.draft} of ${POLICY.name} can be published`, `Версию ${POLICY.draft} политики ${POLICY.name} можно опубликовать`, `Politikas ${POLICY.name} versiju ${POLICY.draft} var publicēt`),
       frame: { signed: true, user: STAFF.admin },
@@ -757,9 +762,11 @@ const consent: AppBuild = (state, locale, w) => {
           rows: [
             [x('Atlas gets', 'Atlas получает', 'Atlas saņem'), x('"Expired": a final answer, not a refusal by you', '«Истёк»: окончательный ответ, а не ваш отказ', '«Beidzies»: galīga atbilde, nevis jūsu atteikums')],
             [x('To decide after all', 'Чтобы всё же решить', 'Lai tomēr lemtu'), x('Atlas signs in at Quay Forum again and a new request reaches you', 'Atlas снова входит на Quay Forum, и к вам приходит новый запрос', 'Atlas vēlreiz pierakstās Quay Forum, un pie jums nonāk jauns pieprasījums')],
+            [x('Still expected', 'Ещё ожидается', 'Vēl gaidāms'), x('Nothing from Quay Forum: there is no decision to confirm', 'От Quay Forum ничего: подтверждать нечего', 'No Quay Forum nekas: nav lēmuma, ko apstiprināt')],
           ],
         },
       ],
+      acts: toList,
     }),
     review: () => ({
       title: x('Atlas asks for a standing grant', 'Atlas просит постоянное поручение', 'Atlas prasa pastāvīgu pilnvarojumu'),
@@ -1173,9 +1180,9 @@ const grant: AppBuild = (state, locale, w) => {
       title: x('Atlas searches and books at Hotel Linden', 'Atlas ищет и бронирует в Hotel Linden', 'Atlas meklē un rezervē Hotel Linden'),
       crumb: x('Atlas at Hotel Linden', 'Atlas в Hotel Linden', 'Atlas Hotel Linden'),
       lead: x(
-        `Atlas acts there as ${SITES.hotel.link}. It books alone only with free cancellation and up to ${eur(HOTEL_LIMIT)} in total; anything else comes to you.`,
-        `Atlas действует там как ${SITES.hotel.link}. Сам он бронирует только с бесплатной отменой и всего до ${eur(HOTEL_LIMIT)}; остальное приходит к вам.`,
-        `Atlas tur rīkojas kā ${SITES.hotel.link}. Pats tas rezervē tikai ar bezmaksas atcelšanu un kopā līdz ${eur(HOTEL_LIMIT)}; pārējais nonāk pie jums.`,
+        `Atlas acts there as ${SITES.hotel.link}. It books alone only with free cancellation: ${t.oneStay}. Anything else comes to you.`,
+        `Atlas действует там как ${SITES.hotel.link}. Сам он бронирует только с бесплатной отменой: ${t.oneStay}. Остальное приходит к вам.`,
+        `Atlas tur rīkojas kā ${SITES.hotel.link}. Pats tas rezervē tikai ar bezmaksas atcelšanu: ${t.oneStay}. Pārējais nonāk pie jums.`,
       ),
       blocks: [
         {
@@ -1183,7 +1190,7 @@ const grant: AppBuild = (state, locale, w) => {
           rows: [
             [t.state, ring(t.active, 'lit')],
             [x('Used', 'Использовано', 'Izmantots'), [t.nothing, x(`The stay of ${eur(29900)} at 14:08 EET was your own one-time decision`, `Проживание за ${eur(29900)} в 14:08 EET — ваше отдельное разовое решение`, `Uzturēšanās par ${eur(29900)} 14:08 EET bija jūsu atsevišķs vienreizējs lēmums`)]],
-            [x('Left', 'Осталось', 'Atlicis'), x(`One booking up to ${eur(HOTEL_LIMIT)}`, `Одна бронь до ${eur(HOTEL_LIMIT)}`, `Viena rezervācija līdz ${eur(HOTEL_LIMIT)}`)],
+            [x('Left', 'Осталось', 'Atlicis'), `${t.oneStay[0]!.toUpperCase()}${t.oneStay.slice(1)}`],
             [t.granted, [PEOPLE.owner, day('14:07')]],
             [t.term, t.hotelTerm],
             [t.environment, t.test],
@@ -1556,7 +1563,7 @@ const grant: AppBuild = (state, locale, w) => {
             status: ring(x('Notice stored', 'Уведомление сохранено', 'Paziņojums saglabāts'), 'open', x('12:00 EET, no report since', '12:00 EET, с тех пор сообщений нет', '12:00 EET, kopš tā laika ziņojumu nav')),
             ring: 'asked',
             rows: [
-              [x('This grant', 'Это поручение', 'Šis pilnvarojums'), x(`Search rooms, reserve a stay up to ${eur(HOTEL_LIMIT)} in total`, `Искать номера, бронировать проживание всего до ${eur(HOTEL_LIMIT)}`, `Meklēt numurus, rezervēt uzturēšanos kopā līdz ${eur(HOTEL_LIMIT)}`)],
+              [x('This grant', 'Это поручение', 'Šis pilnvarojums'), x(`Search rooms, reserve a stay: ${t.oneStay}`, `Искать номера, бронировать проживание: ${t.oneStay}`, `Meklēt numurus, rezervēt uzturēšanos: ${t.oneStay}`)],
               [x('Revision', 'Ревизия', 'Revīzija'), x(`${REVOCATION.revision} stored; not reported as applied`, `${REVOCATION.revision} сохранена; о применении не сообщалось`, `${REVOCATION.revision} saglabāta; par piemērošanu nav ziņots`)],
             ],
             link: w.link('detail', x('Open Hotel Linden', 'Открыть Hotel Linden', 'Atvērt Hotel Linden')),

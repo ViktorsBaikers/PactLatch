@@ -1140,6 +1140,7 @@ const approve: AppBuild = (state, locale, w) => {
         },
       ],
       acts: { 'request-new-terms': { text: t.other, kind: 'primary' }, dismiss: { text: t.home, kind: 'plain' } },
+      events: { 'in-time': x('Other branch: asked in time', 'Другая ветка: запрос до срока', 'Cits zars: lūgts laikus') },
     }),
     submitting: () => ({
       title: x('Recording your decision', 'Записываем ваше решение', 'Ieraksta jūsu lēmumu'),
@@ -1322,16 +1323,16 @@ const approve: AppBuild = (state, locale, w) => {
       ...recorded(
         x('Your approval is the second of two', 'Ваше одобрение второе из двух', 'Jūsu apstiprinājums ir otrais no diviem'),
         x(
-          `Both approvals are recorded, and ${air} is asked to book the seat once. Its answer goes to ${PEOPLE.owner}.`,
-          `Оба одобрения записаны, и ${air} получает запрос один раз забронировать место. Её ответ получит ${PEOPLE.owner}.`,
-          `Abi apstiprinājumi ir ierakstīti, un ${air} saņem lūgumu vienreiz rezervēt vietu. Tās atbildi saņems ${PEOPLE.owner}.`,
+          `Both approvals are recorded. ${air} will be asked to book the seat once, and its answer goes to ${PEOPLE.owner}.`,
+          `Оба одобрения записаны. ${air} получит запрос один раз забронировать место, её ответ увидит ${PEOPLE.owner}.`,
+          `Abi apstiprinājumi ir ierakstīti. ${air} saņems lūgumu vienreiz rezervēt vietu, un tās atbildi redzēs ${PEOPLE.owner}.`,
         ),
         second2,
         day('14:16'),
-        [[first, `${PEOPLE.owner}, ${d.at.decided}`], [second, `${PEOPLE.curator}, ${day('14:16')}`], [t.operation, mono(IDS.operation)], [t.charged, ring(t.notKnown, 'open')]],
+        [[first, `${PEOPLE.owner}, ${d.at.decided}`], [second, `${PEOPLE.curator}, ${day('14:16')}`], [t.operation, mono(IDS.operation)], [t.charged, t.nothing]],
       ),
       frame: { signed: true, user: PEOPLE.curator },
-      acts: undefined,
+      acts: { agents: { text: x('Go to service agents', 'К служебным агентам', 'Uz dienesta aģentiem'), kind: 'quiet' } },
     }),
     // The offer that comes after the first one expired or was closed: a new number, a new clock, and nothing carried over.
     'new-offer': () => ({
@@ -2209,7 +2210,7 @@ const refusal: AppBuild = (state, locale, w) => {
   return states[state]?.();
 };
 
-// This page is reached from an open offer, from a changed one and from one that expired: it names the offer and says nothing that only one of them makes true.
+// An open offer and one that expired have a page each: only an open one can still be gone back to and approved.
 const request: AppBuild = (state, locale, w) => {
   const { x, d, t, air, env, day } = kit(locale);
   const silent = noAnswer(locale);
@@ -2217,6 +2218,36 @@ const request: AppBuild = (state, locale, w) => {
   const offer: Rows[number] = [t.offer, [mono(IDS.offer), x('flight from Riga to Lisbon', 'рейс из Риги в Лиссабон', 'lidojums no Rīgas uz Lisabonu')]];
   const consent: Rows[number] = [x('Consent given by asking', 'Согласие этим запросом', 'Piekrišana ar šo lūgumu'), x('None. A consent that became void stays void.', 'Не даётся. Утратившее силу согласие не возвращается.', 'Netiek dota. Spēku zaudējusi piekrišana neatgriežas.')];
   const told: Rows[number] = [x(`What ${agent.name} is told`, `Что получит ${agent.name}`, `Ko saņems ${agent.name}`), x('To request a new offer for the same flight', 'Запросить новое предложение на тот же рейс', 'Lūgt jaunu piedāvājumu tam pašam lidojumam')];
+  // One question for the three offers that can no longer be approved: each says why, and leads back to its own page.
+  const askEnded = (why: string, ended: Rows[number], back: { text: string; says: string }): AppSpec => ({
+      title: t.other,
+      frame,
+      lead: why,
+      marks: [env],
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [d.c.labels.recipient, [air, mono(d.recipient.domain), ring(t.domain, 'held')]],
+            offer,
+            ended,
+            told,
+            consent,
+          ],
+        },
+      ],
+      acts: {
+        request: {
+          text: t.other,
+          says: x(
+            `${agent.name} asks ${air} for a new offer. Asking approves nothing, and nothing is charged.`,
+            `${agent.name} просит у ${air} новое предложение. Сам запрос ничего не одобряет, ничего не списывается.`,
+            `${agent.name} lūdz ${air} jaunu piedāvājumu. Lūgums neko neapstiprina, un nekas netiek iekasēts.`,
+          ),
+        },
+        back,
+      },
+    });
   const silence = (hm: string): Rows[number] => [
     x(`If no offer comes by ${hm} EET`, `Если до ${hm} EET предложения нет`, `Ja līdz ${hm} EET piedāvājuma nav`),
     x('The request ends and you are told. Silence is never an approval.', 'Запрос закрывается, и вам сообщают. Молчание никогда не означает согласия.', 'Pieprasījums beidzas, un jums paziņo. Klusēšana nekad nav apstiprinājums.'),
@@ -2289,6 +2320,45 @@ const request: AppBuild = (state, locale, w) => {
         closed: x('The operation is closed', 'Операция уже закрыта', 'Operācija jau ir slēgta'),
       },
     }),
+    'confirm-expired': () =>
+      askEnded(
+        x(
+        `The offer of ${d.now} ended at 14:40 EET. ${agent.name} will be told to ask ${air} for a new one, and you decide again when it exists.`,
+        `Предложение на ${d.now} закончилось в 14:40 EET. ${agent.name} получит указание запросить у ${air} новое, и когда оно появится, вы решите заново.`,
+        `Piedāvājums par ${d.now} beidzās plkst. 14:40 EET. ${agent.name} saņems norādi lūgt ${air} jaunu, un, kad tāds būs, jūs lemsiet no jauna.`,
+      ),
+        [x('Ended', 'Закончилось', 'Beidzās'), d.at.decideBy],
+        {
+          text: x('Back to the expired offer', 'Назад к предложению', 'Atpakaļ pie piedāvājuma'),
+          says: x('Nothing is sent. The offer has already ended.', 'Ничего не отправляется. Предложение уже закончилось.', 'Nekas netiek sūtīts. Piedāvājums jau ir beidzies.'),
+        },
+      ),
+    'confirm-expired-approved': () =>
+      askEnded(
+        x(
+          `You approved ${d.now} in time, but the offer ended at 14:40 EET before anything was sent. ${agent.name} will be told to ask ${air} for a new one, and you decide again.`,
+          `Вы одобрили ${d.now} вовремя, но в 14:40 EET предложение закончилось, и ничего не было отправлено. ${agent.name} получит указание запросить у ${air} новое, и вы решите заново.`,
+          `Jūs laikus apstiprinājāt ${d.now}, taču plkst. 14:40 EET piedāvājums beidzās, pirms kaut kas tika nosūtīts. ${agent.name} saņems norādi lūgt ${air} jaunu, un jūs lemsiet no jauna.`,
+        ),
+        [x('Ended', 'Закончилось', 'Beidzās'), d.at.decideBy],
+        {
+          text: x('Back to the result', 'Назад к результату', 'Atpakaļ pie rezultāta'),
+          says: x('Nothing is sent. Your approval ended with the offer.', 'Ничего не отправляется. Ваше одобрение закончилось вместе с предложением.', 'Nekas netiek sūtīts. Jūsu apstiprinājums beidzās kopā ar piedāvājumu.'),
+        },
+      ),
+    'confirm-dropped': () =>
+      askEnded(
+        x(
+          `You dropped the step at ${air}, and its saved terms are closed. ${agent.name} will be told to ask for a new offer, and you decide again when it exists.`,
+          `Вы отказались от шага в ${air}, и сохранённые условия закрыты. ${agent.name} получит указание запросить новое предложение, и когда оно появится, вы решите заново.`,
+          `Jūs atteicāties no soļa pakalpojumā ${air}, un saglabātie noteikumi ir slēgti. ${agent.name} saņems norādi lūgt jaunu piedāvājumu, un, kad tāds būs, jūs lemsiet no jauna.`,
+        ),
+        [x('The saved terms', 'Сохранённые условия', 'Saglabātie noteikumi'), x('Closed by you', 'Закрыты вами', 'Jūsu slēgti')],
+        {
+          text: x('Back to the dropped step', 'Назад к отменённому шагу', 'Atpakaļ pie atmestā soļa'),
+          says: x('Nothing is sent. The step stays dropped.', 'Ничего не отправляется. Шаг остаётся отменённым.', 'Nekas netiek sūtīts. Solis paliek atmests.'),
+        },
+      ),
     'confirm-order': () => orderAsk(shop, order, x('Back to the order', 'Назад к заказу', 'Atpakaļ pie pasūtījuma')),
     'confirm-shop': () => orderAsk(d.shopOrder, single, x('Back to the shop', 'Назад в магазин', 'Atpakaļ uz veikalu')),
     'not-sent': () => ({

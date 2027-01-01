@@ -56,20 +56,21 @@ The system is locked by [`../../DESIGN.md`](../../DESIGN.md), so no theme was de
 | [52964471006](https://github.com/ViktorsBaikers/PactLatch/actions/runs/52964471006) | 17 | 190 | 58 on 6 pairs, 49a on 5; 72 on 70, 49b on 57, 77 on 25, 39b on 5, 71 on 2, 79 on 1 |
 | [52988527187](https://github.com/ViktorsBaikers/PactLatch/actions/runs/52988527187) | 10 | 5 | 58 on 4 pairs, 44d on 1, all of D02 and D03; 59 on 3, 77 on 2 |
 | [53132297864](https://github.com/ViktorsBaikers/PactLatch/actions/runs/53132297864) | 3 | 1 | 44d on 1 pair (D02-HOME/no-script), 49a on 1 (D01-REQUEST-NEW/confirm-dropped); 39b on the same |
+| [53147745774](https://github.com/ViktorsBaikers/PactLatch/actions/runs/53147745774) | 0 | 0 | none |
 
-No gate is waived for any drawn group. The findings and their fixes are F-03 to F-07, F-09, F-10, F-12, F-14, F-16 to F-18, F-20 and F-22 in [`author-audit.md`](author-audit.md). The detector reads pages of the `web` and `host` matrices: of D08 it read the 53 states that are screens and not the 102 that are an email, a printed page, terminal output or an agent's message.
+No gate is waived for any drawn group. The findings and their fixes are F-03 to F-07, F-09, F-10, F-12, F-14, F-16 to F-18, F-20 and F-22 in [`author-audit.md`](author-audit.md). The detector reads pages of the `web` and `host` matrices: of D08 it read the 57 states that are screens and not the 117 that are an email, a printed page, terminal output or an agent's message.
 
 ## Warnings, answered
 
-The detector's warnings do not block. In this run D02 and D03 have: gate 77 × 68, gate 58 × 66, gate F20 × 7, gate F19 × 7, gate F17 × 1.
+The detector's warnings do not block. Run 53147745774 has 481, counted over both stages, the first screen and the full page. D02 and D03: gate 58 × 116, gate 77 × 84, gate F19 × 13, gate F20 × 12. The other groups: gate F19 × 236, gate 58 × 10, gate 77 × 8, gate F17 × 2.
 
 | Gate | What it says | Answer |
 |---|---|---|
 | 77 | A page has two sections or none, hero and footer included | True of the states that are one message by design: a 404, an offline page, an open menu, a legal text that is not available. Left as they are |
 | 58 | 81 to 95 words on one screen | Under the floor of 95. The dense screens are tables of the catalogue and the reference; C-05 and C-10 in [`author-critique.md`](author-critique.md) are the open questions about them |
 | F20 | The hero's actions leave one alone on the last row | Intended: two buttons, and the trial link on its own line below |
-| F17 | In `D03-COMPATIBILITY/matrix` the limit "Proof expired 1 Dec 2026" is squeezed to 121 px over four lines | True. It is the cost of keeping a row's name on one line in a table that has two thirds of the page. Open as C-10 in [`author-critique.md`](author-critique.md) |
-| F19, also on 9 pairs of D04 to D11 and 2 of D01 and D08 | Four font weights in use | The system's four weights (300 display, 400 text, 500 labels, 600 emphasis). A choice of `DESIGN.md` |
+| F17 | In `D13-CONNECTIONS/filtered` a role and in `D13-ACTIVITY/ended-hotel` a decision with its number stand in a cell of 117 and 123 px, over four and five lines | True. Each line is a fact of its own (a name, a term, an identifier) and none is cut. Left as it is |
+| F19, on 249 findings in twelve groups, 161 of them in D07 | Four font weights in use | The system's four weights (300 display, 400 text, 500 labels, 600 emphasis). A choice of `DESIGN.md` |
 
 ## Twins
 

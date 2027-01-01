@@ -2,7 +2,7 @@
 
 Written by the author of the design (an AI coding assistant working for the owner in this repository). No person has reviewed the design or tested it by hand. AI models in fresh contexts, which did not draw it, read it six times from the frames of CI; that is not a review by a person.
 
-This folder says what was checked, by what, and what was not. The numbers come from CI run [53132297864](https://github.com/ViktorsBaikers/PactLatch/actions/runs/53132297864) on commit `19d423f`; a later run supersedes them, and its summary is on the run's page. Results by ID are run artifacts and are not committed: `results/{screen_id}/{state_id}.json` in the artifact `design-report`, and the frames `frames/{screen_id}/{state_id}/{width}_{theme}_{locale}.png` in the encrypted artifacts `review-N` (how to open them is in [`../README.md`](../README.md)).
+This folder says what was checked, by what, and what was not. The numbers come from CI run [53147745774](https://github.com/ViktorsBaikers/PactLatch/actions/runs/53147745774) on commit `4bbde6e`; a later run supersedes them, and its summary is on the run's page. Results by ID are run artifacts and are not committed: `results/{screen_id}/{state_id}.json` in the artifact `design-report`, and the frames `frames/{screen_id}/{state_id}/{width}_{theme}_{locale}.png` in the encrypted artifacts `review-N` (how to open them is in [`../README.md`](../README.md)).
 
 | File | Holds |
 |---|---|
@@ -60,6 +60,7 @@ Every automated check ran in GitHub Actions. Nothing was built, rendered, linted
 | [52983932417](https://github.com/ViktorsBaikers/PactLatch/actions/runs/52983932417) | `293ce2e` | Stopped by the next push before it reported. The shards that had ended, 1,028 states, had no finding |
 | [52988527187](https://github.com/ViktorsBaikers/PactLatch/actions/runs/52988527187) | `56ee847` | 3,855 of 3,870 states verified, 15 ready, 114,074 frames, no violation, 47 gaps: a table of members wider than 1280 px, six pages of the site, two missing sources. One shard ran out of time while installing the browser and was run again. Read by the fifth audit ([`audit-5.md`](audit-5.md)) |
 | [53132297864](https://github.com/ViktorsBaikers/PactLatch/actions/runs/53132297864) | `19d423f` | 3,938 of 3,940 states verified, 2 ready, 116,174 frames, no violation, 6 gaps: two pages of the detector, two missing sources. Read by the sixth audit ([`audit-6.md`](audit-6.md)) |
+| [53147745774](https://github.com/ViktorsBaikers/PactLatch/actions/runs/53147745774) | `4bbde6e` | All 3,975 states verified, 117,224 frames, no violation, no finding of the detector, 2 gaps: two missing sources. One shard ran out of time while installing the browser and was run again. The 35 new states were looked at by the author, not by a new reader |
 
 ## Status by group
 
@@ -67,8 +68,8 @@ A state is `ready` when it is rendered and `verified` when every frame of its ma
 
 | Group | Name | Applicable states | Verified | Ready | Pending |
 |---|---|---|---|---|---|
-| D01 | Approval and receipt | 276 | 275 | 1 | 0 |
-| D02 | Public site and demo | 77 | 76 | 1 | 0 |
+| D01 | Approval and receipt | 278 | 278 | 0 | 0 |
+| D02 | Public site and demo | 77 | 77 | 0 | 0 |
 | D03 | Documentation, catalogue and verification | 79 | 79 | 0 | 0 |
 | D04 | Sign-in and cabinet | 145 | 145 | 0 | 0 |
 | D05 | Developer and administrator | 402 | 402 | 0 | 0 |
@@ -76,15 +77,15 @@ A state is `ready` when it is rendered and `verified` when every frame of its ma
 | D07 | Embedding and CMS | 1,506 | 1,506 | 0 | 0 |
 | D08 | Notifications, export and terminal | 174 | 174 | 0 | 0 |
 | D09 | Registry and registration wizard | 89 | 89 | 0 | 0 |
-| D10 | Passport, publisher and instances | 128 | 128 | 0 | 0 |
-| D11 | Registration at a service and sign-in | 102 | 102 | 0 | 0 |
+| D10 | Passport, publisher and instances | 129 | 129 | 0 | 0 |
+| D11 | Registration at a service and sign-in | 104 | 104 | 0 | 0 |
 | D12 | Permissions and delegation | 82 | 82 | 0 | 0 |
-| D13 | Access center and history | 156 | 156 | 0 | 0 |
-| D14 | Trust, reputation and appeals | 150 | 150 | 0 | 0 |
-| D15 | Organizations and federation | 114 | 114 | 0 | 0 |
-| D16 | Integration for the service owner | 82 | 82 | 0 | 0 |
+| D13 | Access center and history | 175 | 175 | 0 | 0 |
+| D14 | Trust, reputation and appeals | 159 | 159 | 0 | 0 |
+| D15 | Organizations and federation | 115 | 115 | 0 | 0 |
+| D16 | Integration for the service owner | 83 | 83 | 0 | 0 |
 
-All sixteen groups are drawn: 3,940 applicable states on 224 screens, 605 states marked not applicable with their reason, 116,174 of 116,174 frames. On a screen: every applicable state at 320, 390, 768, 1280 and 1920 px, in the light and the dark theme, in EN, RU and LV. Off a screen, in D08: email (HTML at 320 and 600 px in both themes, plain text at both widths), print (A4 and Letter), terminal (80 and 120 columns, with and without colour) and the messages of an agent, each in three languages.
+All sixteen groups are drawn: 3,975 applicable states on 224 screens, 605 states marked not applicable with their reason, 117,224 of 117,224 frames. On a screen: every applicable state at 320, 390, 768, 1280 and 1920 px, in the light and the dark theme, in EN, RU and LV. Off a screen, in D08: email (HTML at 320 and 600 px in both themes, plain text at both widths), print (A4 and Letter), terminal (80 and 120 columns, with and without colour) and the messages of an agent, each in three languages.
 
 ## Manual checks
 

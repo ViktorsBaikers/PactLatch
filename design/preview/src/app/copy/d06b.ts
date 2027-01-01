@@ -143,9 +143,9 @@ const monitor: AppBuild = (state, locale, w) => {
       title: x('Alert: 2 receipts not acknowledged', 'Оповещение: о получении 2 квитанций не сообщено', 'Brīdinājums: par 2 kvīšu saņemšanu nav ziņots'),
       frame,
       lead: x(
-        'One recipient answers without the ACK contract, so 2 receipts are not delivered to it. The operations themselves are done and are not run again.',
-        'Один получатель отвечает без контракта ACK, поэтому 2 квитанции ему не доставлены. Сами операции выполнены и повторно не выполняются.',
-        'Viens saņēmējs atbild bez ACK līguma, tāpēc 2 kvītis tam nav piegādātas. Pašas operācijas ir izpildītas un netiek izpildītas atkārtoti.',
+        'One recipient answers without the ACK contract, so 2 receipts sent to it were never acknowledged. The operations themselves are done and are not run again.',
+        'Один получатель отвечает без контракта ACK, поэтому получение 2 квитанций он не подтвердил. Сами операции выполнены и повторно не выполняются.',
+        'Viens saņēmējs atbild bez ACK līguma, tāpēc 2 kvīšu saņemšanu tas nav apstiprinājis. Pašas operācijas ir izpildītas un netiek izpildītas atkārtoti.',
       ),
       top: [
         {

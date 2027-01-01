@@ -1019,6 +1019,8 @@ const link: AppBuild = (state, locale, w) => {
   });
   const you = x(`You, as ${ACCOUNT}`, `Вы, как ${ACCOUNT}`, `Jūs, kā ${ACCOUNT}`);
   const forumAsks = [t.names.read, t.names.draft, t.names.publish];
+  const hotelAsks = [t.names.search, t.names.reserve];
+  const toAtlas = x('Back to Atlas', 'К Atlas', 'Atpakaļ pie Atlas');
   const states: Record<string, () => AppSpec> = {
     handoff: () => ({
       ...handing(forum),
@@ -1030,7 +1032,8 @@ const link: AppBuild = (state, locale, w) => {
     'handoff-hotel': () => handing(hotel),
     confirm: () => ({ ...confirmed(forum, ACCOUNT, forumAsks), events: { 'not-sent': silence(locale) } }),
     'not-sent': () => confirmed(forum, ACCOUNT, forumAsks, unsent(locale, w.pair, false)),
-    'confirm-hotel': () => confirmed(hotel, HOTEL_ACCOUNT, [t.names.search, t.names.reserve]),
+    'confirm-hotel': () => ({ ...confirmed(hotel, HOTEL_ACCOUNT, hotelAsks), events: { 'not-sent': silence(locale) } }),
+    'hotel-not-sent': () => confirmed(hotel, HOTEL_ACCOUNT, hotelAsks, unsent(locale, w.pair, false)),
     linked: () => ({
       title: x('Atlas is linked to your account', 'Atlas привязан к вашему аккаунту', 'Atlas ir saistīts ar jūsu kontu'),
       frame,
@@ -1073,29 +1076,10 @@ const link: AppBuild = (state, locale, w) => {
       acts: { retry: { text: x('Go to Quay Forum again', 'Перейти на Quay Forum снова', 'Doties uz Quay Forum vēlreiz'), kind: 'primary' }, cancel: { text: t.cancel, kind: 'quiet' } },
     }),
     // The confirmation was taken back after its answer was lost. A link starts only with the decision on the rights, and none was made.
-    withdrawn: () => ({
-      title: x('You withdrew the link', 'Вы отозвали привязку', 'Jūs atsaucāt saiti'),
-      frame,
-      lead: x(
-        'The withdrawal is recorded. If the confirmation had arrived before it, it no longer counts.',
-        'Отзыв записан. Если подтверждение дошло раньше, оно больше не действует.',
-        'Atsaukums ir ierakstīts. Ja apstiprinājums pienāca pirms tā, tas vairs nav spēkā.',
-      ),
-      blocks: [
-        {
-          kind: 'facts',
-          rows: [
-            [x('Withdrawn', 'Отозвана', 'Atsaukta'), dates(locale).joined('14:14')],
-            [x('Your confirmation', 'Ваше подтверждение', 'Jūsu apstiprinājums'), ring(x('Not known whether it arrived', 'Неизвестно, дошло ли оно', 'Nav zināms, vai tas pienāca'), 'open')],
-            [forum.name, x('If it has the confirmation, it is told that the link is withdrawn', 'Если подтверждение у него, ему сообщают, что привязка отозвана', 'Ja tam ir apstiprinājums, tam paziņo, ka saite ir atsaukta')],
-            [x('Rights in your account', 'Права в вашем аккаунте', 'Tiesības jūsu kontā'), x('None. A link starts only when you decide the rights, and you decided none.', 'Нет. Привязка начинается, только когда вы решаете о правах, а такого решения не было.', 'Nav. Saite sākas tikai tad, kad lemjat par tiesībām, un šāda lēmuma nebija.')],
-          ],
-        },
-      ],
-      acts: { again: { text: x('Start the link again', 'Начать привязку заново', 'Sākt saistīšanu no jauna'), kind: 'quiet' }, return: { text: t.toForum, kind: 'quiet' } },
-    }),
+    withdrawn: () => takingBack(forum, dates(locale).joined('14:14'), t.toForum),
+    'hotel-withdrawn': () => takingBack(hotel, dates(locale).hotel('14:08'), toAtlas),
     cancelled: () => cancelling(forum, t.toForum),
-    'cancelled-hotel': () => cancelling(hotel, x('Back to Atlas', 'К Atlas', 'Atpakaļ pie Atlas')),
+    'cancelled-hotel': () => cancelling(hotel, toAtlas),
   };
   // The confirmation after the return from the service. top: the message of a confirmation that did not go through, above the same decision.
   const confirmed = (site: Site, account: string, asked: string[], top?: Block[], into = place(site)): AppSpec => ({
@@ -1167,6 +1151,27 @@ const link: AppBuild = (state, locale, w) => {
         { kind: 'busy', text: x(`Waiting for you to return from ${site.name}.`, 'Ждём вашего возвращения.', `Gaida jūsu atgriešanos no ${site.name}.`), rows: 1 },
       ],
       acts: { go: { text: x(`Go to ${site.name}`, `Перейти ${into}`, `Doties uz ${site.name}`), kind: 'primary' }, cancel: { text: t.cancel, kind: 'quiet' } },
+  });
+  const takingBack = (site: Site, at: string, back: string): AppSpec => ({
+      title: x('You withdrew the link', 'Вы отозвали привязку', 'Jūs atsaucāt saiti'),
+      frame: gate(locale, site),
+      lead: x(
+        'The withdrawal is recorded. If the confirmation had arrived before it, it no longer counts.',
+        'Отзыв записан. Если подтверждение дошло раньше, оно больше не действует.',
+        'Atsaukums ir ierakstīts. Ja apstiprinājums pienāca pirms tā, tas vairs nav spēkā.',
+      ),
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            [x('Withdrawn', 'Отозвана', 'Atsaukta'), at],
+            [x('Your confirmation', 'Ваше подтверждение', 'Jūsu apstiprinājums'), ring(x('Not known whether it arrived', 'Неизвестно, дошло ли оно', 'Nav zināms, vai tas pienāca'), 'open')],
+            [site.name, x('If it has the confirmation, it is told that the link is withdrawn', 'Если подтверждение у него, ему сообщают, что привязка отозвана', 'Ja tam ir apstiprinājums, tam paziņo, ka saite ir atsaukta')],
+            [x('Rights in your account', 'Права в вашем аккаунте', 'Tiesības jūsu kontā'), x('None. A link starts only when you decide the rights, and you decided none.', 'Нет. Привязка начинается, только когда вы решаете о правах, а такого решения не было.', 'Nav. Saite sākas tikai tad, kad lemjat par tiesībām, un šāda lēmuma nebija.')],
+          ],
+        },
+      ],
+      acts: { again: { text: x('Start the link again', 'Начать привязку заново', 'Sākt saistīšanu no jauna'), kind: 'quiet' }, return: { text: back, kind: 'quiet' } },
   });
   const cancelling = (site: Site, back: string, into = place(site)): AppSpec => ({
       title: x('You canceled the link', 'Вы отменили привязку', 'Jūs atcēlāt saistīšanu'),

@@ -38,6 +38,8 @@ export interface AppSpec {
   lead?: string;
   // The object in the path above the head, such as the agent's name.
   crumb?: string;
+  // Where the path leads when not to the first state of the section and to the agent: another state, or false for plain text.
+  path?: { section?: string | false; crumb?: string | false };
   // Facts about the object that are never merged into one mark, each with its own ring.
   marks?: [string, Cell][];
   // Messages above the body.

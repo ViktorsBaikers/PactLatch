@@ -637,7 +637,7 @@ const issuers: AppBuild = (state, locale, w) => {
           cancel: { ...backList, href: w.to('back') },
           note: x('Nothing is trusted yet. You see the result of the check first.', 'Пока ничему не доверяют. Сначала вы увидите результат проверки.', 'Vēl nekam netiek uzticēts. Vispirms redzēsiet pārbaudes rezultātu.'),
           fields: [
-            { name: 'issuer', label: x('Issuer, exactly as it names itself', 'Эмитент, в точности как он себя называет', 'Emitents, tieši kā tas sevi nosauc'), value: `https://${ADDED}`, code: true, required: true },
+            { name: 'issuer', label: x('Issuer, exactly as it names itself', 'Эмитент, в точности как он себя называет', 'Emitents, tieši kā tas sevi nosauc'), value: ADDED, code: true, required: true },
             { name: 'metadata', label: x('Address of its metadata', 'Адрес его метаданных', 'Tā metadatu adrese'), value: `https://${ADDED}/issuer/metadata.json`, code: true, required: true, hint: x('The exact address. No address is guessed or searched for.', 'Точный адрес. Адреса не угадываются и не ищутся.', 'Precīza adrese. Adreses netiek minētas un netiek meklētas.') },
             { name: 'purpose', label: x('Trusted for', 'Для чего доверять', 'Kam uzticēties'), value: 'service', options: [['service', x('Its service agents', 'Его служебные агенты', 'Tā dienesta aģenti')], ['personal', x('Personal agents', 'Личные агенты', 'Personīgie aģenti')]] },
             { name: 'claims', label: x('Permitted claims', 'Разрешённые утверждения', 'Atļautie apgalvojumi'), value: 'role', choices: [['role', x('Service role and environment', 'Служебная роль и среда', 'Dienesta loma un vide'), x('The smallest set for a service agent.', 'Наименьший набор для служебного агента.', 'Mazākā kopa dienesta aģentam.')], ['publisher', x('Also the publisher', 'Ещё и издатель', 'Arī izdevējs'), x('Only when your rules read it.', 'Только если его читают ваши правила.', 'Tikai tad, ja to lasa jūsu noteikumi.')]] },
@@ -663,7 +663,7 @@ const issuers: AppBuild = (state, locale, w) => {
         {
           kind: 'facts',
           rows: [
-            [x('Name in the metadata', 'Имя в метаданных', 'Nosaukums metadatos'), { text: `https://${ADDED}`, code: true, note: x('the same as you entered', 'совпадает с введённым', 'sakrīt ar ievadīto') }],
+            [x('Name in the metadata', 'Имя в метаданных', 'Nosaukums metadatos'), { text: ADDED, code: true, note: x('the same as you entered', 'совпадает с введённым', 'sakrīt ar ievadīto') }],
             [x('Key', 'Ключ', 'Atslēga'), { text: 'kid_hl_2026_11', code: true, note: x('signed version 9 of the metadata', 'подписал версию 9 метаданных', 'parakstīja metadatu 9. versiju') }],
             [print, id(PRINTS.added)],
             [x('You will trust it for', 'Для чего доверите', 'Kam uzticēsieties'), x('Service agents of that organization', 'Служебные агенты той организации', 'Tās organizācijas dienesta aģenti')],
@@ -1133,9 +1133,8 @@ const migration: AppBuild = (state, locale, w) => {
   // What the move left for a new decision.
   const open: Rows = [
     [x('Orders in the shop of the forum', 'Заказы в магазине форума', 'Pasūtījumi foruma veikalā'), x('Not given again: this right needs a new decision of yours.', 'Не выдано снова: для этого права нужно ваше новое решение.', 'Nav piešķirts vēlreiz: šīm tiesībām vajadzīgs jauns jūsu lēmums.')],
-    [SERVICES.air.name, x('The grant for flights was not given again. Atlas cannot book until you decide on it.', 'Поручение на рейсы не выдано снова. Atlas не может бронировать, пока вы о нём не решите.', 'Lidojumu pilnvarojums nav piešķirts vēlreiz. Atlas nevar rezervēt, līdz par to izlemjat.')],
+    [SERVICES.air.name, x('Not given again. Atlas asks you when it needs this right.', 'Снова не выдано. Atlas спросит вас, когда ему понадобится это право.', 'Nav piešķirts vēlreiz. Atlas jautās jums, kad šīs tiesības būs vajadzīgas.')],
   ];
-  const decideAir = { text: x(`Decide on ${SERVICES.air.name} again`, `Решить о ${SERVICES.air.name} заново`, `Lemt par ${SERVICES.air.name} no jauna`), kind: 'primary' as const };
   const notAsked = x('Not asked again', 'Повторно не запрашивается', 'Atkārtoti netiek jautāts');
   const states: Record<string, () => AppSpec> = {
     plan: () => ({
@@ -1207,14 +1206,13 @@ const migration: AppBuild = (state, locale, w) => {
       marks: [
         [x('Move', 'Перенос', 'Pārcelšana'), ring(x('Withdrawn', 'Отозван', 'Atsaukta'), 'over')],
         [x('Recorded at', 'Записано', 'Ierakstīts'), on(29, 'dec', 2026, '14:26')],
-        [t.issuer, id(HOME)],
       ],
       blocks: [
         {
           kind: 'facts',
           rows: [
-            [x('Connections', 'Подключения', 'Savienojumi'), x('All stay as they were: no service had decided', 'Все остаются прежними: ни один сервис ещё не решил', 'Visi paliek, kā bija: neviens pakalpojums vēl nebija izlēmis')],
-            [x('Grants', 'Поручения', 'Pilnvarojumi'), x('All five stay in force', 'Все пять действуют', 'Visi pieci paliek spēkā')],
+            [x('Connections', 'Подключения', 'Savienojumi'), x('Stay as they were. A service that had already decided keeps its decision.', 'Остаются прежними. Сервис, который уже решил, сохраняет своё решение.', 'Paliek, kā bija. Pakalpojums, kas jau bija izlēmis, savu lēmumu patur.')],
+            [x('Grants', 'Поручения', 'Pilnvarojumi'), x('Stay in force, except at a service that had accepted the move', 'Действуют, кроме как в сервисе, который уже принял перенос', 'Paliek spēkā, izņemot pakalpojumā, kas pārcelšanu jau bija pieņēmis')],
             [x('To move later', 'Чтобы перенести позже', 'Lai pārceltu vēlāk'), x('Start again from the plan. Every service is asked anew.', 'Начните с плана. Каждый сервис будет запрошен заново.', 'Sāciet no plāna. Katram pakalpojumam jautās no jauna.')],
           ],
         },
@@ -1318,7 +1316,7 @@ const migration: AppBuild = (state, locale, w) => {
       ),
       marks: ends,
       blocks: [declinedSeal, { kind: 'facts', rows: [[x('Finished', 'Завершено', 'Pabeigts'), on(30, 'dec', 2026, '09:10')], [x(`Access under ${HOME}`, `Доступ у ${HOME}`, `Piekļuve pie ${HOME}`), ring(x('Ended at all three', 'Прекращён во всех трёх', 'Beigusies visos trijos'), 'over')], ...declinedRows.slice(1), ...open, server] }],
-      acts: { 'decide-air': decideAir, connections: { text: x('Open connections', 'Открыть подключения', 'Atvērt savienojumus'), kind: 'quiet' }, passport: { text: x('Open the passport', 'Открыть паспорт', 'Atvērt pasi'), kind: 'quiet' } },
+      acts: { connections: { text: x('Open connections', 'Открыть подключения', 'Atvērt savienojumus'), kind: 'primary' }, passport: { text: x('Open the passport', 'Открыть паспорт', 'Atvērt pasi'), kind: 'quiet' } },
     }),
     'history-export': () => ({
       title: x('The public history of Atlas', 'Публичная история Atlas', 'Atlas publiskā vēsture'),
@@ -1375,7 +1373,7 @@ const migration: AppBuild = (state, locale, w) => {
           ],
         },
       ],
-      acts: { 'decide-air': decideAir, connections: { text: x('Open connections', 'Открыть подключения', 'Atvērt savienojumus'), kind: 'quiet' }, passport: { text: x('Open the passport', 'Открыть паспорт', 'Atvērt pasi'), kind: 'quiet' } },
+      acts: { connections: { text: x('Open connections', 'Открыть подключения', 'Atvērt savienojumus'), kind: 'primary' }, passport: { text: x('Open the passport', 'Открыть паспорт', 'Atvērt pasi'), kind: 'quiet' } },
     }),
     resumed: () => ({
       title: x('Resumed where it stopped', 'Возобновлено с места остановки', 'Atsākts no vietas, kur apstājās'),
@@ -1419,11 +1417,12 @@ const privacy: AppBuild = (state, locale, w) => {
   const readyTill = on(30, 'dec', 2026, '14:52');
   const closed = on(30, 'dec', 2026, '12:00');
   // open: where the export that is being prepared leads, once one was asked for.
-  const listed = (open?: string): Block => ({
+  // gone: a request withdrawn before its answer came, so it never got a number.
+  const listed = (open?: string, gone = false): Block => ({
     kind: 'table',
-    caption: open ? x('2 requests', '2 запроса', '2 pieprasījumi') : x('1 earlier request', '1 прежний запрос', '1 agrāks pieprasījums'),
+    caption: open || gone ? x('2 requests', '2 запроса', '2 pieprasījumi') : x('1 earlier request', '1 прежний запрос', '1 agrāks pieprasījums'),
     head: [x('Request', 'Запрос', 'Pieprasījums'), x('Asked', 'Запрошено', 'Lūgts'), t.state],
-    rows: [...(open ? [{ cells: [{ text: x('Export', 'Выгрузка', 'Eksports'), note: REQUESTS.now, href: open }, on(29, 'dec', 2026, '14:21'), ring(x('Being prepared', 'Готовится', 'Tiek gatavots'), 'open')] }] : []), { cells: [{ text: x('Export', 'Выгрузка', 'Eksports'), note: REQUESTS.old }, on(12, 'dec', 2026), { text: x('File deleted after 24 hours', 'Файл удалён через 24 часа', 'Fails dzēsts pēc 24 stundām'), tone: 'over', part: true }] }],
+    rows: [...(gone ? [{ cells: [{ text: x('Export', 'Выгрузка', 'Eksports'), note: x('no number: no answer came', 'без номера: ответа не было', 'bez numura: atbildes nebija') }, on(29, 'dec', 2026, '14:18'), { text: x('Withdrawn', 'Отозван', 'Atsaukts'), tone: 'over' as const, note: on(29, 'dec', 2026, '14:20') }] }] : []), ...(open ? [{ cells: [{ text: x('Export', 'Выгрузка', 'Eksports'), note: REQUESTS.now, href: open }, on(29, 'dec', 2026, '14:21'), ring(x('Being prepared', 'Готовится', 'Tiek gatavots'), 'open')] }] : []), { cells: [{ text: x('Export', 'Выгрузка', 'Eksports'), note: REQUESTS.old }, on(12, 'dec', 2026), { text: x('File deleted after 24 hours', 'Файл удалён через 24 часа', 'Fails dzēsts pēc 24 stundām'), tone: 'over', part: true }] }],
   });
   const requests = listed();
   const exportAct = x('Request an export', 'Запросить выгрузку', 'Pieprasīt eksportu');
@@ -1454,7 +1453,7 @@ const privacy: AppBuild = (state, locale, w) => {
       lead: x('The withdrawal is recorded. If a file had been started, it is deleted.', 'Отзыв записан. Если файл начали готовить, он удалён.', 'Atsaukums ir ierakstīts. Ja failu bija sākts gatavot, tas ir dzēsts.'),
       marks: [
         [x('Request', 'Запрос', 'Pieprasījums'), ring(x('Withdrawn', 'Отозван', 'Atsaukts'), 'over')],
-        [x('Recorded at', 'Записано', 'Ierakstīts'), on(29, 'dec', 2026, '14:23')],
+        [x('Recorded at', 'Записано', 'Ierakstīts'), on(29, 'dec', 2026, '14:20')],
       ],
       blocks: [
         {
@@ -1467,6 +1466,7 @@ const privacy: AppBuild = (state, locale, w) => {
       ],
       acts: { back: { text: x('Back to your data', 'К вашим данным', 'Atpakaļ pie jūsu datiem'), kind: 'primary' } },
     }),
+    'requests-withdrawn': () => ({ title, lead, blocks: [listed(undefined, true)], acts: { export: { text: exportAct, kind: 'primary' }, close: closeAct }, events: { 'not-sent': t.noReply } }),
     'requests-preparing': () => ({ title, lead, blocks: [listed(w.to('open'))], acts: { close: closeAct } }),
     export: () => ({
       title: x('The export is being prepared', 'Выгрузка готовится', 'Eksports tiek gatavots'),

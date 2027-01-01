@@ -24,6 +24,8 @@ const acts = [...links.acts, ...(spec.extra ?? [])];
 const lead = links.choices.length === 0 && !spec.blocks.some((block) => block.kind === 'form');
 // The head of a section's own list would repeat the section in the path.
 const path = section && (spec.crumb || section.text !== spec.title);
+const sectionTo = spec.path?.section === false ? undefined : spec.path?.section ? at(locale, spec.path.section) : section?.href;
+const crumbTo = spec.crumb !== agent.name || spec.path?.crumb === false ? undefined : at(locale, spec.path?.crumb || 'D10-AGENT/overview');
 ---
 
 {
@@ -31,10 +33,10 @@ const path = section && (spec.crumb || section.text !== spec.title);
     <nav class="crumbs" aria-label={c.path}>
       <ol>
         <li>
-          <a href={section.href}>{section.text}</a>
+          {sectionTo ? <a href={sectionTo}>{section.text}</a> : section.text}
         </li>
         {/* The title of the page stands right below: the path does not say it a second time. */}
-        {spec.crumb && spec.crumb !== spec.title && <li>{spec.crumb === agent.name ? <a href={at(locale, 'D10-AGENT/overview')}>{spec.crumb}</a> : spec.crumb}</li>}
+        {spec.crumb && spec.crumb !== spec.title && <li>{crumbTo ? <a href={crumbTo}>{spec.crumb}</a> : spec.crumb}</li>}
       </ol>
     </nav>
   )

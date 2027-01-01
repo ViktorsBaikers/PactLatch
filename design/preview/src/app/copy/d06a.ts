@@ -3203,7 +3203,7 @@ const revocations: AppBuild = (state, locale, w) => {
           ],
         },
       ],
-      acts: { open: x('Open the appeal', 'Открыть апелляцию', 'Atvērt apelāciju'), back: toQueue },
+      acts: { back: toQueue },
     }),
     empty: () => ({
       title,

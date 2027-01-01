@@ -668,62 +668,14 @@ const profiles: AppBuild = (state, locale, w) => {
   const version = (n: number) => x(`connection version ${n}`, `версия подключения ${n}`, `savienojuma versija ${n}`);
   const registered = x(`Registered ${d.registered}`, `Зарегистрирован ${d.registered}`, `Reģistrēts ${d.registered}`);
   const order = pick3(locale, WOO.object.label);
+  // The new connection carries only what the owner gave again, and the order right is not among it.
+  const ended: Cell = { text: x('Not in force since the change of issuer. It needs a new decision of the owner.', 'Не действует после смены эмитента. Нужно новое решение владельца.', 'Nav spēkā kopš emitenta maiņas. Vajadzīgs jauns īpašnieka lēmums.'), tone: 'open' };
+  const since = x(`since the change of issuer, ${clock(locale, '14:24')}`, `с момента смены эмитента, ${clock(locale, '14:24')}`, `kopš emitenta maiņas, ${clock(locale, '14:24')}`);
   const same = x('Untouched', 'Не затронут', 'Nav skarta');
   const cancel = x('Cancel', 'Отменить', 'Atcelt');
   const member = { text: x('Open the local member', 'Открыть местного участника', 'Atvērt vietējo dalībnieku'), kind: 'quiet' as const };
   const withdrawn = x('Withdrawn', 'Отозвано', 'Atsaukts');
   const toProfiles = x('Back to the profiles', 'К профилям', 'Atpakaļ pie profiliem');
-  // The step as a form. top: the message of a step that got no answer, above the same form.
-  const extending = (top?: Block[]): AppSpec => ({
-    title: x('Extend L1 to L4', 'Расширение с L1 до L4', 'Paplašināšana no L1 līdz L4'),
-    frame,
-    top,
-    lead: x(
-      `${WP.site} opened a shop, so L2, L3 and L4 are added. The step grants nothing: each owner is asked for new rights separately.`,
-      `${WP.site} открыл магазин, поэтому добавляются L2, L3 и L4. Сам шаг ничего не выдаёт: новые права у каждого владельца спрашивают отдельно.`,
-      `${WP.site} atvēra veikalu, tāpēc tiek pievienoti L2, L3 un L4. Pats solis neko nepiešķir: jaunas tiesības katram īpašniekam prasa atsevišķi.`,
-    ),
-    blocks: [
-      t.levels('on', 'asked', 'asked', 'asked', 'none'),
-      // K05: what is proven for the added profiles and where it ends stands before the button that adds them.
-      {
-        kind: 'facts',
-        rows: [
-          [x('Evidence for L2, L3 and L4', 'Доказательства для L2, L3 и L4', 'L2, L3 un L4 pierādījumi'), p.levels['contract-only']],
-          [x(`Limit of ${WP.platform} ${WP.version}`, `Ограничение ${WP.platform} ${WP.version}`, `${WP.platform} ${WP.version} ierobežojums`), pick3(locale, WP.limit)],
-          [x('The shop needs its own package', 'Магазину нужен свой пакет', 'Veikalam vajag savu pakotni'), [`${WOO.platform} ${WOO.version}, ${pick3(locale, WOO.pkg)} ${PKG_VERSION}`, pick3(locale, WOO.limit)]],
-        ],
-      },
-      {
-        kind: 'form',
-        action: w.to('apply'),
-        submit: top ? sendAgain(locale) : x('Add the chosen profiles', 'Добавить профили', 'Pievienot profilus'),
-        cancel: top ? w.link('withdraw', x('Withdraw the change', 'Отозвать изменение', 'Atsaukt izmaiņas'), 'quiet') : { text: cancel, href: w.to('cancel'), kind: 'quiet' },
-        fields: [
-          {
-            name: 'levels',
-            label: x('Which profiles to add?', 'Какие профили добавить?', 'Kurus profilus pievienot?'),
-            value: 'l4',
-            choices: [
-              ['l4', 'L2, L3, L4', x('For a shop: an agent orders for a person and gets a receipt.', 'Для магазина: агент заказывает для человека и получает квитанцию.', 'Veikalam: aģents pasūta cilvēka vārdā un saņem kvīti.')],
-              ['l3', 'L2, L3', x('Orders without proof of the result.', 'Заказы без доказательства результата.', 'Pasūtījumi bez rezultāta pierādījuma.')],
-              ['l2', 'L2', x('An agent acts for a person, but places no order.', 'Агент действует от имени человека, но не заказывает.', 'Aģents rīkojas cilvēka vārdā, bet nepasūta.')],
-            ],
-          },
-        ],
-      },
-      {
-        kind: 'facts',
-        rows: [
-          [connection, step(1, 2)],
-          [x('Kept', 'Сохраняется', 'Saglabājas'), [subject, x(`The role ${t.role} and the whole journal. ${registered}.`, `Роль «${t.role}» и весь журнал. ${registered}.`, `Loma «${t.role}» un viss žurnāls. ${registered}.`)]],
-          [x('The test member', 'Тестовый участник', 'Testa dalībnieks'), [{ text: TEST, code: true }, x('Stayed in the test environment, not carried over', 'Остался в тестовой среде, не перенесён', 'Palika testa vidē, netika pārnests')]],
-          [x('New right, asked after this step', 'Новое право, запрашивается после шага', 'Jaunas tiesības, prasa pēc soļa'), [right, x(`${its}. The name is not disclosed to this site.`, `${its}. Имя этому сайту не раскрывается.`, `${its}. Vārds šai vietnei netiek atklāts.`), { text: x('Not asked yet', 'Ещё не запрошено', 'Vēl nav prasīts'), tone: 'open' }]],
-          [x('Clients for the new levels', 'Клиенты для новых профилей', 'Klienti jaunajiem profiliem'), x('Agent SDK and MCP clients: L2, L3 and L4. Poppy clients: L2, and L3 with the Operations extension.', 'SDK агента и клиенты MCP: L2, L3 и L4. Клиенты Poppy: L2, а L3 с расширением Operations.', 'Aģenta SDK un MCP klienti: L2, L3 un L4. Poppy klienti: L2, bet L3 ar paplašinājumu Operations.')],
-        ],
-      },
-    ],
-  });
   const states: Record<string, () => AppSpec> = {
     current: () => ({
       title,
@@ -758,8 +710,79 @@ const profiles: AppBuild = (state, locale, w) => {
       ],
       acts: { add: { text: x('Add profiles', 'Добавить профили', 'Pievienot profilus'), kind: 'quiet' } },
     }),
-    upgrade: () => ({ ...extending(), events: { 'not-sent': silence(locale) } }),
-    'upgrade-not-sent': () => extending(unsent(locale, w.pair)),
+    upgrade: () => ({
+      title: x('Extend L1 to L4', 'Расширение с L1 до L4', 'Paplašināšana no L1 līdz L4'),
+      frame,
+      lead: x(
+        `${WP.site} opened a shop, so L2, L3 and L4 are added. The step grants nothing: each owner is asked for new rights separately.`,
+        `${WP.site} открыл магазин, поэтому добавляются L2, L3 и L4. Сам шаг ничего не выдаёт: новые права у каждого владельца спрашивают отдельно.`,
+        `${WP.site} atvēra veikalu, tāpēc tiek pievienoti L2, L3 un L4. Pats solis neko nepiešķir: jaunas tiesības katram īpašniekam prasa atsevišķi.`,
+      ),
+      blocks: [
+        t.levels('on', 'asked', 'asked', 'asked', 'none'),
+        // K05: what is proven for the added profiles and where it ends stands before the button that adds them.
+        {
+          kind: 'facts',
+          rows: [
+            [x('Evidence for L2, L3 and L4', 'Доказательства для L2, L3 и L4', 'L2, L3 un L4 pierādījumi'), p.levels['contract-only']],
+            [x(`Limit of ${WP.platform} ${WP.version}`, `Ограничение ${WP.platform} ${WP.version}`, `${WP.platform} ${WP.version} ierobežojums`), pick3(locale, WP.limit)],
+            [x('The shop needs its own package', 'Магазину нужен свой пакет', 'Veikalam vajag savu pakotni'), [`${WOO.platform} ${WOO.version}, ${pick3(locale, WOO.pkg)} ${PKG_VERSION}`, pick3(locale, WOO.limit)]],
+          ],
+        },
+        {
+          kind: 'form',
+          action: w.to('apply'),
+          submit: x('Add the chosen profiles', 'Добавить профили', 'Pievienot profilus'),
+          cancel: { text: cancel, href: w.to('cancel'), kind: 'quiet' },
+          fields: [
+            {
+              name: 'levels',
+              label: x('Which profiles to add?', 'Какие профили добавить?', 'Kurus profilus pievienot?'),
+              value: 'l4',
+              choices: [
+                ['l4', 'L2, L3, L4', x('For a shop: an agent orders for a person and gets a receipt.', 'Для магазина: агент заказывает для человека и получает квитанцию.', 'Veikalam: aģents pasūta cilvēka vārdā un saņem kvīti.')],
+                ['l3', 'L2, L3', x('Orders without proof of the result.', 'Заказы без доказательства результата.', 'Pasūtījumi bez rezultāta pierādījuma.')],
+                ['l2', 'L2', x('An agent acts for a person, but places no order.', 'Агент действует от имени человека, но не заказывает.', 'Aģents rīkojas cilvēka vārdā, bet nepasūta.')],
+              ],
+            },
+          ],
+        },
+        {
+          kind: 'facts',
+          rows: [
+            [connection, step(1, 2)],
+            [x('Kept', 'Сохраняется', 'Saglabājas'), [subject, x(`The role ${t.role} and the whole journal. ${registered}.`, `Роль «${t.role}» и весь журнал. ${registered}.`, `Loma «${t.role}» un viss žurnāls. ${registered}.`)]],
+            [x('The test member', 'Тестовый участник', 'Testa dalībnieks'), [{ text: TEST, code: true }, x('Stayed in the test environment, not carried over', 'Остался в тестовой среде, не перенесён', 'Palika testa vidē, netika pārnests')]],
+            [x('New right, asked after this step', 'Новое право, запрашивается после шага', 'Jaunas tiesības, prasa pēc soļa'), [right, x(`${its}. The name is not disclosed to this site.`, `${its}. Имя этому сайту не раскрывается.`, `${its}. Vārds šai vietnei netiek atklāts.`), { text: x('Not asked yet', 'Ещё не запрошено', 'Vēl nav prasīts'), tone: 'open' }]],
+            [x('Clients for the new levels', 'Клиенты для новых профилей', 'Klienti jaunajiem profiliem'), x('Agent SDK and MCP clients: L2, L3 and L4. Poppy clients: L2, and L3 with the Operations extension.', 'SDK агента и клиенты MCP: L2, L3 и L4. Клиенты Poppy: L2, а L3 с расширением Operations.', 'Aģenta SDK un MCP klienti: L2, L3 un L4. Poppy klienti: L2, bet L3 ar paplašinājumu Operations.')],
+          ],
+        },
+      ],
+      events: { 'not-sent': silence(locale) },
+    }),
+    'upgrade-not-sent': () => ({
+      title: x('Is the site extended to L4?', 'Расширен ли сайт до L4?', 'Vai vietne ir paplašināta līdz L4?'),
+      frame,
+      top: unsent(locale, w.pair, false),
+      blocks: [
+        {
+          kind: 'facts',
+          rows: [
+            ...either(
+              locale,
+              x('L2, L3 and L4 are on, under connection version 2', 'L2, L3 и L4 включены, версия подключения 2', 'L2, L3 un L4 ir ieslēgti, savienojuma versija 2'),
+              x('Only L1 is on, under connection version 1', 'Включён только L1, версия подключения 1', 'Ieslēgts tikai L1, savienojuma versija 1'),
+            ),
+            [connection, { text: version(1), note: x('as last known', 'по последним данным', 'pēc pēdējām ziņām') }],
+            [x('New rights', 'Новые права', 'Jaunās tiesības'), x('None in either case. Each owner is asked separately.', 'Не выданы в любом случае. Каждого владельца спрашивают отдельно.', 'Nav dotas nevienā gadījumā. Katram īpašniekam jautā atsevišķi.')],
+          ],
+        },
+      ],
+      acts: {
+        apply: { text: sendAgain(locale), kind: 'primary' },
+        withdraw: { text: x('Withdraw the change', 'Отозвать изменение', 'Atsaukt izmaiņas'), kind: 'quiet' },
+      },
+    }),
     'upgrade-withdrawn': () => ({
       title: x('The withdrawal is recorded', 'Отзыв расширения записан', 'Paplašināšanas atsaukums ir ierakstīts'),
       frame,
@@ -830,6 +853,29 @@ const profiles: AppBuild = (state, locale, w) => {
         },
       ],
       acts: { member, downgrade: { text: x('Limit to L2', 'Ограничить до L2', 'Ierobežot līdz L2'), kind: 'quiet' } },
+      events: { moved: x('The agent changes its issuer', 'Агент меняет эмитента', 'Aģents maina emitentu') },
+    }),
+    'issuer-changed': () => ({
+      title,
+      frame,
+      lead: x(
+        `All four profiles are on. ${forum.link} is now under a new issuer, and its right to order did not come with it.`,
+        `Включены все четыре профиля. ${forum.link} теперь у нового эмитента, и право заказывать к нему не перешло.`,
+        `Ieslēgti visi četri profili. ${forum.link} tagad ir pie jauna emitenta, un tiesības pasūtīt līdzi nepārgāja.`,
+      ),
+      blocks: [
+        t.levels('on', 'on', 'on', 'on', 'none'),
+        {
+          kind: 'facts',
+          rows: [
+            [connection, [version(3), since]],
+            [right, ended],
+            [x('Reading and drafts', 'Чтение и черновики', 'Lasīšana un melnraksti'), { text: x('Given again by the owner', 'Снова выданы владельцем', 'Īpašnieks piešķīris vēlreiz'), tone: 'held' }],
+            [t.subject, [subject, { text: x('Kept', 'Сохранён', 'Saglabāts'), tone: 'held' }]],
+          ],
+        },
+      ],
+      acts: { downgrade: { text: x('Limit to L2', 'Ограничить до L2', 'Ierobežot līdz L2'), kind: 'quiet' } },
     }),
     downgrade: () => ({
       title: x('Limit L4 to L2', 'Ограничение с L4 до L2', 'Ierobežošana no L4 līdz L2'),
@@ -841,14 +887,14 @@ const profiles: AppBuild = (state, locale, w) => {
       ),
       blocks: [
         t.levels('on', 'on', 'off', 'off', 'none', { l3: { text: x('Will be switched off', 'Будет выключен', 'Tiks izslēgts'), tone: 'open' }, l4: { text: x('Will be switched off', 'Будет выключен', 'Tiks izslēgts'), tone: 'open' } }),
-        { kind: 'facts', rows: [[connection, [step(3, 4), x(`3 since the change of issuer, ${clock(locale, '14:24')}`, `3 с момента смены эмитента, ${clock(locale, '14:24')}`, `3 kopš emitenta maiņas, ${clock(locale, '14:24')}`)]]] },
+        { kind: 'facts', rows: [[connection, [step(3, 4), `3 ${since}`]]] },
         {
           kind: 'table',
           caption: x('What changes and what stays', 'Что меняется и что остаётся', 'Kas mainās un kas paliek'),
           head: [x('Function', 'Функция', 'Funkcija'), x('After the change', 'После изменения', 'Pēc izmaiņas')],
           rows: [
             { cells: [x('New calls to L3 and L4', 'Новые вызовы L3 и L4', 'Jauni L3 un L4 izsaukumi'), { text: x('Stop: each is refused with the reason', 'Прекращаются: отклоняются с причиной', 'Apstājas: tiek noraidīti ar iemeslu'), tone: 'over' }] },
-            { cells: [right, { text: x('Cannot be used while L3 is off', 'Не действует, пока L3 выключен', 'Nav lietojamas, kamēr L3 ir izslēgts'), tone: 'open' }] },
+            { cells: [right, ended] },
             { cells: [x('An order approved but not sent', 'Заказ одобрен, но не отправлен', 'Pasūtījums apstiprināts, bet nav nosūtīts'), { text: x('Not sent: its approval ends, nothing is charged', 'Не отправляется: одобрение прекращается, ничего не списывается', 'Netiek nosūtīts: apstiprinājums beidzas, nekas netiek iekasēts'), tone: 'over' }] },
             { cells: [x('Results and receipts', 'Результаты и квитанции', 'Rezultāti un kvītis'), { text: x('Stay readable', 'Остаются для чтения', 'Paliek lasāmi'), tone: 'held' }] },
             { cells: [x('Deliveries already started', 'Уже начатые доставки', 'Jau iesāktās piegādes'), { text: x('Finish: none is started again', 'Завершаются: ни одна не начинается заново', 'Tiek pabeigtas: neviena netiek sākta no jauna'), tone: 'lit' }] },
@@ -873,7 +919,7 @@ const profiles: AppBuild = (state, locale, w) => {
           rows: either(
             locale,
             x('L3 and L4 are off, and new orders are refused', 'L3 и L4 выключены, новые заказы отклоняются', 'L3 un L4 ir izslēgti, jauni pasūtījumi tiek noraidīti'),
-            x('L3 and L4 are on, and agents can still order', 'L3 и L4 включены, агенты ещё могут заказывать', 'L3 un L4 ir ieslēgti, aģenti vēl var pasūtīt'),
+            x('L3 and L4 are on, and an agent with the right can still order', 'L3 и L4 включены, агент с этим правом ещё может заказывать', 'L3 un L4 ir ieslēgti, un aģents ar šīm tiesībām vēl var pasūtīt'),
           ),
         },
       ],
@@ -895,7 +941,7 @@ const profiles: AppBuild = (state, locale, w) => {
         {
           kind: 'facts',
           rows: [
-            [withdrawn, clock(locale, '14:34')],
+            [withdrawn, clock(locale, '14:34', 31)],
             [t.subject, [subject, { text: x('Kept', 'Сохранён', 'Saglabāts'), tone: 'held' }]],
             [x('Results and receipts', 'Результаты и квитанции', 'Rezultāti un kvītis'), { text: x('Stay readable', 'Остаются для чтения', 'Paliek lasāmi'), tone: 'held' }],
           ],
@@ -916,11 +962,11 @@ const profiles: AppBuild = (state, locale, w) => {
         {
           kind: 'facts',
           rows: [
-            [connection, [version(4), limited, x('29 Dec 2026, 14:32 EET', '29 декабря 2026, 14:32 EET', '2026. gada 29. decembrī, 14:32 EET')]],
+            [connection, [version(4), limited, x('31 Dec 2026, 14:32 EET', '31 декабря 2026, 14:32 EET', '2026. gada 31. decembrī, 14:32 EET')]],
             [t.subject, [subject, { text: x('Kept', 'Сохранён', 'Saglabāts'), tone: 'held' }]],
             [x('Announced in discovery', 'Объявлено при обнаружении', 'Izziņots atklāšanā'), { text: '"profiles": ["L1", "L2"]', code: true }],
             [order, { text: x('Readable, receipt kept', 'Доступен для чтения, квитанция сохранена', 'Lasāms, kvīts saglabāta'), tone: 'held' }],
-            [right, { text: x('Not usable while L3 is off', 'Не действует, пока L3 выключен', 'Nav lietojamas, kamēr L3 ir izslēgts'), tone: 'open' }],
+            [right, ended],
             [x('An order approved but not sent', 'Заказ одобрен, но не отправлен', 'Pasūtījums apstiprināts, bet nav nosūtīts'), x('There was none', 'Такого не было', 'Tāda nebija')],
             [x('A new order', 'Новый заказ', 'Jauns pasūtījums'), { text: x('Refused: L3 is off', 'Отклоняется: L3 выключен', 'Tiek noraidīts: L3 ir izslēgts'), tone: 'over' }],
             [t.people, same],

@@ -71,8 +71,8 @@ html:not(.js) :is(.reader, .work__out > .latch, .themes) { display: none; }
 .sees .options--row { display: flex; flex-wrap: wrap; gap: 0 var(--space-lg); }
 .views__head { padding-block-start: var(--space-md); font-family: var(--font-body); font-size: var(--text-sm); font-weight: var(--weight-body); letter-spacing: 0; color: var(--color-muted); }
 .views__head + .note { margin-block: var(--space-xs) var(--space-md); }
-.views { max-width: 60rem; padding-block-end: var(--space-md); }
-.views > div { padding-block: calc(var(--space-md) + var(--space-2xs)); }
+.views { max-width: 60rem; margin-block-end: var(--space-md); }
+.views > div { padding-block: var(--space-sm); }
 
 /* A screen that is worked in: what can be changed on the left, what it comes to on the right. */
 .apphead { display: grid; gap: var(--space-sm); justify-items: start; padding-block-start: var(--space-xl); }

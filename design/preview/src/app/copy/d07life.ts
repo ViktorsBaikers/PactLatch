@@ -1080,7 +1080,7 @@ const buildAgents =
     const day = {
       role: ROLE_CHANGED(locale, host.id),
       granted: x('29 Dec 2026, 13:23 EET', '29 декабря 2026, 13:23 EET', '2026. gada 29. decembrī, 13:23 EET'),
-      limited: x('29 Dec 2026, 14:32 EET', '29 декабря 2026, 14:32 EET', '2026. gada 29. decembrī, 14:32 EET'),
+      limited: x('31 Dec 2026, 14:32 EET', '31 декабря 2026, 14:32 EET', '2026. gada 31. decembrī, 14:32 EET'),
       signIn: pick3(locale, agent.signIn),
     };
     const signed = { time: day.signIn, who: local, what: x('Signed in', 'Вход выполнен', 'Pierakstījās') };

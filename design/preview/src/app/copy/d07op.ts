@@ -299,6 +299,8 @@ const fixture = (locale: Locale): Record<HostId, Fx> => {
 };
 
 const cap = (text: string) => text[0].toUpperCase() + text.slice(1);
+// A stored value inside a sentence: "No date" loses its capital, an amount or a code stays as it is.
+const small = (text: string) => (/^\p{Lu}\p{Ll}/u.test(text) ? text[0].toLowerCase() + text.slice(1) : text);
 
 const buildOp = (host: Host): AppBuild => (state, locale, w) => {
   const x = ownWords(host, say3(locale));
@@ -630,9 +632,9 @@ const buildOp = (host: Host): AppBuild => (state, locale, w) => {
     mismatch: () => ({
       title: x(`Stored ${one} differs from agreed`, `Состояние ${gen} отличается от согласованного`, `${cap(gen)} stāvoklis atšķiras no saskaņotā`),
       lead: x(
-        `${differs[0]}: agreed ${differs[1]}; stored ${stop(differs[2])} ${label} was written, so this is a stored fact and not a new offer.`,
-        `${differs[0]}: согласовано ${differs[1]}; сохранено ${stop(differs[2])} ${label}: объект записан, поэтому это сохранённый факт, а не новое предложение.`,
-        `${differs[0]}: saskaņots ${differs[1]}; saglabāts ${stop(differs[2])} ${label}: objekts ir saglabāts, tāpēc tas ir saglabāts fakts, nevis jauns piedāvājums.`,
+        `${differs[0]}: agreed ${small(differs[1])}; stored ${stop(small(differs[2]))} ${label} was written, so this is a stored fact and not a new offer.`,
+        `${differs[0]}: согласовано ${small(differs[1])}; сохранено ${stop(small(differs[2]))} ${label}: объект записан, поэтому это сохранённый факт, а не новое предложение.`,
+        `${differs[0]}: saskaņots ${small(differs[1])}; saglabāts ${stop(small(differs[2]))} ${label}: objekts ir saglabāts, tāpēc tas ir saglabāts fakts, nevis jauns piedāvājums.`,
       ),
       marks: differing,
       frame,
@@ -748,7 +750,7 @@ const buildOp = (host: Host): AppBuild => (state, locale, w) => {
           rows: [
             [x('Reference', 'Номер спора', 'Strīda numurs'), mono(record.dispute)],
             op,
-            [x('Disputed', 'Оспаривается', 'Tiek apstrīdēts'), x(`${differs[0]}: agreed ${differs[1]}, stored ${differs[2]}`, `${differs[0]}: согласовано ${differs[1]}, сохранено ${differs[2]}`, `${differs[0]}: saskaņots ${differs[1]}, saglabāts ${differs[2]}`)],
+            [x('Disputed', 'Оспаривается', 'Tiek apstrīdēts'), x(`${differs[0]}: agreed ${small(differs[1])}, stored ${small(differs[2])}`, `${differs[0]}: согласовано ${small(differs[1])}, сохранено ${small(differs[2])}`, `${differs[0]}: saskaņots ${small(differs[1])}, saglabāts ${small(differs[2])}`)],
           ],
         },
         {
@@ -781,7 +783,7 @@ const buildOp = (host: Host): AppBuild => (state, locale, w) => {
           kind: 'facts',
           rows: [
             [x('Answer', 'Ответ', 'Atbilde'), [t.owner, t.later]],
-            [x('Accepted', 'Принято', 'Pieņemts'), x(`${differs[0]}: ${differs[2]}, agreed ${differs[1]}`, `${differs[0]}: ${differs[2]}, согласовано ${differs[1]}`, `${differs[0]}: ${differs[2]}, saskaņots ${differs[1]}`)],
+            [x('Accepted', 'Принято', 'Pieņemts'), x(`${differs[0]}: ${small(differs[2])}, agreed ${small(differs[1])}`, `${differs[0]}: ${small(differs[2])}, согласовано ${small(differs[1])}`, `${differs[0]}: ${small(differs[2])}, saskaņots ${small(differs[1])}`)],
             [x('Reference', 'Номер спора', 'Strīda numurs'), mono(record.dispute)],
             op,
             [x('Opened by', 'Открыл', 'Atvēra'), [...staff, day('14:20')]],

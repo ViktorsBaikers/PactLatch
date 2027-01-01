@@ -1,12 +1,13 @@
 # Design evidence · index
 
-Written by the author of the design (an AI coding assistant working for the owner in this repository). No person has reviewed the design or tested it by hand. AI models in fresh contexts, which did not draw it, read it five times from the frames of CI; that is not a review by a person.
+Written by the author of the design (an AI coding assistant working for the owner in this repository). No person has reviewed the design or tested it by hand. AI models in fresh contexts, which did not draw it, read it six times from the frames of CI; that is not a review by a person.
 
-This folder says what was checked, by what, and what was not. The numbers come from CI run [52988527187](https://github.com/ViktorsBaikers/PactLatch/actions/runs/52988527187) on commit `56ee847`; a later run supersedes them, and its summary is on the run's page. Results by ID are run artifacts and are not committed: `results/{screen_id}/{state_id}.json` in the artifact `design-report`, and the frames `frames/{screen_id}/{state_id}/{width}_{theme}_{locale}.png` in the encrypted artifacts `review-N` (how to open them is in [`../README.md`](../README.md)).
+This folder says what was checked, by what, and what was not. The numbers come from CI run [53132297864](https://github.com/ViktorsBaikers/PactLatch/actions/runs/53132297864) on commit `19d423f`; a later run supersedes them, and its summary is on the run's page. Results by ID are run artifacts and are not committed: `results/{screen_id}/{state_id}.json` in the artifact `design-report`, and the frames `frames/{screen_id}/{state_id}/{width}_{theme}_{locale}.png` in the encrypted artifacts `review-N` (how to open them is in [`../README.md`](../README.md)).
 
 | File | Holds |
 |---|---|
-| [`audit-5.md`](audit-5.md) | The fifth independent reading, on run 52988527187: whether the answers to the fourth audit hold, what is new, what was done about it. Read this one first |
+| [`audit-6.md`](audit-6.md) | The sixth independent reading, on run 53132297864: whether the answers to the fifth audit hold, what is new, what was done about it. Read this one first |
+| [`audit-5.md`](audit-5.md) | The fifth independent reading, on run 52988527187, with the answers |
 | [`audit-4.md`](audit-4.md) | The fourth independent audit, on run 52964471006, with the answers |
 | [`audit-3.md`](audit-3.md) | The third independent audit, on run 52943283717, with the answers |
 | [`audit-2.md`](audit-2.md) | The second independent audit, on run 52884267552, with the answers |
@@ -58,6 +59,7 @@ Every automated check ran in GitHub Actions. Nothing was built, rendered, linted
 | [52964471006](https://github.com/ViktorsBaikers/PactLatch/actions/runs/52964471006) | `9b0b1a5` | Failed: 270 pages were the same frame as another. 3,542 verified, 203 ready of 3,745, 110,324 frames, 383 gaps. Read by the fourth audit ([`audit-4.md`](audit-4.md)) |
 | [52983932417](https://github.com/ViktorsBaikers/PactLatch/actions/runs/52983932417) | `293ce2e` | Stopped by the next push before it reported. The shards that had ended, 1,028 states, had no finding |
 | [52988527187](https://github.com/ViktorsBaikers/PactLatch/actions/runs/52988527187) | `56ee847` | 3,855 of 3,870 states verified, 15 ready, 114,074 frames, no violation, 47 gaps: a table of members wider than 1280 px, six pages of the site, two missing sources. One shard ran out of time while installing the browser and was run again. Read by the fifth audit ([`audit-5.md`](audit-5.md)) |
+| [53132297864](https://github.com/ViktorsBaikers/PactLatch/actions/runs/53132297864) | `19d423f` | 3,938 of 3,940 states verified, 2 ready, 116,174 frames, no violation, 6 gaps: two pages of the detector, two missing sources. Read by the sixth audit ([`audit-6.md`](audit-6.md)) |
 
 ## Status by group
 
@@ -65,24 +67,24 @@ A state is `ready` when it is rendered and `verified` when every frame of its ma
 
 | Group | Name | Applicable states | Verified | Ready | Pending |
 |---|---|---|---|---|---|
-| D01 | Approval and receipt | 270 | 270 | 0 | 0 |
-| D02 | Public site and demo | 77 | 75 | 2 | 0 |
-| D03 | Documentation, catalogue and verification | 76 | 70 | 6 | 0 |
-| D04 | Sign-in and cabinet | 144 | 144 | 0 | 0 |
-| D05 | Developer and administrator | 402 | 395 | 7 | 0 |
+| D01 | Approval and receipt | 276 | 275 | 1 | 0 |
+| D02 | Public site and demo | 77 | 76 | 1 | 0 |
+| D03 | Documentation, catalogue and verification | 79 | 79 | 0 | 0 |
+| D04 | Sign-in and cabinet | 145 | 145 | 0 | 0 |
+| D05 | Developer and administrator | 402 | 402 | 0 | 0 |
 | D06 | Operations, support and cloud | 378 | 378 | 0 | 0 |
 | D07 | Embedding and CMS | 1,506 | 1,506 | 0 | 0 |
 | D08 | Notifications, export and terminal | 174 | 174 | 0 | 0 |
 | D09 | Registry and registration wizard | 89 | 89 | 0 | 0 |
-| D10 | Passport, publisher and instances | 122 | 122 | 0 | 0 |
+| D10 | Passport, publisher and instances | 128 | 128 | 0 | 0 |
 | D11 | Registration at a service and sign-in | 102 | 102 | 0 | 0 |
 | D12 | Permissions and delegation | 82 | 82 | 0 | 0 |
-| D13 | Access center and history | 141 | 141 | 0 | 0 |
-| D14 | Trust, reputation and appeals | 136 | 136 | 0 | 0 |
-| D15 | Organizations and federation | 93 | 93 | 0 | 0 |
-| D16 | Integration for the service owner | 78 | 78 | 0 | 0 |
+| D13 | Access center and history | 156 | 156 | 0 | 0 |
+| D14 | Trust, reputation and appeals | 150 | 150 | 0 | 0 |
+| D15 | Organizations and federation | 114 | 114 | 0 | 0 |
+| D16 | Integration for the service owner | 82 | 82 | 0 | 0 |
 
-All sixteen groups are drawn: 3,870 applicable states on 224 screens, 605 states marked not applicable with their reason, 114,074 of 114,074 frames. On a screen: every applicable state at 320, 390, 768, 1280 and 1920 px, in the light and the dark theme, in EN, RU and LV. Off a screen, in D08: email (HTML at 320 and 600 px in both themes, plain text at both widths), print (A4 and Letter), terminal (80 and 120 columns, with and without colour) and the messages of an agent, each in three languages.
+All sixteen groups are drawn: 3,940 applicable states on 224 screens, 605 states marked not applicable with their reason, 116,174 of 116,174 frames. On a screen: every applicable state at 320, 390, 768, 1280 and 1920 px, in the light and the dark theme, in EN, RU and LV. Off a screen, in D08: email (HTML at 320 and 600 px in both themes, plain text at both widths), print (A4 and Letter), terminal (80 and 120 columns, with and without colour) and the messages of an agent, each in three languages.
 
 ## Manual checks
 
@@ -102,7 +104,7 @@ All sixteen groups are drawn: 3,870 applicable states on 224 screens, 605 states
 | D06: a support case sent and answered by email, a diagnostic packet opened by a support person, an abuse report moderated | Not done. Nothing is sent; the dialogue and the packet are drawn |
 | D05 and D06 with 1,000 rows, a long incident or many open disputes | Not done. A list shows its first page of 6 to 10 rows with the count of all rows in words; the longest list drawn has ten rows |
 | The rows of a page wider than its window | Checked by CI since run 52884267552 (`OVERFLOW`): a frame wider than its window is a gap. A person has not looked for text cut inside a part |
-| The same fact said the same way in every channel | Read by AI models on the pairs they opened, last in [`audit-5.md`](audit-4.md); no automated check compares channels |
+| The same fact said the same way in every channel | Read by AI models on the pairs they opened, last in [`audit-6.md`](audit-4.md); no automated check compares channels |
 | Screen reader output (NVDA, VoiceOver) | Not done |
 | 200% zoom and text spacing | Not done |
 | RU and LV copy read by a native editor | Not done; both are the author's drafts |
@@ -136,18 +138,19 @@ Nothing here is decided by the author. The approval itself is the owner's: there
 
 **Links the registry of the checker requires and the story does not need**
 
-- `D07-WOO-OP/mismatch` to `D07-EMBED-APPROVAL/changed`, `D01-REQUEST-NEW/requested` to `new-revision`, `D01-RESULT/investigating` to `committed-match`. They are drawn as another branch, or as what happens next time, and are said to be so. To remove them the registry must change, which the author does not do.
+- `D07-WOO-OP/mismatch` to `D07-EMBED-APPROVAL/changed`, `D01-REQUEST-NEW/requested` to `new-revision`, `D01-RESULT/investigating` to `committed-match`, `D01-RESULT/revoked-after-send` to `pending-verification`, `D01-APPROVE/expired` to `D01-REQUEST-NEW/confirm`. They are drawn as another branch, or as what happens next time, and are said to be so. To remove them the registry must change, which the author does not do.
 
 **Facts to confirm**
 
 - The publisher, the production address (the prototype uses `pactlatch.example`), the contact channels and the legal texts. Whether private vulnerability reports and Discussions are switched on in the GitHub repository, which the site links to.
-- Invented names, amounts, identifiers, dates and case numbers. They are listed with the answers in [`audit-2.md`](audit-2.md), [`audit-3.md`](audit-3.md), [`audit-4.md`](audit-4.md), [`audit-5.md`](audit-5.md) and [`author-critique.md`](author-critique.md#assumed-for-the-work-screens).
+- Invented names, amounts, identifiers, dates and case numbers. They are listed with the answers in [`audit-2.md`](audit-2.md), [`audit-3.md`](audit-3.md), [`audit-4.md`](audit-4.md), [`audit-5.md`](audit-5.md), [`audit-6.md`](audit-6.md) and [`author-critique.md`](author-critique.md#assumed-for-the-work-screens).
 - The names of menus and rights in the admin of each platform are written from memory; no platform was opened.
 - The registry of compatibility lists the CMS under the invented name Example CMS, so that no positive result stands beside a real product.
 - The Russian and Latvian texts are drafts of the author. No native editor has read them.
 
 - Added in the answers to the fourth audit: the key `ticket` in the JSON of `pactlatch verify`; one operation, booking and receipt number in both the one-person and the two-person branch; agents, dates and refund approvers of the ten hosts; Harbor Weather as a fourth, read-only service; the pause of 12:44 to 13:30 and who ended it; the times at which requests without an answer were withdrawn.
 - Added in the answers to the fifth audit: the owner gave Atlas its rights again at every service that accepted the new issuer (forum and hotel 29 Dec, shop 30 Dec), nothing was copied, and the right to order at the forum and the grant for flights were not given again; after the move Atlas is stopped service by service and its identity is revoked at the new issuer; a request sent before a revocation is carried out or not by what the records of 14:20 show; the first service of Harbor Lane Studio; the suspended right of Ledger is now to revoke an issue.
+- Added in the answers to the sixth audit: Alex Morgan was a member of Fernhill Labs before 29 Dec; the forum limits Atlas to L2 on 31 Dec, after the move; the withdrawal times of three appeals and one link; the withdrawn export of 14:18.
 
 **Changes to the locked system, made for a group**
 
@@ -157,6 +160,7 @@ Nothing here is decided by the author. The approval itself is the owner's: there
 
 **Not drawn, on purpose**
 
+- After the move of Atlas to another issuer, a second stop that follows a first one, and a missing answer for a pause at one service.
 - A page of its own for a missing answer after the final actions inside a plugin (they write to the site's own database) and after some actions of the operator in D06. Those screens have their common error and offline states.
 - For Harbor Lane Studio, steps 2 to 5 of the first run as working pages: they are drawn once, for Fernhill Labs.
 - Filters of the compatibility matrix by database and account model; a choice of single fields in the packet of a dispute; a refund the service refuses; a shorter receipt page (N-013 in [`audit-3.md`](audit-3.md)).

@@ -10,8 +10,8 @@ Package M00 of the PRD moved this folder from the 1.4 brief and its design tooli
 |---|---|
 | Base | Commit `53352b0`, [run 52227282778](https://github.com/ViktorsBaikers/PactLatch/actions/runs/52227282778): 161 screens, 36 flows, 1,816 pending states, 468 not applicable, 72 linked criteria, 52,893 frames in the full matrix |
 | Kept | Every screen, state, flow and criterion link of the base, under the same ID with the same meaning, except the 3 screens that `id_map` in the migration map replaces: `D04-GRANT` by `D12-GRANT`, `D04-GRANT-NEW` by `D12-CONSENT`, `D04-REVOKE` by `D13-REVOKE`. Their states, flow steps, criterion links and registry entries are carried to the successors |
-| Added | 66 screens and, after the replacement, 2,074 more applicable states than the base, 23 flows, groups D09 to D16, features K01 to K05, criteria AC-101 to AC-200, the release register |
-| Now | 224 screens, 3,940 applicable states, 605 not applicable, 59 flows, 152 criteria with something to look at, 116,091 state frames in the full matrix |
+| Added | 66 screens and, after the replacement, 2,109 more applicable states than the base, 23 flows, groups D09 to D16, features K01 to K05, criteria AC-101 to AC-200, the release register |
+| Now | 224 screens, 3,975 applicable states, 605 not applicable, 59 flows, 152 criteria with something to look at, 117,141 state frames in the full matrix |
 | History | The 1.4 concepts and the files of the earlier design tooling stay in Git at the base commit. The folder named under `frozen` in the migration map must stay byte for byte as it was. No active design input may name the earlier tooling; the migration map is the one place that does |
 | Checked in CI | A lost screen, state, flow step or criterion link; an ID reused with another route, title, kind or applicability; a replaced ID that is in the inventory again, or whose successor is missing or not applicable; a registry that requires less than it did at the base; a changed historical file. The base commit is also restored into a temporary copy and must pass its own self-test |
 
@@ -57,7 +57,7 @@ Waiting for the owner:
 
 | File | Content |
 |---|---|
-| [`inventory.json`](inventory.json) | 224 screens in D01 to D16, 3,940 applicable states, 605 states marked not applicable with a reason, 59 flows, the index from each criterion to its screens and flows, and the evidence type and lead package of all 200 criteria. The only source of the link between an ID and its state |
+| [`inventory.json`](inventory.json) | 224 screens in D01 to D16, 3,975 applicable states, 605 states marked not applicable with a reason, 59 flows, the index from each criterion to its screens and flows, and the evidence type and lead package of all 200 criteria. The only source of the link between an ID and its state |
 | [`flows.md`](flows.md) | F-01 to F-36 with alternatives, failures and recovery; the journeys `journey:J01` to `journey:J10` and `journey:R1` to `journey:R7`; the handoff paths `handoff:H1` to `handoff:H6` |
 | [`migration.json`](migration.json) | The base commit, what was kept, replaced and added, the owner decisions, the questions waiting for the owner |
 | `../PRODUCT.md` | Product context: audiences, vocabulary, trust boundaries, constraints |
@@ -90,7 +90,7 @@ An asterisk marks a screen added in 2.1.
 
 | Group | Screens | States | Not applicable | Added | Screen IDs |
 |---|--:|--:|--:|--:|---|
-| D01 Approval and receipt | 10 | 276 | 16 | 0 | `D01-APPROVE`, `D01-DIFF`, `D01-DENY`, `D01-REQUEST-NEW`, `D01-RESULT`, `D01-GROUP`, `D01-RECEIPT`, `D01-HISTORY`, `D01-EVIDENCE`, `D01-DISPUTE` |
+| D01 Approval and receipt | 10 | 278 | 16 | 0 | `D01-APPROVE`, `D01-DIFF`, `D01-DENY`, `D01-REQUEST-NEW`, `D01-RESULT`, `D01-GROUP`, `D01-RECEIPT`, `D01-HISTORY`, `D01-EVIDENCE`, `D01-DISPUTE` |
 | D02 Public site and demo | 21 | 77 | 154 | 6 | `D02-SHELL`, `D02-HOME`, `D02-PLAYGROUND`, `D02-SECURITY`, `D02-PRIVACY`, `D02-TERMS`, `D02-LICENSE`, `D02-SELFHOST`, `D02-CLOUD`, `D02-RELEASES`, `D02-STATUS`, `D02-COMMUNITY`, `D02-OFFLINE`, `D02-404`, `D02-5XX`, `D02-SUPPORT`\*, `D02-REPORT-ABUSE`\*, `D02-ACCESSIBILITY`\*, `D02-SUBPROCESSORS`\*, `D02-GOVERNANCE`\*, `D02-SUPPORT-POLICY`\* |
 | D03 Documentation, catalogue and verification | 9 | 79 | 62 | 1 | `D03-DOCS`, `D03-QUICKSTART`, `D03-API`, `D03-PROTOCOL`, `D03-INTEGRATIONS`, `D03-INTEGRATION`, `D03-VERIFY`, `D03-BENCHMARKS`, `D03-COMPATIBILITY`\* |
 | D04 Sign-in and cabinet | 12 | 145 | 19 | 0 | `D04-SIGNIN`, `D04-RECOVERY`, `D04-INVITE`, `D04-ORG-SELECT`, `D04-ORG-CREATE`, `D04-ONBOARD`, `D04-SHELL`, `D04-HOME`, `D04-AGENTS`, `D04-DEVICES`, `D04-HISTORY`, `D04-SETTINGS` |
@@ -99,14 +99,14 @@ An asterisk marks a screen added in 2.1.
 | D07 Embedding and CMS | 63 | 1,506 | 87 | 11 | Unchanged from 1.4: `D07-EMBED-APPROVAL`, `-STATUS`, `-RECEIPT`; per host `D07-{HOST}-SETUP`, `-OP`, `-LOG`, `-LIFE` for `WP`, `WOO`, `DRUPAL`, `JOOMLA`, `WHMCS`, `MAGENTO`, `PRESTA`, `SHOPIFY`, `CMS`, `PRIVATE`; external boundary `D07-EXT-{PROFILE}`. Added: `D07-EMBED-AGENT` and `D07-{HOST}-AGENTS` for the same ten hosts. Added for a move and a reconnection: `move`, `moved` and `reconnect` in every `D07-{HOST}-LIFE` |
 | D08 Notifications, export and terminal | 24 | 174 | 159 | 3 | `D08-INBOX`, `D08-NOTIF-PREFS`, `D08-LIVE-NOTICE`, `D08-LINK`, `D08-EMAIL-DECISION`, `D08-EMAIL-RESULT`, `D08-EMAIL-GRANT`, `D08-EMAIL-ACCESS`, `D08-EMAIL-ADMIN`, `D08-EMAIL-OPS`, `D08-EXPORT-RECEIPT`, `D08-PRINT`, `D08-AGENT-MSG`, `D08-CLI-INIT`, `D08-CLI-DOCTOR`, `D08-CLI-DEMO`, `D08-CLI-CONNECTOR`, `D08-CLI-VERIFY`, `D08-CLI-EXPORT`, `D08-CLI-MIGRATE`, `D08-CLI-COMMON`, `D08-EMAIL-IDENTITY`\*, `D08-CLI-REVOKE`\*, `D08-AGENT-IDENTITY`\* |
 | D09 Registry and registration wizard | 5 | 89 | 7 | 5 | `D09-AGENTS`\*, `D09-NEW`\*, `D09-CLAIM`\*, `D09-IMPORT`\*, `D09-RECOVERY`\* |
-| D10 Passport, publisher and instances | 7 | 128 | 6 | 7 | `D10-AGENT`\*, `D10-PASSPORT`\*, `D10-INSTANCES`\*, `D10-VERSIONS`\*, `D10-TRANSFER`\*, `D10-PUBLISHERS`\*, `D10-CARD`\* |
-| D11 Registration at a service and sign-in | 7 | 102 | 16 | 7 | `D11-CONNECT`\*, `D11-REGISTER`\*, `D11-SIGNIN`\*, `D11-LINK`\*, `D11-SERVICE-ROLE`\*, `D11-DEVICE`\*, `D11-EMBED`\* |
+| D10 Passport, publisher and instances | 7 | 129 | 6 | 7 | `D10-AGENT`\*, `D10-PASSPORT`\*, `D10-INSTANCES`\*, `D10-VERSIONS`\*, `D10-TRANSFER`\*, `D10-PUBLISHERS`\*, `D10-CARD`\* |
+| D11 Registration at a service and sign-in | 7 | 104 | 16 | 7 | `D11-CONNECT`\*, `D11-REGISTER`\*, `D11-SIGNIN`\*, `D11-LINK`\*, `D11-SERVICE-ROLE`\*, `D11-DEVICE`\*, `D11-EMBED`\* |
 | D12 Permissions and delegation | 2 | 82 | 3 | 2 | `D12-CONSENT`\*, `D12-GRANT`\* |
-| D13 Access center and history | 4 | 156 | 2 | 4 | `D13-CONNECTIONS`\*, `D13-ACTIVITY`\*, `D13-REVOKE`\*, `D13-REVOCATION`\* |
-| D14 Trust, reputation and appeals | 6 | 150 | 9 | 6 | `D14-TRUST`\*, `D14-POLICY`\*, `D14-DIRECTORY`\*, `D14-MODERATION`\*, `D14-APPEAL`\*, `D14-PACKET`\* |
-| D15 Organizations and federation | 5 | 114 | 1 | 5 | `D15-ORG-AGENTS`\*, `D15-ISSUERS`\*, `D15-MIGRATION`\*, `D15-PRIVACY`\*, `D15-DIRECTORY-SYNC`\* |
-| D16 Integration for the service owner | 5 | 82 | 16 | 5 | `D16-AGENT-LOGIN`\*, `D16-WIZARD`\*, `D16-SANDBOX`\*, `D16-PROFILES`\*, `D16-SIMULATION`\* |
-| **Total** | **224** | **3,940** | **605** | **66** | |
+| D13 Access center and history | 4 | 175 | 2 | 4 | `D13-CONNECTIONS`\*, `D13-ACTIVITY`\*, `D13-REVOKE`\*, `D13-REVOCATION`\* |
+| D14 Trust, reputation and appeals | 6 | 159 | 9 | 6 | `D14-TRUST`\*, `D14-POLICY`\*, `D14-DIRECTORY`\*, `D14-MODERATION`\*, `D14-APPEAL`\*, `D14-PACKET`\* |
+| D15 Organizations and federation | 5 | 115 | 1 | 5 | `D15-ORG-AGENTS`\*, `D15-ISSUERS`\*, `D15-MIGRATION`\*, `D15-PRIVACY`\*, `D15-DIRECTORY-SYNC`\* |
+| D16 Integration for the service owner | 5 | 83 | 16 | 5 | `D16-AGENT-LOGIN`\*, `D16-WIZARD`\*, `D16-SANDBOX`\*, `D16-PROFILES`\*, `D16-SIMULATION`\* |
+| **Total** | **224** | **3,975** | **605** | **66** | |
 
 ## Registers of 2.1
 

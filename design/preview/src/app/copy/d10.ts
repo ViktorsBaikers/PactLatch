@@ -533,7 +533,22 @@ const agentCard: AppBuild = (state, locale, w) => {
           ],
         },
       ],
-      acts: { back: { text: t.backAtlas, kind: 'quiet' } },
+      acts: { check: { text: x('Check the state of Atlas', 'Проверить состояние Atlas', 'Pārbaudīt Atlas stāvokli'), kind: 'primary' } },
+    }),
+    checking: () => ({
+      title: x('Reading the state of Atlas', 'Читаем состояние Atlas', 'Nolasām Atlas stāvokli'),
+      crumb: agent.name,
+      blocks: [
+        { kind: 'busy', text: x('PactLatch reads whether the pause had begun.', 'PactLatch читает, успела ли пауза начаться.', 'PactLatch nolasa, vai apturēšana bija sākusies.'), rows: 1 },
+        {
+          kind: 'facts',
+          rows: [
+            [x('If it had', 'Если успела', 'Ja bija'), x('Atlas stays paused until you re-check it', 'Atlas на паузе, пока вы не проверите его снова', 'Atlas paliek apturēts, līdz to pārbaudāt no jauna')],
+            [x('If it had not', 'Если нет', 'Ja nebija'), x('Atlas works as before', 'Atlas работает как прежде', 'Atlas darbojas kā iepriekš')],
+          ],
+        },
+      ],
+      events: { paused: x('The pause had begun', 'Пауза успела начаться', 'Apturēšana bija sākusies'), active: x('The pause had not begun', 'Пауза не началась', 'Apturēšana nebija sākusies') },
     }),
     suspended: () => ({
       title,
@@ -847,6 +862,7 @@ const pass: AppBuild = (state, locale, w) => {
   const movedTo = (shopEnded: boolean): AppSpec => ({
     title: x('Passport from the new issuer', 'Паспорт от нового эмитента', 'Pase no jaunā emitenta'),
     crumb,
+    path: { crumb: shopEnded ? 'D10-AGENT/moved-declined' : 'D10-AGENT/moved' },
     lead: shopEnded
       ? x(
           'Two services accepted the new issuer, and you gave the rights there again. The shop declined it, and its connection ended.',
@@ -1702,6 +1718,8 @@ const transfer: AppBuild = (state, locale, w) => {
   const title = x('Transfer of ownership', 'Передача владения', 'Īpašumtiesību nodošana');
   const giver = PEOPLE.owner;
   const taker = PEOPLE.receiver;
+  // The path of the person who is offered Atlas: the agent is not theirs, so its page is not linked.
+  const offered = x('Offer of Atlas', 'Предложение Atlas', 'Atlas piedāvājums');
   // The former owner typed an address and is never shown whose it is.
   const them = x(`The person at ${MAIL}`, `Человек с адресом ${MAIL}`, `Cilvēks ar adresi ${MAIL}`);
   const carried = x('Not carried over', 'Не переносятся', 'Netiek pārnestas');
@@ -1855,7 +1873,7 @@ const transfer: AppBuild = (state, locale, w) => {
     }),
     incoming: () => ({
       title: x(`${giver} offers you Atlas`, `${giver} предлагает вам Atlas`, `${giver} piedāvā jums Atlas`),
-      crumb,
+      crumb: offered,
       frame: { user: taker },
       lead: x(
         `This is the workspace of ${taker}. Nothing is yours until you accept, and opening this page accepted nothing.`,
@@ -1909,7 +1927,7 @@ const transfer: AppBuild = (state, locale, w) => {
     }),
     'accept-not-sent': () => ({
       title: x('Did you accept Atlas?', 'Принят ли Atlas?', 'Vai Atlas ir pieņemts?'),
-      crumb,
+      crumb: offered,
       frame: { user: taker },
       top: unsent(locale, w.pair, false),
       blocks: [
@@ -1927,7 +1945,7 @@ const transfer: AppBuild = (state, locale, w) => {
     // Refused after the answer to the acceptance was lost. Ownership can go back; what an arrived acceptance ended does not come back.
     'accept-withdrawn': () => ({
       title: x('Your refusal is recorded', 'Ваш отказ записан', 'Jūsu atteikums ir ierakstīts'),
-      crumb,
+      crumb: offered,
       frame: { user: taker },
       lead: x(
         `The owner of Atlas is ${giver}, who is told that you refused. This offer is closed for good.`,
@@ -1956,7 +1974,7 @@ const transfer: AppBuild = (state, locale, w) => {
     // The receiver's side of a refusal. The former owner reads "declined".
     refused: () => ({
       title: x('You refused Atlas', 'Вы отказались от Atlas', 'Jūs atteicāties no Atlas'),
-      crumb,
+      crumb: offered,
       frame: { user: taker },
       lead: x(
         `Nothing changed for you, and this offer is closed for good. ${giver} remains the owner and was told that you refused.`,
@@ -1977,7 +1995,7 @@ const transfer: AppBuild = (state, locale, w) => {
     }),
     accepted: () => ({
       title: x('Atlas is yours', 'Atlas теперь ваш', 'Atlas tagad ir jūsu'),
-      crumb,
+      crumb: offered,
       frame: { user: taker },
       lead: x(
         'You are the owner of Atlas now. PactLatch gives it no access until you connect a service.',

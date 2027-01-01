@@ -146,7 +146,7 @@ const consent: AppBuild = (state, locale, w) => {
       kept(locale, SITES.forum.name),
     ],
   });
-  // Every end of a decision says where what the service answers later is found.
+  // A withdrawal says where what the service answers later is found.
   const later = (site: string): Rows[number] => [x('Its confirmation', 'Его подтверждение', 'Tā apstiprinājums'), x(`Will appear under Connections, at ${site}`, `Появится в разделе «Подключения», у ${site}`, `Parādīsies sadaļā «Savienojumi», pie ${site}`)];
   const toList = { connections: { text: t.connections, kind: 'quiet' as const } };
   // A refusal is a record of its own: what was asked and by whom, what stays, and what was sent. A receipt of the service is never assumed.
@@ -169,7 +169,7 @@ const consent: AppBuild = (state, locale, w) => {
           [x('Who asked', 'Кто просил', 'Kas prasīja'), [agent.name, { text: '', note: x(`as ${site.link} at ${site.name}`, `как ${site.link} в ${site.name}`, `kā ${site.link} pakalpojumā ${site.name}`) }]],
           [x('Refused', 'В чём отказано', 'Kas atteikts'), asked],
           [x('Still works', 'Продолжает работать', 'Joprojām darbojas'), stays],
-          later(site.link === SITES.forum.link ? SITES.forum.name : site.name),
+          [x('Its confirmation', 'Его подтверждение', 'Tā apstiprinājums'), x('Changes nothing: nothing was granted', 'Ничего не изменит: ничего не выдано', 'Neko nemainīs: nekas netika piešķirts')],
           [x('To change your mind', 'Чтобы передумать', 'Lai pārdomātu'), x('A new request has to start with you. A refusal never turns into consent later.', 'Новый запрос должен начаться с вас. Отказ никогда не превращается в согласие.', 'Jauns pieprasījums jāsāk jums. Atteikums nekad nekļūst par piekrišanu.')],
         ],
       },
@@ -1690,7 +1690,7 @@ const grant: AppBuild = (state, locale, w) => {
           ],
         },
       ],
-      acts: { history: { text: t.history, kind: 'quiet' }, connections: { text: t.connections, kind: 'plain' } },
+      acts: { history: { text: t.history, kind: 'quiet' } },
     }),
     revoked: () => ({
       title: x('You revoked this grant', 'Вы отозвали это поручение', 'Jūs atsaucāt šo pilnvarojumu'),

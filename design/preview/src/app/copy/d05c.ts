@@ -252,10 +252,10 @@ const members: AppBuild = (state, locale, w) => {
     [STAFF.developer, t.roles.developer, t.test, '09:48', fromGroup('pl-developers')],
     [STAFF.operator, t.roles.operator, t.both, '12:38', fromGroup('pl-operators')],
     [STAFF.auditor, t.roles.auditor, t.both, '13:05', fromGroup('pl-auditors')],
-    [STAFF.member, t.roles.developer, t.test, '14:10', invitedBy(STAFF.owner)],
+    [STAFF.member, t.roles.developer, t.test, '13:23', invitedBy(STAFF.owner)],
   ];
-  // The last of them accepted the invitation after 13:23, so an older list does not have this person.
-  const before = people.filter(([name]) => name !== STAFF.member);
+  // The members once the one who can be removed here has left.
+  const without = people.filter(([name]) => name !== STAFF.member);
   // What the signed-in administrator may do with a row: nothing with her own, with the owner's only what an owner allows, and with a member of the directory only what the directory does. off: why nothing can be done with any row now.
   const change = (name: string, off?: string): Cell[] =>
     name === STAFF.owner
@@ -274,10 +274,10 @@ const members: AppBuild = (state, locale, w) => {
                 { text: x('In the directory', 'В каталоге', 'Katalogā'), href: w.to('directory') },
               ];
   // synced: the members as they stood after the synchronization of 13:23 EET, each with its state where the list has the last sign-in. now: the members after an act.
-  const table = ({ synced = false, acts = false, off, now = synced ? before : people }: { synced?: boolean; acts?: boolean; off?: string; now?: typeof people } = {}): Block => ({
+  const table = ({ synced = false, acts = false, off, now = people }: { synced?: boolean; acts?: boolean; off?: string; now?: typeof people } = {}): Block => ({
     kind: 'table',
     caption: synced
-      ? x(`5 members after the synchronization of ${AT.deactivated} EET: 4 active, 1 deactivated`, `5 участников после синхронизации в ${AT.deactivated} EET: 4 активны, 1 деактивирован`, `5 dalībnieki pēc sinhronizācijas ${AT.deactivated} EET: 4 aktīvi, 1 deaktivizēts`)
+      ? x(`6 members after the synchronization of ${AT.deactivated} EET: 5 active, 1 deactivated`, `6 участников после синхронизации в ${AT.deactivated} EET: 5 активны, 1 деактивирован`, `6 dalībnieki pēc sinhronizācijas ${AT.deactivated} EET: 5 aktīvi, 1 deaktivizēts`)
       : x(`${now.length} members, ${now.length - 1} active. Sign-ins are of 29 Dec 2026`, `${now.length} участников, ${now.length - 1} активны. Входы за 29 декабря 2026`, `${now.length} dalībnieki, ${now.length - 1} aktīvi. Pierakstīšanās 2026. gada 29. decembrī`),
     head: [x('Member', 'Участник', 'Dalībnieks'), t.role, x('Environments', 'Среды', 'Vides'), synced ? x('State', 'Состояние', 'Stāvoklis') : x('Last sign-in', 'Последний вход', 'Pierakstījās'), x('Authority from', 'Полномочия от', 'Pilnvaras no'), ...(acts ? [x('Change the role', 'Смена роли', 'Lomas maiņa'), x('Removal', 'Удаление', 'Noņemšana')] : [])],
     rows: now.map(([name, role, envs, last, source]): Row => ({
@@ -362,8 +362,7 @@ const members: AppBuild = (state, locale, w) => {
   };
   // Old or offline, no member can be changed: every row says why.
   const heldList = (kind: 'stale' | 'offline') => {
-    const now = kind === 'stale' ? before : people;
-    return held(locale, w, kind, { title, frame, lead: said(now.length), actsAt: 'head', acts: headActs, blocks: [table({ acts: true, now, off: shared(locale)[kind].off })] }, SAID['D05-MEMBERS']);
+    return held(locale, w, kind, { title, frame, lead, actsAt: 'head', acts: headActs, blocks: [table({ acts: true, off: shared(locale)[kind].off })] }, SAID['D05-MEMBERS']);
   };
   const states: Record<string, () => AppSpec> = {
     list: () => ({
@@ -392,7 +391,7 @@ const members: AppBuild = (state, locale, w) => {
       changed(
         x(`${E} is no longer a member`, `${E} больше не участник`, `${E} vairs nav dalībnieks`),
         x(`Removed by ${STAFF.admin} on ${d.now}. The role in Test and every session here ended. Decisions stay in history under the same name.`, `Удаление: ${STAFF.admin}, ${d.now}. Роль в тестовой среде снята, все сеансы здесь завершены. Решения остаются в истории под тем же именем.`, `Noņēma ${STAFF.admin}, ${d.now}. Loma testa vidē ir noņemta, visas sesijas šeit beigtas. Lēmumi paliek vēsturē ar to pašu vārdu.`),
-        before,
+        without,
       ),
     stale: () => heldList('stale'),
     offline: () => heldList('offline'),
@@ -537,9 +536,9 @@ const members: AppBuild = (state, locale, w) => {
       title: x('Members from the directory', 'Участники из каталога', 'Dalībnieki no kataloga'),
       frame,
       lead: x(
-        'At 13:23 EET three of the five members came from the company directory through SCIM, with the role of their group. One more has joined by invitation since.',
-        'В 13:23 EET трое из пяти участников приходили из каталога компании по SCIM, с ролью своей группы. С тех пор ещё один вступил по приглашению.',
-        '13:23 EET trīs no pieciem dalībniekiem nāca no uzņēmuma kataloga ar SCIM, ar savas grupas lomu. Kopš tā laika vēl viens pievienojies ar uzaicinājumu.',
+        'Three of the six members come from the company directory through SCIM, with the role of their group. The others joined by invitation or created the organization.',
+        'Трое из шести участников приходят из каталога компании по SCIM, с ролью своей группы. Остальные вступили по приглашению или создали организацию.',
+        'Trīs no sešiem dalībniekiem nāk no uzņēmuma kataloga ar SCIM, ar savas grupas lomu. Pārējie pievienojās ar uzaicinājumu vai izveidoja organizāciju.',
       ),
       actsAt: 'head',
       acts: { directory: x('Open directory settings', 'Настройки каталога', 'Kataloga iestatījumi'), agents: { text: x('Service agents and curators', 'Служебные агенты и кураторы', 'Dienesta aģenti un kuratori'), kind: 'quiet' } },

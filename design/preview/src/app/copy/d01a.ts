@@ -2355,7 +2355,7 @@ const request: AppBuild = (state, locale, w) => {
         ),
         [x('The saved terms', 'Сохранённые условия', 'Saglabātie noteikumi'), x('Closed by you', 'Закрыты вами', 'Jūsu slēgti')],
         {
-          text: x('Back to the dropped step', 'Назад к отменённому шагу', 'Atpakaļ pie atmestā soļa'),
+          text: x('Back to the step', 'Назад к шагу', 'Atpakaļ pie soļa'),
           says: x('Nothing is sent. The step stays dropped.', 'Ничего не отправляется. Шаг остаётся отменённым.', 'Nekas netiek sūtīts. Solis paliek atmests.'),
         },
       ),

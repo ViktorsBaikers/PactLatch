@@ -1119,10 +1119,10 @@ const onboard: AppBuild = (state, locale, w) => {
       ),
       blocks: [steps(1), { kind: 'facts', rows: [[service[0], connected], [t.live, { text: t.notEnabled, tone: 'open' }]] }],
       acts: {
-        guide: {
-          text: x('Open the quickstart', 'Открыть быстрый старт', 'Atvērt ātro sākumu'),
+        register: {
+          text: x('Register an agent', 'Зарегистрировать агента', 'Reģistrēt aģentu'),
           kind: 'primary',
-          says: x('The public guide: ways to a first verified result and what each one needs.', 'Открытое руководство: пути к первому проверенному результату и что нужно для каждого.', 'Publiska pamācība: ceļi līdz pirmajam pārbaudītajam rezultātam un kas katram vajadzīgs.'),
+          says: x('The agent gets its identity first, and no access with it. The trial of step 3 asks for the access it needs.', 'Сначала агент получает идентичность, без какого-либо доступа. Нужный доступ запросит проба на шаге 3.', 'Vispirms aģents iegūst identitāti, bez jebkādas piekļuves. Vajadzīgo piekļuvi lūgs 3. soļa izmēģinājums.'),
         },
         home: later,
       },

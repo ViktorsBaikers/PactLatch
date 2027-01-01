@@ -847,7 +847,7 @@ const result: AppBuild = (state, locale, w) => {
           [L.reserve, x(`${d.now} charged, nothing stays reserved`, `${d.now} списаны, в резерве ничего не осталось`, `${d.now} iekasēti, rezervē nekas nepaliek`)],
           noReceipt,
         ],
-        { acts: { home: { text: A.home, kind: 'quiet' } } },
+        { acts: { history: nav(A.history), home: { text: A.home, kind: 'quiet' } } },
       ),
     'revoked-not-booked': () =>
       page(
@@ -858,7 +858,7 @@ const result: AppBuild = (state, locale, w) => {
         ),
         none(d.action.failed, d.delivery.pending),
         [sent, revokedAt, proof, nothing, [L.reserve, L.released], noReceipt],
-        { acts: { home: { text: A.home, kind: 'quiet' } } },
+        { acts: { history: nav(A.history), home: { text: A.home, kind: 'quiet' } } },
       ),
     'revoked-after-send': () =>
       page(
@@ -889,7 +889,7 @@ const result: AppBuild = (state, locale, w) => {
             },
           ],
           acts: { reread: A.reread, history: nav(A.history) },
-          events: { accepted: x('The airline accepted the request', 'Авиакомпания приняла запрос', 'Aviokompānija pieņēma pieprasījumu') },
+          events: { accepted: x('The airline accepted the request', 'Авиакомпания приняла запрос', 'Aviokompānija pieņēma pieprasījumu'), 'not-revoked': x('Other branch: not revoked', 'Другая ветка: без отзыва', 'Cits zars: bez atsaukuma') },
         },
       ),
     cancelled: () =>
@@ -2005,6 +2005,7 @@ const history: AppBuild = (state, locale, w) => {
   const differs = e(d.at.observed, us, x(`Read the booking back: ${m(CHARGED)} charged, ${d.now} approved. ${d.check.mismatch.text}.`, `Перечитал бронь: списано ${m(CHARGED)}, одобрено ${d.now}. ${d.check.mismatch.text}.`, `Nolasīja rezervāciju: iekasēts ${m(CHARGED)}, apstiprināts ${d.now}. ${d.check.mismatch.text}.`));
   const incident = e(d.at.observed, us, x('Opened an incident with Linnet Air about the difference.', 'Открыл инцидент с Linnet Air из-за расхождения.', 'Atvēra incidentu ar Linnet Air par atšķirību.'));
   const ended = e(day('14:13'), PEOPLE.owner, x('Revoked the standing grant. The command already sent is not recalled.', 'Отзыв поручения. Уже отправленная команда не возвращается.', 'Atsauca pilnvarojumu. Jau nosūtītā komanda netiek atsaukta.'));
+  const accepted = e(day('14:14'), us, x('Read the status: Linnet Air has accepted the request. This is not a booking yet.', 'Прочитал статус: Linnet Air приняла запрос. Это ещё не бронь.', 'Nolasīja statusu: Linnet Air ir pieņēmusi pieprasījumu. Tā vēl nav rezervācija.'));
   const lost = [
     e(d.at.sent, us, x('Got no answer in time. Nothing is sent again.', 'Ответа вовремя нет. Повторно ничего не отправляется.', 'Atbilde laikus nepienāca. Atkārtoti nekas netiek sūtīts.')),
     e(day('14:42'), us, x('Opened an investigation with Linnet Air: its records did not answer.', 'Начал расследование вместе с Linnet Air: её записи не ответили.', 'Sāka izmeklēšanu kopā ar Linnet Air: tās ieraksti neatbildēja.')),
@@ -2137,7 +2138,17 @@ const history: AppBuild = (state, locale, w) => {
     ],
     'revoked-accepted': [
       x('Linnet Air has accepted the request sent before you revoked. Its own record is not read yet, so there is no result.', 'Linnet Air приняла запрос, отправленный до вашего отзыва. Её запись ещё не прочитана, поэтому результата нет.', 'Linnet Air ir pieņēmusi pieprasījumu, kas nosūtīts pirms jūsu atsaukuma. Tās ieraksts vēl nav nolasīts, tāpēc rezultāta nav.'),
-      [...underway, ended, e(day('14:14'), us, x('Read the status: Linnet Air has accepted the request. This is not a booking yet.', 'Прочитал статус: Linnet Air приняла запрос. Это ещё не бронь.', 'Nolasīja statusu: Linnet Air ir pieņēmusi pieprasījumu. Tā vēl nav rezervācija.'))],
+      [...underway, ended, accepted],
+      toResult,
+    ],
+    'revoked-booked': [
+      x('The flight is booked. Your revocation came after the command was sent and did not cancel it.', 'Рейс забронирован. Ваш отзыв был после отправки команды и бронь не отменил.', 'Lidojums ir rezervēts. Jūsu atsaukums bija pēc komandas nosūtīšanas un rezervāciju neatcēla.'),
+      [...underway, ended, accepted, e(day('14:20'), us, x(`Read the booking, the charge of ${d.now} and the ticket at Linnet Air. ${d.check.match.text}.`, `Прочитал в Linnet Air бронь, списание ${d.now} и билет. ${d.check.match.text}.`, `Nolasīja Linnet Air rezervāciju, maksājumu ${d.now} un biļeti. ${d.check.match.text}.`))],
+      toResult,
+    ],
+    'revoked-not-booked': [
+      x('No booking and no charge exist for the request sent before you revoked.', 'По запросу, отправленному до вашего отзыва, нет ни брони, ни списания.', 'Par pieprasījumu, kas nosūtīts pirms jūsu atsaukuma, nav ne rezervācijas, ne maksājuma.'),
+      [...underway, ended, accepted, e(day('14:20'), us, x(`Read the records of Linnet Air: no booking and no charge. Released ${d.now}.`, `Прочитал записи Linnet Air: ни брони, ни списания. Освободил ${d.now}.`, `Nolasīja Linnet Air ierakstus: nav ne rezervācijas, ne maksājuma. Atbrīvoja ${d.now}.`))],
       toResult,
     ],
     'under-investigation': [

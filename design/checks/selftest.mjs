@@ -7,7 +7,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
-  aggregate, allowed, budgetOf, conceptTargets, digestOf, evaluate, isDesign, lintWorkflow, migrationCheck, normativeOf, pathAllowed, retiredToolRefs, sha256, specShape, spread,
+  aggregate, allowed, budgetOf, carryOver, conceptTargets, digestOf, evaluate, isDesign, lintWorkflow, migrationCheck, normativeOf, pageDigests, pathAllowed, retiredToolRefs, selectPages, sha256,
+  shardsFor, specShape, spread,
   systemTargets, tokenDrift, validate, variantKey, variantsOf, verifyHandoff, walk,
 } from '../check.mjs';
 
@@ -189,7 +190,7 @@ const good = () => ({
   evidence: {
     sha: A,
     selftest: { ok: true, sha: A, passed: 3, failed: 0 },
-    manifest: { source_sha: A, verdict: 'INCOMPLETE', shards_expected: [1], shards_reported: [1], migration: { checked: true, violations: 0 }, hallmark: { revision: TOOL, shards_reported: [1] } },
+    manifest: { source_sha: A, verdict: 'INCOMPLETE', shards_expected: [1], shards_reported: [1], selection: { mode: 'affected', reason: 'one page differs', captured: 1, carried: 1 }, migration: { checked: true, violations: 0 }, hallmark: { revision: TOOL, shards_reported: [1] } },
     coverage: {},
     digests: { report_digest: 'x' },
     bundleDigest: 'x',
@@ -410,6 +411,9 @@ const cases = {
     rejected((x) => { x.evidence.selftest.passed = 0; }, 'selftest');
     rejected((x) => { x.evidence.selftest.sha = OTHER; }, 'selftest');
     rejected((x) => { x.evidence.manifest.shards_reported = []; }, 'preview');
+    rejected((x) => { delete x.evidence.manifest.selection; }, 'preview');
+    rejected((x) => { x.evidence.manifest.selection.captured = 0; }, 'preview');
+    rejected((x) => { x.plan.profile = 'candidate'; x.evidence.manifest.verdict = 'COMPLETE'; }, 'preview');
     rejected((x) => { x.evidence.manifest = null; }, 'coverage');
     rejected((x) => { x.evidence.bundleDigest = 'y'; }, 'coverage');
     rejected((x) => { x.evidence.manifest.verdict = 'FAIL'; }, 'coverage');
@@ -709,6 +713,74 @@ const cases = {
     assert.ok(b.full.shards <= b.max_shards, `the whole inventory needs ${b.full.shards} shards`);
     assert.ok(b.capacity_seconds <= policy.budget.timeout_minutes * 60 * 0.8);
     assert.deepEqual([b.now.shards, b.now.detector_runs], [1, 0]);
+  },
+  'selection: a page is affected by its text, by a file it loads through another one, by its source and by its matrix, and by nothing else': () => {
+    const k = kit();
+    const dist = temp('dist');
+    const put = (file, body) => k.write(file, body, dist);
+    const page = (pair, asset) => put(`s/${pair}/index.html`, `<script src="/_astro/${asset}"></script>${pair}`);
+    page('D01-ONE/first', 'a.js');
+    page('D01-TWO/second', 'b.js');
+    put('_astro/a.js', 'import "./deep.js"');
+    put('_astro/b.js', '1');
+    put('_astro/deep.js', '1');
+    put('index.html', 'index');
+    put('g/D01/index.html', 'group');
+    const digests = () => pageDigests({ root: k.root, files: walk(k.root), dist, reg: k.registry, inv: k.inventory, cfg: HALLMARK });
+    const before = digests();
+    assert.deepEqual(Object.keys(before), ['_preview/index', '_preview/g-D01', 'D01-ONE/first', 'D01-TWO/second']);
+    const changed = (change) => {
+      change();
+      const after = digests();
+      const out = Object.keys(after).filter((p) => after[p] !== before[p]);
+      Object.assign(before, after);
+      return out;
+    };
+    assert.deepEqual(changed(() => {}), []);
+    assert.deepEqual(changed(() => put('_astro/deep.js', '2')), ['D01-ONE/first']);
+    assert.deepEqual(changed(() => put('s/D01-TWO/second/index.html', '<script src="/_astro/b.js"></script>other')), ['D01-TWO/second']);
+    assert.deepEqual(changed(() => k.write('design/preview/src/states/D01-TWO/second.astro', '<b>state</b>')), ['D01-TWO/second']);
+    assert.deepEqual(changed(() => { k.registry.matrices.web = [{ width: [320], theme: ['light'], locale: ['en'] }]; }), ['D01-ONE/first', 'D01-TWO/second']);
+  },
+  'selection: a push takes what changed, a sample for every role and the indexes; anything unknown takes the whole matrix': () => {
+    const pages = { '_preview/index': 'i', a: '1', b: '1', c: '1', d: '1', fresh: '1' };
+    const base = { sha: A, run_id: 5, pages: { '_preview/index': 'i', a: '1', b: '0', c: '1', d: '1' } };
+    const roles = { user: ['a'], owner: ['c', 'd', 'gone'], nobody: ['gone'] };
+    const r = selectPages({ pages, base, full: null, roles, seed: B });
+    assert.deepEqual([r.mode, r.changed, Object.keys(r.sample), r.base], ['affected', 2, ['user', 'owner'], { sha: A, run_id: 5 }]);
+    assert.deepEqual([...r.capture, ...r.carried].sort(), Object.keys(pages).sort());
+    for (const p of ['_preview/index', 'a', 'b', 'fresh', r.sample.owner]) assert.ok(r.capture.includes(p), p);
+    assert.equal(r.carried.length, 1);
+    assert.deepEqual(selectPages({ pages, base, full: null, roles, seed: B }), r);
+    for (const input of [{ base, full: 'candidate' }, { base: null, full: null }, { base: { problem: 'the checks changed' }, full: null }]) {
+      const all = selectPages({ pages, roles, seed: B, ...input });
+      assert.deepEqual([all.mode, all.capture.length, all.carried], ['full', 6, []]);
+    }
+  },
+  'selection: an earlier result stands only for the same bytes, and a shortened or foreign selection is rejected': () => {
+    const earlier = temp('earlier');
+    const put = (dir, p, sha) => { fs.writeFileSync(path.join(dir, `${p}.json`), JSON.stringify({ pair: p, sha })); };
+    put(earlier, 'b', A);
+    const again = { mode: 'affected', reason: 'x', capture: ['a'], carried: ['b'] };
+    const base = { pages: { b: '1' }, results: earlier };
+    const run = (change = () => {}, captured = B) => {
+      const resultsDir = temp('now');
+      put(resultsDir, 'a', captured);
+      const x = { chosen: { sha: B, ...structuredClone(again), pages: { a: '1', b: '1' } }, again, base, resultsDir, sha: B };
+      change(x);
+      return [carryOver(x).map((v) => v.id), fs.existsSync(path.join(resultsDir, 'b.json'))];
+    };
+    assert.deepEqual(run(), [[], true]);
+    assert.deepEqual(run((x) => { x.chosen.pages.b = '2'; })[0], ['b']);
+    assert.deepEqual(run((x) => { x.chosen.capture = []; }), [['selection'], false]);
+    assert.deepEqual(run((x) => { x.chosen.sha = A; }), [['selection'], false]);
+    assert.deepEqual(run((x) => { x.chosen = null; }), [['selection'], false]);
+    assert.deepEqual(run(undefined, A)[0], ['a']);
+    assert.deepEqual(run((x) => put(x.resultsDir, 'b', B))[0], ['b']);
+  },
+  'matrix: shards fill the free slots and grow past them only when one would run out of time': () => {
+    const b = { timeout_minutes: 30, headroom: 0.8, setup_seconds: 120, seconds_per_variant: 1, seconds_per_detector_run: 1, target_seconds: 240, max_parallel: 19 };
+    assert.deepEqual([0, 100, 241, 10000, 30000].map((n) => shardsFor(b, n, 0).shards), [1, 1, 2, 19, 23]);
   },
   'restore: the base commit restores into a temporary copy, byte for byte, and passes its own self-test': () => {
     const { m } = real();

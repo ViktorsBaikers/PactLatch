@@ -22,6 +22,7 @@ const HALLMARK = 'design/checks/hallmark.json';
 const SCHEMAS = 'design/checks/schemas/';
 const DESIGN_YML = '.github/workflows/design.yml';
 const CI = '.github/workflows/ci.yml';
+const RUNTIME = ['design/preview/package-lock.json', 'design/preview/.node-version'];
 const APPROVE = '.github/workflows/approve-design.yml';
 const KINDS = ['normal', 'busy', 'empty', 'loading', 'partial', 'stale', 'forbidden', 'error', 'offline', 'reopen'];
 const RANK = { pending: 0, ready: 1, verified: 2 };
@@ -144,6 +145,64 @@ export function hallmarkTargets({ root, files, reg, inv, cfg }) {
   const concepts = Object.keys(m?.scenes ?? {}).flatMap((scene) => shownBy(m, scene).map((id) => target(`_concepts/${id}-${scene}`, `/concepts/${id}/${scene}/`, cfg.concept_scopes[scene] ?? 'app', `design/preview/src/concepts/${id}/`)));
   const system = systemTargets(root).filter((t) => t.scope).map((t) => target(t.pair, t.url, t.scope, t.source));
   return [...states, ...concepts, ...system];
+}
+
+// Every page a full run frames: the tooling pages, the rendered states, the concepts and the chosen system.
+export function captureTargets({ root, files, reg }) {
+  const rendered = files.filter((f) => f.startsWith(STATES) && f.endsWith('.astro')).map((f) => f.slice(STATES.length, -'.astro'.length)).sort(byBytes);
+  return [
+    { pair: '_preview/index', url: '/', variants: variantsOf([{ width: [320, 1280], theme: ['light', 'dark'] }]) },
+    ...reg.groups.map((g) => ({ pair: `_preview/g-${g}`, url: `/g/${g}/`, variants: variantsOf([{ width: [320, 1280] }]) })),
+    ...rendered.map((pair) => ({ pair, url: `/s/${pair}/`, variants: variantsOf(reg.matrices[reg.screens[pair.split('/')[0]]?.matrix] ?? []) })),
+    ...conceptTargets(root),
+    ...systemTargets(root),
+  ];
+}
+
+// What a browser and the detector get for each page: the built HTML in every locale, every built file it reaches, its matrix,
+// its detector scope and its source. Equal digests under equal rules and runtime mean an equal result, so nothing is guessed from paths.
+export function pageDigests({ root, files, dist, reg, inv, cfg }) {
+  const assets = new Map(walk(path.join(dist, '_astro')).map((f) => [path.posix.basename(f), fs.readFileSync(path.join(dist, '_astro', f))]));
+  const names = (text) => [...new Set(text.match(/[\w.~-]+\.[a-z0-9]+/gi) ?? [])].filter((n) => assets.has(n));
+  const known = new Map([...assets].map(([n, body]) => [n, { hash: sha256(body), refs: /\.(js|mjs|css|svg)$/.test(n) ? names(body.toString('utf8')) : [] }]));
+  const reach = (from) => {
+    const seen = new Set();
+    const queue = [...from];
+    while (queue.length) {
+      const n = queue.pop();
+      if (!seen.has(n)) {
+        seen.add(n);
+        queue.push(...known.get(n).refs);
+      }
+    }
+    return [...seen].sort(byBytes).map((n) => known.get(n).hash);
+  };
+  const detector = new Map(cfg ? hallmarkTargets({ root, files, reg, inv, cfg }).map((t) => [t.pair, t]) : []);
+  const source = (rel) => (rel.endsWith('/') ? digestOf(path.join(root, rel), walk(path.join(root, rel))).digest : sha256(fs.readFileSync(path.join(root, rel))));
+  return Object.fromEntries(captureTargets({ root, files, reg }).map((t) => {
+    const html = [...new Set(t.variants.map((v) => v.locale ?? 'en'))].map((l) => fs.readFileSync(path.join(dist, l === 'en' ? '' : l, t.url, 'index.html'), 'utf8'));
+    const d = detector.get(t.pair);
+    return [t.pair, sha256(JSON.stringify([t.variants, html.map((x) => sha256(x)), reach(names(html.join('\n'))), d ? [d.scope, d.stages, d.sources.map(source)] : null]))];
+  }));
+}
+
+// PRD 9.4 and 1.4: a push takes the affected pages and a sample for every role; anything that cannot be compared takes the whole matrix.
+// The sample is drawn from the commit, so it moves from push to push and can be repeated for the same one.
+export function selectPages({ pages, base, full, roles, seed }) {
+  const all = Object.keys(pages).sort(byBytes);
+  const reason = full ?? base?.problem ?? (base?.pages ? null : 'there is no earlier result to compare with');
+  if (reason) return { mode: 'full', reason, base: null, changed: all.length, sample: {}, capture: all, carried: [] };
+  const changed = all.filter((p) => base.pages[p] !== pages[p]);
+  const sample = {};
+  for (const [role, pairs] of Object.entries(roles)) {
+    const ranked = pairs.filter((p) => pages[p]).map((p) => [sha256(`${seed} ${role} ${p}`), p]).sort((a, b) => byBytes(a[0], b[0]));
+    if (ranked.length) sample[role] = ranked[0][1];
+  }
+  const take = new Set([...changed, ...Object.values(sample), ...all.filter((p) => p.startsWith('_preview/'))]);
+  return {
+    mode: 'affected', reason: `${changed.length} of ${all.length} pages differ from ${base.sha}`, base: { sha: base.sha, run_id: base.run_id }, changed: changed.length, sample,
+    capture: all.filter((p) => take.has(p)), carried: all.filter((p) => !take.has(p)),
+  };
 }
 
 // Deterministic split by weight: heaviest first, each to the lightest shard so far.
@@ -311,6 +370,14 @@ export function retiredToolRefs(root, files) {
     .filter((f) => /impeccable/i.test(fs.readFileSync(path.join(root, f), 'utf8')));
 }
 
+// As many shards as run at once, each long enough to be worth its setup; more only when one shard would pass its time limit.
+export function shardsFor(b, variants, detector) {
+  const seconds = Math.ceil(variants * b.seconds_per_variant + detector * b.seconds_per_detector_run);
+  const capacity = b.timeout_minutes * 60 * b.headroom - b.setup_seconds;
+  const shards = Math.max(1, Math.ceil(seconds / capacity), Math.min(b.max_parallel, Math.ceil(seconds / b.target_seconds)));
+  return { variants, detector_runs: detector, seconds, shards, runner_minutes: Math.ceil((seconds + shards * b.setup_seconds) / 60) };
+}
+
 // Planned cost of the visual matrix for this commit and for the whole inventory, from the measured rates in the policy.
 export function budgetOf({ root, files, reg, inv, policy, cfg }) {
   const b = policy.budget;
@@ -323,11 +390,7 @@ export function budgetOf({ root, files, reg, inv, policy, cfg }) {
   const conceptRuns = cfg ? hallmarkTargets({ root, files: [], reg, inv, cfg }).reduce((n, t) => n + t.stages.length, 0) : 0;
   const modes = new Map((inv?.screens ?? []).map((s) => [s.screen_id, s]));
   const capacity = b.timeout_minutes * 60 * b.headroom - b.setup_seconds;
-  const cost = (variants, detector) => {
-    const seconds = Math.ceil(variants * b.seconds_per_variant + detector * b.seconds_per_detector_run);
-    const shards = Math.max(1, Math.ceil(seconds / capacity));
-    return { variants, detector_runs: detector, seconds, shards, runner_minutes: Math.ceil((seconds + shards * b.setup_seconds) / 60) };
-  };
+  const cost = (variants, detector) => shardsFor(b, variants, detector);
   return {
     capacity_seconds: capacity,
     max_shards: b.max_shards,
@@ -782,7 +845,13 @@ const CHECKS = {
   },
   preview: {
     job: 'design',
-    test: (e) => (e.manifest?.source_sha === e.sha && e.manifest.shards_expected?.length > 0 && same(e.manifest.shards_expected, e.manifest.shards_reported)) || 'a capture shard did not report for this commit',
+    note: (e) => `${e.manifest.selection.captured} page(s) taken, ${e.manifest.selection.carried} unchanged: ${e.manifest.selection.reason}`,
+    test: (e) => {
+      if (!(e.manifest?.source_sha === e.sha && e.manifest.shards_expected?.length > 0 && same(e.manifest.shards_expected, e.manifest.shards_reported))) return 'a capture shard did not report for this commit';
+      const { mode, captured } = e.manifest.selection ?? {};
+      if (!(captured > 0 && ['full', 'affected'].includes(mode))) return 'the run does not say which pages it took';
+      return mode === 'full' || !STRICT.includes(e.plan?.profile) || `profile ${e.plan.profile} needs the whole matrix`;
+    },
   },
   coverage: {
     job: 'design',
@@ -897,7 +966,6 @@ async function plan() {
   // shortcut: one run holds at most max_shards jobs; sequential waves with a checkpoint on one SHA are not built.
   // Until they are, a matrix that does not fit stops the run. It is never shortened to fit.
   else if (budget.now.shards > budget.max_shards) problem('MATRIX_TOO_LARGE', `this commit needs ${budget.now.shards} shards and one run holds ${budget.max_shards}`);
-  const shards = Array.from({ length: Math.min(budget?.now.shards ?? 1, policy.budget?.max_shards ?? 1) }, (_, i) => i + 1);
   const result = {
     schema_version: 1,
     sha,
@@ -912,7 +980,6 @@ async function plan() {
     required_checks: policy.required_checks,
     jobs: { design: { required: design, reason: design ? 'design sources are in scope' : 'profile bootstrap checks workflows and path boundaries only' } },
     rendered_states: rendered,
-    shards,
     actor: env.GITHUB_ACTOR,
     actor_permission: pusher,
     tracked_files: files.length,
@@ -922,11 +989,10 @@ async function plan() {
   writeJson(path.join(env.REPORT_DIR, 'plan.json'), result);
   output('profile', profile);
   output('design', String(design));
-  output('shards', JSON.stringify(shards));
-  summary(`## Plan · ${profile}\n\n${result.ok ? 'Workflow rules and path boundaries hold.' : `**FAIL: ${problems.length} problem(s).**`} Required-check baseline: ${baseline.kind}${baseline.sha ? ` (${baseline.sha})` : ''}. ${files.length} tracked files, ${rendered} rendered states, ${shards.length} capture shard(s).\n`);
+  summary(`## Plan · ${profile}\n\n${result.ok ? 'Workflow rules and path boundaries hold.' : `**FAIL: ${problems.length} problem(s).**`} Required-check baseline: ${baseline.kind}${baseline.sha ? ` (${baseline.sha})` : ''}. ${files.length} tracked files, ${rendered} rendered states.\n`);
   if (budget) {
     summary(['| Matrix | Frames | Detector runs | Seconds | Shards | Runner minutes |', '|---|--:|--:|--:|--:|--:|',
-      ...['now', 'full'].map((k) => `| ${k === 'now' ? 'this commit' : 'whole inventory'} | ${budget[k].variants} | ${budget[k].detector_runs} | ${budget[k].seconds} | ${budget[k].shards} | ${budget[k].runner_minutes} |`),
+      ...['now', 'full'].map((k) => `| ${k === 'now' ? 'this commit, all of it' : 'whole inventory'} | ${budget[k].variants} | ${budget[k].detector_runs} | ${budget[k].seconds} | ${budget[k].shards} | ${budget[k].runner_minutes} |`),
       `\nOne shard holds ${budget.capacity_seconds} s of work; one run holds ${budget.max_shards} shards.\n`].join('\n'));
   }
   for (const p of problems) {
@@ -947,6 +1013,90 @@ function exportSet(dest) {
   return set.length > 0;
 }
 
+const rulesDigest = (root, files) => digestOf(root, files.filter((f) => isTool(f) || RUNTIME.includes(f))).digest;
+
+// The last successful run on an ancestor of this commit, read back and checked against its own digest.
+// The report names the run the choice was made against, because a later one may have ended in between.
+async function trustedBase({ api, g, sha, profile, rules, only }) {
+  const run = (await api.successfulRuns()).find((x) => (!only || x.id === only) && x.head_sha !== sha && HEX40.test(x.head_sha) && g.isAncestor(x.head_sha, sha));
+  if (!run) return { problem: 'no earlier successful run on an ancestor of this commit' };
+  const [dir, digests] = [await api.artifact(run.id, 'design-report'), await api.artifact(run.id, 'design-digests')];
+  const at = (from, file) => (from ? readOrNull(path.join(from, file)) : null);
+  const m = at(dir, 'manifest.json');
+  const old = at(dir, 'selection.json');
+  const name = `run ${run.id} on ${run.head_sha}`;
+  if (!m || !old?.pages) return { problem: `${name} left no page digests, or they have expired` };
+  if (at(digests, 'digests.json')?.report_digest !== digestOf(dir, walk(dir)).digest) return { problem: `the report of ${name} does not match its digest` };
+  if (m.source_sha !== run.head_sha || old.sha !== run.head_sha) return { problem: `the report of ${name} names another commit` };
+  if (![profile, 'candidate'].includes(m.profile)) return { problem: `${name} had the profile ${m.profile}` };
+  if (old.rules_digest !== rules) return { problem: 'the checks, the workflows, the registry or the locked runtime changed' };
+  return { sha: run.head_sha, run_id: run.id, pages: old.pages, results: path.join(dir, 'results') };
+}
+
+async function selection({ root, g, files, pages, sha, profile, event, api, only }) {
+  const rules = rulesDigest(root, files);
+  const full = event !== 'push' ? 'a run started by hand takes the whole matrix' : STRICT.includes(profile) ? `the profile ${profile} takes the whole matrix` : null;
+  let base = null;
+  if (!full) {
+    try {
+      base = await trustedBase({ api, g, sha, profile, rules, only });
+    } catch (error) {
+      base = { problem: `the earlier result cannot be read: ${error.message}` };
+    }
+  }
+  const roles = {};
+  for (const s of readOrNull(INVENTORY)?.screens ?? []) for (const role of s.roles ?? []) (roles[role] ??= []).push(...s.states.filter((t) => t.status !== 'not_applicable').map((t) => `${s.screen_id}/${t.state_id}`));
+  return { chosen: { schema_version: 1, sha, profile, rules_digest: rules, ...selectPages({ pages, base, full, roles, seed: sha }) }, base };
+}
+
+// Runs once, beside the only build: page digests, the pages to take and the shards they need.
+async function select() {
+  const root = process.cwd();
+  const g = git(root);
+  const files = g.files();
+  const [reg, inv, cfg, policy] = [REGISTRY, INVENTORY, HALLMARK, POLICY].map(readJson);
+  const pages = pageDigests({ root, files, dist: env.DIST, reg, inv, cfg });
+  const { chosen } = await selection({ root, g, files, pages, sha: env.GITHUB_SHA, profile: env.PROFILE, event: env.GITHUB_EVENT_NAME, api: github(env.GITHUB_REPOSITORY, env.GITHUB_TOKEN) });
+  const take = new Set(chosen.capture);
+  const sum = (list, of) => list.filter((t) => take.has(t.pair)).reduce((n, t) => n + of(t), 0);
+  const cost = shardsFor(policy.budget, sum(captureTargets({ root, files, reg }), (t) => t.variants.length), sum(hallmarkTargets({ root, files, reg, inv, cfg }), (t) => t.stages.length));
+  const count = Math.min(cost.shards, chosen.capture.length);
+  const shards = Array.from({ length: count }, (_, i) => i + 1);
+  writeJson(path.join(env.REPORT_DIR, 'selection.json'), { ...chosen, shards, cost, pages });
+  output('shards', JSON.stringify(shards));
+  const line = `${chosen.mode === 'full' ? 'Whole matrix' : 'Affected pages'}: ${chosen.reason}. ${chosen.capture.length} page(s), ${cost.variants} frames and ${cost.detector_runs} detector runs in ${count} shard(s); ${chosen.carried.length} page(s) keep the result of an earlier run.`;
+  summary(`## What this run takes\n\n${line}\n`);
+  console.log(line);
+  if (count > policy.budget.max_shards) console.error(`MATRIX_TOO_LARGE: ${count} shards, one run holds ${policy.budget.max_shards}`);
+  return count > 0 && count <= policy.budget.max_shards;
+}
+
+// A page that was not taken keeps its earlier result only if what the browser gets is the same, byte for byte. Anything else is a violation.
+export function carryOver({ chosen, again, base, resultsDir, sha }) {
+  const out = [];
+  const bad = (id, message) => out.push({ code: 'SELECTION', id, message });
+  if (chosen?.sha !== sha) bad('selection', 'the selection is missing or belongs to another commit');
+  else if (chosen.mode !== again.mode || !same([chosen.capture, chosen.carried], [again.capture, again.carried])) bad('selection', `the pages that were taken are not the pages this commit needs: ${again.reason}`);
+  else {
+    for (const p of chosen.capture) {
+      const r = readOrNull(path.join(resultsDir, `${p}.json`));
+      if (r && r.sha !== sha) bad(p, `the result belongs to ${r.sha}`);
+    }
+    for (const p of chosen.carried) {
+      if (base.pages[p] !== chosen.pages[p]) bad(p, 'the page changed and was not taken');
+      for (const f of [`${p}.json`, `_hallmark/${p}.json`]) {
+        const from = path.join(base.results, f);
+        if (fs.existsSync(path.join(resultsDir, f))) bad(p, 'the page has a result of this run and of an earlier one');
+        else if (fs.existsSync(from)) {
+          fs.mkdirSync(path.dirname(path.join(resultsDir, f)), { recursive: true });
+          fs.copyFileSync(from, path.join(resultsDir, f));
+        }
+      }
+    }
+  }
+  return out;
+}
+
 async function report() {
   const root = process.cwd();
   const g = git(root);
@@ -955,13 +1105,20 @@ async function report() {
   const sha = env.GITHUB_SHA;
   const profile = env.PROFILE;
   const bundle = path.join(env.REPORT_DIR, 'bundle');
+  const api = github(env.GITHUB_REPOSITORY, env.GITHUB_TOKEN);
+  const chosen = readOrNull(env.SELECTION);
+  // The choice is made again here from the same page digests, so a shortened list cannot pass. The whole matrix is always enough.
+  const { chosen: again, base: earlier } = chosen?.mode === 'affected'
+    ? await selection({ root, g, files, pages: chosen.pages, sha, profile, event: env.GITHUB_EVENT_NAME, api, only: chosen.base.run_id })
+    : { chosen: selectPages({ pages: Object.fromEntries(captureTargets({ root, files, reg: readJson(REGISTRY) }).map((t) => [t.pair, ''])), full: 'the whole matrix' }), base: null };
+  const carried = carryOver({ chosen, again, base: earlier, resultsDir: env.RESULTS_DIR, sha });
   const ev = evaluate({ root, files, resultsDir: env.RESULTS_DIR });
+  ev.violations.push(...carried);
   const bad = (code, id, message) => ev.violations.push({ code, id, message });
 
   const reg = readJson(REGISTRY);
   const inv = readOrNull(INVENTORY);
   const cfg = readOrNull(HALLMARK);
-  const api = github(env.GITHUB_REPOSITORY, env.GITHUB_TOKEN);
   ev.violations.push(...specShape(reg));
   for (const [file, name] of Object.entries(SCHEMA_OF)) {
     if (files.includes(file)) for (const e of validate(readJson(`${SCHEMAS}${name}.schema.json`), readOrNull(file)).slice(0, 20)) bad('SCHEMA', file, e);
@@ -980,7 +1137,8 @@ async function report() {
   for (const f of retiredToolRefs(root, files)) moved.push({ code: 'TOOLING_RETIRED', id: f, message: 'an active design input still names the design tooling that was replaced' });
   ev.violations.push(...moved);
 
-  const expected = JSON.parse(env.SHARDS);
+  const expected = chosen?.shards ?? [];
+  if (!expected.length) bad('SHARD_MISSING', 'selection', 'no shard was planned for this commit');
   const shardFile = (dir, n) => readOrNull(path.join(env.RESULTS_DIR, dir, `_shard-${n}.json`));
   const reported = expected.filter((n) => {
     const shard = shardFile('', n);
@@ -1067,6 +1225,7 @@ async function report() {
     evidence_digest: digestOf(root, files.filter((f) => f.startsWith('design/evidence/'))).digest,
     shards_expected: expected,
     shards_reported: reported,
+    selection: { mode: chosen?.mode ?? null, reason: chosen?.reason ?? null, base: chosen?.base ?? null, captured: chosen?.capture?.length ?? 0, carried: chosen?.carried?.length ?? 0 },
     preview_access: env.PREVIEW_ACCESS,
     totals: ev.totals,
     frames: ev.frames,
@@ -1079,6 +1238,7 @@ async function report() {
   writeJson(path.join(bundle, 'manifest.json'), manifest);
   writeJson(path.join(bundle, 'coverage.json'), { schema_version: 1, source_sha: sha, profile, verdict, ...ev });
   writeJson(path.join(bundle, 'resources.json'), resources);
+  if (chosen) writeJson(path.join(bundle, 'selection.json'), chosen);
   if (selftest) writeJson(path.join(bundle, 'selftest.json'), selftest);
   if (fs.existsSync(env.RESULTS_DIR)) fs.cpSync(env.RESULTS_DIR, path.join(bundle, 'results'), { recursive: true });
   const reportDigest = digestOf(bundle, walk(bundle)).digest;
@@ -1114,6 +1274,7 @@ async function report() {
     `| run_id | ${manifest.run_id} |`,
     `| run_attempt | ${manifest.run_attempt} |`,
     `\n${t.screens} screens, ${t.states} applicable states: ${t.verified} verified, ${t.ready} rendered but not verified, ${t.pending} pending. ${t.not_applicable} states are marked not applicable with a reason.`,
+    `\nTaken in this run: ${manifest.selection.captured} page(s), ${manifest.selection.mode === 'full' ? 'the whole matrix' : 'the affected ones and a sample for every role'} (${manifest.selection.reason}). ${manifest.selection.carried} page(s) are unchanged, byte for byte, and keep the result of run ${manifest.selection.base?.run_id ?? 'none'} on \`${manifest.selection.base?.sha ?? 'none'}\`.`,
     `\nPreview and frames: ${access}.`,
     `\nOwner decision (stage B): **${acceptance.decision}** \`${acceptance.code}\` ${acceptance.reason}.`,
     `\nMigration from \`${base}\`: ${manifest.migration.checked ? `compared, ${moved.length} lost, reused or weakened item(s)` : 'NOT compared'}. PRD.md ${normative.prd_sha256 ? `\`${normative.prd_sha256.slice(0, 12)}\`` : 'is not in the repository'}, rules ${normative.rules_version}.`,
@@ -1216,7 +1377,7 @@ async function approve() {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  const commands = { plan, report, aggregate: aggregateCli, approve, export: () => exportSet(process.argv[3]) };
+  const commands = { plan, select, report, aggregate: aggregateCli, approve, export: () => exportSet(process.argv[3]) };
   const command = commands[process.argv[2] ?? 'report'];
   let ok = false;
   try {

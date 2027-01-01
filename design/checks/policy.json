@@ -33,9 +33,11 @@
  "budget": {
   "timeout_minutes": 30,
   "headroom": 0.8,
-  "setup_seconds": 300,
-  "seconds_per_variant": 1.5,
-  "seconds_per_detector_run": 4,
+  "setup_seconds": 120,
+  "seconds_per_variant": 0.12,
+  "seconds_per_detector_run": 1.2,
+  "target_seconds": 240,
+  "max_parallel": 19,
   "max_shards": 256
  }
 }

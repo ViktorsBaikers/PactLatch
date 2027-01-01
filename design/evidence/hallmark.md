@@ -70,7 +70,7 @@ The detector's warnings do not block. Run 53147745774 has 481, counted over both
 | 58 | 81 to 95 words on one screen | Under the floor of 95. The dense screens are tables of the catalogue and the reference; C-05 and C-10 in [`author-critique.md`](author-critique.md) are the open questions about them |
 | F20 | The hero's actions leave one alone on the last row | Intended: two buttons, and the trial link on its own line below |
 | F17 | In `D13-CONNECTIONS/filtered` a role and in `D13-ACTIVITY/ended-hotel` a decision with its number stand in a cell of 117 and 123 px, over four and five lines | True. Each line is a fact of its own (a name, a term, an identifier) and none is cut. Left as it is |
-| F19, on 249 findings in twelve groups, 161 of them in D07 | Four font weights in use | The system's four weights (300 display, 400 text, 500 labels, 600 emphasis). A choice of `DESIGN.md` |
+| F19, on 249 pages, 161 of them in D07 | Four font weights in use | The system's four weights (300 display, 400 text, 500 labels, 600 emphasis). A choice of `DESIGN.md` |
 
 ## Twins
 

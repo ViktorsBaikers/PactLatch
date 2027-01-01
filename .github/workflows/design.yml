@@ -1,5 +1,5 @@
-# Design checks: checker self-test with the migration scenarios, isolated preview build, frames, accessibility,
-# the pinned Hallmark detector, coverage, manifest and stage B.
+# Design checks: checker self-test with the migration scenarios, one isolated preview build, the pages this run takes, their
+# frames, accessibility and the pinned Hallmark detector, then coverage, manifest and stage B.
 # Called by ci.yml only. Nothing here deploys anything; the preview leaves the runner only as a short-lived artifact.
 name: design
 
@@ -7,9 +7,6 @@ on:
   workflow_call:
     inputs:
       profile:
-        type: string
-        required: true
-      shards:
         type: string
         required: true
     secrets:
@@ -47,30 +44,29 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  preview:
-    name: preview ${{ matrix.shard }}
+  # The only build of a run. The shards get it as one archive and check its digest.
+  build:
+    name: build
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 10
     permissions:
       contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: ${{ fromJSON(inputs.shards) }}
+      actions: read
+    outputs:
+      shards: ${{ steps.select.outputs.shards }}
+      archive_sha256: ${{ steps.pack.outputs.sha256 }}
     env:
       PREVIEW_ACCESS: ${{ github.event.repository.private && 'repository-members' || (secrets.preview_key != '' && 'encrypted' || 'withheld') }}
-      SHARD_NUMBER: ${{ matrix.shard }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: design/preview/.node-version
           cache: npm
-          cache-dependency-path: |
-            design/preview/package-lock.json
-            design/checks/package-lock.json
+          cache-dependency-path: design/preview/package-lock.json
       - name: Export the design sources
         run: node design/check.mjs export "$RUNNER_TEMP/a"
       - name: Build the preview from the exported sources only
@@ -81,16 +77,114 @@ jobs:
           set -euo pipefail
           npm ci --no-audit --no-fund
           npx astro build
+      - name: Pages this run takes
+        id: select
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PROFILE: ${{ inputs.profile }}
+          DIST: ${{ runner.temp }}/a/design/preview/dist
+          REPORT_DIR: ${{ runner.temp }}/selection
+        run: node design/check.mjs select
+      # The archive follows the rule of the review bundles: encrypted in a public repository. Without the key nothing leaves the
+      # runner, so the run stops here.
+      - name: Pack the build for the shards
+        id: pack
+        env:
+          PREVIEW_KEY: ${{ secrets.preview_key }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/build"
+          archive="$RUNNER_TEMP/build/preview.tar.zst"
+          tar -C "$RUNNER_TEMP/a/design/preview/dist" --sort=name --zstd -cf "$archive" .
+          echo "sha256=$(sha256sum "$archive" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          if [ "$PREVIEW_ACCESS" = "withheld" ]; then
+            echo "::error::DESIGN_PREVIEW_KEY is not set: the build of a public repository cannot be handed to the shards"
+            exit 1
+          fi
+          if [ "$PREVIEW_ACCESS" = "encrypted" ]; then
+            gpg --batch --pinentry-mode loopback --passphrase-fd 3 --symmetric --cipher-algo AES256 --compress-algo none --output "$archive.gpg" "$archive" 3<<<"$PREVIEW_KEY"
+            rm "$archive"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: preview-build
+          path: ${{ runner.temp }}/build
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: selection
+          path: ${{ runner.temp }}/selection/selection.json
+          if-no-files-found: error
+          retention-days: 30
+
+  preview:
+    name: preview ${{ matrix.shard }}
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.build.outputs.shards) }}
+    env:
+      PREVIEW_ACCESS: ${{ github.event.repository.private && 'repository-members' || 'encrypted' }}
+      SHARD_NUMBER: ${{ matrix.shard }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: design/preview/.node-version
+          cache: npm
+          cache-dependency-path: design/checks/package-lock.json
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: selection
+          path: ${{ runner.temp }}/selection
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: preview-build
+          path: ${{ runner.temp }}/build
+      - name: Unpack the build and check its digest
+        env:
+          PREVIEW_KEY: ${{ secrets.preview_key }}
+          ARCHIVE_SHA256: ${{ needs.build.outputs.archive_sha256 }}
+        run: |
+          set -euo pipefail
+          DIST="$RUNNER_TEMP/dist"
+          echo "DIST=$DIST" >> "$GITHUB_ENV"
+          echo "SELECTION=$RUNNER_TEMP/selection/selection.json" >> "$GITHUB_ENV"
+          archive="$RUNNER_TEMP/build/preview.tar.zst"
+          if [ "$PREVIEW_ACCESS" = "encrypted" ]; then
+            gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 3 --output "$archive" --decrypt "$archive.gpg" 3<<<"$PREVIEW_KEY"
+          fi
+          echo "$ARCHIVE_SHA256  $archive" | sha256sum --check --quiet
+          mkdir -p "$DIST"
+          tar -C "$DIST" --zstd -xf "$archive"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: chromium-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('design/checks/package-lock.json') }}
+      # A package mirror that does not answer held this step for the whole job once; now each try has a limit.
       - name: Install the browser
+        timeout-minutes: 8
         working-directory: design/checks
         run: |
           set -euo pipefail
           npm ci --no-audit --no-fund
-          npx playwright install --with-deps chromium
+          for try in 1 2 3; do
+            timeout --kill-after=10 150 npx playwright install --with-deps chromium && exit 0
+            echo "try $try did not finish"
+          done
+          exit 1
       - name: Frames and accessibility
         env:
           ROOT: ${{ github.workspace }}
-          DIST: ${{ runner.temp }}/a/design/preview/dist
           OUT: ${{ runner.temp }}/results
           FRAMES: ${{ runner.temp }}/frames
           SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
@@ -113,7 +207,6 @@ jobs:
       - name: Hallmark detector, first screen and full page
         env:
           ROOT: ${{ github.workspace }}
-          DIST: ${{ runner.temp }}/a/design/preview/dist
           OUT: ${{ runner.temp }}/results
           SHOTS: ${{ runner.temp }}/frames/_hallmark
           TOOL: ${{ github.workspace }}/.hallmark-tool
@@ -127,9 +220,8 @@ jobs:
           if-no-files-found: error
           retention-days: 30
       # Public repository: artifacts are readable by any signed-in GitHub user, so the bundle is
-      # encrypted with DESIGN_PREVIEW_KEY, or not published at all when that secret is not set.
+      # encrypted with DESIGN_PREVIEW_KEY. The build job stops when that secret is not set.
       - name: Pack the preview and frames for review
-        if: env.PREVIEW_ACCESS != 'withheld'
         env:
           PREVIEW_KEY: ${{ secrets.preview_key }}
         run: |
@@ -137,7 +229,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/review/in"
           mv "$RUNNER_TEMP/frames" "$RUNNER_TEMP/review/in/frames"
           if [ "$SHARD_NUMBER" = "1" ]; then
-            cp -R "$RUNNER_TEMP/a/design/preview/dist" "$RUNNER_TEMP/review/in/site"
+            cp -R "$DIST" "$RUNNER_TEMP/review/in/site"
           fi
           tar -C "$RUNNER_TEMP/review/in" -cf "$RUNNER_TEMP/review/review-$SHARD_NUMBER.tar" .
           rm -rf "$RUNNER_TEMP/review/in"
@@ -146,8 +238,7 @@ jobs:
               --output "$RUNNER_TEMP/review/review-$SHARD_NUMBER.tar.gpg" "$RUNNER_TEMP/review/review-$SHARD_NUMBER.tar" 3<<<"$PREVIEW_KEY"
             rm "$RUNNER_TEMP/review/review-$SHARD_NUMBER.tar"
           fi
-      - if: env.PREVIEW_ACCESS != 'withheld'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: review-${{ matrix.shard }}
           path: ${{ runner.temp }}/review
@@ -156,7 +247,7 @@ jobs:
 
   report:
     name: report
-    needs: [selftest, preview]
+    needs: [selftest, build, preview]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -182,11 +273,15 @@ jobs:
         with:
           name: check-selftest
           path: ${{ runner.temp }}/selftest
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: selection
+          path: ${{ runner.temp }}/selection
       - name: Coverage, manifest and owner decision
         env:
           GITHUB_TOKEN: ${{ github.token }}
           PROFILE: ${{ inputs.profile }}
-          SHARDS: ${{ inputs.shards }}
+          SELECTION: ${{ runner.temp }}/selection/selection.json
           RESULTS_DIR: ${{ runner.temp }}/results
           SELFTEST: ${{ runner.temp }}/selftest/selftest.json
           REPORT_DIR: ${{ runner.temp }}/report

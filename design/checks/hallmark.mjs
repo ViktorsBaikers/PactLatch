@@ -3,6 +3,7 @@
 // Every argument comes from design/checks/hallmark.json, which is checked against its schema; nothing reaches a shell.
 import { execFile, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { chromium } from 'playwright';
@@ -10,7 +11,7 @@ import { hallmarkTargets, spread, validate, walk } from '../check.mjs';
 import { serve } from './serve.mjs';
 
 const run = promisify(execFile);
-const { ROOT, DIST, OUT, SHOTS, TOOL, SHARD = '1/1', RUNNER_TEMP, GITHUB_SHA: sha = '' } = process.env;
+const { ROOT, DIST, OUT, SHOTS, TOOL, SELECTION, SHARD = '1/1', RUNNER_TEMP, GITHUB_SHA: sha = '' } = process.env;
 const [shard, shards] = SHARD.split('/').map(Number);
 const checks = path.join(ROOT, 'design/checks');
 const out = path.join(OUT, '_hallmark');
@@ -54,7 +55,8 @@ if (!preflight.ok) {
 const inv = readJson(path.join(ROOT, 'design/inventory.json'));
 const reg = readJson(path.join(checks, 'coverage.json'));
 const states = 'design/preview/src/states';
-const all = hallmarkTargets({ root: ROOT, files: walk(path.join(ROOT, states)).map((f) => `${states}/${f}`), reg, inv, cfg });
+const take = new Set(readJson(SELECTION).capture);
+const all = hallmarkTargets({ root: ROOT, files: walk(path.join(ROOT, states)).map((f) => `${states}/${f}`), reg, inv, cfg }).filter((t) => take.has(t.pair));
 const place = spread(all, shards, (t) => t.stages.length);
 const targets = all.filter((t) => place.get(t.pair) === shard);
 const { origin, close } = await serve(DIST);
@@ -66,7 +68,10 @@ let runs = 0;
 let bytes = 0;
 let failed = 0;
 
-for (const t of targets) {
+// The detector mostly waits for its own browser, so a core carries two.
+const queue = [...targets];
+const workers = Number(process.env.WORKERS) || 2 * os.availableParallelism();
+const read = async (t) => {
   const stages = {};
   for (const stage of t.stages) {
     const cwd = fs.mkdtempSync(path.join(RUNNER_TEMP, 'hallmark-'));
@@ -103,7 +108,10 @@ for (const t of targets) {
     console.log(`${t.pair} ${stage} (${t.scope}): render ${result.render}, ${count('FAIL')} Floor, ${count('REFLEX')} Reflex, ${count('WARN')} judged, ${result.shots.length} shot(s), ${result.seconds} s`);
   }
   write(path.join(out, `${t.pair}.json`), { schema_version: 1, pair: t.pair, sha, revision, scope: t.scope, stages });
-}
+};
+await Promise.all(Array.from({ length: workers }, async () => {
+  for (let t = queue.shift(); t; t = queue.shift()) await read(t);
+}));
 close();
 
 // Theme requests are declared in hallmark.json and answered here, on the first shard only. An agent reads the answer from the run.

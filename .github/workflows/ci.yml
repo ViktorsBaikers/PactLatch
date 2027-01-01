@@ -34,7 +34,6 @@ jobs:
     outputs:
       profile: ${{ steps.plan.outputs.profile }}
       design: ${{ steps.plan.outputs.design }}
-      shards: ${{ steps.plan.outputs.shards }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -81,7 +80,6 @@ jobs:
     uses: ./.github/workflows/design.yml
     with:
       profile: ${{ needs.plan.outputs.profile }}
-      shards: ${{ needs.plan.outputs.shards }}
     secrets:
       preview_key: ${{ secrets.DESIGN_PREVIEW_KEY }}
 

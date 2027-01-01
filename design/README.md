@@ -342,8 +342,8 @@ All automated checks, builds, renders and tests run in GitHub Actions (PRD 9.4).
 
 | Workflow | When | What it does |
 |---|---|---|
-| `ci` (`.github/workflows/ci.yml`) | Every push to main; manually with `expected_sha` | `plan`: workflow syntax, pinned actions, path boundary, schemas of the policy and of the Hallmark configuration, shard count from the budget. `design`: see below. `ci-required`: the single result, from job results plus evidence read back from the run |
-| `design` (`design.yml`) | Called by `ci` | Checker self-test with the migration scenarios, preview build from the exported design sources only, frames and axe for every rendered state across its matrix, the pinned Hallmark detector, coverage against `checks/coverage.json`, the migration comparison, manifest, resources, stage B |
+| `ci` (`.github/workflows/ci.yml`) | Every push to main; manually with `expected_sha` | `plan`: workflow syntax, pinned actions, path boundary, schemas of the policy and of the Hallmark configuration, cost of the whole matrix. `design`: see below. `ci-required`: the single result, from job results plus evidence read back from the run |
+| `design` (`design.yml`) | Called by `ci` | Checker self-test with the migration scenarios, one preview build from the exported design sources only, the choice of pages for this run, frames and axe for each of them across its whole matrix, the pinned Hallmark detector, coverage against `checks/coverage.json`, the migration comparison, manifest, resources, stage B |
 | `Approve design` (`approve-design.yml`) | Manually, by an authorized owner | Verifies run A and the five values, records the decision as an artifact. It does not change Git |
 
 Required checks (`checks/policy.json`): `plan`, `selftest`, `preview`, `coverage`, `acceptance`, `migration`, `hallmark`. A check that is missing, skipped, cancelled or unknown fails `ci-required`.
@@ -365,6 +365,7 @@ What the run compares, expected against actual:
 
 | Check | Rejected |
 |---|---|
+| Selection | A page that changed and was not taken, a list of pages other than the one this commit needs, a result of another commit, a candidate that did not take the whole matrix |
 | Frames | A frame missing from the matrix of the registry, a frame outside it, a frame byte for byte equal to the frame of another state, a page with no text, a redirect, a missing shard |
 | Group indexes | An index at `/g/{group}/` that does not list exactly the applicable states of the inventory, or does not link exactly the rendered ones |
 | Inventory | A group outside D01 to D16, a screen or route the registry requires and the inventory lacks, a state marked not applicable without a known reason, a link outside the index, a duplicate ID, a missing mandatory feature state, a journey whose path leaves the fixed order of groups |
@@ -385,7 +386,17 @@ What the run compares, expected against actual:
 
 ### Cost of the matrix
 
-The plan job computes the number of shards from `checks/policy.json` → `budget` (seconds per frame, seconds per detector run, setup, a 30-minute job limit with 20% headroom) and stops if the matrix would need more than 256 jobs. Each run publishes `resources.json` in the report: planned and actual frames, bytes, seconds and queue time per shard. A shard above its budget is a gap; a missing shard fails the run. The full matrix runs on every push; it is never reduced by what changed.
+What a run takes (PRD 1.4 and 9.4):
+
+| Run | Pages |
+|---|---|
+| A push | Every page whose result can differ from the last successful run on an ancestor commit, one page for each role of the inventory, drawn from the commit, and the indexes. Each page is taken at every width, theme and language of its matrix |
+| A candidate, a run started by hand, `design-accepted` | The whole matrix |
+| A push that changes `check.mjs`, `checks/`, a workflow, the lock file of the preview or its Node version, or whose earlier result is missing, expired or does not match its digest | The whole matrix |
+
+Whether a page can differ is read from the build, not guessed from paths: `check.mjs select` compares a digest of the built HTML in each language, of every script, style and font it reaches, of its source and of its matrix. A shared stylesheet is part of every page, so a change to it takes them all. A page with the same digest keeps its earlier result, and the report says how many did, from which run. The report job makes the choice again and fails the run when the two differ.
+
+The preview is built once. The shards get it as one archive, encrypted like the review bundle, and check its digest. Each shard runs one browser per core. The number of shards comes from `checks/policy.json` → `budget`: as many as run at once (`max_parallel`), fewer when one would have less than `target_seconds` of work, more only when one would pass 80% of its 30-minute limit. A run that needs more than 256 is stopped. Each run publishes `resources.json` in the report: planned and actual frames, bytes, seconds and queue time per shard. A shard above its budget is a gap; a missing shard fails the run.
 
 Acceptance, in order:
 
@@ -395,7 +406,7 @@ Acceptance, in order:
 4. Commit B adds `design/handoff.json` with exactly the content of `approval.json` and changes nothing else.
 5. `ci` on B verifies the approval through the GitHub API and publishes `acceptance.json` (PASS, FAIL or BLOCKED) as an artifact. It is never committed.
 
-Preview access. The preview and the frames leave the runner only as artifacts `review-N`, deleted after 7 days. Nothing is deployed. In a public repository any signed-in GitHub user can download artifacts, so the bundle is encrypted with the repository secret `DESIGN_PREVIEW_KEY`; without that secret it is not published and the run reports interactive review as incomplete. To open an encrypted bundle: `gpg --decrypt review-1.tar.gpg | tar -x`, then serve the `site` folder with any static file server.
+Preview access. The preview and the frames leave the runner only as artifacts `review-N`, deleted after 7 days. Nothing is deployed. In a public repository any signed-in GitHub user can download artifacts, so the bundle is encrypted with the repository secret `DESIGN_PREVIEW_KEY`; without that secret the build cannot be handed from job to job either, and the run stops. To open an encrypted bundle: `gpg --decrypt review-1.tar.gpg | tar -x`, then serve the `site` folder with any static file server.
 
 What the automated checks do not cover: keyboard order, focus return, screen reader output, 200% zoom, captions, copy quality in RU and LV, and the judgment of a fresh, independent reviewer. These need the owner's or a reviewer's notes in `evidence/`.
 

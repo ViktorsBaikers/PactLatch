@@ -27,4 +27,5 @@ strong, b { font-weight: var(--weight-strong); }
 /* [data-shown] holds the link in view on a reference page, the way [data-hovered] holds a button. */
 /* Shown, it lies exactly over the wordmark: a link half covered is a target nobody can hit. */
 .skip:is(:focus-visible, [data-shown]) { top: calc((var(--nav-height) - var(--target)) / 2); }
-@media (prefers-reduced-motion: reduce) { *:not(.keep-motion), *:not(.keep-motion)::before, *:not(.keep-motion)::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; } }
+/* No transition at all: with the shortest one every property of every element, its padding too, would still be a frame late. */
+@media (prefers-reduced-motion: reduce) { *:not(.keep-motion), *:not(.keep-motion)::before, *:not(.keep-motion)::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0s !important; scroll-behavior: auto !important; } }

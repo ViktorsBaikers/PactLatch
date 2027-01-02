@@ -15,7 +15,7 @@ Every build and every automated check of PactLatch runs in GitHub Actions (PRD 9
 | `submit` … `--request ID --message TEXT` | one ordinary commit and a fast-forward push | the SHA. The same request again only observes; another set of files under it is refused |
 | `wait --request ID` or `--sha SHA`, `--deadline SECONDS` | at most one `workflow_dispatch`, when no run appears within 120 s | the final status of that commit |
 | `evidence --slice ID --ac AC-166 [--workspace SLUG]` | nothing | the evidence after a full comparison, or the reason it is refused |
-| `resume --slice ID` | nothing on GitHub | the run of an interrupted slice, found again without a second push |
+| `resume --slice ID` | nothing on GitHub | the run of an interrupted slice, found again without a second push. When that run was cancelled and a newer `main` holds the same files, the slice follows the run of the newer commit (`rebound_from`) |
 
 The answer is one JSON object with `schema_version`, `repository_id`, `ref`, `head_sha`, `tree_digest` (the Git tree), `slice_id`, `ac_ids`, `profile`, `workflow_path`, `run_id`, `run_attempt`, `status`, `jobs`, `evidence` and `reason`. Fields of a run are empty until the run exists.
 

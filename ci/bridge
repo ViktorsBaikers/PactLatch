@@ -369,7 +369,7 @@ async function sent(ctx, b) {
   }
 }
 
-const shown = (b) => ({ request_id: b.request_id, parent_sha: b.parent, head_sha: b.head_sha, slice_id: b.slice_id, ac_ids: b.ac_ids, profile: b.profile, run_id: b.run_id ?? null, run_attempt: b.run_attempt ?? null });
+const shown = (b) => ({ request_id: b.request_id, parent_sha: b.parent, head_sha: b.head_sha, slice_id: b.slice_id, ac_ids: b.ac_ids, profile: b.profile, run_id: b.run_id ?? null, run_attempt: b.run_attempt ?? null, ...(b.rebound_from ? { rebound_from: b.rebound_from } : {}) });
 
 // Only runs of this workflow for this exact commit on main count. Never "the last green one".
 async function runsOf(ctx, b) {
@@ -535,7 +535,15 @@ async function resume(ctx, o) {
   fetchMain(ctx);
   if (!contains(ctx, b.head_sha)) throw new Stop('blocked', 'NOT_PUSHED', 'the commit never reached origin; repeat submit with the same request', shown(b));
   if (!b.settled) b = settle(ctx, b);
-  return look(ctx, b, {});
+  try {
+    return await look(ctx, b, {});
+  } catch (error) {
+    // No verdict will come for this commit. A newer main that holds the same files carries the slice on, under its own run.
+    const head = ctx.run(['rev-parse', TRACKING]).trim();
+    const same = JSON.stringify(committed(ctx, b.head_sha, b.paths)) === JSON.stringify(committed(ctx, head, b.paths));
+    if (!['RUN_LOST', 'RUN_NOT_STARTED'].includes(error.code) || head === b.head_sha || !same) throw error;
+    return look(ctx, save(ctx, { ...b, head_sha: head, rebound_from: b.head_sha, run_id: undefined, run_attempt: undefined, dispatched_at: undefined }), {});
+  }
 }
 
 const OPERATIONS = { plan, submit, wait, evidence, resume };

@@ -14,7 +14,7 @@
   "approvers": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
   "allowed_paths": {"type": "array", "minItems": 1, "items": {"type": "string", "pattern": "^[^/*][^*]*$|^\\*\\.md$"}},
   "after_acceptance_paths": {"type": "array", "items": {"type": "string", "pattern": "^(ci/|\\.devrites/)"}},
-  "required_checks": {"type": "array", "minItems": 1, "items": {"enum": ["plan", "selftest", "preview", "coverage", "acceptance", "migration", "hallmark"]}},
+  "required_checks": {"type": "array", "minItems": 1, "items": {"enum": ["plan", "bridge", "selftest", "preview", "coverage", "acceptance", "migration", "hallmark"]}},
   "budget": {
    "type": "object",
    "required": ["timeout_minutes", "headroom", "setup_seconds", "seconds_per_variant", "seconds_per_detector_run", "target_seconds", "max_parallel", "max_shards"],

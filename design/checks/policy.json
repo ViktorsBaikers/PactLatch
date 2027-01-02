@@ -29,7 +29,7 @@
   "ci/fixtures/",
   ".devrites/"
  ],
- "required_checks": ["plan", "selftest", "preview", "coverage", "acceptance", "migration", "hallmark"],
+ "required_checks": ["plan", "bridge", "selftest", "preview", "coverage", "acceptance", "migration", "hallmark"],
  "budget": {
   "timeout_minutes": 30,
   "headroom": 0.8,

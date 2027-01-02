@@ -428,6 +428,22 @@ const cases = {
     rejected((x) => { x.policy = { ...POLICY, required_checks: ['plan', 'unknown'] }; }, 'unknown');
     assert.equal(aggregate({ ...good(), policy: { ...POLICY, required_checks: [] } }).ok, false);
   },
+  'ci-required: the bridge needs the proof of this commit, cases and controls that failed': () => {
+    const run = (change = () => {}) => {
+      const x = good();
+      x.policy = { ...POLICY, required_checks: ['plan', 'bridge'] };
+      x.plan.jobs.bridge = { required: true };
+      x.needs.bridge = { result: 'success' };
+      x.evidence.proof = { ok: true, sha: A, checks: [{ command: 'node a.mjs', exit_code: 0, cases: 2, controls: [{ ok: true, exit_code: 1 }] }, { required_check: 'plan' }] };
+      change(x);
+      return aggregate(x).ok;
+    };
+    assert.equal(run(), true);
+    for (const change of [
+      (x) => { x.needs.bridge.result = 'skipped'; }, (x) => { x.evidence.proof = null; }, (x) => { x.evidence.proof.sha = OTHER; }, (x) => { x.evidence.proof.ok = false; }, (x) => { x.evidence.proof.checks.shift(); },
+      (x) => { x.evidence.proof.checks[0].cases = 0; }, (x) => { x.evidence.proof.checks[0].exit_code = 1; }, (x) => { x.evidence.proof.checks[0].controls = []; }, (x) => { x.evidence.proof.checks[0].controls[0].exit_code = 0; },
+    ]) assert.equal(run(change), false, String(change));
+  },
   'ci-required: a waived job needs the plan rule and a real skip': () => {
     const waived = good();
     waived.plan.jobs.design = { required: false, reason: 'profile bootstrap' };
@@ -442,6 +458,7 @@ const cases = {
     assert.ok(codes(pinned.replace(`@${A}`, '@v7')).includes('ACTION_UNPINNED'));
     assert.ok(codes(`${pinned}    continue-on-error: true\n`).includes('WORKFLOW_FORBIDDEN'));
     assert.ok(codes(pinned.replace('permissions: {}', 'permissions: write-all')).includes('WORKFLOW_PERMISSIONS'));
+    assert.ok(codes(pinned.replace('    steps:', '    permissions:\n      contents: write\n    steps:')).includes('WORKFLOW_FORBIDDEN'));
     assert.ok(codes(pinned.replace('persist-credentials: false', 'fetch-depth: 0')).includes('CHECKOUT_CREDENTIALS'));
   },
   'path boundary: product code is outside, design files are inside': () => {

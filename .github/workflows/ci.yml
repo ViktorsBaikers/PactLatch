@@ -53,7 +53,7 @@ jobs:
       - name: Script syntax
         run: |
           set -euo pipefail
-          for file in design/check.mjs design/checks/*.mjs; do node --check "$file"; done
+          for file in design/check.mjs design/checks/*.mjs ci/bridge ci/jobs/*.mjs; do node --check "$file"; done
       - name: Boundaries and plan
         id: plan
         env:
@@ -70,9 +70,43 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  # The host adapter on fixtures, each guard also taken out once (RED), and the map of the approved design. It takes as long as plan does;
+  # design waits for both, so a red bridge does not spend the render matrix.
+  bridge:
+    name: bridge
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: design/preview/.node-version
+          package-manager-cache: false
+      - name: Registered checks and their controls
+        env:
+          REPORT_DIR: ${{ runner.temp }}/proof
+        run: node ci/jobs/run.mjs
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-proof
+          path: ${{ runner.temp }}/proof/ci-proof.json
+          if-no-files-found: error
+          retention-days: 90
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: design-map
+          path: ${{ runner.temp }}/proof/design-map.json
+          if-no-files-found: error
+          retention-days: 90
+
   design:
     name: design
-    needs: plan
+    needs: [plan, bridge]
     if: needs.plan.outputs.design == 'true'
     permissions:
       contents: read
@@ -85,7 +119,7 @@ jobs:
 
   ci-required:
     name: ci-required
-    needs: [plan, design]
+    needs: [plan, bridge, design]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -96,6 +130,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: design/preview/.node-version
@@ -112,4 +147,16 @@ jobs:
           name: ci-required
           path: ${{ runner.temp }}/required/ci-required.json
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 90
+      # After the upload, so that the summary of this run is kept whatever the verdict is.
+      - name: Admission verdict of P00
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          REPORT_DIR: ${{ runner.temp }}/required
+        run: node ci/jobs/p00.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: p00-admission
+          path: ${{ runner.temp }}/required/p00-admission.json
+          if-no-files-found: error
+          retention-days: 90

@@ -1,0 +1,35 @@
+{
+ "schema_version": 1,
+ "checks": [
+  {
+   "id": "bridge",
+   "slices": ["P00-CI-01", "P00-CI-02", "P00-CI-03"],
+   "ac_ids": ["AC-088", "AC-089", "AC-090", "AC-091", "AC-092", "AC-093", "AC-166"],
+   "script": "ci/jobs/bridge.test.mjs",
+   "controls": [
+    {"id": "sha-not-compared", "file": "ci/bridge", "find": "&& run.head_sha === b.head_sha", "replace": "", "expect": "evidence: a green run of another commit does not count"},
+    {"id": "attempt-not-compared", "file": "ci/bridge", "find": " && x.json.run_attempt === run.run_attempt", "replace": "", "expect": "evidence: records of another attempt or another tree are refused"},
+    {"id": "artifact-digest-not-compared", "file": "ci/bridge", "find": "if (!zip || found.digest !== `sha256:${sha256(zip)}`)", "replace": "if (!zip)", "expect": "evidence: missing, expired and altered artifacts are refused"},
+    {"id": "red-attempt-forgotten", "file": "ci/bridge", "find": "if (!['failure', 'timed_out'].includes(old?.conclusion)) continue;", "replace": "continue;", "expect": "evidence: a green repeat does not erase a red attempt"},
+    {"id": "worktree-not-compared", "file": "ci/bridge", "find": "const moved = differing(ctx, b.head_sha, candidate?.paths ?? b.paths);", "replace": "const moved = [];", "expect": "evidence: a file changed after the run makes the result stale"},
+    {"id": "criterion-not-required", "file": "ci/bridge", "find": "if (!acs.length || open.length)", "replace": "if (!acs.length)", "expect": "evidence: a criterion needs its own check, cases and a control that failed"},
+    {"id": "push-forced", "file": "ci/bridge", "find": "['push', '--quiet', 'origin',", "replace": "['push', '--quiet', '--force', 'origin',", "expect": "submit: main moved between the check and the push is never overwritten"},
+    {"id": "parent-not-compared", "file": "ci/bridge", "find": "if (remote !== o.parent) {", "replace": "if (false) {", "expect": "submit: main moved by another author stops the push and keeps both sides"},
+    {"id": "product-path-open", "file": "ci/bridge", "find": "if (outside.length) bad(", "replace": "if (false) bad(", "expect": "plan: product code, approved design, private files, unchanged files and folders are refused"}
+   ]
+  },
+  {
+   "id": "design-map",
+   "slices": ["P00-CI-01", "P00-CI-02", "P00-CI-03"],
+   "ac_ids": ["AC-080", "AC-083"],
+   "script": "ci/jobs/design-map.test.mjs",
+   "controls": [
+    {"id": "state-lost", "file": "design/inventory.json", "find": "{\"state_id\": \"one-time\", \"kind\": \"normal\", \"title\": \"One-time permission, terms current", "replace": "{\"state_id\": \"one-time-moved\", \"kind\": \"normal\", \"title\": \"One-time permission, terms current", "expect": "map: every row names a role, a PRD section and the drawn source behind its preview path"}
+   ]
+  },
+  {"id": "boundaries", "slices": ["P00-CI-01", "P00-CI-02", "P00-CI-03"], "ac_ids": ["AC-084", "AC-098"], "required_check": "plan"},
+  {"id": "design-rules", "slices": ["P00-CI-01", "P00-CI-02", "P00-CI-03"], "ac_ids": ["AC-085", "AC-094"], "required_check": "selftest"},
+  {"id": "design-matrix", "slices": ["P00-CI-01", "P00-CI-02", "P00-CI-03"], "ac_ids": ["AC-081", "AC-082"], "required_check": "coverage"},
+  {"id": "design-acceptance", "slices": ["P00-CI-01", "P00-CI-02", "P00-CI-03"], "ac_ids": ["AC-079", "AC-087"], "required_check": "acceptance"}
+ ]
+}

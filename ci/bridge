@@ -1,0 +1,578 @@
+#!/usr/bin/env node
+'use strict';
+// Host adapter between DevRites and GitHub Actions (PRD 9.4). Contract and recovery: ci/README.md.
+// It manages Git, calls the Actions API and reads results. It never runs a build, a test or any other check of the project.
+const { execFileSync } = require('node:child_process');
+const { createHash } = require('node:crypto');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { parseArgs } = require('node:util');
+const { pathToFileURL } = require('node:url');
+
+const EXIT = { success: 0, failed: 1, blocked: 3, stale: 4, pending: 5, infrastructure_error: 6 };
+const USAGE = `usage: ci/bridge <operation> [options]
+
+  plan      --parent SHA --slice ID --ac AC-NNN[,..] --path FILE.. [--profile P] [--message TEXT]
+  submit    the options of plan, --request ID and --message TEXT
+  wait      --request ID | --sha SHA  [--deadline SECONDS]
+  evidence  --slice ID [--ac AC-NNN[,..]] [--request ID | --sha SHA] [--workspace SLUG]
+  resume    --slice ID | --request ID
+
+exit: 0 success, 1 failed, 2 usage, 3 blocked, 4 stale, 5 pending, 6 infrastructure_error`;
+const WORKFLOW = '.github/workflows/ci.yml';
+const MAIN = 'refs/heads/main';
+const TRACKING = 'refs/remotes/origin/main';
+const HANDOFF = 'design/handoff.json';
+const POLICY = 'design/checks/policy.json';
+const ENGINES = ['v7.5.0'];
+const NO_RUN_SECONDS = 120;
+const POLL_SECONDS = 20;
+const HEX40 = /^[0-9a-f]{40}$/;
+const sha256 = (data) => createHash('sha256').update(data).digest('hex');
+
+class Stop extends Error {
+  constructor(status, code, message, extra = {}) {
+    super(message);
+    Object.assign(this, { status, code, extra });
+  }
+}
+class Usage extends Error {}
+const transient = (message, after = 0) => Object.assign(new Error(message), { transient: true, after });
+
+function github() {
+  let token;
+  const request = async (method, route, body) => {
+    token ??= process.env.GITHUB_TOKEN || process.env.GH_TOKEN || execFileSync('gh', ['auth', 'token'], { encoding: 'utf8' }).trim();
+    let res;
+    try {
+      res = await fetch(`https://api.github.com${route}`, {
+        method, redirect: 'manual', signal: AbortSignal.timeout(30_000), body: body && JSON.stringify(body),
+        headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'user-agent': 'pactlatch-ci-bridge' },
+      });
+    } catch (error) {
+      throw transient(`GitHub API cannot be reached: ${error.cause?.code ?? error.name}`);
+    }
+    const limited = res.status === 429 || (res.status === 403 && (res.headers.get('retry-after') || res.headers.get('x-ratelimit-remaining') === '0'));
+    if (limited || res.status >= 500) {
+      const reset = Number(res.headers.get('x-ratelimit-reset')) - Date.now() / 1000;
+      throw transient(`GitHub API answered ${res.status}`, Number(res.headers.get('retry-after')) || (limited && reset > 0 ? Math.ceil(reset) : 0));
+    }
+    return res;
+  };
+  return {
+    call: async (method, route, body) => {
+      const res = await request(method, route, body);
+      if (res.status >= 400) return { status: res.status, json: null, scopes: null };
+      return { status: res.status, json: res.status === 204 ? null : await res.json(), scopes: res.headers.get('x-oauth-scopes') };
+    },
+    // The download answers with a redirect to signed storage; the token must not follow it.
+    zip: async (route) => {
+      const first = await request('GET', route);
+      const location = first.headers.get('location');
+      if (!location) return null;
+      try {
+        const res = await fetch(location, { signal: AbortSignal.timeout(60_000) });
+        if (!res.ok) throw new Error(String(res.status));
+        return Buffer.from(await res.arrayBuffer());
+      } catch {
+        throw transient('the artifact storage cannot be reached');
+      }
+    },
+  };
+}
+
+async function open(deps) {
+  const run = (args, options = {}) => execFileSync('git', args, {
+    cwd: deps.cwd, encoding: 'utf8', maxBuffer: 256 << 20, stdio: ['pipe', 'pipe', 'pipe'], ...options,
+    env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_LITERAL_PATHSPECS: '1', ...options.env },
+  });
+  const quiet = (args) => {
+    try {
+      return run(args).trim();
+    } catch {
+      return null;
+    }
+  };
+  const root = quiet(['rev-parse', '--show-toplevel']);
+  if (!root) throw new Stop('blocked', 'NOT_A_REPOSITORY', 'the bridge runs inside the project repository');
+  deps.cwd = root;
+  const rules = await import(pathToFileURL(path.join(__dirname, '../design/check.mjs')));
+  const policy = JSON.parse(fs.readFileSync(path.join(root, POLICY), 'utf8'));
+  const state = path.join(path.resolve(root, run(['rev-parse', '--git-common-dir']).trim()), 'pactlatch-bridge');
+  fs.mkdirSync(state, { recursive: true, mode: 0o700 });
+  const list = (text) => text.split('\0').filter(Boolean);
+  const ctx = { ...deps, root, run, quiet, rules, policy, state, list };
+  ctx.get = (route) => ctx.api.call('GET', `/repos/${policy.repository}${route}`);
+
+  // The address may hold a token, so it is compared and never printed.
+  for (const key of ['remote.origin.url', 'remote.origin.pushurl']) {
+    const url = quiet(['config', '--get', key]);
+    if (key.endsWith('pushurl') && url === null) continue;
+    const found = /^(?:https:\/\/github\.com\/|ssh:\/\/git@github\.com\/|git@github\.com:)([^/]+\/[^/]+?)(?:\.git)?$/.exec(url ?? '');
+    if (found?.[1] !== policy.repository) throw new Stop('blocked', 'REMOTE', `${key} is not a plain address of ${policy.repository}`);
+  }
+  const repo = await ctx.get('');
+  if (repo.json?.id !== policy.repository_id) throw new Stop('blocked', 'REPOSITORY', `GitHub does not show ${policy.repository} with the id ${policy.repository_id}`);
+  return Object.assign(ctx, { repo: repo.json, scopes: repo.scopes });
+}
+
+// Observation state lives beside the Git objects: outside the index, without secrets.
+const bindingFile = (ctx, request) => path.join(ctx.state, `${request}.json`);
+function save(ctx, b) {
+  const file = bindingFile(ctx, b.request_id);
+  fs.writeFileSync(`${file}.tmp`, `${JSON.stringify(b, null, 1)}\n`, { mode: 0o600 });
+  fs.renameSync(`${file}.tmp`, file);
+  return b;
+}
+const bindings = (ctx) => fs.readdirSync(ctx.state).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(fs.readFileSync(path.join(ctx.state, f), 'utf8')));
+
+function fetchMain(ctx) {
+  try {
+    ctx.run(['fetch', '--quiet', '--no-tags', 'origin', `${MAIN}:${TRACKING}`], { timeout: 60_000 });
+  } catch (error) {
+    if (/non-fast-forward|rejected/.test(error.stderr ?? '')) throw new Stop('blocked', 'REMOTE_REWRITTEN', 'the history of origin/main was rewritten; the owner has to look at it');
+    throw transient('origin cannot be fetched');
+  }
+  return ctx.run(['rev-parse', TRACKING]).trim();
+}
+const contains = (ctx, sha) => ctx.quiet(['merge-base', '--is-ancestor', sha, TRACKING]) !== null;
+
+// A lost state file is rebuilt from the trailers of the published commit.
+function rebuild(ctx, sha) {
+  if (!sha) return null;
+  const trailer = (key) => ctx.run(['log', '-1', `--format=%(trailers:key=${key},valueonly)`, sha]).trim();
+  const request = trailer('CI-Request');
+  if (!request) return null;
+  return save(ctx, {
+    schema_version: 1, request_id: request, slice_id: trailer('Slice'), ac_ids: trailer('AC').split(', '), profile: trailer('CI-Profile'), content_digest: trailer('CI-Content'),
+    parent: ctx.run(['rev-parse', `${sha}^`]).trim(), head_sha: sha, paths: ctx.list(ctx.run(['diff', '--name-only', '--no-renames', '-z', `${sha}^`, sha])),
+    created_at: Number(ctx.run(['log', '-1', '--format=%ct', sha])) * 1000, pushed: true, settled: true, rebuilt: true,
+  });
+}
+function find(ctx, o) {
+  const all = bindings(ctx).sort((a, b) => b.created_at - a.created_at);
+  const wanted = all.find((b) => (!o.request || b.request_id === o.request) && (!o.sha || b.head_sha === o.sha) && (!o.slice || b.slice_id === o.slice));
+  if (wanted) return wanted;
+  fetchMain(ctx);
+  const grep = o.request ? `^CI-Request: ${o.request}$` : `^Slice: ${o.slice}$`;
+  const sha = o.sha ? (contains(ctx, o.sha) ? o.sha : null) : ctx.run(['log', '-1', '--format=%H', `--grep=${grep}`, TRACKING]).trim();
+  const b = rebuild(ctx, sha);
+  if (!b || (o.slice && b.slice_id !== o.slice)) throw new Stop('blocked', 'NO_BINDING', 'no submitted commit is bound to this slice, request or SHA');
+  return b;
+}
+
+// What the worktree holds at these paths, in the form Git stores it.
+function worktree(ctx, paths) {
+  const kind = (p) => fs.lstatSync(path.join(ctx.root, p), { throwIfNoEntry: false });
+  const there = paths.filter((p) => kind(p)?.isFile());
+  const oids = there.length ? ctx.run(['hash-object', '--stdin-paths'], { input: `${there.join('\n')}\n` }).trim().split('\n') : [];
+  const byPath = new Map(there.map((p, i) => [p, `${kind(p).mode & 0o111 ? '100755' : '100644'} ${oids[i]}`]));
+  return paths.map((p) => [p, byPath.get(p) ?? (kind(p) ? 'other' : null)]);
+}
+function committed(ctx, sha, paths) {
+  const rows = ctx.list(ctx.run(['ls-tree', '-r', '-z', '--full-tree', sha, '--', ...paths])).map((row) => {
+    const [meta, file] = row.split('\t');
+    const [mode, , oid] = meta.split(' ');
+    return [file, `${mode} ${oid}`];
+  });
+  const byPath = new Map(rows);
+  return paths.map((p) => [p, byPath.get(p) ?? null]);
+}
+function differing(ctx, sha, paths) {
+  if (!paths.length) return [];
+  const then = committed(ctx, sha, paths);
+  return worktree(ctx, paths).filter(([, now], i) => now !== then[i][1]).map(([p]) => p);
+}
+
+function wanted(o, need) {
+  for (const key of need) if (!o[key]?.length) throw new Usage(`--${key} is required`);
+  if (o.parent && !HEX40.test(o.parent)) throw new Usage('--parent is a full commit SHA');
+  if (o.sha && !HEX40.test(o.sha)) throw new Usage('--sha is a full commit SHA');
+  if (o.request && !/^[a-z0-9][a-z0-9-]{2,63}$/.test(o.request)) throw new Usage('--request is 3 to 64 lowercase letters, digits and hyphens');
+  if (o.slice && !/^[A-Z0-9][A-Z0-9-]{1,63}$/.test(o.slice)) throw new Usage('--slice is an ID such as SLICE-001');
+  if (o.workspace && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(o.workspace)) throw new Usage('--workspace is a DevRites slug');
+  o.acs = [...new Set((o.ac ?? '').split(',').filter(Boolean))].sort();
+  if (o.acs.some((a) => !/^AC-[0-9]{3}$/.test(a))) throw new Usage('--ac is a comma-separated list such as AC-088,AC-166');
+  o.paths = [...new Set(o.path ?? [])].sort();
+  for (const p of o.paths) if (path.isAbsolute(p) || path.posix.normalize(p) !== p || p.startsWith('..') || /[\n\0\\]/.test(p) || p.endsWith('/')) throw new Usage(`--path is a file inside the project: ${JSON.stringify(p)}`);
+}
+
+// Everything that would stop a commit of these files on this parent. Reads only.
+async function inspect(ctx, o) {
+  const problems = [];
+  const bad = (code, message, paths) => problems.push({ code, message, ...(paths?.length ? { paths } : {}) });
+  const { policy: local, rules } = ctx;
+  const remote = ctx.run(['ls-remote', 'origin', MAIN], { timeout: 60_000 }).split('\t')[0];
+  if (ctx.quiet(['cat-file', '-e', `${o.parent}^{commit}`]) === null) throw new Stop('blocked', 'PARENT_UNKNOWN', 'the expected parent is not in this clone');
+  if (ctx.quiet(['symbolic-ref', 'HEAD']) !== MAIN) bad('BRANCH', 'the checkout is not on main');
+  if (ctx.run(['rev-parse', 'HEAD']).trim() !== o.parent) bad('LOCAL_COMMITS', 'the local main is not at the expected parent; local commits are never pushed along');
+  if (remote !== o.parent) {
+    const between = (await ctx.get(`/compare/${o.parent}...${remote}`)).json?.files?.map((f) => f.filename) ?? null;
+    bad('PARENT_MOVED', `origin/main is at ${remote}; fast-forward, reconcile and plan again${between ? '' : ' (the difference cannot be read)'}`, between?.filter((f) => o.paths.includes(f)));
+  }
+
+  // The rules come from the parent: a change cannot widen its own permissions.
+  const policy = JSON.parse(ctx.run(['show', `${o.parent}:${POLICY}`]));
+  const before = ctx.list(ctx.run(['ls-tree', '-r', '-z', '--name-only', '--full-tree', o.parent]));
+  const recorded = (ctx.quiet(['show', `${o.parent}:design/sources.sha256`]) ?? '').split('\n').map((line) => line.slice(66)).filter((f) => f && !before.includes(f));
+  const isPrivate = (p) => p.startsWith('.claude/') || recorded.includes(p) || (p.startsWith('.devrites/') && !/^\.devrites\/(specs\/.|principles\.md$)/.test(p));
+  const secret = o.paths.filter(isPrivate);
+  if (secret.length) bad('PATH_PRIVATE', 'these files stay with the owner or the host and are not published', secret);
+  const outside = o.paths.filter((p) => !secret.includes(p) && !rules.pathAllowed(policy, before, p));
+  if (outside.length) bad('PATH_FORBIDDEN', 'these paths are closed in the current stage; product code needs a confirmed P00', outside);
+  const approved = before.includes(HANDOFF) ? o.paths.filter((p) => p === HANDOFF || rules.isDesign(p)) : [];
+  if (approved.length) bad('DESIGN_APPROVED', 'these files are inputs of the approved design; a change needs a new A and a new decision of the owner', approved);
+  const now = worktree(ctx, o.paths);
+  const odd = now.filter(([, value]) => value === 'other').map(([p]) => p);
+  if (odd.length) bad('PATH_KIND', 'only regular files can be sent', odd);
+  const then = committed(ctx, o.parent, o.paths);
+  const same = now.filter(([, value], i) => value === then[i][1]).map(([p]) => p);
+  if (same.length) bad('PATH_UNCHANGED', 'these files do not differ from the parent', same);
+  const staged = ctx.list(ctx.run(['diff', '--cached', '--name-only', '--no-renames', '-z', '--', ...o.paths]));
+  const unstaged = ctx.list(ctx.run(['diff', '--name-only', '--no-renames', '-z', '--', ...o.paths]));
+  const mixed = staged.filter((p) => unstaged.includes(p));
+  if (mixed.length) bad('INDEX_DIFFERS', 'the staged version is not the one in the worktree', mixed);
+
+  // The commit is built without `git commit`, so a commit hook would be skipped. It is a stop, not a bypass.
+  const hooks = ['pre-commit', 'prepare-commit-msg', 'commit-msg'].filter((h) => fs.existsSync(path.resolve(ctx.root, ctx.run(['rev-parse', '--git-path', `hooks/${h}`]).trim())));
+  if (hooks.length) bad('COMMIT_HOOK', `this clone has the hooks ${hooks.join(', ')}; agree on their place in Actions first`);
+  const profile = before.includes(HANDOFF) ? 'design-accepted' : local.profile;
+  if (o.profile && o.profile !== profile) bad('PROFILE', `a push is checked under ${profile}, not ${o.profile}`);
+  if (/\[(skip ci|ci skip|no ci|skip actions|actions skip)\]|skip-checks:/i.test(o.message ?? '')) bad('SKIP_TOKEN', 'the message would switch the checks off');
+  if (/^WIP\b/i.test(o.message ?? '')) bad('WIP', 'a DevRites checkpoint stays local; give the published commit its own message');
+
+  if (ctx.repo.archived || ctx.repo.permissions?.push !== true) bad('NO_PUSH_RIGHT', 'this account cannot write to the repository');
+  if (ctx.scopes && o.paths.some((p) => p.startsWith('.github/workflows/')) && !ctx.scopes.split(', ').includes('workflow')) bad('NO_WORKFLOW_RIGHT', 'the token lacks the workflow scope');
+  if ((await ctx.get('/actions/permissions')).json?.enabled !== true) bad('ACTIONS_OFF', 'GitHub Actions is switched off or its state cannot be read');
+  const active = (await ctx.get('/rules/branches/main')).json;
+  const against = (active ?? []).map((r) => r.type).filter((t) => ['pull_request', 'required_status_checks', 'update', 'merge_queue'].includes(t));
+  if (!active || against.length) bad('BRANCH_RULES', active ? `the rules of main exclude a direct push: ${against.join(', ')}` : 'the rules of main cannot be read');
+  const digest = sha256(JSON.stringify([o.parent, profile, o.slice, o.acs, now]));
+  return { problems, profile, remote, now, digest, policy };
+}
+
+const changeOf = (ctx, o, seen) => ({
+  paths: seen.now.map(([p, value]) => ({ path: p, change: value === null ? 'deleted' : 'present' })),
+  content_digest: seen.digest, problems: seen.problems,
+  rights: { push: ctx.repo.permissions?.push === true, token_scopes: ctx.scopes },
+});
+
+async function plan(ctx, o) {
+  wanted(o, ['parent', 'slice', 'ac', 'path']);
+  const seen = await inspect(ctx, o);
+  const base = { head_sha: null, parent_sha: o.parent, slice_id: o.slice, ac_ids: o.acs, profile: seen.profile, change: changeOf(ctx, o, seen) };
+  if (seen.problems.length) throw new Stop('blocked', seen.problems[0].code, seen.problems.map((p) => p.message).join('; '), base);
+  return { ...base, status: 'pending', reason: { code: 'READY', message: 'nothing was written; submit can send these files' } };
+}
+
+async function withLock(ctx, fn) {
+  const file = path.join(ctx.state, 'writer.lock');
+  const holder = fs.existsSync(file) ? Number(fs.readFileSync(file, 'utf8')) : 0;
+  if (holder) {
+    let alive = true;
+    try {
+      process.kill(holder, 0);
+    } catch (error) {
+      alive = error.code === 'EPERM';
+    }
+    if (!alive) fs.rmSync(file);
+  }
+  try {
+    fs.writeFileSync(file, String(process.pid), { flag: 'wx' });
+  } catch {
+    throw new Stop('blocked', 'WRITER_BUSY', 'another process is writing to main');
+  }
+  try {
+    return await fn();
+  } finally {
+    fs.rmSync(file);
+  }
+}
+
+// After the push: main moves forward locally and only the sent paths are refreshed in the index. Other staged work stays.
+function settle(ctx, b) {
+  if (!b.settled && ctx.quiet(['symbolic-ref', 'HEAD']) === MAIN) {
+    if (ctx.run(['rev-parse', MAIN]).trim() === b.parent) ctx.run(['update-ref', '-m', `ci/bridge ${b.request_id}`, MAIN, b.head_sha, b.parent]);
+    if (ctx.run(['rev-parse', MAIN]).trim() === b.head_sha) ctx.run(['reset', '--quiet', '--', ...b.paths]);
+  }
+  return save(ctx, { ...b, pushed: true, settled: true });
+}
+
+const clean = (text) => String(text ?? '').replace(/\/\/[^/\s@]+@/g, '//').split('\n').filter(Boolean).slice(-4).join(' ').slice(0, 500);
+
+// Sends one commit object. The same object is sent again after an interruption; a second commit is never made.
+function push(ctx, b) {
+  let error = null;
+  try {
+    ctx.push(ctx, b.head_sha);
+  } catch (e) {
+    error = e;
+  }
+  let remote;
+  try {
+    remote = fetchMain(ctx);
+  } catch (e) {
+    if (!e.transient) throw e;
+    throw new Stop('infrastructure_error', 'PUSH_UNCONFIRMED', 'origin does not answer after the push; repeat submit with the same request', shown(b));
+  }
+  if (contains(ctx, b.head_sha)) return settle(ctx, { ...b, pushed_at: b.pushed_at ?? ctx.now() });
+  if (remote !== b.parent) throw new Stop('blocked', 'PARENT_MOVED', `origin/main moved to ${remote} first; nothing was sent. Reconcile and submit a new request`, shown(b));
+  if (/rejected|denied|GH0|403/.test(error?.stderr ?? '')) throw new Stop('blocked', 'PUSH_REJECTED', `GitHub refused the push: ${clean(error.stderr)}`, shown(b));
+  throw new Stop('infrastructure_error', 'PUSH_FAILED', `the commit did not reach origin: ${clean(error?.stderr ?? error?.message)}. Repeat submit with the same request`, shown(b));
+}
+const gitPush = (ctx, sha) => ctx.run(['push', '--quiet', 'origin', `${sha}:${MAIN}`], { timeout: 120_000 });
+
+async function submit(ctx, o) {
+  wanted(o, ['request', 'parent', 'slice', 'ac', 'path', 'message']);
+  return withLock(ctx, async () => {
+    fetchMain(ctx);
+    const known = bindings(ctx).find((b) => b.request_id === o.request) ?? rebuild(ctx, ctx.run(['log', '-1', '--format=%H', `--grep=^CI-Request: ${o.request}$`, TRACKING]).trim());
+    if (known) {
+      const digest = sha256(JSON.stringify([o.parent, o.profile ?? known.profile, o.slice, o.acs, worktree(ctx, o.paths)]));
+      if (digest !== known.content_digest) throw new Stop('blocked', 'REQUEST_MISMATCH', 'this request was made for another set of changes; use a new request', shown(known));
+      return sent(ctx, contains(ctx, known.head_sha) ? settle(ctx, known) : push(ctx, known));
+    }
+    const seen = await inspect(ctx, o);
+    if (seen.problems.length) {
+      throw new Stop('blocked', seen.problems[0].code, seen.problems.map((p) => p.message).join('; '), { parent_sha: o.parent, slice_id: o.slice, ac_ids: o.acs, profile: seen.profile, request_id: o.request, change: changeOf(ctx, o, seen) });
+    }
+    const user = (await ctx.api.call('GET', '/user')).json;
+    if (!user) throw new Stop('blocked', 'NO_USER', 'the account behind the token cannot be read');
+    // A public repository shows the author address, so the one GitHub gives for that purpose is used.
+    const who = { NAME: ctx.quiet(['config', 'user.name']) || user.login, EMAIL: `${user.id}+${user.login}@users.noreply.github.com` };
+    const env = { GIT_INDEX_FILE: path.join(ctx.state, 'index.tmp'), ...Object.fromEntries(['AUTHOR', 'COMMITTER'].flatMap((r) => Object.entries(who).map(([k, v]) => [`GIT_${r}_${k}`, v]))) };
+    const message = `${o.message.trim()}\n\nSlice: ${o.slice}\nAC: ${o.acs.join(', ')}\nCI-Request: ${o.request}\nCI-Profile: ${seen.profile}\nCI-Content: ${seen.digest}\n`;
+    ctx.run(['read-tree', o.parent], { env });
+    const rows = seen.now.map(([p, value]) => (value === null ? `0 ${'0'.repeat(40)}\t${p}\0` : `${value}\t${p}\0`)).join('');
+    const files = seen.now.filter(([, value]) => value !== null).map(([p]) => p);
+    if (files.length) ctx.run(['hash-object', '-w', '--stdin-paths'], { input: `${files.join('\n')}\n` });
+    ctx.run(['update-index', '-z', '--index-info'], { env, input: rows });
+    const head = ctx.run(['commit-tree', ctx.run(['write-tree'], { env }).trim(), '-p', o.parent], { env, input: message }).trim();
+    fs.rmSync(env.GIT_INDEX_FILE);
+    const moved = differing(ctx, head, o.paths);
+    if (moved.length) throw new Stop('stale', 'TREE_CHANGED', `files changed while the commit was made: ${moved.join(', ')}`);
+    const b = save(ctx, {
+      schema_version: 1, request_id: o.request, slice_id: o.slice, ac_ids: o.acs, profile: seen.profile, content_digest: seen.digest, parent: o.parent, head_sha: head, paths: o.paths, created_at: ctx.now(), pushed: false, settled: false,
+    });
+    return sent(ctx, push(ctx, b));
+  });
+}
+
+// The commit is out; an API that does not answer now changes nothing about it.
+async function sent(ctx, b) {
+  try {
+    return await look(ctx, b, {});
+  } catch (error) {
+    if (!error.transient) throw error;
+    throw new Stop('pending', 'CONNECTION', error.message, shown(b));
+  }
+}
+
+const shown = (b) => ({ request_id: b.request_id, parent_sha: b.parent, head_sha: b.head_sha, slice_id: b.slice_id, ac_ids: b.ac_ids, profile: b.profile, run_id: b.run_id ?? null, run_attempt: b.run_attempt ?? null });
+
+// Only runs of this workflow for this exact commit on main count. Never "the last green one".
+async function runsOf(ctx, b) {
+  const all = (await ctx.get(`/actions/workflows/ci.yml/runs?head_sha=${b.head_sha}&branch=main&per_page=100`)).json?.workflow_runs ?? [];
+  return all.filter((run) => run.repository?.id === ctx.policy.repository_id && run.path === WORKFLOW && run.head_branch === 'main'
+    && run.head_sha === b.head_sha
+    && (run.event === 'push' || (run.event === 'workflow_dispatch' && b.dispatched_at && Date.parse(run.created_at) >= b.dispatched_at - 60_000))).sort((x, y) => y.id - x.id);
+}
+async function jobsOf(ctx, id, attempt) {
+  const jobs = [];
+  for (let page = 1; ; page += 1) {
+    const got = (await ctx.get(`/actions/runs/${id}/attempts/${attempt}/jobs?per_page=100&page=${page}`)).json;
+    jobs.push(...(got?.jobs ?? []));
+    if (!got?.jobs?.length || jobs.length >= got.total_count) return jobs;
+  }
+}
+// A job that broke without a failed step lost its runner; a skipped job and the summary job only follow from it.
+function infrastructure(jobs) {
+  const bad = jobs.filter((j) => !['success', 'skipped', 'neutral'].includes(j.conclusion) && j.name !== 'ci-required');
+  return bad.length > 0 && bad.every((j) => j.conclusion === 'cancelled' || (j.conclusion === 'failure' && !(j.steps ?? []).some((s) => s.conclusion === 'failure')));
+}
+
+async function artifact(ctx, run, name) {
+  const found = ((await ctx.get(`/actions/runs/${run.id}/artifacts?per_page=100&name=${name}`)).json?.artifacts ?? []).filter((a) => a.name === name && a.workflow_run?.head_sha === run.head_sha).sort((a, b) => b.id - a.id)[0];
+  if (!found) return { problem: `${name} is missing` };
+  if (found.expired) return { problem: `${name} has expired` };
+  const zip = await ctx.api.zip(`/repos/${ctx.policy.repository}/actions/artifacts/${found.id}/zip`);
+  if (!zip || found.digest !== `sha256:${sha256(zip)}`) return { problem: `${name} does not match the digest GitHub recorded` };
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bridge-'));
+  try {
+    fs.writeFileSync(path.join(dir, 'a.zip'), zip);
+    const json = JSON.parse(execFileSync('unzip', ['-p', path.join(dir, 'a.zip'), `${name}.json`], { encoding: 'utf8', maxBuffer: 64 << 20 }));
+    return { json, ref: { name, id: found.id, digest: found.digest, expires_at: found.expires_at, url: `${run.html_url}/artifacts/${found.id}` } };
+  } catch {
+    return { problem: `${name} cannot be read` };
+  } finally {
+    fs.rmSync(dir, { recursive: true });
+  }
+}
+
+// The candidate of DevRites is hashed by DevRites only; the bridge checks that its files are the ones Actions saw.
+function candidateOf(ctx, slug) {
+  const engine = (...args) => {
+    try {
+      return execFileSync('devrites-engine', args, { cwd: ctx.root, encoding: 'utf8', timeout: 20_000, stdio: ['ignore', 'pipe', 'pipe'] });
+    } catch (error) {
+      throw new Stop('blocked', 'DEVRITES_CANDIDATE', `devrites-engine ${args[0]} stopped: ${clean(error.stderr || error.stdout || error.message)}`);
+    }
+  };
+  const version = engine('version').trim();
+  if (!ENGINES.includes(version)) throw new Stop('blocked', 'DEVRITES_UNTESTED', `the import was checked with DevRites ${ENGINES.join(', ')}, this is ${version}`);
+  const digest = /^candidate-sha256: ([0-9a-f]{64})$/m.exec(engine('check', 'candidate', slug))?.[1];
+  const text = fs.readFileSync(path.join(ctx.root, '.devrites/work', slug, 'touched-files.md'), 'utf8');
+  const paths = [...text.matchAll(/^\| (?:present|deleted) \| `([^`]+)` \|/gm)].map((m) => m[1]);
+  if (!digest || !paths.length) throw new Stop('blocked', 'DEVRITES_CANDIDATE', 'the workspace has no candidate files');
+  return { engine: version, workspace: slug, candidate_sha256: digest, paths };
+}
+
+// One look at the run of a binding, without waiting. Success needs every comparison below.
+async function look(ctx, b, o) {
+  const acs = o.acs?.length ? o.acs : b.ac_ids;
+  const base = { ...shown(b), ac_ids: acs, tree_digest: ctx.quiet(['rev-parse', `${b.head_sha}^{tree}`]) };
+  const stop = (status, code, message, extra = {}) => new Stop(status, code, message, { ...base, ...extra });
+  if (!b.pushed) throw stop('blocked', 'NOT_PUSHED', 'the commit never reached origin; repeat submit with the same request');
+  const runs = await runsOf(ctx, b);
+  const run = runs[0];
+  if (!run) throw stop('pending', 'RUN_NOT_STARTED', 'GitHub has no run for this commit yet');
+  save(ctx, Object.assign(b, { run_id: run.id, run_attempt: run.run_attempt }));
+  const jobs = await jobsOf(ctx, run.id, run.run_attempt);
+  Object.assign(base, {
+    event: run.event, run_id: run.id, run_attempt: run.run_attempt, run_url: `${run.html_url}/attempts/${run.run_attempt}`,
+    jobs: jobs.map((j) => ({ id: j.id, name: j.name, conclusion: j.conclusion ?? j.status, url: j.html_url, failed_steps: (j.steps ?? []).filter((s) => s.conclusion === 'failure').map((s) => s.name) })),
+  });
+  if (run.status !== 'completed') throw stop('pending', 'RUN_IN_PROGRESS', `run ${run.id} is ${run.status}`);
+
+  const [required, proof] = [await artifact(ctx, run, 'ci-required'), await artifact(ctx, run, 'ci-proof')];
+  const mine = (x) => x.json?.sha === b.head_sha && x.json.run_id === run.id && x.json.run_attempt === run.run_attempt;
+  const records = mine(proof) ? proof.json.checks : [];
+  base.evidence = {
+    artifacts: [required.ref, proof.ref].filter(Boolean),
+    required_checks: mine(required) ? required.json.checks : [],
+    checks: records.filter((c) => c.slices.includes(b.slice_id) && c.ac_ids.some((a) => acs.includes(a))),
+    failed_cases: records.flatMap((c) => c.failed_cases ?? []),
+  };
+  if (run.conclusion !== 'success') {
+    const where = jobs.filter((j) => j.conclusion === 'failure').map((j) => j.name).join(', ');
+    const lost = ['cancelled', 'startup_failure', 'stale', 'skipped'].includes(run.conclusion) || (run.conclusion === 'failure' && infrastructure(jobs));
+    if (lost) throw stop('infrastructure_error', 'RUN_LOST', `run ${run.id} ended as ${run.conclusion} without a verdict on the code`);
+    throw stop('failed', 'RUN_FAILED', `run ${run.id} ended as ${run.conclusion}: ${where || 'no job'}${base.evidence.failed_cases.length ? `; cases: ${base.evidence.failed_cases.join('; ')}` : ''}`);
+  }
+  // A green repeat does not erase a red one for the same commit.
+  const earlier = [...Array.from({ length: run.run_attempt - 1 }, (_, i) => [run.id, i + 1]), ...runs.slice(1).map((r) => [r.id, r.run_attempt])];
+  for (const [id, attempt] of earlier) {
+    const old = (await ctx.get(`/actions/runs/${id}/attempts/${attempt}`)).json;
+    if (!['failure', 'timed_out'].includes(old?.conclusion)) continue;
+    if (old.conclusion === 'timed_out' || !infrastructure(await jobsOf(ctx, id, attempt))) throw stop('failed', 'EARLIER_FAILURE', `run ${id} attempt ${attempt} failed on this commit; a repeat is not a fix`);
+  }
+  for (const [name, x] of [['ci-required', required], ['ci-proof', proof]]) {
+    if (x.problem) throw stop('blocked', 'EVIDENCE_MISSING', x.problem);
+    if (!mine(x)) throw stop('blocked', 'EVIDENCE_FOREIGN', `${name} belongs to another commit, run or attempt`);
+  }
+  if (required.json.profile !== b.profile) throw stop('blocked', 'PROFILE_MISMATCH', `the run checked ${required.json.profile}, the slice needs ${b.profile}`);
+  const due = new Set([b.parent, b.head_sha].flatMap((sha) => JSON.parse(ctx.run(['show', `${sha}:${POLICY}`])).required_checks));
+  const passed = new Set(required.json.checks.filter((c) => c.ok === true).map((c) => c.id));
+  const missing = [...due].filter((id) => !passed.has(id));
+  if (required.json.ok !== true || missing.length) throw stop('blocked', 'CHECKS_MISSING', `required checks without a pass: ${missing.join(', ') || 'the summary'}`);
+  if (proof.json.tree !== base.tree_digest) throw stop('blocked', 'TREE_MISMATCH', 'the runner checked another file tree');
+  const proves = (c) => (c.required_check ? passed.has(c.required_check) : c.exit_code === 0 && c.cases > 0 && c.controls.length > 0 && c.controls.every((x) => x.ok === true && x.exit_code !== 0));
+  const open = acs.filter((a) => !base.evidence.checks.some((c) => c.ac_ids.includes(a) && proves(c)));
+  if (!acs.length || open.length) throw stop('blocked', 'AC_UNPROVEN', `no check of slice ${b.slice_id} proves ${open.join(', ') || 'anything'}`);
+
+  fetchMain(ctx);
+  if (!contains(ctx, b.head_sha)) throw stop('stale', 'NOT_ON_MAIN', 'the commit is no longer part of origin/main');
+  const candidate = o.workspace ? candidateOf(ctx, o.workspace) : null;
+  const moved = differing(ctx, b.head_sha, candidate?.paths ?? b.paths);
+  if (moved.length) throw stop('stale', 'TREE_CHANGED', `files differ from the checked commit: ${moved.join(', ')}`);
+  if (candidate) base.devrites = { engine: candidate.engine, workspace: candidate.workspace, candidate_sha256: candidate.candidate_sha256, import: 'the CHECK of a runnable gate, run by devrites-engine gates run' };
+  return { ...base, status: 'success', reason: null };
+}
+
+async function wait(ctx, o) {
+  wanted(o, []);
+  if (!o.request && !o.sha) throw new Usage('--request or --sha is required');
+  const seconds = Number(o.deadline ?? 1800);
+  if (!Number.isInteger(seconds) || seconds < 1 || seconds > 7200) throw new Usage('--deadline is 1 to 7200 seconds');
+  const b = find(ctx, o);
+  const start = ctx.now();
+  for (;;) {
+    let pause = POLL_SECONDS;
+    let last;
+    try {
+      return await look(ctx, b, {});
+    } catch (error) {
+      if (error.transient) {
+        pause = Math.max(pause, error.after);
+        last = new Stop('pending', 'CONNECTION', error.message, shown(b));
+      } else if (error.status !== 'pending') throw error;
+      else last = error;
+    }
+    // One controlled start by hand, recorded before it is sent, so an interruption cannot repeat it.
+    if (last.code === 'RUN_NOT_STARTED' && !b.dispatched_at && ctx.now() - Math.max(start, b.pushed_at ?? 0) >= NO_RUN_SECONDS * 1000) {
+      const flow = (await ctx.get('/actions/workflows/ci.yml')).json;
+      if (flow?.state !== 'active') throw new Stop('blocked', 'WORKFLOW_OFF', 'ci.yml is missing or switched off', shown(b));
+      if (fetchMain(ctx) !== b.head_sha) throw new Stop('stale', 'MAIN_MOVED', 'main moved on before a run started for this commit', shown(b));
+      save(ctx, Object.assign(b, { dispatched_at: ctx.now() }));
+      const started = await ctx.api.call('POST', `/repos/${ctx.policy.repository}/actions/workflows/ci.yml/dispatches`, { ref: 'main', inputs: { profile: 'default', expected_sha: b.head_sha } });
+      if (started.status >= 300) throw new Stop('infrastructure_error', 'DISPATCH_REFUSED', `GitHub answered ${started.status} to the start by hand`, shown(b));
+    }
+    if (ctx.now() + pause * 1000 > start + seconds * 1000) throw last;
+    await ctx.sleep(pause * 1000);
+  }
+}
+
+async function evidence(ctx, o) {
+  wanted(o, ['slice']);
+  return look(ctx, find(ctx, o), o);
+}
+
+async function resume(ctx, o) {
+  wanted(o, []);
+  if (!o.request && !o.slice) throw new Usage('--slice or --request is required');
+  let b = find(ctx, o);
+  fetchMain(ctx);
+  if (!contains(ctx, b.head_sha)) throw new Stop('blocked', 'NOT_PUSHED', 'the commit never reached origin; repeat submit with the same request', shown(b));
+  if (!b.settled) b = settle(ctx, b);
+  return look(ctx, b, {});
+}
+
+const OPERATIONS = { plan, submit, wait, evidence, resume };
+const OPTIONS = Object.fromEntries(['parent', 'slice', 'ac', 'profile', 'message', 'request', 'sha', 'deadline', 'workspace'].map((k) => [k, { type: 'string' }]));
+
+async function main(argv, deps = {}) {
+  const [operation, ...rest] = argv;
+  let o;
+  try {
+    if (!OPERATIONS[operation]) throw new Usage(operation ? `unknown operation ${operation}` : 'an operation is required');
+    o = parseArgs({ args: rest, options: { ...OPTIONS, path: { type: 'string', multiple: true } } }).values;
+  } catch (error) {
+    return { code: 2, usage: error.message };
+  }
+  let ctx = null;
+  let out;
+  try {
+    ctx = await open({ cwd: process.cwd(), api: github(), now: Date.now, sleep: (ms) => new Promise((done) => setTimeout(done, ms)), push: gitPush, ...deps });
+    out = await OPERATIONS[operation](ctx, o);
+  } catch (error) {
+    if (error instanceof Usage) return { code: 2, usage: error.message };
+    if (error instanceof Stop) out = { ...error.extra, status: error.status, reason: { code: error.code, message: error.message } };
+    else out = { status: 'infrastructure_error', reason: { code: error.transient ? 'CONNECTION' : 'BRIDGE_ERROR', message: clean(error.stderr || error.message) } };
+  }
+  const result = {
+    schema_version: 1, operation, status: out.status, reason: out.reason, repository_id: ctx?.policy.repository_id ?? null, ref: MAIN, head_sha: null, tree_digest: null, parent_sha: null, request_id: null,
+    slice_id: o.slice ?? null, ac_ids: [], profile: null, workflow_path: WORKFLOW, event: null, run_id: null, run_attempt: null, run_url: null, jobs: [], evidence: null, ...out,
+  };
+  if (ctx) fs.appendFileSync(path.join(ctx.state, 'journal.jsonl'), `${JSON.stringify({ at: new Date(ctx.now()).toISOString(), operation, request: result.request_id, slice: result.slice_id, head_sha: result.head_sha, run_id: result.run_id, run_attempt: result.run_attempt, status: result.status, code: result.reason?.code ?? null })}\n`, { mode: 0o600 });
+  return { code: EXIT[result.status], result };
+}
+
+module.exports = { main, gitPush };
+if (require.main === module) {
+  main(process.argv.slice(2)).then(({ code, result, usage }) => {
+    if (usage) console.error(`${usage}\n\n${USAGE}`);
+    else console.log(JSON.stringify(result, null, 1));
+    process.exitCode = code;
+  });
+}

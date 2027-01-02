@@ -24,6 +24,7 @@ const DESIGN_YML = '.github/workflows/design.yml';
 const CI = '.github/workflows/ci.yml';
 const RUNTIME = ['design/preview/package-lock.json', 'design/preview/.node-version'];
 const APPROVE = '.github/workflows/approve-design.yml';
+const JOBS = 'ci/jobs/registry.json';
 const KINDS = ['normal', 'busy', 'empty', 'loading', 'partial', 'stale', 'forbidden', 'error', 'offline', 'reopen'];
 const RANK = { pending: 0, ready: 1, verified: 2 };
 const HARD = ['MARKER', 'LANG', 'LOAD', 'EXTERNAL_REQUEST', 'EMPTY'];
@@ -848,7 +849,7 @@ export function lintWorkflow(name, text) {
   lines.forEach((line, i) => {
     const uses = /^\s*(?:-\s+)?uses:\s*(\S+)/.exec(line);
     if (uses && !uses[1].startsWith('./') && !/@[0-9a-f]{40}$/.test(uses[1])) out.push(['ACTION_UNPINNED', `${name}:${i + 1}: ${uses[1]} is not pinned to a full commit SHA`]);
-    if (/continue-on-error|pull_request_target|workflow_run\b|persist-credentials:\s*true/.test(line)) out.push(['WORKFLOW_FORBIDDEN', `${name}:${i + 1}: ${line.trim()}`]);
+    if (/continue-on-error|pull_request_target|workflow_run\b|persist-credentials:\s*true|^\s*[\w-]+:\s*write(-all)?\s*$/.test(line)) out.push(['WORKFLOW_FORBIDDEN', `${name}:${i + 1}: ${line.trim()}`]);
   });
   const count = (re) => lines.filter((line) => re.test(line)).length;
   if (count(/uses:\s*actions\/checkout@/) !== count(/persist-credentials:\s*false/)) out.push(['CHECKOUT_CREDENTIALS', `${name}: every checkout needs persist-credentials: false`]);
@@ -858,6 +859,13 @@ export function lintWorkflow(name, text) {
 const STRICT = ['candidate', 'design-accepted'];
 const CHECKS = {
   plan: { job: 'plan', test: (e) => (e.plan?.ok === true && e.plan.sha === e.sha) || 'plan.json is missing, failed or belongs to another commit' },
+  bridge: {
+    job: 'bridge',
+    note: (e) => `${e.proof.checks.reduce((n, c) => n + (c.cases ?? 0), 0)} case(s) passed, ${e.proof.checks.reduce((n, c) => n + (c.controls?.length ?? 0), 0)} control(s) failed as named`,
+    test: (e) => (e.proof?.ok === true && e.proof.sha === e.sha && e.proof.checks.some((c) => c.command)
+      && e.proof.checks.every((c) => !c.command || (c.exit_code === 0 && c.cases > 0 && c.controls.length > 0 && c.controls.every((x) => x.ok === true && x.exit_code !== 0))))
+      || 'the bridge proof is missing, failed, empty, without a failing control or belongs to another commit',
+  },
   selftest: {
     job: 'design',
     test: (e) => (e.selftest?.ok === true && e.selftest.sha === e.sha && e.selftest.passed > 0 && e.selftest.failed === 0) || 'the self-test report is missing, failed, empty or belongs to another commit',
@@ -963,6 +971,9 @@ async function plan() {
     if (run.head_sha === sha || !HEX40.test(run.head_sha) || !g.isAncestor(run.head_sha, sha)) continue;
     const before = JSON.parse(g.show(run.head_sha, POLICY) ?? '{}').required_checks ?? [];
     const removed = before.filter((id) => !policy.required_checks.includes(id));
+    const ids = (text) => (JSON.parse(text ?? '{}').checks ?? []).flatMap((c) => [c.id, ...c.ac_ids.map((ac) => `${c.id}:${ac}`), ...(c.controls ?? []).map((x) => `${c.id}:${x.id}`)]);
+    const kept = ids(files.includes(JOBS) ? fs.readFileSync(JOBS, 'utf8') : null);
+    removed.push(...ids(g.show(run.head_sha, JOBS)).filter((id) => !kept.includes(id)));
     baseline = { kind: 'trusted', sha: run.head_sha, run_id: run.id, removed };
     for (const id of removed) problem('CHECK_REMOVED', `required check ${id} was listed at ${run.head_sha} and is gone`);
     break;
@@ -997,7 +1008,7 @@ async function plan() {
     budget,
     baseline,
     required_checks: policy.required_checks,
-    jobs: { design: { required: design, reason: design ? 'design sources are in scope' : 'profile bootstrap checks workflows and path boundaries only' } },
+    jobs: { bridge: { required: true, reason: 'the host adapter and the boundaries of P00 are checked on every commit' }, design: { required: design, reason: design ? 'design sources are in scope' : 'profile bootstrap checks workflows and path boundaries only' } },
     rendered_states: rendered,
     actor: env.GITHUB_ACTOR,
     actor_permission: pusher,
@@ -1321,7 +1332,7 @@ async function aggregateCli() {
   const policy = readJson(POLICY);
   const api = github(env.GITHUB_REPOSITORY, env.GITHUB_TOKEN);
   const fetched = {};
-  for (const name of ['ci-plan', 'design-report', 'design-digests']) {
+  for (const name of ['ci-plan', 'ci-proof', 'design-report', 'design-digests']) {
     try {
       fetched[name] = await api.artifact(env.GITHUB_RUN_ID, name);
     } catch (error) {
@@ -1333,6 +1344,7 @@ async function aggregateCli() {
   const bundle = fetched['design-report'];
   const evidence = {
     sha: env.GITHUB_SHA,
+    proof: at('ci-proof', 'ci-proof.json'),
     selftest: at('design-report', 'selftest.json'),
     manifest: at('design-report', 'manifest.json'),
     coverage: at('design-report', 'coverage.json'),

@@ -2,7 +2,7 @@
 
 Written by the author of the design (an AI coding assistant working for the owner in this repository). No person has reviewed the design or tested it by hand. AI models in fresh contexts, which did not draw it, read it six times from the frames of CI; that is not a review by a person.
 
-This folder says what was checked, by what, and what was not. The numbers come from CI run [53174320458](https://github.com/ViktorsBaikers/PactLatch/actions/runs/53174320458) on commit `fa35c8b`, which took the whole matrix; a later run supersedes them, and its summary is on the run's page. Results by ID are run artifacts and are not committed: `results/{screen_id}/{state_id}.json` in the artifact `design-report`, and the frames `frames/{screen_id}/{state_id}/{width}_{theme}_{locale}.png` in the encrypted artifacts `review-N` (how to open them is in [`../README.md`](../README.md)).
+This folder says what was checked, by what, and what was not. The numbers come from CI run [53290621256](https://github.com/ViktorsBaikers/PactLatch/actions/runs/53290621256) on commit `066e116`, which took the whole matrix; a later run supersedes them, and its summary is on the run's page. Results by ID are run artifacts and are not committed: `results/{screen_id}/{state_id}.json` in the artifact `design-report`, and the frames `frames/{screen_id}/{state_id}/{width}_{theme}_{locale}.png` in the encrypted artifacts `review-N` (how to open them is in [`../README.md`](../README.md)).
 
 | File | Holds |
 |---|---|
@@ -65,6 +65,7 @@ Every result in this folder comes from GitHub Actions. On 2027-01-01 and 2027-01
 | [53172268966](https://github.com/ViktorsBaikers/PactLatch/actions/runs/53172268966) | `88ed146` | No report: one of 19 shards could not install the browser from a slow package mirror. The other 18 had no finding |
 | [53174320458](https://github.com/ViktorsBaikers/PactLatch/actions/runs/53174320458) | `fa35c8b` | The whole matrix in 17 minutes. All 3,975 states verified, 117,224 frames, no violation, no finding of the detector, the same 2 gaps |
 | [53176472318](https://github.com/ViktorsBaikers/PactLatch/actions/runs/53176472318) | `8e5baa5` | The first push that did not take the whole matrix, 3.6 minutes: no page differed, 35 pages were taken as a sample for every role, 3,963 kept the result of run 53174320458. All 3,975 states verified, the same 2 gaps |
+| [53290621256](https://github.com/ViktorsBaikers/PactLatch/actions/runs/53290621256) | `066e116` | The whole matrix in 15.5 minutes on 20 runners, with an empty browser cache. All 3,975 states verified, 117,224 frames, no violation, no finding of the detector and, for the first time, no gap: the two withheld sources count by their recorded SHA-256 |
 
 ## Status by group
 

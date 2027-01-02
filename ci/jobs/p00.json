@@ -1,0 +1,32 @@
+{
+ "schema_version": 1,
+ "design": {
+  "sha": "4ed321f51058c088f35881ea741ac2bbb05712c3",
+  "run_id": 53341740111,
+  "run_attempt": 1
+ },
+ "red": {
+  "sha": "47b5f485c9bbd0a5ef37226f769c5f621c81064b",
+  "run_id": 53346753666,
+  "run_attempt": 1,
+  "case": "resume: a cancelled run is replaced by the run of the newer main commit that holds the same files"
+ },
+ "green": {
+  "sha": "8f16ed8f0ffa546477b792c8a8e1477eedec9902",
+  "run_id": 53347007639,
+  "run_attempt": 1
+ },
+ "recovery": {
+  "interrupted": {
+   "sha": "13bf42f7d89b54cf63a74a8504515357ad25426a",
+   "run_id": 53349617066,
+   "run_attempt": 1
+  },
+  "resumed": {
+   "sha": "59b4286d23e2133007327f9aea9aaf3ba5074ace",
+   "run_id": 53349841766,
+   "run_attempt": 1
+  }
+ },
+ "transcript": "ci/jobs/p00-import.log"
+}

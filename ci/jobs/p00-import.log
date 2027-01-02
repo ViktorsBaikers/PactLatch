@@ -1,0 +1,509 @@
+DEVRITES-GATE-TRANSCRIPT v2
+GATE: AC-089
+TITLE: the run of the resumed slice in Actions proves the direct push
+COMMAND: ci/bridge evidence --slice P00-CI-03 --ac AC-089 --workspace p00-ci
+CWD: .
+DEFINITION_SHA256: 25cf9972fcdeb1346e004edd79adf2f46f1db8c7b7be87a6c9180cf993aaaeab
+INPUTS: none
+INPUTS_SHA256: none
+CANDIDATE_BEFORE: 78f84797c1670ba1719f3769515aaab03d2a472a7c6958a50a4a9397b9846388
+CANDIDATE_AFTER: 78f84797c1670ba1719f3769515aaab03d2a472a7c6958a50a4a9397b9846388
+ATTEMPT: 1
+STARTED: 2027-01-02T20:14:56.797311708Z
+ENDED: 2027-01-02T20:15:00.72800063Z
+EXIT: 0
+EXPECT: "status": "success"
+RESULT: pass
+OUTPUT_SHA256: 124022febf453ef1b53ece7aa25a94eb581323d5511c32470fa8b9bd0b1a92d4
+OUTPUT_BYTES: 20618
+REDACTIONS: 0
+TRUNCATED: false
+--- OUTPUT ---
+{
+ "schema_version": 1,
+ "operation": "evidence",
+ "status": "success",
+ "reason": null,
+ "repository_id": 1514243566,
+ "ref": "refs/heads/main",
+ "head_sha": "59b4286d23e2133007327f9aea9aaf3ba5074ace",
+ "tree_digest": "a580fda89839176d24a673082d8b854084d08357",
+ "parent_sha": "cb3f36fbe97db5c476885db2f9274afa51a226c8",
+ "request_id": "p00-bridge-5",
+ "slice_id": "P00-CI-03",
+ "ac_ids": [
+  "AC-089"
+ ],
+ "profile": "design-accepted",
+ "workflow_path": ".github/workflows/ci.yml",
+ "event": "push",
+ "run_id": 53349841766,
+ "run_attempt": 1,
+ "run_url": "https://github.com/ViktorsBaikers/PactLatch/actions/runs/53349841766/attempts/1",
+ "jobs": [
+  {
+   "id": 165221758700,
+   "name": "bridge",
+   "conclusion": "success",
+   "url": "https://github.com/ViktorsBaikers/PactLatch/actions/runs/53349841766/job/165221758700",
+   "failed_steps": []
+  },
+  {
+   "id": 165221759137,
+   "name": "plan",
+   "conclusion": "success",
+   "url": "https://github.com/ViktorsBaikers/PactLatch/actions/runs/53349841766/job/165221759137",
+   "failed_steps": []
+  },
+  {
+   "id": 165222301826,
+   "name": "design / selftest",
+   "conclusion": "success",
+   "url": "https://github.com/ViktorsBaikers/PactLatch/actions/runs/53349841766/job/165222301826",
+   "failed_steps": []
+  },
+  {
+   "id": 165222301898,
+   "name": "design / build",
+   "conclusion": "success",
+   "url": "https://github.com/ViktorsBaikers/PactLatch/actions/runs/53349841766/job/165222301898",
+   "failed_steps": []
+  },
+  {
+   "id": 165222636351,
+   "name": "design / preview 4",
+   "conclusion": "success",
+   "url": "https://github.com/ViktorsBaikers/PactLatch/actions/runs/53349841766/job/165222636351",
+   "failed_steps": []
+  },
+  {
+   "id": 165222636353,
+   "name": "design / preview 2",
+   "conclusion": "success",
+   "url": "https://github.com/ViktorsBaikers/PactLatch/actions/runs/53349841766/job/165222636353",
+   "failed_steps": []
+  },
+  {
+   "id": 165222636362,
+   "name": "design / preview 6",
+   "conclusion": "success",
+   "url": "https://github.com/ViktorsBaikers/PactLatch/actions/runs/53349841766/job/165222636362",
+   "failed_steps": []
+  },
+  {
+   "id": 165222636370,
+   "name": "design / preview 7",
+   "conclusion": "success",
+   "url": "https://github.com/ViktorsBaikers/PactLatch/actions/runs/53349841766/job/165222636370",
+   "failed_steps": []
+  },
+  {
+   "id": 165222636382,
+   "name": "design / preview 1",
+   "conclusion": "success",
+   "url": "https://github.com/ViktorsBaikers/PactLatch/actions/runs/53349841766/job/165222636382",
+   "failed_steps": []
+  },
+  {
+   "id": 165222636384,
+   "name": "design / preview 5",
+   "conclusion": "success",
+   "url": "https://github.com/ViktorsBaikers/PactLatch/actions/runs/53349841766/job/165222636384",
+   "failed_steps": []
+  },
+  {
+   "id": 165222636386,
+   "name": "design / preview 3",
+   "conclusion": "success",
+   "url": "https://github.com/ViktorsBaikers/PactLatch/actions/runs/53349841766/job/165222636386",
+   "failed_steps": []
+  },
+  {
+   "id": 165222636413,
+   "name": "design / preview 9",
+   "conclusion": "success",
+   "url": "https://github.com/ViktorsBaikers/PactLatch/actions/runs/53349841766/job/165222636413",
+   "failed_steps": []
+  },
+  {
+   "id": 165222636414,
+   "name": "design / preview 11",
+   "conclusion": "success",
+   "url": "https://github.com/ViktorsBaikers/PactLatch/actions/runs/53349841766/job/165222636414",
+   "failed_steps": []
+  },
+  {
+   "id": 165222636418,
+   "name": "design / preview 8",
+   "conclusion": "success",
+   "url": "https://github.com/ViktorsBaikers/PactLatch/actions/runs/53349841766/job/165222636418",
+   "failed_steps": []
+  },
+  {
+   "id": 165222636436,
+   "name": "design / preview 13",
+   "conclusion": "success",
+   "url": "https://github.com/ViktorsBaikers/PactLatch/actions/runs/53349841766/job/165222636436",
+   "failed_steps": []
+  },
+  {
+   "id": 165222636449,
+   "name": "design / preview 12",
+   "conclusion": "success",
+   "url": "https://github.com/ViktorsBaikers/PactLatch/actions/runs/53349841766/job/165222636449",
+   "failed_steps": []
+  },
+  {
+   "id": 165222636454,
+   "name": "design / preview 16",
+   "conclusion": "success",
+   "url": "https://github.com/ViktorsBaikers/PactLatch/actions/runs/53349841766/job/165222636454",
+   "failed_steps": []
+  },
+  {
+   "id": 165222636476,
+   "name": "design / preview 18",
+   "conclusion": "success",
+   "url": "https://github.com/ViktorsBaikers/PactLatch/actions/runs/53349841766/job/165222636476",
+   "failed_steps": []
+  },
+  {
+   "id": 165222636515,
+   "name": "design / preview 10",
+   "conclusion": "success",
+   "url": "https://github.com/ViktorsBaikers/PactLatch/actions/runs/53349841766/job/165222636515",
+   "failed_steps": []
+  },
+  {
+   "id": 165222636581,
+   "name": "design / preview 19",
+   "conclusion": "success",
+   "url": "https://github.com/ViktorsBaikers/PactLatch/actions/runs/53349841766/job/165222636581",
+   "failed_steps": []
+  },
+  {
+   "id": 165222636606,
+   "name": "design / preview 17",
+   "conclusion": "success",
+   "url": "https://github.com/ViktorsBaikers/PactLatch/actions/runs/53349841766/job/165222636606",
+   "failed_steps": []
+  },
+  {
+   "id": 165222636628,
+   "name": "design / preview 14",
+   "conclusion": "success",
+   "url": "https://github.com/ViktorsBaikers/PactLatch/actions/runs/53349841766/job/165222636628",
+   "failed_steps": []
+  },
+  {
+   "id": 165222636635,
+   "name": "design / preview 15",
+   "conclusion": "success",
+   "url": "https://github.com/ViktorsBaikers/PactLatch/actions/runs/53349841766/job/165222636635",
+   "failed_steps": []
+  },
+  {
+   "id": 165228319526,
+   "name": "design / report",
+   "conclusion": "success",
+   "url": "https://github.com/ViktorsBaikers/PactLatch/actions/runs/53349841766/job/165228319526",
+   "failed_steps": []
+  },
+  {
+   "id": 165228549777,
+   "name": "ci-required",
+   "conclusion": "success",
+   "url": "https://github.com/ViktorsBaikers/PactLatch/actions/runs/53349841766/job/165228549777",
+   "failed_steps": []
+  }
+ ],
+ "evidence": {
+  "artifacts": [
+   {
+    "name": "ci-required",
+    "id": 18486984568,
+    "digest": "sha256:ec815bf9179afaad36c61644c55eecabede304cb34a21996fd883f28f766c1b6",
+    "expires_at": "2027-04-02T19:56:10Z",
+    "url": "https://github.com/ViktorsBaikers/PactLatch/actions/runs/53349841766/artifacts/18486984568"
+   },
+   {
+    "name": "ci-proof",
+    "id": 18487140418,
+    "digest": "sha256:0252c760cd5a3394a56bd54bb6cdc97d82392809e5cc652cde715e4c8175d985",
+    "expires_at": "2027-04-02T19:56:10Z",
+    "url": "https://github.com/ViktorsBaikers/PactLatch/actions/runs/53349841766/artifacts/18487140418"
+   }
+  ],
+  "required_checks": [
+   {
+    "id": "plan",
+    "ok": true,
+    "reason": "passed with evidence"
+   },
+   {
+    "id": "bridge",
+    "ok": true,
+    "reason": "55 case(s) passed, 17 control(s) failed as named"
+   },
+   {
+    "id": "selftest",
+    "ok": true,
+    "reason": "passed with evidence"
+   },
+   {
+    "id": "preview",
+    "ok": true,
+    "reason": "3998 page(s) taken, 0 unchanged: the profile design-accepted takes the whole matrix"
+   },
+   {
+    "id": "coverage",
+    "ok": true,
+    "reason": "complete"
+   },
+   {
+    "id": "acceptance",
+    "ok": true,
+    "reason": "owner approval verified"
+   },
+   {
+    "id": "migration",
+    "ok": true,
+    "reason": "passed with evidence"
+   },
+   {
+    "id": "hallmark",
+    "ok": true,
+    "reason": "passed with evidence"
+   }
+  ],
+  "checks": [
+   {
+    "id": "bridge",
+    "slices": [
+     "P00-CI-01",
+     "P00-CI-02",
+     "P00-CI-03",
+     "P00-CI-04",
+     "P00-CI-05"
+    ],
+    "ac_ids": [
+     "AC-088",
+     "AC-089",
+     "AC-090",
+     "AC-091",
+     "AC-092",
+     "AC-093",
+     "AC-166"
+    ],
+    "partial": {
+     "AC-088": "The journal of the bridge and the runs cover P00 only. The criterion spans planning to Seal and closes in P16."
+    },
+    "command": "node ci/jobs/bridge.test.mjs",
+    "cases": 42,
+    "exit_code": 0,
+    "seconds": 21,
+    "names": [
+     "plan: reports the change and writes nothing",
+     "plan: product code, approved design, private files, unchanged files and folders are refused",
+     "plan: ignored files, agent instructions and a copy of a withheld document are refused under any name",
+     "plan: missing rights, branch rules, hooks, another profile, skip tokens and a foreign remote are refused",
+     "submit: one ordinary commit with the named files only; other work stays as it was",
+     "submit: a deletion is sent as a deletion",
+     "submit: a repeated request observes, another set of changes is refused",
+     "submit: a repeated request is recognised on main after the local state is lost",
+     "submit: main moved by another author stops the push and keeps both sides",
+     "submit: main moved between the check and the push is never overwritten",
+     "submit: unpublished local commits are not pushed along",
+     "submit: a lost answer to the push is settled by asking origin",
+     "submit: a push that never arrived is repeated with the same commit",
+     "submit: a second writer is refused while the first one lives, and a dead one does not block",
+     "wait: follows the run of this commit through lost connections and never writes",
+     "wait: one start by hand when no run appears, with the expected SHA",
+     "wait: the start by hand is not repeated and the deadline leaves the slice pending",
+     "evidence: a full match is the only success",
+     "wait: a start by hand made elsewhere is adopted, not repeated",
+     "wait: a refused start by hand can be tried again once the right is there",
+     "evidence: an answer GitHub refuses is not read as an empty one",
+     "evidence: cancelling does not hide a step that failed",
+     "evidence: every check listed for a criterion has to prove it, a partial one and a blocked admission do not",
+     "evidence: a file of an earlier commit of the slice counts too",
+     "resume: a slice carried to a commit that is red for another reason moves on to the next one",
+     "state: a damaged file and an empty old lock do not stop the bridge",
+     "evidence: a green run of another commit does not count",
+     "evidence: a green run of another branch, workflow, repository or event does not count",
+     "evidence: records of another attempt or another tree are refused",
+     "evidence: missing, expired and altered artifacts are refused",
+     "evidence: a dropped required check, a red summary and another profile are refused",
+     "evidence: a criterion needs its own check, cases and a control that failed",
+     "evidence: a red run is failed and names its cases",
+     "evidence: a cancelled run and a lost runner are infrastructure errors",
+     "evidence: a green repeat does not erase a red attempt",
+     "evidence: a file changed after the run makes the result stale",
+     "evidence: the DevRites candidate must be what Actions checked, in the tested version",
+     "resume: a new session finds the run without a second push",
+     "resume: an interruption between the push and the local update is finished",
+     "resume: a cancelled run is replaced by the run of the newer main commit that holds the same files",
+     "resume: a newer main commit with other contents does not replace a cancelled run",
+     "command line: a usage error exits with 2 and prints no result"
+    ],
+    "failed_cases": [],
+    "stdout_sha256": "3a7d4afdbaa7c9e636e54d99110880a940c5f09a5eb8e2c8c38712b73207066e",
+    "stdout": "ok   plan: reports the change and writes nothing\nok   plan: product code, approved design, private files, unchanged files and folders are refused\nok   plan: ignored files, agent instructions and a copy of a withheld document are refused under any name\nok   plan: missing rights, branch rules, hooks, another profile, skip tokens and a foreign remote are refused\nok   submit: one ordinary commit with the named files only; other work stays as it was\nok   submit: a deletion is sent as a deletion\nok   submit: a repeated request observes, another set of changes is refused\nok   submit: a repeated request is recognised on main after the local state is lost\nok   submit: main moved by another author stops the push and keeps both sides\nok   submit: main moved between the check and the push is never overwritten\nok   submit: unpublished local commits are not pushed along\nok   submit: a lost answer to the push is settled by asking origin\nok   submit: a push that never arrived is repeated with the same commit\nok   submit: a second writer is refused while the first one lives, and a dead one does not block\nok   wait: follows the run of this commit through lost connections and never writes\nok   wait: one start by hand when no run appears, with the expected SHA\nok   wait: the start by hand is not repeated and the deadline leaves the slice pending\nok   evidence: a full match is the only success\nok   wait: a start by hand made elsewhere is adopted, not repeated\nok   wait: a refused start by hand can be tried again once the right is there\nok   evidence: an answer GitHub refuses is not read as an empty one\nok   evidence: cancelling does not hide a step that failed\nok   evidence: every check listed for a criterion has to prove it, a partial one and a blocked admission do not\nok   evidence: a file of an earlier commit of the slice counts too\nok   resume: a slice carried to a commit that is red for another reason moves on to the next one\nok   state: a damaged file and an empty old lock do not stop the bridge\nok   evidence: a green run of another commit does not count\nok   evidence: a green run of another branch, workflow, repository or event does not count\nok   evidence: records of another attempt or another tree are refused\nok   evidence: missing, expired and altered artifacts are refused\nok   evidence: a dropped required check, a red summary and another profile are refused\nok   evidence: a criterion needs its own check, cases and a control that failed\nok   evidence: a red run is failed and names its cases\nok   evidence: a cancelled run and a lost runner are infrastructure errors\nok   evidence: a green repeat does not erase a red attempt\nok   evidence: a file changed after the run makes the result stale\nok   evidence: the DevRites candidate must be what Actions checked, in the tested version\nok   resume: a new session finds the run without a second push\nok   resume: an interruption between the push and the local update is finished\nok   resume: a cancelled run is replaced by the run of the newer main commit that holds the same files\nok   resume: a newer main commit with other contents does not replace a cancelled run\nok   command line: a usage error exits with 2 and prints no result\n",
+    "controls": [
+     {
+      "id": "sha-not-compared",
+      "expect": "evidence: a green run of another commit does not count",
+      "ok": true,
+      "exit_code": 1,
+      "seconds": 21,
+      "failed_cases": [
+       "resume: a slice carried to a commit that is red for another reason moves on to the next one",
+       "evidence: a green run of another commit does not count",
+       "resume: a cancelled run is replaced by the run of the newer main commit that holds the same files"
+      ],
+      "stdout_sha256": "d39e47230d9208c8ca95131bc523caabf411030392cbfeb33d230cbce18925ca"
+     },
+     {
+      "id": "attempt-not-compared",
+      "expect": "evidence: records of another attempt or another tree are refused",
+      "ok": true,
+      "exit_code": 1,
+      "seconds": 20,
+      "failed_cases": [
+       "evidence: records of another attempt or another tree are refused"
+      ],
+      "stdout_sha256": "6630bae18d996fd6a1ec44cb681872281c07b4eb361f56ff6927e4a67a398a58"
+     },
+     {
+      "id": "artifact-digest-not-compared",
+      "expect": "evidence: missing, expired and altered artifacts are refused",
+      "ok": true,
+      "exit_code": 1,
+      "seconds": 21,
+      "failed_cases": [
+       "evidence: missing, expired and altered artifacts are refused"
+      ],
+      "stdout_sha256": "3aa2ea86ff6ec7c3383366f9cc06c5baf2fb02b10125fdc3abe47f3547de1852"
+     },
+     {
+      "id": "red-attempt-forgotten",
+      "expect": "evidence: a green repeat does not erase a red attempt",
+      "ok": true,
+      "exit_code": 1,
+      "seconds": 21,
+      "failed_cases": [
+       "evidence: cancelling does not hide a step that failed",
+       "evidence: a green repeat does not erase a red attempt"
+      ],
+      "stdout_sha256": "200c72a685da0fb94e3f857b12e09b24177557b2c665e52d9f8848adc883e344"
+     },
+     {
+      "id": "worktree-not-compared",
+      "expect": "evidence: a file changed after the run makes the result stale",
+      "ok": true,
+      "exit_code": 1,
+      "seconds": 22,
+      "failed_cases": [
+       "evidence: a file of an earlier commit of the slice counts too",
+       "evidence: a file changed after the run makes the result stale",
+       "evidence: the DevRites candidate must be what Actions checked, in the tested version"
+      ],
+      "stdout_sha256": "a3ab71dea20fdd4209e107a4ca709ca3bda38ec55a61ec91b5b39489ee8bf5ca"
+     },
+     {
+      "id": "criterion-not-required",
+      "expect": "evidence: a criterion needs its own check, cases and a control that failed",
+      "ok": true,
+      "exit_code": 1,
+      "seconds": 20,
+      "failed_cases": [
+       "evidence: every check listed for a criterion has to prove it, a partial one and a blocked admission do not",
+       "evidence: a criterion needs its own check, cases and a control that failed"
+      ],
+      "stdout_sha256": "bcc9ecae553164375db7d479121c2ca8fdb2ee0a6089fe4803c57661941108db"
+     },
+     {
+      "id": "push-forced",
+      "expect": "submit: main moved between the check and the push is never overwritten",
+      "ok": true,
+      "exit_code": 1,
+      "seconds": 22,
+      "failed_cases": [
+       "submit: main moved between the check and the push is never overwritten"
+      ],
+      "stdout_sha256": "fc4a6da5769bd5e646c1258ccc3a7115d09dc829b5d1824cbc22b28669159232"
+     },
+     {
+      "id": "parent-not-compared",
+      "expect": "submit: main moved by another author stops the push and keeps both sides",
+      "ok": true,
+      "exit_code": 1,
+      "seconds": 20,
+      "failed_cases": [
+       "submit: main moved by another author stops the push and keeps both sides"
+      ],
+      "stdout_sha256": "a8b889bdf9e79746708704239b17608d48225020e5c727953833d03e908e0b01"
+     },
+     {
+      "id": "product-path-open",
+      "expect": "plan: product code, approved design, private files, unchanged files and folders are refused",
+      "ok": true,
+      "exit_code": 1,
+      "seconds": 19,
+      "failed_cases": [
+       "plan: product code, approved design, private files, unchanged files and folders are refused"
+      ],
+      "stdout_sha256": "5e23ac6a7f5d7c5e157c24e4c0fe6af3b2dfb4b9194cc5c2bf8a60e2e7b48123"
+     },
+     {
+      "id": "refused-answer-empty",
+      "expect": "evidence: an answer GitHub refuses is not read as an empty one",
+      "ok": true,
+      "exit_code": 1,
+      "seconds": 20,
+      "failed_cases": [
+       "evidence: an answer GitHub refuses is not read as an empty one"
+      ],
+      "stdout_sha256": "93908b7115cde5d09ede679d36114c24e18495836e69b2609fbbc1acd2510190"
+     },
+     {
+      "id": "cancel-hides-red",
+      "expect": "evidence: cancelling does not hide a step that failed",
+      "ok": true,
+      "exit_code": 1,
+      "seconds": 19,
+      "failed_cases": [
+       "evidence: cancelling does not hide a step that failed",
+       "resume: a slice carried to a commit that is red for another reason moves on to the next one",
+       "evidence: a red run is failed and names its cases",
+       "evidence: a green repeat does not erase a red attempt"
+      ],
+      "stdout_sha256": "753d8cfbbdfb1e3b82b8cbd03a965b5de19f18dadf5f91e15bb2e9bca0f79804"
+     },
+     {
+      "id": "admission-not-read",
+      "expect": "evidence: every check listed for a criterion has to prove it, a partial one and a blocked admission do not",
+      "ok": true,
+      "exit_code": 1,
+      "seconds": 15,
+      "failed_cases": [
+       "evidence: every check listed for a criterion has to prove it, a partial one and a blocked admission do not"
+      ],
+      "stdout_sha256": "70b0448832bedc66a145d5b0eefc17a36196034bab7ef50f4a62a3089d930412"
+     }
+    ]
+   }
+  ],
+  "failed_cases": []
+ },
+ "rebound_from": "13bf42f7d89b54cf63a74a8504515357ad25426a",
+ "devrites": {
+  "engine": "v7.5.0",
+  "workspace": "p00-ci",
+  "candidate_sha256": "78f84797c1670ba1719f3769515aaab03d2a472a7c6958a50a4a9397b9846388",
+  "import": "the CHECK of a runnable gate, run by devrites-engine gates run"
+ }
+}
+
+--- END OUTPUT ---
+TRANSCRIPT_SHA256: 708bfd2b21bb6ad1b9126919fc3c3b9a5672d2cea866a781893502169f9816f6

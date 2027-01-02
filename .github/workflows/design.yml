@@ -235,7 +235,7 @@ jobs:
           tar -C "$RUNNER_TEMP/review/in" -cf "$RUNNER_TEMP/review/review-$SHARD_NUMBER.tar" .
           rm -rf "$RUNNER_TEMP/review/in"
           if [ "$PREVIEW_ACCESS" = "encrypted" ]; then
-            gpg --batch --pinentry-mode loopback --passphrase-fd 3 --symmetric --cipher-algo AES256 \
+            gpg --batch --pinentry-mode loopback --passphrase-fd 3 --symmetric --cipher-algo AES256 --compress-algo none \
               --output "$RUNNER_TEMP/review/review-$SHARD_NUMBER.tar.gpg" "$RUNNER_TEMP/review/review-$SHARD_NUMBER.tar" 3<<<"$PREVIEW_KEY"
             rm "$RUNNER_TEMP/review/review-$SHARD_NUMBER.tar"
           fi
@@ -244,6 +244,7 @@ jobs:
           name: review-${{ matrix.shard }}
           path: ${{ runner.temp }}/review
           if-no-files-found: error
+          compression-level: 0
           retention-days: 7
 
   report:

@@ -8,7 +8,9 @@ if compgen -G "$PACKAGES/*.deb" > /dev/null; then
   # apt takes a package without the network only from its own folder.
   sudo cp "$PACKAGES"/*.deb "$ARCHIVES"/
   files=("$PACKAGES"/*.deb)
-  if sudo apt-get install -y -qq --no-install-recommends --no-download "${files[@]/#$PACKAGES/$ARCHIVES}" > /dev/null; then
+  # The runner lives for one job: no manual pages to index, no services to restart, no disk to outlive.
+  sudo rm -f /var/lib/man-db/auto-update
+  if sudo env NEEDRESTART_SUSPEND=1 apt-get install -y -qq -o Dpkg::Options::=--force-unsafe-io --no-install-recommends --no-download "${files[@]/#$PACKAGES/$ARCHIVES}" > /dev/null; then
     echo "system packages: from the cache"
     exit 0
   fi

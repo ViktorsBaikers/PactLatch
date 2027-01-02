@@ -19,7 +19,7 @@ This folder says what was checked, by what, and what was not. The numbers come f
 
 ## Runs
 
-Every automated check ran in GitHub Actions. Nothing was built, rendered, linted or tested on a workstation.
+Every result in this folder comes from GitHub Actions. On 2027-01-01 and 2027-01-02 the CI itself was repaired and its scripts were tried on a workstation at the owner's request; no result of those trials is counted here.
 
 | Run | Commit | What it showed |
 |---|---|---|
@@ -64,6 +64,7 @@ Every automated check ran in GitHub Actions. Nothing was built, rendered, linted
 | [53167641706](https://github.com/ViktorsBaikers/PactLatch/actions/runs/53167641706) | `6fb2d61` | The first run of the rebuilt CI, the whole matrix in 18 minutes instead of 126. 3,973 of 3,975 states verified: the detector read two dialogs at 320 px one frame too early, see [`hallmark.md`](hallmark.md) |
 | [53172268966](https://github.com/ViktorsBaikers/PactLatch/actions/runs/53172268966) | `88ed146` | No report: one of 19 shards could not install the browser from a slow package mirror. The other 18 had no finding |
 | [53174320458](https://github.com/ViktorsBaikers/PactLatch/actions/runs/53174320458) | `fa35c8b` | The whole matrix in 17 minutes. All 3,975 states verified, 117,224 frames, no violation, no finding of the detector, the same 2 gaps |
+| [53176472318](https://github.com/ViktorsBaikers/PactLatch/actions/runs/53176472318) | `8e5baa5` | The first push that did not take the whole matrix, 3.6 minutes: no page differed, 35 pages were taken as a sample for every role, 3,963 kept the result of run 53174320458. All 3,975 states verified, the same 2 gaps |
 
 ## Status by group
 
@@ -122,7 +123,7 @@ Nothing here is decided by the author. The approval itself is the owner's: there
 
 **Before a candidate can pass**
 
-- `PRD.md` and `HALLMARK.md` are not in the repository. CI lists both as missing sources (A-006 in [`audit.md`](audit.md)), so a candidate stays incomplete until they are tracked, which publishes them, or the registry of the checker stops asking for them.
+- Nothing is missing. `PRD.md` and `HALLMARK.md` stay out of the repository by the owner's decision (OD-15, A-006 in [`audit.md`](audit.md)); the check takes their recorded SHA-256 and cannot tell whether it is the hash of the text. Before approving, the owner can compare them in the root: `sha256sum --check design/sources.sha256`.
 
 **Rules of the product the specification leaves open, and the reading that is drawn**
 

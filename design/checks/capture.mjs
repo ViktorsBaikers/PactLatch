@@ -10,7 +10,7 @@ import { serve } from './serve.mjs';
 
 const { ROOT, DIST, OUT, FRAMES, SELECTION, SHARD = '1/1', GITHUB_SHA: sha = '' } = process.env;
 const [shard, shards] = SHARD.split('/').map(Number);
-const workers = Number(process.env.WORKERS) || os.availableParallelism();
+const workers = Number(process.env.WORKERS) || Math.ceil(1.5 * os.availableParallelism());
 const reg = JSON.parse(fs.readFileSync(path.join(ROOT, 'design/checks/coverage.json'), 'utf8'));
 // axe itself, without the wrapper that opens a second page for every audit. The rules are the same.
 const fromHere = createRequire(import.meta.url);
@@ -209,7 +209,7 @@ function save(t, shots) {
   if (t.pair.startsWith('_preview/') && (found.length || !t.variants.length)) broken += 1;
 }
 
-// One browser per core, all fed from one queue, so no core waits for the slowest page.
+// Three browsers for two cores, all fed from one queue: a page waits for its own timers part of the time, and no core waits for the slowest page.
 const jobs = targets.flatMap((t) => {
   const shots = [];
   let left = t.variants.length;

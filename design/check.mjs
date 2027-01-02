@@ -87,8 +87,25 @@ export const isTool = (f) => f === 'design/check.mjs' || f.startsWith('design/ch
 export const allowed = (patterns, file) => patterns.some((p) => p === file || (p.endsWith('/') && file.startsWith(p)) || (p === '*.md' && /^[^/]+\.md$/.test(file)));
 // Bridge, job and DevRites files open only once commit B is in the tree; the report job then verifies that B, and a false one fails the run.
 export const pathAllowed = (policy, files, file) => allowed(policy.allowed_paths, file) || (files.includes(HANDOFF) && allowed(policy.after_acceptance_paths ?? [], file));
-// Normative inputs outside design_digest: a change to either one needs a new run A.
-export const normativeOf = (root, files, policy) => ({ prd_sha256: files.includes('PRD.md') ? sha256(fs.readFileSync(path.join(root, 'PRD.md'))) : null, rules_version: policy.rules_version ?? null });
+// The owner keeps the brief and the specification outside the public repository. SOURCES holds their SHA-256 in the format of
+// sha256sum and is part of design_digest, so another text needs a new run A. CI cannot compare the hash with a text it does not have.
+const SOURCES = 'design/sources.sha256';
+const WITHHELD = ['HALLMARK.md', 'PRD.md'];
+export function recordedSources(root, files) {
+  const hashes = {};
+  const problems = [];
+  if (!files.includes(SOURCES)) return { hashes, problems };
+  for (const line of fs.readFileSync(path.join(root, SOURCES), 'utf8').split('\n').slice(0, -1)) {
+    const [, hash, file] = /^([0-9a-f]{64})  (\S+)$/.exec(line) ?? [];
+    if (!WITHHELD.includes(file)) problems.push(`"${line.slice(0, 100)}" is not a SHA-256 of ${WITHHELD.join(' or ')}`);
+    else if (hashes[file]) problems.push(`${file} is recorded twice`);
+    else if (files.includes(file) && sha256(fs.readFileSync(path.join(root, file))) !== hash) problems.push(`${file} is in the repository and has another SHA-256`);
+    else hashes[file] = hash;
+  }
+  return { hashes, problems };
+}
+// Normative inputs: a change to either one needs a new run A.
+export const normativeOf = (root, files, policy) => ({ prd_sha256: files.includes('PRD.md') ? sha256(fs.readFileSync(path.join(root, 'PRD.md'))) : recordedSources(root, files).hashes['PRD.md'] ?? null, rules_version: policy.rules_version ?? null });
 
 export function variantsOf(matrix) {
   return matrix.flatMap((dims) => Object.entries(dims).reduce((acc, [key, values]) => acc.flatMap((v) => values.map((x) => ({ ...v, [key]: x }))), [{}]));
@@ -488,9 +505,11 @@ export function evaluate({ root, files, resultsDir }) {
     };
   };
 
+  const recorded = recordedSources(root, files);
+  for (const problem of recorded.problems) bad('SOURCE_RECORD', SOURCES, problem);
   for (const src of reg.required_sources) {
-    const present = src.endsWith('/') ? files.some((f) => f.startsWith(src)) : tracked.has(src);
-    if (!present) gap('SOURCE_MISSING', src, `required source ${src} is not in the repository`);
+    const present = src.endsWith('/') ? files.some((f) => f.startsWith(src)) : tracked.has(src) || Boolean(recorded.hashes[src]);
+    if (!present) gap('SOURCE_MISSING', src, `required source ${src} is not in the repository${WITHHELD.includes(src) ? ` and has no SHA-256 in ${SOURCES}` : ''}`);
   }
   if (tracked.has('design/acceptance.json')) bad('ACCEPTANCE_TRACKED', 'design/acceptance.json', 'the CI verdict is a run artifact and must not be committed');
   for (const note of reg.review_notes.filter((f) => tracked.has(f))) {
@@ -1204,6 +1223,7 @@ async function report() {
   if (acceptance.decision === 'FAIL') bad(acceptance.code, HANDOFF, acceptance.reason);
   else if (profile === 'design-accepted' && acceptance.decision !== 'PASS') bad(acceptance.code, HANDOFF, `profile design-accepted needs a verified owner approval: ${acceptance.reason}`);
 
+  const withheld = Object.entries(recordedSources(root, files).hashes).filter(([file]) => !files.includes(file)).map(([file, hash]) => ({ file, sha256: hash }));
   const verdict = ev.violations.length ? 'FAIL' : ev.gaps.length ? 'INCOMPLETE' : 'COMPLETE';
   const runUrl = `${env.GITHUB_SERVER_URL}/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}/attempts/${env.GITHUB_RUN_ATTEMPT}`;
   const manifest = {
@@ -1221,6 +1241,7 @@ async function report() {
     design_digest: design.digest,
     files: design.files,
     normative,
+    recorded_sources: withheld,
     tool_digest: digestOf(root, files.filter(isTool)).digest,
     evidence_digest: digestOf(root, files.filter((f) => f.startsWith('design/evidence/'))).digest,
     shards_expected: expected,
@@ -1277,7 +1298,8 @@ async function report() {
     `\nTaken in this run: ${manifest.selection.captured} page(s), ${manifest.selection.mode === 'full' ? 'the whole matrix' : 'the affected ones and a sample for every role'} (${manifest.selection.reason}). ${manifest.selection.carried} page(s) are unchanged, byte for byte, and keep the result of run ${manifest.selection.base?.run_id ?? 'none'} on \`${manifest.selection.base?.sha ?? 'none'}\`.`,
     `\nPreview and frames: ${access}.`,
     `\nOwner decision (stage B): **${acceptance.decision}** \`${acceptance.code}\` ${acceptance.reason}.`,
-    `\nMigration from \`${base}\`: ${manifest.migration.checked ? `compared, ${moved.length} lost, reused or weakened item(s)` : 'NOT compared'}. PRD.md ${normative.prd_sha256 ? `\`${normative.prd_sha256.slice(0, 12)}\`` : 'is not in the repository'}, rules ${normative.rules_version}.`,
+    `\nMigration from \`${base}\`: ${manifest.migration.checked ? `compared, ${moved.length} lost, reused or weakened item(s)` : 'NOT compared'}. Rules ${normative.rules_version}.`,
+    ...withheld.map((x) => `\n${x.file} is not in the repository. Its recorded SHA-256 is \`${x.sha256}\`; CI cannot compare it with the text, the owner can: \`sha256sum --check ${SOURCES}\`.`),
     `\nHallmark ${manifest.hallmark.version} at \`${manifest.hallmark.revision}\`: ${detected.length} of ${expected.length} shard(s) reported, ${manifest.hallmark.floor} Floor, ${manifest.hallmark.reflex} Reflex, ${ev.notes.length} judged note(s). Frames: ${ev.frames.actual} of ${ev.frames.expected} expected.`,
     table('By group', ev.groups),
     table('By PRD section', ev.sections),

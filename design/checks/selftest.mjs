@@ -478,6 +478,29 @@ const cases = {
     k.write('PRD.md', 'specification, next revision');
     decided(await k.verify(), 'FAIL', 'NORMATIVE_CHANGED');
   },
+  'sources: a withheld brief and specification count by their recorded SHA-256 only': () => {
+    const k = kit();
+    const digestNow = () => digestOf(k.root, walk(k.root).filter(isDesign)).digest;
+    const record = (...lines) => k.write('design/sources.sha256', lines.map((l) => `${l}\n`).join(''));
+    const [brief, spec] = [`${sha256('brief')}  HALLMARK.md`, `${sha256('specification')}  PRD.md`];
+    record(brief, spec);
+    assert.deepEqual(k.run().violations, []);
+    for (const file of ['HALLMARK.md', 'PRD.md']) fs.rmSync(path.join(k.root, file));
+    assert.ok(!k.run().gaps.some((x) => x.code === 'SOURCE_MISSING'));
+    assert.equal(normativeOf(k.root, walk(k.root), POLICY).prd_sha256, sha256('specification'));
+    const digest = digestNow();
+    record(brief, `${sha256('next revision')}  PRD.md`);
+    assert.notEqual(digestNow(), digest, 'another specification must change design_digest');
+    record(spec);
+    has(k.run().gaps, 'SOURCE_MISSING', 'HALLMARK.md');
+    for (const lines of [[brief, 'abc  PRD.md'], [brief, brief], [brief, `${sha256('system')}  DESIGN.md`]]) {
+      record(...lines);
+      has(k.run().violations, 'SOURCE_RECORD', 'design/sources.sha256');
+    }
+    k.write('PRD.md', 'another text');
+    record(brief, spec);
+    has(k.run().violations, 'SOURCE_RECORD', 'design/sources.sha256');
+  },
   'false PASS: a static-only Hallmark result, a repeated frame, an empty shell and a stale index are rejected': () => {
     const k = kit();
     const first = JSON.parse(fs.readFileSync(k.result('D01-ONE/first'), 'utf8'));

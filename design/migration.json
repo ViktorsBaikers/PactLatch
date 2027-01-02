@@ -38,13 +38,13 @@
    "path": "PRD.md",
    "at_base": "not in the repository (PRD 1.0 revision 1.4 was kept local)",
    "status": "replaced",
-   "now": "PRD.md 2.1 in the root, named in report A"
+   "now": "PRD.md 2.1, kept local; its SHA-256 is in design/sources.sha256 and in report A"
   },
   {
    "path": "IMPECCABLE.md",
    "at_base": "not in the repository (design brief 1.4 was kept local)",
    "status": "replaced",
-   "now": "HALLMARK.md 2.1 in the root, part of design_digest"
+   "now": "HALLMARK.md 2.1, kept local; its SHA-256 is in design/sources.sha256, part of design_digest"
   },
   {
    "path": "PRODUCT.md",
@@ -197,6 +197,12 @@
    "date": "2026-12-29",
    "status": "preserved",
    "decision": "The visual direction of PactLatch is concept C of the 2.1 round, the seal of woven rings in two inks. The owner chose it on 2026-12-29 after comparing three interactive concepts, and the same day chose Onest as the typeface. Concepts A and B leave the preview and stay in Git history. DESIGN.md, design/tokens.json and design/components/ describe the chosen system. This is the choice of a direction; approval of a version of the whole set is a separate decision through design/handoff.json."
+  },
+  {
+   "id": "OD-15",
+   "date": "2027-01-02",
+   "status": "preserved",
+   "decision": "PRD.md and HALLMARK.md are not published. The repository records their SHA-256 in design/sources.sha256, and the design check takes that record in place of the files. CI cannot compare a recorded hash with a text it does not have; the owner can."
   }
  ],
  "concepts": [

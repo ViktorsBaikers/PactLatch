@@ -33,6 +33,7 @@ Owner decisions in force. OD-01 to OD-11 are carried over without change; OD-12 
 | OD-12 | Light and dark themes are both mandatory, and each of the three concepts is compared in both. |
 | OD-13 | Agent routes: asked whether /agents or /me/agents is canonical, the owner answered that what is technically correct holds and left the reading to the migration. It is applied as the 2.1 tree whose paths match the PRD resources: /agents, /consent, /grants/{id}, /connections and /revocations/{id}. The 1.4 cabinet screens for one grant, for linking an agent and for revoking are replaced through id_map; the list of grants at /me/agents stays in the cabinet. |
 | OD-14 | The visual direction of PactLatch is concept C of the 2.1 round, the seal of woven rings in two inks. The owner chose it on 2026-12-29 after comparing three interactive concepts, and the same day chose Onest as the typeface. Concepts A and B leave the preview and stay in Git history. DESIGN.md, design/tokens.json and design/components/ describe the chosen system. This is the choice of a direction; approval of a version of the whole set is a separate decision through design/handoff.json. |
+| OD-15 | PRD.md and HALLMARK.md are not published. The repository records their SHA-256 in [`sources.sha256`](sources.sha256), and the design check takes that record in place of the files. CI cannot compare a recorded hash with a text it does not have; the owner can. Decided on 2027-01-02. |
 
 Waiting for the owner:
 
@@ -61,7 +62,7 @@ Waiting for the owner:
 | [`flows.md`](flows.md) | F-01 to F-36 with alternatives, failures and recovery; the journeys `journey:J01` to `journey:J10` and `journey:R1` to `journey:R7`; the handoff paths `handoff:H1` to `handoff:H6` |
 | [`migration.json`](migration.json) | The base commit, what was kept, replaced and added, the owner decisions, the questions waiting for the owner |
 | `../PRODUCT.md` | Product context: audiences, vocabulary, trust boundaries, constraints |
-| `../HALLMARK.md`, `../PRD.md` | Brief and specification. Not in the repository yet: CI lists each as a missing source, and a candidate run cannot pass without them |
+| `../HALLMARK.md`, `../PRD.md` | Brief and specification. The owner keeps them outside the public repository (OD-15); [`sources.sha256`](sources.sha256) records the SHA-256 of each |
 | [`preview/`](preview/) | Isolated prototype on the product UI stack (Astro, React, React Aria Components): an index, one index per group at `/g/{group}/` built from the inventory, the route that renders `src/states/{screen_id}/{state_id}.astro`, and the pages of the chosen system under `src/system/`: the components page with every state, the brand page, the three reference scenes and the social image |
 | [`check.mjs`](check.mjs), [`checks/`](checks/) | The design checker, its policy, the coverage registry, the pinned Hallmark configuration and adapter, the capture script, the JSON schemas and the checker's own fixtures. They run in GitHub Actions only |
 | `../DESIGN.md` | The chosen design system: brand, colour, type, grid, surfaces, interaction, accessibility, component semantics, licences |
@@ -369,7 +370,8 @@ What the run compares, expected against actual:
 | Frames | A frame missing from the matrix of the registry, a frame outside it, a frame byte for byte equal to the frame of another state, a page with no text, a redirect, a missing shard |
 | Group indexes | An index at `/g/{group}/` that does not list exactly the applicable states of the inventory, or does not link exactly the rendered ones |
 | Inventory | A group outside D01 to D16, a screen or route the registry requires and the inventory lacks, a state marked not applicable without a known reason, a link outside the index, a duplicate ID, a missing mandatory feature state, a journey whose path leaves the fixed order of groups |
-| Normative inputs | `design_digest` covers `HALLMARK.md`, `PRODUCT.md`, `DESIGN.md`, the two tracked Hallmark files and `design/`. The manifest of run A also records the hash of `PRD.md` and the rules version; if either changes, a new run A is needed |
+| Recorded sources | A line of `sources.sha256` that is not a SHA-256 of `HALLMARK.md` or `PRD.md`, a file recorded twice, a tracked copy with another hash. CI knows the hash only; whether it is the hash of the text is checked where the text is: `sha256sum --check design/sources.sha256` in the root |
+| Normative inputs | `design_digest` covers `HALLMARK.md` (through `sources.sha256` while the file is not tracked), `PRODUCT.md`, `DESIGN.md`, the two tracked Hallmark files and `design/`. The manifest of run A also records the hash of `PRD.md` and the rules version; if either changes, a new run A is needed |
 
 ### Hallmark, run only in CI
 
@@ -396,7 +398,7 @@ What a run takes (PRD 1.4 and 9.4):
 
 Whether a page can differ is read from the build, not guessed from paths: `check.mjs select` compares a digest of the built HTML in each language, of every script, style and font it reaches, of its source and of its matrix. A shared stylesheet is part of every page, so a change to it takes them all. A page with the same digest keeps its earlier result, and the report says how many did, from which run. The report job makes the choice again and fails the run when the two differ.
 
-The preview is built once. The shards get it as one archive, encrypted like the review bundle, and check its digest. Each shard runs one browser per core. The browser and its system packages come from a cache (`checks/browser.sh`), so a slow package mirror holds up only the first run on a new runner image. The number of shards comes from `checks/policy.json` → `budget`: as many as run at once (`max_parallel`), fewer when one would have less than `target_seconds` of work, more only when one would pass 80% of its 30-minute limit. A run that needs more than 256 is stopped. Each run publishes `resources.json` in the report: planned and actual frames, bytes, seconds and queue time per shard. A shard above its budget is a gap; a missing shard fails the run.
+The preview is built once. The shards get it as one archive, encrypted like the review bundle, and check its digest. Each shard runs three browsers for two cores. The browser and its system packages come from a cache (`checks/browser.sh`), so a slow package mirror holds up only the first run on a new runner image. The number of shards comes from `checks/policy.json` → `budget`: as many as run at once (`max_parallel`), fewer when one would have less than `target_seconds` of work, more only when one would pass 80% of its 30-minute limit. A run that needs more than 256 is stopped. Each run publishes `resources.json` in the report: planned and actual frames, bytes, seconds and queue time per shard. A shard above its budget is a gap; a missing shard fails the run.
 
 Acceptance, in order:
 
@@ -415,6 +417,6 @@ What the automated checks do not cover: keyboard order, focus return, screen rea
 - No owner approval of a version of the whole set and no `handoff.json`.
 - No independent review and no manual pass with a keyboard, a screen reader or 200% zoom. [`evidence/`](evidence/) records this as open.
 - The legal pages of D02 are drafts that show "pending owner review"; the publisher, the production address (`pactlatch.example` stands in for it) and the support channels are not confirmed by the owner.
-- `HALLMARK.md` and `PRD.md` are not in the repository. Both are required sources, so a candidate run stays blocked until the owner adds them.
+- `HALLMARK.md` and `PRD.md` are not in the repository. CI checks that their SHA-256 is recorded, not that the design was made from those texts; only someone who has the files can compare them.
 - The screens, states, routes and permissions of D09 to D16 are an information-architecture draft that the owner has not reviewed (ND-03).
 - Human-facing labels in EN, RU and LV are written for every group, and the RU and LV texts are drafts no native editor has read (ND-02).

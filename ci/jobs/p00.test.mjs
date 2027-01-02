@@ -88,6 +88,6 @@ await report({
   'p00: a recovery without an interrupted run is rejected': () => rejects('recovery', (f) => { f.runs[4].conclusion = 'success'; }),
   'p00: a recovery with other files or a second commit is rejected': () => rejects('recovery', (f) => { f.blobs[`${id('next')}:one.mjs`] = 'other'; }, (f) => { f.requests.push(id('next')); }),
   'p00: a transcript of another command, run, tree or engine is rejected': () => rejects('devrites-import',
-    (f) => { f.import.command = 'cat saved.json'; }, (f) => { f.import.out.run_id = 3; }, (f) => { f.import.out.tree_digest = 'other'; }, (f) => { f.import.out.devrites.engine = 'v8.0.0'; },
+    (f) => { f.import.command = 'cat saved.json'; }, (f) => { f.import.command = `cat saved.json; ${f.import.command}`; }, (f) => { f.import.out.run_id = 3; }, (f) => { f.import.out.tree_digest = 'other'; }, (f) => { f.import.out.devrites.engine = 'v8.0.0'; },
     (f) => { f.import.out.rebound_from = undefined; }, (f) => { f.import.out.status = 'failed'; }, (f) => { f.import.out.devrites.candidate_sha256 = 'f'.repeat(64); }, (f) => { f.import.result = 'fail'; }, (f) => { f.import.out.note = '/home/someone/'; }, (f) => { f.raw = 'nothing'; }),
 });

@@ -217,6 +217,16 @@ function wanted(o, need) {
   for (const p of o.paths) if (path.isAbsolute(p) || path.posix.normalize(p) !== p || p.startsWith('..') || /[\n\0\\]/.test(p) || p.endsWith('/')) throw new Usage(`--path is a file inside the project: ${JSON.stringify(p)}`);
 }
 
+// check-ignore has no literal mode, so every path goes in as ./path. Exit 1 means that none is ignored; anything else is an error.
+function ignoredOf(ctx, paths) {
+  try {
+    return ctx.list(ctx.run(['check-ignore', '-z', '--stdin'], { env: { GIT_LITERAL_PATHSPECS: '0' }, input: paths.map((p) => `./${p}\0`).join('') })).map((p) => p.slice(2));
+  } catch (error) {
+    if (error.status === 1) return [];
+    throw error;
+  }
+}
+
 // Everything that would stop a commit of these files on this parent. Reads only.
 async function inspect(ctx, o) {
   const problems = [];
@@ -237,7 +247,7 @@ async function inspect(ctx, o) {
   const recorded = (ctx.quiet(['show', `${o.parent}:design/sources.sha256`]) ?? '').split('\n').map((line) => line.slice(66)).filter((f) => f && !before.includes(f));
   const hashes = (ctx.quiet(['show', `${o.parent}:design/sources.sha256`]) ?? '').split('\n').map((line) => line.slice(0, 64));
   const copied = (p) => fs.lstatSync(path.join(ctx.root, p), { throwIfNoEntry: false })?.isFile() && hashes.includes(sha256(fs.readFileSync(path.join(ctx.root, p))));
-  const ignored = (ctx.quiet(['-c', 'core.quotePath=false', 'check-ignore', '--', ...o.paths]) ?? '').split('\n');
+  const ignored = ignoredOf(ctx, o.paths);
   const isPrivate = (p) => p.startsWith('.claude/') || recorded.includes(p) || copied(p) || (!before.includes(p) && (ignored.includes(p) || /(^|\/)(CLAUDE|AGENTS)\.md$/.test(p))) || (p.startsWith('.devrites/') && !/^\.devrites\/(specs\/.|principles\.md$)/.test(p));
   const secret = o.paths.filter(isPrivate);
   if (secret.length) bad('PATH_PRIVATE', 'these files stay with the owner or the host and are not published', secret);

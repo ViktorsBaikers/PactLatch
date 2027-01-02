@@ -59,7 +59,7 @@ function world() {
   const local = clone('local');
 
   const w = { base, local, git: (...args) => git(local, ...args), write: (file, text) => write(local, file, text), parent: git(local, 'rev-parse', 'HEAD') };
-  const hub = { repo: { id: 1, archived: false, permissions: { push: true } }, scopes: 'repo, workflow', rules: [], actions: true, runs: [], artifacts: {}, zips: {}, dispatches: [], down: 0, posts: 0 };
+  const hub = { repo: { id: 1, archived: false, permissions: { push: true } }, scopes: 'repo, workflow', rules: [], actions: true, runs: [], artifacts: {}, zips: {}, dispatches: [], down: 0, refuse: null, dispatchStatus: 204 };
   let serial = 100;
   const api = {
     call: async (method, route, body) => {
@@ -68,10 +68,11 @@ function world() {
         throw Object.assign(new Error('GitHub API cannot be reached'), { transient: true, after: 0 });
       }
       const ok = (json) => ({ status: 200, json, scopes: hub.scopes });
+      if (hub.refuse?.test(route)) return { status: 403, json: null, scopes: null };
       if (method === 'POST') {
         hub.dispatches.push(body);
         hub.onDispatch?.(body);
-        return { status: 204, json: null, scopes: hub.scopes };
+        return { status: hub.dispatchStatus, json: null, scopes: hub.scopes };
       }
       if (route === '/user') return ok({ id: 7, login: 'owner' });
       const rest = route.slice(`/repos/${REPO}`.length);
@@ -107,11 +108,12 @@ function world() {
       sha, run_id: id, run_attempt: 1, tree: w.git('rev-parse', `${sha}^{tree}`), ok: true,
       checks: [{ id: 'unit', slices: ['SLICE-001'], ac_ids: ['AC-166'], command: 'node ci/jobs/unit.mjs', exit_code: 0, cases: 3, failed_cases: [], controls: [{ id: 'guard', exit_code: 1, ok: true }] }, { id: 'rules', slices: ['SLICE-001'], ac_ids: ['AC-089'], required_check: 'plan' }],
     };
-    const x = { run, required, proof, drop: [], expire: [], corrupt: [] };
+    const admission = { sha, run_id: id, run_attempt: 1, verdict: 'PASS' };
+    const x = { run, required, proof, admission, drop: [], expire: [], corrupt: [] };
     change(x);
     hub.runs.push(run);
     hub.artifacts[id] = {};
-    for (const [name, value] of Object.entries({ 'ci-required': x.required, 'ci-proof': x.proof })) {
+    for (const [name, value] of Object.entries({ 'ci-required': x.required, 'ci-proof': x.proof, 'p00-admission': x.admission })) {
       if (x.drop.includes(name)) continue;
       const artifactId = (serial += 1);
       hub.zips[artifactId] = zipOf(`${name}.json`, value);
@@ -183,6 +185,19 @@ await report({
     is(await w.run(...w.args('plan', ['--path', 'ci/jobs/link.mjs'])), 'blocked', 'PATH_KIND');
     for (const file of ['../x', '/etc/passwd', 'ci/../x']) assert.equal((await w.run(...w.args('plan', ['--path', file]))).code, 2, file);
   },
+  'plan: ignored files, agent instructions and a copy of a withheld document are refused under any name': async () => {
+    const w = edited();
+    w.write('.git/info/exclude', 'notes.md\n');
+    w.write('design/sources.sha256', `${sha256('the specification\n')}  PRD.md\n`);
+    w.git('commit', '-q', '-am', 'sources');
+    w.git('push', '-q', 'origin', 'main');
+    w.parent = w.git('rev-parse', 'HEAD');
+    w.write('ci/jobs/one.mjs', 'one, changed again\n');
+    for (const [file, text] of [['notes.md', 'x\n'], ['CLAUDE.md', 'x\n'], ['AGENTS.md', 'x\n'], ['COPY.md', 'the specification\n']]) {
+      w.write(file, text);
+      is(await w.run(...w.args('plan', ['--path', file])), 'blocked', 'PATH_PRIVATE');
+    }
+  },
   'plan: missing rights, branch rules, hooks, another profile, skip tokens and a foreign remote are refused': async () => {
     const w = edited();
     const blocked = async (code, extra) => is(await w.run(...w.args('plan', extra)), 'blocked', code);
@@ -203,8 +218,14 @@ await report({
     await blocked('PROFILE', ['--profile', 'candidate']);
     await blocked('SKIP_TOKEN', ['--message', 'x [skip ci]']);
     await blocked('WIP', ['--message', 'WIP(x): y']);
-    w.write('.git/hooks/pre-commit', '#!/bin/sh\n');
-    await blocked('COMMIT_HOOK');
+    for (const hook of ['pre-commit', 'pre-push']) {
+      w.write(`.git/hooks/${hook}`, '#!/bin/sh\n');
+      await blocked('COMMIT_HOOK');
+      fs.rmSync(path.join(w.local, '.git/hooks', hook));
+    }
+    w.git('config', '--add', 'remote.origin.url', 'https://github.com/other/kit.git');
+    await blocked('REMOTE');
+    w.git('config', '--unset', 'remote.origin.url', 'other');
     w.git('config', 'remote.origin.url', 'https://user:secret-token@github.com/other/kit.git');
     const out = await w.run(...w.args('plan'));
     is(out, 'blocked', 'REMOTE');
@@ -349,9 +370,88 @@ await report({
     assert.deepEqual([r.evidence.checks[0].exit_code, r.evidence.checks[0].controls[0].exit_code, r.evidence.artifacts.length], [0, 1, 2]);
     is(await w.run('evidence', '--slice', 'SLICE-001', '--ac', 'AC-089'), 'success', undefined);
   },
+  'wait: a start by hand made elsewhere is adopted, not repeated': async () => {
+    const w = await submitted();
+    let naps = 0;
+    w.onSleep = () => {
+      naps += 1;
+      if (naps === 2) w.finish(w.sha, (x) => { x.run.event = 'workflow_dispatch'; });
+    };
+    w.forget();
+    is(await w.run('wait', '--sha', w.sha), 'success', undefined);
+    assert.equal(w.hub.dispatches.length, 0);
+  },
+  'wait: a refused start by hand can be tried again once the right is there': async () => {
+    const w = await submitted();
+    w.hub.dispatchStatus = 403;
+    is(await w.run('wait', '--request', 'req-one'), 'infrastructure_error', 'DISPATCH_REFUSED');
+    w.hub.dispatchStatus = 204;
+    w.hub.onDispatch = () => w.finish(w.sha, (x) => { x.run.event = 'workflow_dispatch'; });
+    is(await w.run('wait', '--request', 'req-one'), 'success', undefined);
+    assert.equal(w.hub.dispatches.length, 2);
+  },
+  'evidence: an answer GitHub refuses is not read as an empty one': async () => {
+    const w = await submitted();
+    w.finish(w.sha, (x) => { x.run.run_attempt = 2; x.required.run_attempt = 2; x.proof.run_attempt = 2; });
+    for (const route of [/\/ci\.yml\/runs/, /attempts\/1$/, /attempts\/2\/jobs/, /artifacts\?/]) {
+      w.hub.refuse = route;
+      is(await w.run(...EVIDENCE), 'blocked', 'API_UNREADABLE');
+    }
+    w.hub.refuse = /\/ci\.yml\/runs/;
+    is(await w.run('wait', '--request', 'req-one'), 'blocked', 'API_UNREADABLE');
+    assert.equal(w.hub.dispatches.length, 0);
+  },
+  'evidence: cancelling does not hide a step that failed': async () => {
+    const redJob = { id: 9, name: 'bridge', conclusion: 'failure', steps: [{ name: 'Checks', conclusion: 'failure' }] };
+    await refuses((x) => { x.run.conclusion = 'cancelled'; x.run.jobs[0] = redJob; }, 'failed', 'RUN_FAILED');
+    await refuses((x) => { x.run.run_attempt = 2; x.run.conclusion = 'cancelled'; x.run.history = { 1: { conclusion: 'failure', jobs: [redJob] } }; }, 'failed', 'EARLIER_FAILURE');
+    await refuses((x) => { x.run.run_attempt = 2; x.required.run_attempt = 2; x.proof.run_attempt = 2; x.run.history = { 1: { conclusion: 'cancelled', jobs: [redJob] } }; }, 'failed', 'EARLIER_FAILURE');
+  },
+  'evidence: every check listed for a criterion has to prove it, a partial one and a blocked admission do not': async () => {
+    await refuses((x) => { x.proof.checks.push({ id: 'second', slices: ['SLICE-001'], ac_ids: ['AC-166'], required_check: 'absent' }); }, 'blocked', 'AC_UNPROVEN');
+    await refuses((x) => { x.proof.checks[0].partial = { 'AC-166': 'later phases are open' }; }, 'blocked', 'AC_UNPROVEN');
+    const admission = (verdict) => (x) => { x.proof.checks.push({ id: 'admission', slices: ['SLICE-001'], ac_ids: ['AC-166'], admission: true }); x.admission.verdict = verdict; };
+    await refuses(admission('BLOCKED'), 'blocked', 'AC_UNPROVEN');
+    const w = await submitted();
+    w.finish(w.sha, admission('PASS'));
+    is(await w.run(...EVIDENCE), 'success', undefined);
+  },
+  'evidence: a file of an earlier commit of the slice counts too': async () => {
+    const w = await submitted();
+    w.parent = w.sha;
+    w.write('ci/jobs/two.mjs', 'two, changed\n');
+    const args = w.args('submit', ['--request', 'req-two']);
+    args[args.indexOf('ci/jobs/one.mjs')] = 'ci/jobs/two.mjs';
+    const next = await w.run(...args);
+    w.finish(next.result.head_sha);
+    is(await w.run(...EVIDENCE), 'success', undefined);
+    w.write('ci/jobs/one.mjs', 'one, edited after the run\n');
+    is(await w.run(...EVIDENCE), 'stale', 'TREE_CHANGED');
+  },
+  'resume: a slice carried to a commit that is red for another reason moves on to the next one': async () => {
+    const w = await submitted();
+    w.finish(w.sha, (x) => { x.run.conclusion = 'cancelled'; });
+    const red = w.other('README.md', 'broken\n');
+    w.git('fetch', '-q', 'origin');
+    w.finish(red, (x) => { x.run.conclusion = 'failure'; x.run.jobs[0] = { id: 1, name: 'design', conclusion: 'failure', steps: [{ name: 'Checks', conclusion: 'failure' }] }; });
+    is(await w.run('resume', '--slice', 'SLICE-001'), 'failed', 'RUN_FAILED');
+    const fixed = w.other('README.md', 'mended\n');
+    w.git('fetch', '-q', 'origin');
+    w.finish(fixed);
+    const out = await w.run('resume', '--slice', 'SLICE-001');
+    is(out, 'success', undefined);
+    assert.equal(out.result.head_sha, fixed);
+  },
+  'state: a damaged file and an empty old lock do not stop the bridge': async () => {
+    const w = edited();
+    w.write('.git/pactlatch-bridge/broken.json', '{');
+    w.write('.git/pactlatch-bridge/writer.lock', '');
+    fs.utimesSync(path.join(w.local, '.git/pactlatch-bridge/writer.lock'), 1, 1);
+    is(await w.run(...w.args('submit')), 'pending', 'RUN_NOT_STARTED');
+  },
   'evidence: a green run of another commit does not count': () => refuses((x) => { x.run.head_sha = OTHER; }, 'pending', 'RUN_NOT_STARTED'),
-  'evidence: a green run of another branch, workflow, repository or unasked start does not count': async () => {
-    for (const change of [(x) => { x.run.head_branch = 'side'; }, (x) => { x.run.path = '.github/workflows/design.yml'; }, (x) => { x.run.repository.id = 2; }, (x) => { x.run.event = 'workflow_dispatch'; }]) await refuses(change, 'pending', 'RUN_NOT_STARTED');
+  'evidence: a green run of another branch, workflow, repository or event does not count': async () => {
+    for (const change of [(x) => { x.run.head_branch = 'side'; }, (x) => { x.run.path = '.github/workflows/design.yml'; }, (x) => { x.run.repository.id = 2; }, (x) => { x.run.event = 'schedule'; }]) await refuses(change, 'pending', 'RUN_NOT_STARTED');
   },
   'evidence: records of another attempt or another tree are refused': async () => {
     await refuses((x) => { x.required.run_attempt = 2; }, 'blocked', 'EVIDENCE_FOREIGN');
@@ -414,7 +514,7 @@ await report({
     const w = await submitted();
     w.finish(w.sha);
     const bin = temp('bin');
-    const engine = (version) => fs.writeFileSync(path.join(bin, 'devrites-engine'), `#!/bin/sh\n[ "$1" = version ] && echo ${version} || echo "candidate-sha256: ${'e'.repeat(64)}"\n`, { mode: 0o755 });
+    const engine = (version) => fs.writeFileSync(path.join(bin, 'devrites-engine'), `#!/bin/sh\n[ "$1" = version ] && echo ${version} || printf 'candidate-sha256: ${'e'.repeat(64)}\\ncandidate-files: 1\\n'\n`, { mode: 0o755 });
     const manifest = (file) => w.write('.devrites/work/demo/touched-files.md', `| State | File | Slice | Reason |\n| --- | --- | --- | --- |\n| present | \`${file}\` | SLICE-001 | x |\n`);
     const before = process.env.PATH;
     process.env.PATH = `${bin}:${before}`;
@@ -427,6 +527,8 @@ await report({
       w.write('ci/jobs/unsent.mjs', 'never pushed\n');
       manifest('ci/jobs/unsent.mjs');
       is(await w.run(...EVIDENCE, '--workspace', 'demo'), 'stale', 'TREE_CHANGED');
+      w.write('.devrites/work/demo/touched-files.md', '|present|`ci/jobs/one.mjs`|SLICE-001|x|\n');
+      is(await w.run(...EVIDENCE, '--workspace', 'demo'), 'blocked', 'DEVRITES_CANDIDATE');
       engine('v8.0.0');
       is(await w.run(...EVIDENCE, '--workspace', 'demo'), 'blocked', 'DEVRITES_UNTESTED');
     } finally {

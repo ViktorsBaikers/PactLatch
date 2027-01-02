@@ -55,12 +55,12 @@ const scripts = registry.checks.filter((c) => c.script);
 const queue = scripts.flatMap((c) => [() => execute(c.script, ROOT, true), ...c.controls.map((x) => () => control(c.script, x))]);
 const results = await pool(queue, 4);
 const checks = registry.checks.map((c) => {
-  const { id, slices, ac_ids } = c;
-  if (!c.script) return { id, slices, ac_ids, required_check: c.required_check };
+  const { id, slices, ac_ids, partial } = c;
+  if (!c.script) return { id, slices, ac_ids, ...(c.admission ? { admission: true } : { required_check: c.required_check }) };
   const [green, ...controls] = results.splice(0, 1 + c.controls.length);
-  return { id, slices, ac_ids, command: `node ${c.script}`, cases: green.names.length, ...green, controls };
+  return { id, slices, ac_ids, partial, command: `node ${c.script}`, cases: green.names.length, ...green, controls };
 });
-const good = (c) => c.required_check || (c.exit_code === 0 && c.cases > 0 && c.controls.length > 0 && c.controls.every((x) => x.ok));
+const good = (c) => c.required_check || c.admission || (c.exit_code === 0 && c.cases > 0 && c.controls.length > 0 && c.controls.every((x) => x.ok));
 const proof = {
   schema_version: 1, sha: env.GITHUB_SHA, tree: git('rev-parse', 'HEAD^{tree}'), run_id: Number(env.GITHUB_RUN_ID), run_attempt: Number(env.GITHUB_RUN_ATTEMPT), job: env.GITHUB_JOB,
   runner: { os: env.RUNNER_OS, arch: env.RUNNER_ARCH, image: env.ImageVersion, environment: env.RUNNER_ENVIRONMENT, node: process.version }, ok: checks.length > 0 && checks.every(good), checks,

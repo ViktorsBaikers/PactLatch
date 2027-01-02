@@ -20,12 +20,12 @@
   ".impeccable/",
   ".hallmark/brand-spec.md",
   ".hallmark/log.json",
-  "design/"
- ],
- "after_acceptance_paths": [
+  "design/",
   "ci/bridge",
   "ci/README.md",
-  "ci/jobs/",
+  "ci/jobs/"
+ ],
+ "after_acceptance_paths": [
   "ci/fixtures/",
   ".devrites/"
  ],

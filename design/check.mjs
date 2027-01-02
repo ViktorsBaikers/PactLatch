@@ -45,6 +45,8 @@ const RELEASE = seq('release:R', 26, 2);
 const PACKAGES = ['M00', ...seq('P', 17, 2, 0), ...seq('I', 4, 2), ...FEATURES, ...seq('O', 3, 2)];
 const EVIDENCE = ['screen', 'journey', 'backend', 'delivery'];
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+// What a later commit may not take out of ci/jobs/registry.json: the check with its way of proving, slices, criteria and the case each control must break.
+export const registered = (text) => (JSON.parse(text ?? '{}').checks ?? []).flatMap((c) => [`${c.id}=${c.script ?? c.required_check ?? 'admission'}`, ...[...c.slices, ...c.ac_ids].map((x) => `${c.id}:${x}`), ...(c.controls ?? []).map((x) => `${c.id}:${x.id}:${x.expect}`)]);
 
 export const sha256 = (data) => createHash('sha256').update(data).digest('hex');
 const byBytes = (a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b));
@@ -849,7 +851,7 @@ export function lintWorkflow(name, text) {
   lines.forEach((line, i) => {
     const uses = /^\s*(?:-\s+)?uses:\s*(\S+)/.exec(line);
     if (uses && !uses[1].startsWith('./') && !/@[0-9a-f]{40}$/.test(uses[1])) out.push(['ACTION_UNPINNED', `${name}:${i + 1}: ${uses[1]} is not pinned to a full commit SHA`]);
-    if (/continue-on-error|pull_request_target|workflow_run\b|persist-credentials:\s*true|^\s*[\w-]+:\s*write(-all)?\s*$/.test(line)) out.push(['WORKFLOW_FORBIDDEN', `${name}:${i + 1}: ${line.trim()}`]);
+    if (/continue-on-error|pull_request_target|workflow_run\b|persist-credentials:\s*true|[\w-]+:\s*["']?write(-all)?["']?\s*(,|\}|$)/.test(line)) out.push(['WORKFLOW_FORBIDDEN', `${name}:${i + 1}: ${line.trim()}`]);
   });
   const count = (re) => lines.filter((line) => re.test(line)).length;
   if (count(/uses:\s*actions\/checkout@/) !== count(/persist-credentials:\s*false/)) out.push(['CHECKOUT_CREDENTIALS', `${name}: every checkout needs persist-credentials: false`]);
@@ -971,9 +973,8 @@ async function plan() {
     if (run.head_sha === sha || !HEX40.test(run.head_sha) || !g.isAncestor(run.head_sha, sha)) continue;
     const before = JSON.parse(g.show(run.head_sha, POLICY) ?? '{}').required_checks ?? [];
     const removed = before.filter((id) => !policy.required_checks.includes(id));
-    const ids = (text) => (JSON.parse(text ?? '{}').checks ?? []).flatMap((c) => [c.id, ...c.ac_ids.map((ac) => `${c.id}:${ac}`), ...(c.controls ?? []).map((x) => `${c.id}:${x.id}`)]);
-    const kept = ids(files.includes(JOBS) ? fs.readFileSync(JOBS, 'utf8') : null);
-    removed.push(...ids(g.show(run.head_sha, JOBS)).filter((id) => !kept.includes(id)));
+    const kept = registered(files.includes(JOBS) ? fs.readFileSync(JOBS, 'utf8') : null);
+    removed.push(...registered(g.show(run.head_sha, JOBS)).filter((id) => !kept.includes(id)));
     baseline = { kind: 'trusted', sha: run.head_sha, run_id: run.id, removed };
     for (const id of removed) problem('CHECK_REMOVED', `required check ${id} was listed at ${run.head_sha} and is gone`);
     break;

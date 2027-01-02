@@ -124,7 +124,7 @@ function world() {
   Object.assign(w, {
     hub, finish, clock: Date.now(), clone,
     run: async (...args) => {
-      const out = await main(args, { cwd: w.local, api, now: () => w.clock, sleep: async (ms) => { w.clock += ms; w.onSleep?.(); }, push: w.push ?? gitPush });
+      const out = await main(args, { cwd: w.local, api, now: () => (w.clock += 1), sleep: async (ms) => { w.clock += ms; w.onSleep?.(); }, push: w.push ?? gitPush });
       return { ...out, status: out.result?.status, reason: out.result?.reason?.code };
     },
     remote: () => git(origin, 'rev-parse', 'main'),

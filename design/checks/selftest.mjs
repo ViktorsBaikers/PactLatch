@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
-  aggregate, allowed, budgetOf, carryOver, conceptTargets, digestOf, evaluate, isDesign, lintWorkflow, migrationCheck, normativeOf, pageDigests, pathAllowed, retiredToolRefs, selectPages, sha256,
+  aggregate, allowed, budgetOf, carryOver, conceptTargets, digestOf, evaluate, isDesign, lintWorkflow, migrationCheck, normativeOf, pageDigests, pathAllowed, registered, retiredToolRefs, selectPages, sha256,
   shardsFor, specShape, spread,
   systemTargets, tokenDrift, validate, variantKey, variantsOf, verifyHandoff, walk,
 } from '../check.mjs';
@@ -444,6 +444,17 @@ const cases = {
       (x) => { x.evidence.proof.checks[0].cases = 0; }, (x) => { x.evidence.proof.checks[0].exit_code = 1; }, (x) => { x.evidence.proof.checks[0].controls = []; }, (x) => { x.evidence.proof.checks[0].controls[0].exit_code = 0; },
     ]) assert.equal(run(change), false, String(change));
   },
+  'registry: a check cannot be emptied, moved off a criterion or freed of a control while its name stays': () => {
+    const check = { id: 'a', slices: ['S-1'], ac_ids: ['AC-001'], script: 'a.mjs', controls: [{ id: 'x', expect: 'case' }] };
+    const lost = (change) => {
+      const after = structuredClone(check);
+      change(after);
+      const kept = registered(JSON.stringify({ checks: [after] }));
+      return registered(JSON.stringify({ checks: [check] })).filter((id) => !kept.includes(id)).length;
+    };
+    assert.equal(lost((c) => c.ac_ids.push('AC-002')), 0);
+    for (const change of [(c) => { delete c.script; c.required_check = 'plan'; }, (c) => { c.script = 'b.mjs'; }, (c) => c.slices.pop(), (c) => c.ac_ids.pop(), (c) => c.controls.pop(), (c) => { c.controls[0].expect = 'other'; }]) assert.ok(lost(change) > 0, String(change));
+  },
   'ci-required: a waived job needs the plan rule and a real skip': () => {
     const waived = good();
     waived.plan.jobs.design = { required: false, reason: 'profile bootstrap' };
@@ -458,7 +469,7 @@ const cases = {
     assert.ok(codes(pinned.replace(`@${A}`, '@v7')).includes('ACTION_UNPINNED'));
     assert.ok(codes(`${pinned}    continue-on-error: true\n`).includes('WORKFLOW_FORBIDDEN'));
     assert.ok(codes(pinned.replace('permissions: {}', 'permissions: write-all')).includes('WORKFLOW_PERMISSIONS'));
-    assert.ok(codes(pinned.replace('    steps:', '    permissions:\n      contents: write\n    steps:')).includes('WORKFLOW_FORBIDDEN'));
+    for (const rights of ['\n      contents: write', ' {contents: write}', ' { contents: read, id-token: "write" }', ' write-all']) assert.ok(codes(pinned.replace('    steps:', `    permissions:${rights}\n    steps:`)).includes('WORKFLOW_FORBIDDEN'), rights);
     assert.ok(codes(pinned.replace('persist-credentials: false', 'fetch-depth: 0')).includes('CHECKOUT_CREDENTIALS'));
   },
   'path boundary: product code is outside, design files are inside': () => {

@@ -104,10 +104,16 @@ async function open(deps) {
   const list = (text) => text.split('\0').filter(Boolean);
   const ctx = { ...deps, root, run, quiet, rules, policy, state, list };
   ctx.get = (route) => ctx.api.call('GET', `/repos/${policy.repository}${route}`);
+  // For evidence: a refused answer is a stop, never an empty list.
+  ctx.must = async (route) => {
+    const { status: code, json } = await ctx.get(route);
+    if (!json) throw new Stop('blocked', 'API_UNREADABLE', `GitHub answered ${code} for ${route.split('?')[0]}`);
+    return json;
+  };
 
   // The address may hold a token, so it is compared and never printed.
   for (const key of ['remote.origin.url', 'remote.origin.pushurl']) {
-    const url = quiet(['config', '--get', key]);
+    const url = quiet(['config', '--get-all', key]);
     if (key.endsWith('pushurl') && url === null) continue;
     const found = /^(?:https:\/\/github\.com\/|ssh:\/\/git@github\.com\/|git@github\.com:)([^/]+\/[^/]+?)(?:\.git)?$/.exec(url ?? '');
     if (found?.[1] !== policy.repository) throw new Stop('blocked', 'REMOTE', `${key} is not a plain address of ${policy.repository}`);
@@ -125,7 +131,20 @@ function save(ctx, b) {
   fs.renameSync(`${file}.tmp`, file);
   return b;
 }
-const bindings = (ctx) => fs.readdirSync(ctx.state).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(fs.readFileSync(path.join(ctx.state, f), 'utf8')));
+// A damaged file is skipped: the trailers on main restore what it held.
+const bindings = (ctx) => fs.readdirSync(ctx.state).filter((f) => f.endsWith('.json')).flatMap((f) => {
+  try {
+    return [JSON.parse(fs.readFileSync(path.join(ctx.state, f), 'utf8'))];
+  } catch {
+    return [];
+  }
+});
+// Another process may have written since; its fields win unless they are changed here, and a binding that moved to another commit is left alone.
+function update(ctx, b, patch) {
+  const now = bindings(ctx).find((x) => x.request_id === b.request_id);
+  if (now && now.head_sha !== b.head_sha) return Object.assign(b, patch);
+  return save(ctx, Object.assign(b, now, patch));
+}
 
 function fetchMain(ctx) {
   try {
@@ -216,7 +235,10 @@ async function inspect(ctx, o) {
   const policy = JSON.parse(ctx.run(['show', `${o.parent}:${POLICY}`]));
   const before = ctx.list(ctx.run(['ls-tree', '-r', '-z', '--name-only', '--full-tree', o.parent]));
   const recorded = (ctx.quiet(['show', `${o.parent}:design/sources.sha256`]) ?? '').split('\n').map((line) => line.slice(66)).filter((f) => f && !before.includes(f));
-  const isPrivate = (p) => p.startsWith('.claude/') || recorded.includes(p) || (p.startsWith('.devrites/') && !/^\.devrites\/(specs\/.|principles\.md$)/.test(p));
+  const hashes = (ctx.quiet(['show', `${o.parent}:design/sources.sha256`]) ?? '').split('\n').map((line) => line.slice(0, 64));
+  const copied = (p) => fs.lstatSync(path.join(ctx.root, p), { throwIfNoEntry: false })?.isFile() && hashes.includes(sha256(fs.readFileSync(path.join(ctx.root, p))));
+  const ignored = (ctx.quiet(['-c', 'core.quotePath=false', 'check-ignore', '--', ...o.paths]) ?? '').split('\n');
+  const isPrivate = (p) => p.startsWith('.claude/') || recorded.includes(p) || copied(p) || (!before.includes(p) && (ignored.includes(p) || /(^|\/)(CLAUDE|AGENTS)\.md$/.test(p))) || (p.startsWith('.devrites/') && !/^\.devrites\/(specs\/.|principles\.md$)/.test(p));
   const secret = o.paths.filter(isPrivate);
   if (secret.length) bad('PATH_PRIVATE', 'these files stay with the owner or the host and are not published', secret);
   const outside = o.paths.filter((p) => !secret.includes(p) && !rules.pathAllowed(policy, before, p));
@@ -234,8 +256,8 @@ async function inspect(ctx, o) {
   const mixed = staged.filter((p) => unstaged.includes(p));
   if (mixed.length) bad('INDEX_DIFFERS', 'the staged version is not the one in the worktree', mixed);
 
-  // The commit is built without `git commit`, so a commit hook would be skipped. It is a stop, not a bypass.
-  const hooks = ['pre-commit', 'prepare-commit-msg', 'commit-msg'].filter((h) => fs.existsSync(path.resolve(ctx.root, ctx.run(['rev-parse', '--git-path', `hooks/${h}`]).trim())));
+  // The commit is built without `git commit`, so a commit hook would be skipped, and a push hook may run checks here. It is a stop, not a bypass.
+  const hooks = ['pre-push', 'pre-commit', 'prepare-commit-msg', 'commit-msg'].filter((h) => fs.existsSync(path.resolve(ctx.root, ctx.run(['rev-parse', '--git-path', `hooks/${h}`]).trim())));
   if (hooks.length) bad('COMMIT_HOOK', `this clone has the hooks ${hooks.join(', ')}; agree on their place in Actions first`);
   const profile = before.includes(HANDOFF) ? 'design-accepted' : local.profile;
   if (o.profile && o.profile !== profile) bad('PROFILE', `a push is checked under ${profile}, not ${o.profile}`);
@@ -268,11 +290,12 @@ async function plan(ctx, o) {
 
 async function withLock(ctx, fn) {
   const file = path.join(ctx.state, 'writer.lock');
-  const holder = fs.existsSync(file) ? Number(fs.readFileSync(file, 'utf8')) : 0;
-  if (holder) {
-    let alive = true;
+  const lock = fs.lstatSync(file, { throwIfNoEntry: false });
+  if (lock) {
+    const holder = Number(fs.readFileSync(file, 'utf8'));
+    let alive = Date.now() - lock.mtimeMs < 60_000;
     try {
-      process.kill(holder, 0);
+      if (holder) alive = process.kill(holder, 0);
     } catch (error) {
       alive = error.code === 'EPERM';
     }
@@ -281,7 +304,7 @@ async function withLock(ctx, fn) {
   try {
     fs.writeFileSync(file, String(process.pid), { flag: 'wx' });
   } catch {
-    throw new Stop('blocked', 'WRITER_BUSY', 'another process is writing to main');
+    throw new Stop('blocked', 'WRITER_BUSY', `another process is writing to main; if none is, delete ${path.relative(ctx.root, file)}`);
   }
   try {
     return await fn();
@@ -294,12 +317,18 @@ async function withLock(ctx, fn) {
 function settle(ctx, b) {
   if (!b.settled && ctx.quiet(['symbolic-ref', 'HEAD']) === MAIN) {
     if (ctx.run(['rev-parse', MAIN]).trim() === b.parent) ctx.run(['update-ref', '-m', `ci/bridge ${b.request_id}`, MAIN, b.head_sha, b.parent]);
-    if (ctx.run(['rev-parse', MAIN]).trim() === b.head_sha) ctx.run(['reset', '--quiet', '--', ...b.paths]);
+    if (ctx.run(['rev-parse', MAIN]).trim() === b.head_sha) {
+      // A version the owner staged in the meantime stays staged.
+      const staged = new Map(ctx.list(ctx.run(['ls-files', '-s', '-z', '--', ...b.paths])).map((row) => [row.slice(row.indexOf('\t') + 1), row.slice(0, 47)]));
+      const [old, sent] = [new Map(committed(ctx, b.parent, b.paths)), new Map(committed(ctx, b.head_sha, b.paths))];
+      const mine = b.paths.filter((p) => [old.get(p), sent.get(p)].includes(staged.get(p) ?? null));
+      if (mine.length) ctx.run(['reset', '--quiet', '--', ...mine]);
+    }
   }
   return save(ctx, { ...b, pushed: true, settled: true });
 }
 
-const clean = (text) => String(text ?? '').replace(/\/\/[^/\s@]+@/g, '//').split('\n').filter(Boolean).slice(-4).join(' ').slice(0, 500);
+const clean = (text, root = '') => String(text ?? '').replace(/\/\/[^/\s@]+@/g, '//').replaceAll(root || '\0', '.').replaceAll(os.homedir(), '~').split('\n').filter(Boolean).slice(-4).join(' ').slice(0, 500);
 
 // Sends one commit object. The same object is sent again after an interruption; a second commit is never made.
 function push(ctx, b) {
@@ -317,11 +346,14 @@ function push(ctx, b) {
     throw new Stop('infrastructure_error', 'PUSH_UNCONFIRMED', 'origin does not answer after the push; repeat submit with the same request', shown(b));
   }
   if (contains(ctx, b.head_sha)) return settle(ctx, { ...b, pushed_at: b.pushed_at ?? ctx.now() });
-  if (remote !== b.parent) throw new Stop('blocked', 'PARENT_MOVED', `origin/main moved to ${remote} first; nothing was sent. Reconcile and submit a new request`, shown(b));
+  if (remote !== b.parent) {
+    fs.rmSync(bindingFile(ctx, b.request_id));
+    throw new Stop('blocked', 'PARENT_MOVED', `origin/main moved to ${remote} first; nothing was sent. Reconcile and submit on the new parent`, shown(b));
+  }
   if (/rejected|denied|GH0|403/.test(error?.stderr ?? '')) throw new Stop('blocked', 'PUSH_REJECTED', `GitHub refused the push: ${clean(error.stderr)}`, shown(b));
   throw new Stop('infrastructure_error', 'PUSH_FAILED', `the commit did not reach origin: ${clean(error?.stderr ?? error?.message)}. Repeat submit with the same request`, shown(b));
 }
-const gitPush = (ctx, sha) => ctx.run(['push', '--quiet', 'origin', `${sha}:${MAIN}`], { timeout: 120_000 });
+const gitPush = (ctx, sha) => ctx.run(['push', '--quiet', '--no-follow-tags', 'origin', `${sha}:${MAIN}`], { timeout: 120_000 });
 
 async function submit(ctx, o) {
   wanted(o, ['request', 'parent', 'slice', 'ac', 'path', 'message']);
@@ -341,7 +373,7 @@ async function submit(ctx, o) {
     if (!user) throw new Stop('blocked', 'NO_USER', 'the account behind the token cannot be read');
     // A public repository shows the author address, so the one GitHub gives for that purpose is used.
     const who = { NAME: ctx.quiet(['config', 'user.name']) || user.login, EMAIL: `${user.id}+${user.login}@users.noreply.github.com` };
-    const env = { GIT_INDEX_FILE: path.join(ctx.state, 'index.tmp'), ...Object.fromEntries(['AUTHOR', 'COMMITTER'].flatMap((r) => Object.entries(who).map(([k, v]) => [`GIT_${r}_${k}`, v]))) };
+    const env = { GIT_INDEX_FILE: path.join(ctx.state, `index.${process.pid}.tmp`), ...Object.fromEntries(['AUTHOR', 'COMMITTER'].flatMap((r) => Object.entries(who).map(([k, v]) => [`GIT_${r}_${k}`, v]))) };
     const message = `${o.message.trim()}\n\nSlice: ${o.slice}\nAC: ${o.acs.join(', ')}\nCI-Request: ${o.request}\nCI-Profile: ${seen.profile}\nCI-Content: ${seen.digest}\n`;
     ctx.run(['read-tree', o.parent], { env });
     const rows = seen.now.map(([p, value]) => (value === null ? `0 ${'0'.repeat(40)}\t${p}\0` : `${value}\t${p}\0`)).join('');
@@ -350,6 +382,8 @@ async function submit(ctx, o) {
     ctx.run(['update-index', '-z', '--index-info'], { env, input: rows });
     const head = ctx.run(['commit-tree', ctx.run(['write-tree'], { env }).trim(), '-p', o.parent], { env, input: message }).trim();
     fs.rmSync(env.GIT_INDEX_FILE);
+    const sentPaths = ctx.list(ctx.run(['diff', '--name-only', '--no-renames', '-z', o.parent, head])).sort();
+    if (JSON.stringify(sentPaths) !== JSON.stringify(o.paths)) throw new Stop('blocked', 'COMMIT_SCOPE', 'the commit would hold other files than the named ones; nothing was sent');
     const moved = differing(ctx, head, o.paths);
     if (moved.length) throw new Stop('stale', 'TREE_CHANGED', `files changed while the commit was made: ${moved.join(', ')}`);
     const b = save(ctx, {
@@ -373,27 +407,31 @@ const shown = (b) => ({ request_id: b.request_id, parent_sha: b.parent, head_sha
 
 // Only runs of this workflow for this exact commit on main count. Never "the last green one".
 async function runsOf(ctx, b) {
-  const all = (await ctx.get(`/actions/workflows/ci.yml/runs?head_sha=${b.head_sha}&branch=main&per_page=100`)).json?.workflow_runs ?? [];
+  const all = (await ctx.must(`/actions/workflows/ci.yml/runs?head_sha=${b.head_sha}&branch=main&per_page=100`)).workflow_runs;
   return all.filter((run) => run.repository?.id === ctx.policy.repository_id && run.path === WORKFLOW && run.head_branch === 'main'
     && run.head_sha === b.head_sha
-    && (run.event === 'push' || (run.event === 'workflow_dispatch' && b.dispatched_at && Date.parse(run.created_at) >= b.dispatched_at - 60_000))).sort((x, y) => y.id - x.id);
+    && ['push', 'workflow_dispatch'].includes(run.event)).sort((x, y) => (y.event === 'push') - (x.event === 'push') || y.id - x.id);
 }
 async function jobsOf(ctx, id, attempt) {
   const jobs = [];
   for (let page = 1; ; page += 1) {
-    const got = (await ctx.get(`/actions/runs/${id}/attempts/${attempt}/jobs?per_page=100&page=${page}`)).json;
-    jobs.push(...(got?.jobs ?? []));
-    if (!got?.jobs?.length || jobs.length >= got.total_count) return jobs;
+    const got = await ctx.must(`/actions/runs/${id}/attempts/${attempt}/jobs?per_page=100&page=${page}`);
+    jobs.push(...got.jobs);
+    if (!got.jobs.length || jobs.length >= got.total_count) return jobs;
   }
 }
-// A job that broke without a failed step lost its runner; a skipped job and the summary job only follow from it.
-function infrastructure(jobs) {
+// Red is a verdict on the code: a step that failed, whatever happened to the run afterwards, or a timeout. A run is lost only when it was
+// cancelled or never started, or when every broken job has no failed step, which is a lost runner. The summary job only follows the others.
+function isRed(run, jobs) {
+  if (!run.conclusion || ['success', 'neutral'].includes(run.conclusion)) return false;
   const bad = jobs.filter((j) => !['success', 'skipped', 'neutral'].includes(j.conclusion) && j.name !== 'ci-required');
-  return bad.length > 0 && bad.every((j) => j.conclusion === 'cancelled' || (j.conclusion === 'failure' && !(j.steps ?? []).some((s) => s.conclusion === 'failure')));
+  if (bad.some((j) => (j.steps ?? []).some((s) => s.conclusion === 'failure'))) return true;
+  if (['cancelled', 'startup_failure', 'stale', 'skipped'].includes(run.conclusion)) return false;
+  return run.conclusion !== 'failure' || !bad.length || bad.some((j) => j.conclusion !== 'failure');
 }
 
 async function artifact(ctx, run, name) {
-  const found = ((await ctx.get(`/actions/runs/${run.id}/artifacts?per_page=100&name=${name}`)).json?.artifacts ?? []).filter((a) => a.name === name && a.workflow_run?.head_sha === run.head_sha).sort((a, b) => b.id - a.id)[0];
+  const found = (await ctx.must(`/actions/runs/${run.id}/artifacts?per_page=100&name=${name}`)).artifacts.filter((a) => a.name === name && a.workflow_run?.head_sha === run.head_sha).sort((a, b) => b.id - a.id)[0];
   if (!found) return { problem: `${name} is missing` };
   if (found.expired) return { problem: `${name} has expired` };
   const zip = await ctx.api.zip(`/repos/${ctx.policy.repository}/actions/artifacts/${found.id}/zip`);
@@ -416,17 +454,22 @@ function candidateOf(ctx, slug) {
     try {
       return execFileSync('devrites-engine', args, { cwd: ctx.root, encoding: 'utf8', timeout: 20_000, stdio: ['ignore', 'pipe', 'pipe'] });
     } catch (error) {
-      throw new Stop('blocked', 'DEVRITES_CANDIDATE', `devrites-engine ${args[0]} stopped: ${clean(error.stderr || error.stdout || error.message)}`);
+      throw new Stop('blocked', 'DEVRITES_CANDIDATE', `devrites-engine ${args[0]} stopped: ${clean(error.stderr || error.stdout || error.message, ctx.root)}`);
     }
   };
   const version = engine('version').trim();
   if (!ENGINES.includes(version)) throw new Stop('blocked', 'DEVRITES_UNTESTED', `the import was checked with DevRites ${ENGINES.join(', ')}, this is ${version}`);
-  const digest = /^candidate-sha256: ([0-9a-f]{64})$/m.exec(engine('check', 'candidate', slug))?.[1];
+  const answer = engine('check', 'candidate', slug);
+  const digest = /^candidate-sha256: ([0-9a-f]{64})$/m.exec(answer)?.[1];
   const text = fs.readFileSync(path.join(ctx.root, '.devrites/work', slug, 'touched-files.md'), 'utf8');
   const paths = [...text.matchAll(/^\| (?:present|deleted) \| `([^`]+)` \|/gm)].map((m) => m[1]);
-  if (!digest || !paths.length) throw new Stop('blocked', 'DEVRITES_CANDIDATE', 'the workspace has no candidate files');
+  if (!digest || !paths.length || Number(/^candidate-files: (\d+)$/m.exec(answer)?.[1]) !== paths.length) throw new Stop('blocked', 'DEVRITES_CANDIDATE', 'the candidate is empty, or its manifest is not read the way DevRites reads it');
   return { engine: version, workspace: slug, candidate_sha256: digest, paths };
 }
+
+// Every file this slice has sent so far, up to this commit.
+const sliceFiles = (ctx, b) => [...new Set([...b.paths, ...ctx.run(['log', '--format=%H', `--grep=^Slice: ${b.slice_id}$`, b.head_sha]).split('\n').filter(Boolean)
+  .flatMap((sha) => ctx.list(ctx.run(['diff', '--name-only', '--no-renames', '-z', `${sha}^`, sha])))])];
 
 // One look at the run of a binding, without waiting. Success needs every comparison below.
 async function look(ctx, b, o) {
@@ -437,7 +480,7 @@ async function look(ctx, b, o) {
   const runs = await runsOf(ctx, b);
   const run = runs[0];
   if (!run) throw stop('pending', 'RUN_NOT_STARTED', 'GitHub has no run for this commit yet');
-  save(ctx, Object.assign(b, { run_id: run.id, run_attempt: run.run_attempt }));
+  update(ctx, b, { run_id: run.id, run_attempt: run.run_attempt });
   const jobs = await jobsOf(ctx, run.id, run.run_attempt);
   Object.assign(base, {
     event: run.event, run_id: run.id, run_attempt: run.run_attempt, run_url: `${run.html_url}/attempts/${run.run_attempt}`,
@@ -454,18 +497,16 @@ async function look(ctx, b, o) {
     checks: records.filter((c) => c.slices.includes(b.slice_id) && c.ac_ids.some((a) => acs.includes(a))),
     failed_cases: records.flatMap((c) => c.failed_cases ?? []),
   };
+  // A green or cancelled repeat does not erase a red one for the same commit.
+  const earlier = [...Array.from({ length: run.run_attempt - 1 }, (_, i) => [run.id, i + 1]), ...runs.slice(1).flatMap((r) => Array.from({ length: r.run_attempt }, (_, i) => [r.id, i + 1]))];
+  for (const [id, attempt] of earlier) {
+    const old = await ctx.must(`/actions/runs/${id}/attempts/${attempt}`);
+    if (isRed(old, await jobsOf(ctx, id, attempt))) throw stop('failed', 'EARLIER_FAILURE', `run ${id} attempt ${attempt} failed on this commit; a repeat is not a fix`);
+  }
   if (run.conclusion !== 'success') {
     const where = jobs.filter((j) => j.conclusion === 'failure').map((j) => j.name).join(', ');
-    const lost = ['cancelled', 'startup_failure', 'stale', 'skipped'].includes(run.conclusion) || (run.conclusion === 'failure' && infrastructure(jobs));
-    if (lost) throw stop('infrastructure_error', 'RUN_LOST', `run ${run.id} ended as ${run.conclusion} without a verdict on the code`);
+    if (!isRed(run, jobs)) throw stop('infrastructure_error', 'RUN_LOST', `run ${run.id} ended as ${run.conclusion} without a verdict on the code`);
     throw stop('failed', 'RUN_FAILED', `run ${run.id} ended as ${run.conclusion}: ${where || 'no job'}${base.evidence.failed_cases.length ? `; cases: ${base.evidence.failed_cases.join('; ')}` : ''}`);
-  }
-  // A green repeat does not erase a red one for the same commit.
-  const earlier = [...Array.from({ length: run.run_attempt - 1 }, (_, i) => [run.id, i + 1]), ...runs.slice(1).map((r) => [r.id, r.run_attempt])];
-  for (const [id, attempt] of earlier) {
-    const old = (await ctx.get(`/actions/runs/${id}/attempts/${attempt}`)).json;
-    if (!['failure', 'timed_out'].includes(old?.conclusion)) continue;
-    if (old.conclusion === 'timed_out' || !infrastructure(await jobsOf(ctx, id, attempt))) throw stop('failed', 'EARLIER_FAILURE', `run ${id} attempt ${attempt} failed on this commit; a repeat is not a fix`);
   }
   for (const [name, x] of [['ci-required', required], ['ci-proof', proof]]) {
     if (x.problem) throw stop('blocked', 'EVIDENCE_MISSING', x.problem);
@@ -477,14 +518,18 @@ async function look(ctx, b, o) {
   const missing = [...due].filter((id) => !passed.has(id));
   if (required.json.ok !== true || missing.length) throw stop('blocked', 'CHECKS_MISSING', `required checks without a pass: ${missing.join(', ') || 'the summary'}`);
   if (proof.json.tree !== base.tree_digest) throw stop('blocked', 'TREE_MISMATCH', 'the runner checked another file tree');
-  const proves = (c) => (c.required_check ? passed.has(c.required_check) : c.exit_code === 0 && c.cases > 0 && c.controls.length > 0 && c.controls.every((x) => x.ok === true && x.exit_code !== 0));
-  const open = acs.filter((a) => !base.evidence.checks.some((c) => c.ac_ids.includes(a) && proves(c)));
-  if (!acs.length || open.length) throw stop('blocked', 'AC_UNPROVEN', `no check of slice ${b.slice_id} proves ${open.join(', ') || 'anything'}`);
+  const admission = base.evidence.checks.some((c) => c.admission) ? await artifact(ctx, run, 'p00-admission') : null;
+  const proves = (c, a) => !c.partial?.[a] && (c.admission ? mine(admission) && admission.json.verdict === 'PASS' : c.required_check ? passed.has(c.required_check) : c.exit_code === 0 && c.cases > 0 && c.controls.length > 0 && c.controls.every((x) => x.ok === true && x.exit_code !== 0));
+  const open = acs.filter((a) => {
+    const listed = base.evidence.checks.filter((c) => c.ac_ids.includes(a));
+    return !listed.length || !listed.every((c) => proves(c, a));
+  });
+  if (!acs.length || open.length) throw stop('blocked', 'AC_UNPROVEN', `the checks of slice ${b.slice_id} do not prove ${open.join(', ') || 'anything'}`);
 
   fetchMain(ctx);
   if (!contains(ctx, b.head_sha)) throw stop('stale', 'NOT_ON_MAIN', 'the commit is no longer part of origin/main');
   const candidate = o.workspace ? candidateOf(ctx, o.workspace) : null;
-  const moved = differing(ctx, b.head_sha, candidate?.paths ?? b.paths);
+  const moved = differing(ctx, b.head_sha, [...new Set([...sliceFiles(ctx, b), ...(candidate?.paths ?? [])])]);
   if (moved.length) throw stop('stale', 'TREE_CHANGED', `files differ from the checked commit: ${moved.join(', ')}`);
   if (candidate) base.devrites = { engine: candidate.engine, workspace: candidate.workspace, candidate_sha256: candidate.candidate_sha256, import: 'the CHECK of a runnable gate, run by devrites-engine gates run' };
   return { ...base, status: 'success', reason: null };
@@ -511,11 +556,16 @@ async function wait(ctx, o) {
     }
     // One controlled start by hand, recorded before it is sent, so an interruption cannot repeat it.
     if (last.code === 'RUN_NOT_STARTED' && !b.dispatched_at && ctx.now() - Math.max(start, b.pushed_at ?? 0) >= NO_RUN_SECONDS * 1000) {
-      const flow = (await ctx.get('/actions/workflows/ci.yml')).json;
-      if (flow?.state !== 'active') throw new Stop('blocked', 'WORKFLOW_OFF', 'ci.yml is missing or switched off', shown(b));
+      const flow = await ctx.must('/actions/workflows/ci.yml');
+      if (flow.state !== 'active') throw new Stop('blocked', 'WORKFLOW_OFF', 'ci.yml is missing or switched off', shown(b));
       if (fetchMain(ctx) !== b.head_sha) throw new Stop('stale', 'MAIN_MOVED', 'main moved on before a run started for this commit', shown(b));
-      save(ctx, Object.assign(b, { dispatched_at: ctx.now() }));
-      const started = await ctx.api.call('POST', `/repos/${ctx.policy.repository}/actions/workflows/ci.yml/dispatches`, { ref: 'main', inputs: { profile: 'default', expected_sha: b.head_sha } });
+      const started = await withLock(ctx, async () => {
+        update(ctx, b, {});
+        if (b.dispatched_at || (await runsOf(ctx, b)).length) return { status: 204 };
+        update(ctx, b, { dispatched_at: ctx.now() });
+        return ctx.api.call('POST', `/repos/${ctx.policy.repository}/actions/workflows/ci.yml/dispatches`, { ref: 'main', inputs: { profile: 'default', expected_sha: b.head_sha } });
+      });
+      if (started.status >= 300) update(ctx, b, { dispatched_at: null });
       if (started.status >= 300) throw new Stop('infrastructure_error', 'DISPATCH_REFUSED', `GitHub answered ${started.status} to the start by hand`, shown(b));
     }
     if (ctx.now() + pause * 1000 > start + seconds * 1000) throw last;
@@ -541,8 +591,9 @@ async function resume(ctx, o) {
     // No verdict will come for this commit. A newer main that holds the same files carries the slice on, under its own run.
     const head = ctx.run(['rev-parse', TRACKING]).trim();
     const same = JSON.stringify(committed(ctx, b.head_sha, b.paths)) === JSON.stringify(committed(ctx, head, b.paths));
-    if (!['RUN_LOST', 'RUN_NOT_STARTED'].includes(error.code) || head === b.head_sha || !same) throw error;
-    return look(ctx, save(ctx, { ...b, head_sha: head, rebound_from: b.head_sha, run_id: undefined, run_attempt: undefined, dispatched_at: undefined }), {});
+    const over = ['RUN_LOST', 'RUN_NOT_STARTED', ...(b.rebound_from ? ['RUN_FAILED', 'EARLIER_FAILURE'] : [])];
+    if (!over.includes(error.code) || head === b.head_sha || !same) throw error;
+    return look(ctx, save(ctx, { ...b, head_sha: head, rebound_from: b.rebound_from ?? b.head_sha, run_id: undefined, run_attempt: undefined, dispatched_at: undefined }), {});
   }
 }
 
@@ -566,7 +617,7 @@ async function main(argv, deps = {}) {
   } catch (error) {
     if (error instanceof Usage) return { code: 2, usage: error.message };
     if (error instanceof Stop) out = { ...error.extra, status: error.status, reason: { code: error.code, message: error.message } };
-    else out = { status: 'infrastructure_error', reason: { code: error.transient ? 'CONNECTION' : 'BRIDGE_ERROR', message: clean(error.stderr || error.message) } };
+    else out = { status: 'infrastructure_error', reason: { code: error.transient ? 'CONNECTION' : 'BRIDGE_ERROR', message: clean(error.stderr || error.message, ctx?.root) } };
   }
   const result = {
     schema_version: 1, operation, status: out.status, reason: out.reason, repository_id: ctx?.policy.repository_id ?? null, ref: MAIN, head_sha: null, tree_digest: null, parent_sha: null, request_id: null,

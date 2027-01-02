@@ -1,0 +1,12 @@
+{
+ "schema_version": 1,
+ "source_sha": "37384b1adbbe2d0f97f892919495beec176f9178",
+ "design_digest": "95adae14ef2adc8e64572f0bd5803af09ebd30e7226a288c226e7eaf248aad1d",
+ "run_id": 53296974605,
+ "run_attempt": 1,
+ "report_digest": "ac9810a6c842212efac8e01ee664b2abd492f180676c9d8c734362524109f7f8",
+ "approved_by": "ViktorsBaikers",
+ "approved_at": "2027-01-02T18:47:47.272Z",
+ "approval_ref": "https://github.com/ViktorsBaikers/PactLatch/actions/runs/53341641708/attempts/1",
+ "decision": "approved"
+}

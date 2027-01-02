@@ -37,7 +37,7 @@
   "seconds_per_variant": 0.12,
   "seconds_per_detector_run": 1.2,
   "target_seconds": 30,
-  "max_parallel": 20,
+  "max_parallel": 19,
   "max_shards": 256
  }
 }

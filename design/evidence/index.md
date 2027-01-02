@@ -66,6 +66,8 @@ Every result in this folder comes from GitHub Actions. On 2027-01-01 and 2027-01
 | [53174320458](https://github.com/ViktorsBaikers/PactLatch/actions/runs/53174320458) | `fa35c8b` | The whole matrix in 17 minutes. All 3,975 states verified, 117,224 frames, no violation, no finding of the detector, the same 2 gaps |
 | [53176472318](https://github.com/ViktorsBaikers/PactLatch/actions/runs/53176472318) | `8e5baa5` | The first push that did not take the whole matrix, 3.6 minutes: no page differed, 35 pages were taken as a sample for every role, 3,963 kept the result of run 53174320458. All 3,975 states verified, the same 2 gaps |
 | [53290621256](https://github.com/ViktorsBaikers/PactLatch/actions/runs/53290621256) | `066e116` | The whole matrix in 15.5 minutes on 20 runners, with an empty browser cache. All 3,975 states verified, 117,224 frames, no violation, no finding of the detector and, for the first time, no gap: the two withheld sources count by their recorded SHA-256 |
+| [53292345141](https://github.com/ViktorsBaikers/PactLatch/actions/runs/53292345141) | `126f853` | A push of evidence only, 3.4 minutes: no page differed, a sample for every role was taken in four shards, no violation, no gap |
+| [53292714944](https://github.com/ViktorsBaikers/PactLatch/actions/runs/53292714944) | `126f853` | The first complete candidate run: the whole matrix, 3,975 states verified, no violation, no gap. 21.4 minutes, because 20 shards filled the limit of the account and one of them waited 9 minutes for a runner. The limit is 19 again, so this commit is not the one offered for approval |
 
 ## Status by group
 
